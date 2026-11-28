@@ -587,7 +587,9 @@ describe('a stop mode is read from the machine and written to it', () => {
         });
         const row = rowById(model, 'machine-steam', 'machine-steam-stop').row;
         await model.set(row, 'time');
-        assert.deepEqual(model.pendingPatch, { milkStopTemp: 0, steamDuration: 90 });
+        assert.deepEqual(model.pendingPatch, { milkStopTemp: 0 },
+            'the duration the machine already holds is not sent again');
+        assert.equal(rowById(model, 'machine-steam', 'machine-steam-duration').value, 90);
     });
 
     test('Milk Temp arms the probe, and with nothing remembered it takes the band floor', async () => {
@@ -744,14 +746,16 @@ describe('D11: the model supplies a number and never a sentence', () => {
         assert.equal(model.changeCount, 0, 'it is already saved; there is nothing to save');
     });
 
-    test('one press on the steam-stop bank is TWO staged fields, and Cancel undoes both', async () => {
+    test('one press on the steam-stop bank stages TWO fields and counts as one change', async () => {
         const { model } = harness();
         await model.load('machine-steam');
         const view = rowById(model, 'machine-steam', 'machine-steam-stop');
         const result = await model.set(view.row, 'off');
         assert.equal(result.staged, true);
         assert.deepEqual(model.pendingPatch, { steamDuration: 0, milkStopTemp: 0 });
-        assert.equal(model.changeCount, 2);
+        assert.equal(model.changeCount, 1);
+        assert.equal(model.discard(), 1);
+        assert.deepEqual(model.pendingPatch, {});
     });
 
     test('a machine field stages, and the count is the number of staged fields', async () => {

@@ -65,6 +65,7 @@ export function createSettingsLeafModel({
 
     const machineValues = new Map();
     const staged = new Map();
+    const stagedBy = new Map();
 
     const stagedMemory = new Map();
 
@@ -80,9 +81,39 @@ export function createSettingsLeafModel({
 
     const bump = () => beacon.set({
         version: beacon.get().version + 1,
-        changeCount: staged.size,
+        changeCount: stagedRowCount(),
         machineLoaded,
     });
+
+    function stagedRowCount() {
+        return new Set(stagedBy.values()).size;
+    }
+
+    function sameAsRead(field, value) {
+        if (!machineValues.has(field)) return false;
+        const read = machineValues.get(field);
+        if (Object.is(read, value)) return true;
+        const a = Number(read);
+        const b = Number(value);
+        return typeof read === 'number' && typeof value === 'number'
+            && Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 1e-6;
+    }
+
+    function stageField(field, value, rowId) {
+        if (sameAsRead(field, value)) {
+            staged.delete(field);
+            stagedBy.delete(field);
+            return false;
+        }
+        staged.set(field, value);
+        stagedBy.set(field, rowId);
+        return true;
+    }
+
+    function unstageAll() {
+        staged.clear();
+        stagedBy.clear();
+    }
 
     /** The display unit right now: the stored preference, else Celsius. */
     function tempUnitNow() {
@@ -486,7 +517,7 @@ export function createSettingsLeafModel({
             notes: notesFor(row),
             /** The live machine channel this row shows beside its value, or null. */
             live: row.live ?? null,
-            staged: row.source === SOURCE.MACHINE && staged.has(row.field),
+            staged: row.source === SOURCE.MACHINE && [...stagedBy.values()].includes(row.id),
             surface: row.supportedBy && fieldNow(row.supportedBy) === false ? 'hidden' : gate.surface,
             capability: gate.capability,
             verdict: gate.verdict,
@@ -498,7 +529,7 @@ export function createSettingsLeafModel({
         subscribe: (listener) => beacon.subscribe(listener),
 
         /** The number, and nothing else crosses that boundary. */
-        get changeCount() { return staged.size; },
+        get changeCount() { return stagedRowCount(); },
         get hasPendingWrites() { return staged.size > 0 || stagedMemory.size > 0; },
 
         /** True once the machine document has been read (or has failed to read). */
@@ -640,11 +671,13 @@ export function createSettingsLeafModel({
                 if (!plan) {
                     return Object.freeze({ ok: false, staged: false, key: null, reason: 'not an option' });
                 }
+                let any = false;
                 for (const [field, wanted] of Object.entries(plan)) {
-                    staged.set(field, wanted === RESTORE ? restoreValueFor(row, field) : wanted);
+                    const value = wanted === RESTORE ? restoreValueFor(row, field) : wanted;
+                    if (stageField(field, value, row.id)) any = true;
                 }
                 bump();
-                return Object.freeze({ ok: true, staged: true, key: Object.keys(plan)[0] });
+                return Object.freeze({ ok: true, staged: any, key: Object.keys(plan)[0] });
             }
             /* THE SAME MAP `valueFor` READ ON THE WAY OUT, read on the way in. A bank cell
              * announces a DOM string; the machine holds a boolean. */
@@ -652,9 +685,9 @@ export function createSettingsLeafModel({
                 if (!Object.hasOwn(row.fieldValues, value)) {
                     return Object.freeze({ ok: false, staged: false, key: row.field, reason: 'not an option' });
                 }
-                staged.set(row.field, row.fieldValues[value]);
+                const moved = stageField(row.field, row.fieldValues[value], row.id);
                 bump();
-                return Object.freeze({ ok: true, staged: true, key: row.field });
+                return Object.freeze({ ok: true, staged: moved, key: row.field });
             }
             const display = displayUnitFor(row);
             if (display && Number.isFinite(Number(value))) {
@@ -666,6 +699,7 @@ export function createSettingsLeafModel({
                         return Object.freeze({ ok: false, staged: false, key: row.field, reason: 'offOnly' });
                     }
                     staged.delete(row.field);
+                    stagedBy.delete(row.field);
                     bump();
                     return Object.freeze({ ok: true, staged: false, key: row.field });
                 }
@@ -675,9 +709,9 @@ export function createSettingsLeafModel({
                         ok: false, staged: false, key: row.field, reason: 'capability',
                     });
                 }
-                staged.set(row.field, value);
+                const moved = stageField(row.field, value, row.id);
                 bump();
-                return Object.freeze({ ok: true, staged: true, key: row.field });
+                return Object.freeze({ ok: true, staged: moved, key: row.field });
             }
             if (row.source === SOURCE.ROUTE) {
                 const stored = row.invert ? !value : value;
@@ -740,7 +774,7 @@ export function createSettingsLeafModel({
                     stagedMemory.delete(key);
                 }
             }
-            staged.clear();
+            unstageAll();
             await this.loadMachine();
             if (memoryReason === null) {
                 return Object.freeze({ ok: true, wrote: count, reason: null, detail: null });
@@ -793,8 +827,8 @@ export function createSettingsLeafModel({
 
         discard() {
             if (staged.size === 0 && stagedMemory.size === 0) return 0;
-            const count = staged.size;
-            staged.clear();
+            const count = stagedRowCount();
+            unstageAll();
             stagedMemory.clear();
             bump();
             return count;
@@ -802,7 +836,7 @@ export function createSettingsLeafModel({
 
         /** Teardown — the beacon only. Neither injected store is this model's to destroy. */
         destroy() {
-            staged.clear();
+            unstageAll();
             stagedMemory.clear();
             machineValues.clear();
             beacon.destroy();

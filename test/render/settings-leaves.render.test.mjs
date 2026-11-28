@@ -1492,9 +1492,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 };
             }, button);
 
-            const stageOne = async () => {
+            const stageOne = async (seconds = 9) => {
                 await showLeaf('machine', 'machine-flush');
-                await page.evalFn(() => window.__settings.change('machine-flush-duration', 9).then(() => true));
+                await page.evalFn((s) => window.__settings.change('machine-flush-duration', s)
+                    .then(() => true), seconds);
                 await page.settle();
             };
 
@@ -1509,7 +1510,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
             test('a save the machine refuses STAYS, and says why', async () => {
                 await page.evalFn(() => { window.__settings.refuseWrites(true); return true; });
-                await stageOne();
+                await stageOne(11);
                 const said = await press('save');
                 assert.deepEqual(said.left, [], 'a refused write must not navigate away');
                 assert.match(String(said.refusal), /refused|busy|not connected/i,
@@ -1614,9 +1615,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 await flip(true);
                 await page.settle();
-                assert.deepEqual(await page.evalFn(() => window.__settings.model().pendingPatch),
-                    { steamTargetTemperature: 160 },
+                assert.equal(await page.evalFn(() => window.__settings.model()
+                    .machineValue('steamTargetTemperature')), 160,
                     'and back to the machine\'s own 160 — not 320, which would be off the band');
+                assert.deepEqual(await page.evalFn(() => window.__settings.model().pendingPatch), {},
+                    'which is the value the machine holds, so nothing is left to save');
             });
 
             /** Open the numpad from a row's value cell — the gesture, not a property. */
