@@ -146,7 +146,7 @@ export const SETTINGS_ROWS = Object.freeze([
                 value: 'milk-temp',
                 label: 'Milk Temp',
                 sensor: 'milkProbe',
-                note: 'Requires the Bengle milk temperature probe.',
+                note: 'Milk Temp requires the Bengle milk temperature probe.',
             }),
         ]),
     }),

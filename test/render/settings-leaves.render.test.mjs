@@ -739,7 +739,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         captionRole: caption ? getComputedStyle(caption).fontSize : null,
                     };
                 });
-                assert.equal(block.note, 'Requires the Bengle milk temperature probe.');
+                assert.equal(block.note, 'Milk Temp requires the Bengle milk temperature probe.');
+                assert.match(block.note, /^Milk Temp /, 'the note names the option it is about');
                 assert.ok(block.separate, 'the note must be its own paragraph');
                 assert.ok(block.noteBelow, 'the note sits under the caption');
                 assert.equal(block.role, block.captionRole, 'one caption role, two paragraphs');
@@ -800,6 +801,33 @@ for (const geometry of GATE_A_GEOMETRIES) {
                  * would follow every later case down the sub-nav. */
                 await page.evalFn(() => window.__settings
                     .machineAdvancedField('heaterVoltage', 230).then(() => true));
+                await page.settle();
+            });
+
+            test('a heater idle value above the edit range is flagged under its row', async () => {
+                await showLeaf('machine', 'machine-advanced');
+                const readRow = () => page.evalFn(() => {
+                    const el = document.querySelector('settings-screen').shadowRoot.getElementById('leaf');
+                    const row = el.shadowRoot.querySelector('ui-settings-row[data-row="machine-advanced-heater-idle-temp"]');
+                    return {
+                        note: row.shadowRoot.getElementById('note')?.textContent.trim() ?? null,
+                        hint: row.shadowRoot.getElementById('hint')?.textContent.trim() ?? '',
+                    };
+                });
+
+                const inside = await readRow();
+                assert.equal(inside.note, null);
+
+                await page.evalFn(() => window.__settings
+                    .machineAdvancedField('heaterIdleTemp', 98).then(() => true));
+                await page.settle();
+                const outside = await readRow();
+                assert.equal(outside.note,
+                    'The machine holds a value outside the range this skin edits. The first step moves it into the range.');
+                assert.match(outside.hint, /0.95/);
+
+                await page.evalFn(() => window.__settings
+                    .machineAdvancedField('heaterIdleTemp', 20).then(() => true));
                 await page.settle();
             });
 
@@ -1019,6 +1047,39 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 });
                 assert.deepEqual(dialogs, [],
                     'T15: role="dialog" on a full-screen, always-present, non-dismissible page');
+            });
+
+            test('calibration sub-navigation labels wrap whole and leave the summary readable', async () => {
+                await page.evalFn(() => window.__settings.capabilities([]).then(() => true));
+                await page.settle();
+                await showLeaf('calibration', 'calibration-flow-multiplier');
+                const rows = await page.evalFn(() => {
+                    const root = document.querySelector('settings-screen').shadowRoot;
+                    return [...root.querySelectorAll('#subnav ui-subnav-row')].map((row) => {
+                        const label = row.shadowRoot.getElementById('label');
+                        const summary = row.shadowRoot.getElementById('summary');
+                        const button = row.shadowRoot.getElementById('row').getBoundingClientRect();
+                        const l = label.getBoundingClientRect();
+                        const s = summary?.getBoundingClientRect() ?? null;
+                        return {
+                            id: row.dataset.id,
+                            text: row.textContent.trim(),
+                            clipped: label.scrollWidth > label.clientWidth + 0.5,
+                            textOverflow: getComputedStyle(label).textOverflow,
+                            summaryClipped: summary ? summary.scrollWidth > summary.clientWidth + 0.5 : false,
+                            summaryInside: s ? s.right <= button.right + 0.5 && s.left >= l.right - 0.5 : true,
+                            labelInside: l.bottom <= button.bottom + 0.5 && l.top >= button.top - 0.5,
+                        };
+                    });
+                });
+                assert.ok(rows.length > 0);
+                for (const row of rows) {
+                    assert.equal(row.clipped, false, `${row.id} label is cut: ${row.text}`);
+                    assert.notEqual(row.textOverflow, 'ellipsis', `${row.id} label ends in an ellipsis`);
+                    assert.equal(row.summaryClipped, false, `${row.id} summary is cut`);
+                    assert.equal(row.summaryInside, true, `${row.id} summary leaves its row or covers the label`);
+                    assert.equal(row.labelInside, true, `${row.id} label leaves its row`);
+                }
             });
 
             test('selection carries aria-current, and it moves with the selection', async () => {
@@ -1465,9 +1526,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 };
             }, button);
 
-            const stageOne = async () => {
+            const stageOne = async (seconds = 9) => {
                 await showLeaf('machine', 'machine-flush');
-                await page.evalFn(() => window.__settings.change('machine-flush-duration', 9).then(() => true));
+                await page.evalFn((s) => window.__settings.change('machine-flush-duration', s)
+                    .then(() => true), seconds);
                 await page.settle();
             };
 
@@ -1482,7 +1544,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
             test('a save the machine refuses STAYS, and says why', async () => {
                 await page.evalFn(() => { window.__settings.refuseWrites(true); return true; });
-                await stageOne();
+                await stageOne(11);
                 const said = await press('save');
                 assert.deepEqual(said.left, [], 'a refused write must not navigate away');
                 assert.match(String(said.refusal), /refused|busy|not connected/i,
@@ -1587,9 +1649,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 await flip(true);
                 await page.settle();
-                assert.deepEqual(await page.evalFn(() => window.__settings.model().pendingPatch),
-                    { steamTargetTemperature: 160 },
+                assert.equal(await page.evalFn(() => window.__settings.model()
+                    .machineValue('steamTargetTemperature')), 160,
                     'and back to the machine\'s own 160 — not 320, which would be off the band');
+                assert.deepEqual(await page.evalFn(() => window.__settings.model().pendingPatch), {},
+                    'which is the value the machine holds, so nothing is left to save');
             });
 
             /** Open the numpad from a row's value cell — the gesture, not a property. */

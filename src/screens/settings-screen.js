@@ -535,6 +535,7 @@ export class SettingsScreen extends UiElement {
                 >
                     ${leavesFor(category, this.#machineClass, this.#capability).map((leaf) => html`<ui-subnav-row
                         data-id=${leaf.id}
+                        wrap
                         .value=${leaf.id}
                         summary=${this.model?.navSummary?.(leaf.id) ?? ''}
                         ?current=${leaf.id === this.#leaf.id}
