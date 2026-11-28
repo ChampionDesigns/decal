@@ -739,7 +739,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         captionRole: caption ? getComputedStyle(caption).fontSize : null,
                     };
                 });
-                assert.equal(block.note, 'Requires the Bengle milk temperature probe.');
+                assert.equal(block.note, 'Milk Temp requires the Bengle milk temperature probe.');
+                assert.match(block.note, /^Milk Temp /, 'the note names the option it is about');
                 assert.ok(block.separate, 'the note must be its own paragraph');
                 assert.ok(block.noteBelow, 'the note sits under the caption');
                 assert.equal(block.role, block.captionRole, 'one caption role, two paragraphs');
