@@ -21,6 +21,7 @@ export function bridgeUnspoken(x, col, spoken) {
 
 function sharesOneAxis(channels, keys, xs) {
     if (!keys.length) return false;
+    for (let i = 1; i < xs.length; i += 1) if (xs[i] < xs[i - 1]) return false;
     for (const key of keys) {
         const rec = channels?.[key];
         if (!rec) return false;

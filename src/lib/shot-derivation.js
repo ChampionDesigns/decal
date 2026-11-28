@@ -119,7 +119,7 @@ export function emptyShotDerivation(reason = 'noSamples') {
             originMs: null,
             originRule: ORIGIN_RULE.NONE,
         }),
-        counts: Object.freeze({ samples: 0, inShot: 0, unplaceable: 0, beforeOrigin: 0 }),
+        counts: Object.freeze({ samples: 0, inShot: 0, unplaceable: 0, beforeOrigin: 0, steppedBack: 0 }),
         availability: Object.freeze({ scale: false, volume: false, sensors: false, weightRebased: false }),
         series: frozenEmptySeries(),
         stepMarks: Object.freeze([]),
@@ -230,7 +230,7 @@ export function createShotDerivationVisitor({ record = null } = {}) {
     let volumeAccum = 0;
     let volumeAtSeconds = null;
     let volumeLastFlow = null;
-    const counts = { samples: 0, inShot: 0, unplaceable: 0, beforeOrigin: 0 };
+    const counts = { samples: 0, inShot: 0, unplaceable: 0, beforeOrigin: 0, steppedBack: 0 };
 
     return {
         start(context) {
@@ -266,6 +266,10 @@ export function createShotDerivationVisitor({ record = null } = {}) {
             }
             if (position.seconds < 0) {
                 counts.beforeOrigin += 1;
+                return;
+            }
+            if (t.length && position.seconds < t[t.length - 1]) {
+                counts.steppedBack += 1;
                 return;
             }
 
