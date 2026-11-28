@@ -65,6 +65,11 @@ export const MACHINE_FALLBACKS = Object.freeze({
     stopHotWaterAtWeight: HOT_WATER_STOP.preferred === 'weight',
 });
 
+export const MACHINE_RESTORE_DEFAULTS = Object.freeze({
+    milkStopTemp: 0,
+    steamPurgeMode: 0,
+});
+
 export function defaultFor(key) {
     return Object.hasOwn(STORED_DEFAULTS, key) ? STORED_DEFAULTS[key] : undefined;
 }
@@ -72,6 +77,12 @@ export function defaultFor(key) {
 /** The stand-in for a machine field while the machine has not answered. */
 export function machineFallbackFor(field) {
     return Object.hasOwn(MACHINE_FALLBACKS, field) ? MACHINE_FALLBACKS[field] : undefined;
+}
+
+export function machineRestoreFor(field) {
+    return Object.hasOwn(MACHINE_RESTORE_DEFAULTS, field)
+        ? MACHINE_RESTORE_DEFAULTS[field]
+        : machineFallbackFor(field);
 }
 
 /** True when a stored key has a decided default. */

@@ -3,7 +3,7 @@
  */
 
 import { createStore } from './store.js';
-import { defaultFor, hasDefault, machineFallbackFor } from '../lib/settings-defaults.js';
+import { defaultFor, hasDefault, machineFallbackFor, machineRestoreFor } from '../lib/settings-defaults.js';
 import {
     SOURCE,
     ARCHETYPE,
@@ -794,7 +794,7 @@ export function createSettingsLeafModel({
                 const row = view.row;
                 if (row.source === SOURCE.MACHINE) {
                     if (seen.has(row.field)) return false;
-                    if (machineFallbackFor(row.field) === undefined) return false;
+                    if (machineRestoreFor(row.field) === undefined) return false;
                     seen.add(row.field);
                     return true;
                 }
@@ -809,7 +809,7 @@ export function createSettingsLeafModel({
             for (const view of rows) {
                 const row = view.row;
                 const value = row.source === SOURCE.MACHINE
-                    ? machineFallbackFor(row.field)
+                    ? machineRestoreFor(row.field)
                     : defaultFor(row.key);
                 if (value === undefined) continue;
                 const result = await this.set({ ...row, zeroSwitch: null }, value);

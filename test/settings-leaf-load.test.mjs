@@ -55,3 +55,21 @@ describe('a stored temperature unit is used on the first load', () => {
         assert.equal(rowById(model, 'machine-steam', 'machine-steam-temp').bounds.unit, '°C');
     });
 });
+
+describe('Restore defaults on the steam page', () => {
+    const STEAM = Object.freeze({
+        steamTargetTemperature: 150, steamFlow: 1.2, steamDuration: 40,
+        milkStopTemp: 62, steamPurgeMode: 1,
+    });
+
+    test('stages the milk stop temperature and the purge mode with the rest', async () => {
+        const { model } = fresh(STEAM);
+        await model.load('machine-steam');
+        const ids = model.restorableRows('machine-steam').map((view) => view.id);
+        assert.ok(ids.includes('machine-steam-milk-target'), ids.join(', '));
+        assert.ok(ids.includes('machine-steam-purge'), ids.join(', '));
+        await model.restoreDefaults('machine-steam');
+        assert.equal(model.pendingPatch.milkStopTemp, 0);
+        assert.equal(model.pendingPatch.steamPurgeMode, 0);
+    });
+});

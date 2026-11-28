@@ -6,7 +6,7 @@ import { LAYERS } from '../src/lib/storage-routes.js';
 import { createSettingsStore } from '../src/stores/settings-store.js';
 import { createSettingsLeafModel } from '../src/stores/settings-leaf-model.js';
 import { limitsFor } from '../src/lib/machine-limits.js';
-import { MACHINE_FALLBACKS } from '../src/lib/settings-defaults.js';
+import { MACHINE_FALLBACKS, MACHINE_RESTORE_DEFAULTS } from '../src/lib/settings-defaults.js';
 
 function memoryBackend() {
     const data = new Map();
@@ -97,7 +97,8 @@ describe('the staged marks and the Save count agree', () => {
             steamTargetTemperature: MACHINE_FALLBACKS.steamTargetTemperature,
             steamFlow: MACHINE_FALLBACKS.steamFlow,
             steamDuration: MACHINE_FALLBACKS.steamDuration,
-            milkStopTemp: 0,
+            milkStopTemp: MACHINE_RESTORE_DEFAULTS.milkStopTemp,
+            steamPurgeMode: MACHINE_RESTORE_DEFAULTS.steamPurgeMode,
         };
         const { model, written } = await opened(held);
         await model.restoreDefaults('machine-steam');
