@@ -304,6 +304,11 @@ export class HistoryPowerPage extends UiElement {
         this.#applyComposition();
     }
 
+    #isEmpty(a, b) {
+        if (a && a.ok) return false;
+        return !(b && b.ok) || Boolean(failureRefusal(this.failure));
+    }
+
     async #syncEmpty() {
         const a = this.derivationA ?? null;
         const b = this.derivationB ?? null;
@@ -311,13 +316,13 @@ export class HistoryPowerPage extends UiElement {
         const pq = this.renderRoot?.getElementById?.('plot-pq');
         if (derived) {
             await derived.updateComplete;
-            derived.empty = (!(a && a.ok) && !(b && b.ok)) || noDerivedChannels(a, b);
+            derived.empty = this.#isEmpty(a, b) || noDerivedChannels(a, b);
         }
         if (pq) {
             await pq.updateComplete;
             /* The trajectory is pressure against flow, which are not derived channels: it
              * refuses only when there is no shot. */
-            pq.empty = !(a && a.ok) && !(b && b.ok);
+            pq.empty = this.#isEmpty(a, b);
         }
     }
 

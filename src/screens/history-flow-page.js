@@ -219,7 +219,18 @@ export class HistoryFlowPage extends UiElement {
 
     updated(changed) {
         super.updated?.(changed);
+        if (changed.has('failure')) this.#syncEmpty();
         this.#applyComparison();
+    }
+
+    #isEmpty(a, b) {
+        if (a && a.ok) return false;
+        return !(b && b.ok) || Boolean(failureRefusal(this.failure));
+    }
+
+    #syncEmpty() {
+        const empty = this.#isEmpty(this.derivationA ?? null, this.derivationB ?? null);
+        for (const card of this.renderRoot?.querySelectorAll?.('ui-chart-card') ?? []) card.empty = empty;
     }
 
     async #applyComparison() {
@@ -262,7 +273,7 @@ export class HistoryFlowPage extends UiElement {
                 treatments: CHANNEL_TREATMENTS,
             }));
             card.setRecords(records);
-            card.empty = !(a && a.ok) && !hasComparison;
+            card.empty = this.#isEmpty(a, b);
 
             card.setRuleSource((tokens) => {
                 this.#legendFor(plot.id)?.reapply();

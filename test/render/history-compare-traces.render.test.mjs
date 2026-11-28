@@ -182,6 +182,27 @@ describe('History charts — Shot B alone', () => {
             })
         ));
 
+        test(`${tag} shows why Shot A failed to load while Shot B is drawn`, () => (
+            browser.withPage({ geometry: BENCH }, async (page) => {
+                await page.mount(stage(tag), MODULES);
+                await page.eval(FEED({ tag, a: false }));
+                await page.evalFn(async (name) => {
+                    const el = document.querySelector(name);
+                    el.failure = { ok: false, status: 500, message: 'Shot not found' };
+                    await el.updateComplete;
+                    for (let i = 0; i < 4; i += 1) await new Promise((r) => requestAnimationFrame(r));
+                }, tag);
+                const cards = await page.eval(READ_CARDS(tag));
+                for (const card of cards) {
+                    assert.equal(card.emptyState, true, `${card.id} has no refusal`);
+                    assert.equal(card.overlay, true, `${card.id}: the refusal is not on screen`);
+                    assert.equal(card.heading, 'Shot not found', card.id);
+                    assert.match(card.body, /500/, card.id);
+                    assert.equal(card.prompt, '', `${card.id} asks for Shot A over a refusal`);
+                }
+            })
+        ));
+
         test(`${tag} with no shot at all names the Shot A list in its empty state`, () => (
             browser.withPage({ geometry: BENCH }, async (page) => {
                 await page.mount(stage(tag), MODULES);
