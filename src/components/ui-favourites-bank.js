@@ -239,7 +239,7 @@ export class UiFavouritesBank extends UiElement {
         const cell = this.#cells.find((c) => c.value === value) ?? null;
         this.dispatchEvent(new CustomEvent('favourite-hold', {
             detail: { value: cell && cell.filled ? cell.value : null, slot: cell ? cell.slot : null,
-                filled: cell ? cell.filled : false },
+                filled: cell ? cell.filled : false, anchor: event.detail?.anchor ?? null },
             bubbles: true,
             composed: true,
         }));

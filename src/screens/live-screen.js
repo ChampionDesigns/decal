@@ -1222,7 +1222,7 @@ export class LiveScreen extends UiElement {
         const index = event.detail?.index;
         if (!key || !Number.isInteger(index)) return;
         this._hold = { kind: 'preset', key, index, value: event.detail.value };
-        this.#openHoldMenu(event.currentTarget);
+        this.#openHoldMenu(event.detail?.anchor ?? event.currentTarget);
     }
 
     #onFavouriteHold(event) {
@@ -1230,14 +1230,15 @@ export class LiveScreen extends UiElement {
         if (!Number.isInteger(slot)) return;
         this._hold = { kind: 'favourite', slot, value: event.detail.value ?? null,
             filled: !!event.detail.filled };
-        this.#openHoldMenu(event.currentTarget);
+        this.#openHoldMenu(event.detail?.anchor ?? event.currentTarget);
     }
 
     #openHoldMenu(anchorElement) {
         const menu = this.renderRoot?.getElementById?.('hold-menu');
         if (!menu) return;
         menu.anchorElement = anchorElement;
-        menu.open = true;
+        const returnTo = anchorElement && !anchorElement.disabled ? anchorElement : null;
+        menu.show({ focus: 'first', reason: 'hold', returnTo });
     }
 
     #holdItems() {
