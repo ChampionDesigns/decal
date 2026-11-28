@@ -1048,6 +1048,39 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'T15: role="dialog" on a full-screen, always-present, non-dismissible page');
             });
 
+            test('calibration sub-navigation labels wrap whole and leave the summary readable', async () => {
+                await page.evalFn(() => window.__settings.capabilities([]).then(() => true));
+                await page.settle();
+                await showLeaf('calibration', 'calibration-flow-multiplier');
+                const rows = await page.evalFn(() => {
+                    const root = document.querySelector('settings-screen').shadowRoot;
+                    return [...root.querySelectorAll('#subnav ui-subnav-row')].map((row) => {
+                        const label = row.shadowRoot.getElementById('label');
+                        const summary = row.shadowRoot.getElementById('summary');
+                        const button = row.shadowRoot.getElementById('row').getBoundingClientRect();
+                        const l = label.getBoundingClientRect();
+                        const s = summary?.getBoundingClientRect() ?? null;
+                        return {
+                            id: row.dataset.id,
+                            text: row.textContent.trim(),
+                            clipped: label.scrollWidth > label.clientWidth + 0.5,
+                            textOverflow: getComputedStyle(label).textOverflow,
+                            summaryClipped: summary ? summary.scrollWidth > summary.clientWidth + 0.5 : false,
+                            summaryInside: s ? s.right <= button.right + 0.5 && s.left >= l.right - 0.5 : true,
+                            labelInside: l.bottom <= button.bottom + 0.5 && l.top >= button.top - 0.5,
+                        };
+                    });
+                });
+                assert.ok(rows.length > 0);
+                for (const row of rows) {
+                    assert.equal(row.clipped, false, `${row.id} label is cut: ${row.text}`);
+                    assert.notEqual(row.textOverflow, 'ellipsis', `${row.id} label ends in an ellipsis`);
+                    assert.equal(row.summaryClipped, false, `${row.id} summary is cut`);
+                    assert.equal(row.summaryInside, true, `${row.id} summary leaves its row or covers the label`);
+                    assert.equal(row.labelInside, true, `${row.id} label leaves its row`);
+                }
+            });
+
             test('selection carries aria-current, and it moves with the selection', async () => {
                 await showLeaf('machine', 'machine-flush');
                 const current = await page.evalFn(() => {

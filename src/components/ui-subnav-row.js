@@ -14,6 +14,7 @@ export class UiSubnavRow extends UiElement {
         /** An opaque id the consumer chose, echoed in the navigate event. */
         value: { type: String },
         summary: { type: String },
+        wrap: { type: Boolean, reflect: true },
     };
 
     static styles = [css`
@@ -76,6 +77,19 @@ export class UiSubnavRow extends UiElement {
             white-space: nowrap;
         }
 
+        :host([wrap]) .row {
+            block-size: auto;
+            min-block-size: var(--ui-nav-row);
+            padding-block: var(--ui-space-2);
+        }
+
+        :host([wrap]) .label {
+            overflow: visible;
+            text-overflow: clip;
+            white-space: normal;
+            overflow-wrap: break-word;
+        }
+
         .summary {
             flex: none;
             margin-inline-start: auto;
@@ -93,6 +107,7 @@ export class UiSubnavRow extends UiElement {
         this.disabled = false;
         this.value = '';
         this.summary = '';
+        this.wrap = false;
     }
 
     connectedCallback() {
