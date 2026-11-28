@@ -100,6 +100,14 @@ export class HistoryFlowPage extends UiElement {
             clip-path: inset(50%);
         }
 
+        .prompt {
+            display: block;
+            font-size: var(--ui-text-note);
+            line-height: 1.5;
+            padding-inline-start: var(--ui-chart-gutter-l);
+            color: var(--ui-muted);
+        }
+
     `];
 
     #i18n = new I18nController(this);
@@ -133,6 +141,7 @@ export class HistoryFlowPage extends UiElement {
         const hasA = Boolean(this.derivationA && this.derivationA.ok);
         const labels = this.#labels();
         const refusal = failureRefusal(this.failure, t);
+        const bAlone = !hasA && !refusal && Boolean(this.derivationB && this.derivationB.ok);
         return html`
             <div id="grid">
                 ${FLOW_PLOTS.map((plot) => {
@@ -167,12 +176,13 @@ export class HistoryFlowPage extends UiElement {
                             aria-live="polite"
                             >${reading.line}</span
                         >
-                        ${hasA ? null : html`
+                        ${bAlone ? html`<span slot="foot" class="prompt">${t('Shot B alone. Choose a shot in the Shot A list to compare.')}</span>` : null}
+                        ${hasA || bAlone ? null : html`
                             <ui-empty-state
                                 slot="empty"
                                 heading=${refusal?.heading ?? t('No shot selected')}
                                 body=${refusal?.body
-                                    ?? t('Pick a shot in the band above to see how it poured.')}
+                                    ?? t('Choose a shot in the Shot A list above to see how it poured.')}
                             ></ui-empty-state>`}
                     </ui-chart-card>`;
                 })}
@@ -252,6 +262,7 @@ export class HistoryFlowPage extends UiElement {
                 treatments: CHANNEL_TREATMENTS,
             }));
             card.setRecords(records);
+            card.empty = !(a && a.ok) && !hasComparison;
 
             card.setRuleSource((tokens) => {
                 this.#legendFor(plot.id)?.reapply();

@@ -114,6 +114,14 @@ export class HistoryPowerPage extends UiElement {
             clip-path: inset(50%);
         }
 
+        .prompt {
+            display: block;
+            font-size: var(--ui-text-note);
+            line-height: 1.5;
+            padding-inline-start: var(--ui-chart-gutter-l);
+            color: var(--ui-muted);
+        }
+
         .trajectory-reading {
             display: block;
             min-block-size: calc(var(--ui-text-note) * 1.5);
@@ -166,8 +174,9 @@ export class HistoryPowerPage extends UiElement {
         const a = this.derivationA;
         const hasA = Boolean(a && a.ok);
         const refusal = failureRefusal(this.failure, t);
+        const bAlone = !hasA && !refusal && Boolean(this.derivationB && this.derivationB.ok);
         const labels = this.#labels();
-        const noDerived = hasA && noDerivedChannels(a, this.derivationB);
+        const noDerived = (hasA || bAlone) && noDerivedChannels(a, this.derivationB);
         /* ONE FRAME FOR BOTH SHOTS, computed here so the template and the composition
          * below cannot disagree about the box the trajectory is drawn in. */
         const frame = trajectoryFrame({ a, b: this.derivationB });
@@ -201,11 +210,12 @@ export class HistoryPowerPage extends UiElement {
                         aria-live="polite"
                         >${derivedReading.line}</span
                     >
-                    ${hasA && !noDerived ? null : html`
+                    ${bAlone ? html`<span slot="foot" class="prompt">${t('Shot B alone. Choose a shot in the Shot A list to compare.')}</span>` : null}
+                    ${(hasA || bAlone) && !noDerived ? null : html`
                         <ui-empty-state
                             slot="empty"
-                            heading=${this.#emptyHeading(hasA, noDerived, refusal, t)}
-                            body=${this.#emptyBody(hasA, noDerived, refusal, t)}
+                            heading=${this.#emptyHeading(hasA || bAlone, noDerived, refusal, t)}
+                            body=${this.#emptyBody(hasA || bAlone, noDerived, refusal, t)}
                         ></ui-empty-state>`}
                 </ui-chart-card>
 
@@ -227,14 +237,14 @@ export class HistoryPowerPage extends UiElement {
                             role="status"
                             aria-live="polite"
                             >${trajectoryReading || t('Pressure (bar) ↑ · Flow (mL/s) →')}
-                            ${this.derivationB?.ok ? html`<span class="trajectory-group-key"> · ${t('A wide · B narrow; both measured')}</span>` : null}</span
+                            ${hasA && this.derivationB?.ok ? html`<span class="trajectory-group-key"> · ${t('A wide · B narrow; both measured')}</span>` : null}</span
                         >
-                        ${hasA ? null : html`
+                        ${hasA || bAlone ? null : html`
                             <ui-empty-state
                                 slot="empty"
                                 heading=${refusal?.heading ?? t('No shot selected')}
                                 body=${refusal?.body
-                                    ?? t('Pick a shot in the band above to see how it poured.')}
+                                    ?? t('Choose a shot in the Shot A list above to see how it poured.')}
                             ></ui-empty-state>`}
                     </ui-chart-card>
                     <ui-time-key
@@ -257,7 +267,7 @@ export class HistoryPowerPage extends UiElement {
     /** The same three cases, said in full. */
     #emptyBody(hasA, noDerived, refusal, t) {
         if (!hasA) {
-            return refusal?.body ?? t('Pick a shot in the band above to see how it poured.');
+            return refusal?.body ?? t('Choose a shot in the Shot A list above to see how it poured.');
         }
         return t('The machine served no resistance, impedance or power reading for this pour. '
             + 'They are reported only above 0.3 mL/s and 0.3 bar, and a machine without a puck '
@@ -301,13 +311,13 @@ export class HistoryPowerPage extends UiElement {
         const pq = this.renderRoot?.getElementById?.('plot-pq');
         if (derived) {
             await derived.updateComplete;
-            derived.empty = !(a && a.ok) || noDerivedChannels(a, b);
+            derived.empty = (!(a && a.ok) && !(b && b.ok)) || noDerivedChannels(a, b);
         }
         if (pq) {
             await pq.updateComplete;
             /* The trajectory is pressure against flow, which are not derived channels: it
              * refuses only when there is no shot. */
-            pq.empty = !(a && a.ok);
+            pq.empty = !(a && a.ok) && !(b && b.ok);
         }
     }
 

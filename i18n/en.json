@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "c1a872ced5987ee1f4fdd158136387c9b0a3bcc8d1e7abc81e9ec150996b5dbf",
+  "sourceSha256": "458112d4b77b3407c0a969424df08575e02d05a27d41ea7a36127ff1a2a7d3c5",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -89,6 +89,7 @@
     "Checking…": "Checking…",
     "Choose": "Choose",
     "Choose a profile": "Choose a profile",
+    "Choose a shot in the Shot A list above to see how it poured.": "Choose a shot in the Shot A list above to see how it poured.",
     "Choose for this slot": "Choose for this slot",
     "Choose {name}": "Choose {name}",
     "Classic": "Classic",
@@ -441,7 +442,6 @@
     "Password": "Password",
     "Peak": "Peak",
     "Phase": "Phase",
-    "Pick a shot in the band above to see how it poured.": "Pick a shot in the band above to see how it poured.",
     "Picking a named feel changes Spring and Give only. Start pressure is always yours.": "Picking a named feel changes Spring and Give only. Start pressure is always yours.",
     "Place weight on the left leg load cell.": "Place weight on the left leg load cell.",
     "Place weight on the right leg load cell.": "Place weight on the right leg load cell.",
@@ -578,6 +578,7 @@
     "Shot": "Shot",
     "Shot A": "Shot A",
     "Shot B": "Shot B",
+    "Shot B alone. Choose a shot in the Shot A list to compare.": "Shot B alone. Choose a shot in the Shot A list to compare.",
     "Shot Stopped": "Shot Stopped",
     "Shot blocked: no scale connected": "Shot blocked: no scale connected",
     "Shot history": "Shot history",
