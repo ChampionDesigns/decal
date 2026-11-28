@@ -14,6 +14,7 @@ import {
     STEP_NAME_KEY,
     STEP_ORDINAL_KEY,
     HELD_TARGET_TEXT,
+    STEP_ACTION_CAPTIONS,
     matrixRow,
     isHeldTarget,
     cellKindFor,
@@ -26,6 +27,7 @@ import { createEditorRanges, EDITOR_RANGE_FIELD_IDS } from '../src/lib/editor-ra
 import { AUTHORING_RANGES, MODE_TABLE, PUMP_MODE_CYCLE, modeRanges } from '../src/lib/profile-modes.js';
 import { limitsFor } from '../src/lib/machine-limits.js';
 import { translations } from '../src/lib/i18n.js';
+import { readTable } from '../scripts/build-i18n.js';
 
 /** A step in the shape ReaPrime serves. VALUES ONLY — never a bound. */
 const step = (over = {}) => ({
@@ -310,5 +312,42 @@ describe('the enumeration a totality check walks', () => {
     test('no steps means no cells, and no invented row', () => {
         assert.deepEqual(enumerateMatrixCells([]), []);
         assert.deepEqual(enumerateMatrixCells(null), []);
+    });
+});
+
+describe('the step keys and the Probe row carry visible words', () => {
+    const KEY_NAMES = {
+        'move-left': 'Move step left',
+        delete: 'Delete step',
+        'insert-after': 'Insert step after',
+        duplicate: 'Duplicate step',
+        'move-right': 'Move step right',
+    };
+    const catalog = () => new Set(readTable().entries.map((entry) => entry.key.toLowerCase()));
+
+    test('each of the five step keys has a short word, in the key order', () => {
+        assert.deepEqual(Object.keys(STEP_ACTION_CAPTIONS), Object.keys(KEY_NAMES));
+        assert.deepEqual(Object.values(STEP_ACTION_CAPTIONS), ['Left', 'Delete', 'Insert', 'Duplicate', 'Right']);
+        assert.ok(Object.isFrozen(STEP_ACTION_CAPTIONS));
+    });
+
+    test('each word is part of the full name of its key, so speech input finds the key by what it shows', () => {
+        for (const [action, word] of Object.entries(STEP_ACTION_CAPTIONS)) {
+            assert.ok(KEY_NAMES[action].toLowerCase().includes(word.toLowerCase()), `${word} is not in "${KEY_NAMES[action]}"`);
+        }
+    });
+
+    test('the Probe row has a note that names both probes and what each reads', () => {
+        const probe = matrixRow('probe');
+        assert.equal(probe.note, 'Coffee: basket. Water: mix.');
+        for (const option of PROBE_OPTIONS) assert.ok(probe.note.includes(option.label), option.label);
+        assert.deepEqual(STEP_MATRIX_ROWS.filter((row) => row.note).map((row) => row.key), ['probe']);
+    });
+
+    test('the words and the note are in the catalogue', () => {
+        const keys = catalog();
+        for (const word of [...Object.values(STEP_ACTION_CAPTIONS), matrixRow('probe').note]) {
+            assert.ok(keys.has(word.toLowerCase()), `${word} is not authored`);
+        }
     });
 });

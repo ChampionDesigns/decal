@@ -50,6 +50,8 @@ export class UiActionKeyRail extends UiElement {
         label: { type: String },
         /** Whole rail unavailable: every key dimmed by the one dial and refused. */
         disabled: { type: Boolean, reflect: true },
+        /** A visible word under each glyph, by action id. */
+        captions: { attribute: false },
     };
 
     static styles = [seams, css`
@@ -80,6 +82,29 @@ export class UiActionKeyRail extends UiElement {
             display: grid;
         }
 
+        .cell.captioned {
+            min-block-size: var(--ui-control-h);
+        }
+
+        .face {
+            display: grid;
+            justify-items: center;
+            align-content: center;
+            gap: 2px;
+            min-inline-size: 0;
+            padding: var(--ui-space-1) 2px;
+        }
+
+        .caption {
+            max-inline-size: 100%;
+            overflow: hidden;
+            color: var(--ui-text-2);
+            font-size: var(--ui-text-2xs);
+            line-height: 1.1;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
         .glyph {
             display: block;
             flex: none;
@@ -103,6 +128,7 @@ export class UiActionKeyRail extends UiElement {
         this.count = 1;
         this.label = '';
         this.disabled = false;
+        this.captions = null;
         this.i18n = new I18nController(this);
     }
 
@@ -139,15 +165,23 @@ export class UiActionKeyRail extends UiElement {
 
     #renderKey(key) {
         const inkClass = key.ink === 'neutral' ? '' : ` glyph-${key.ink}`;
-        return html`<div class="cell seam-cell"><ui-button
+        const caption = typeof this.captions?.[key.action] === 'string' ? this.captions[key.action] : '';
+        const glyph = this.#glyph(key, inkClass);
+        return html`<div class=${caption ? 'cell seam-cell captioned' : 'cell seam-cell'}><ui-button
             id="key-${key.action}"
             variant="ghost"
             focus-ring="inset"
+            ?bare=${Boolean(caption)}
             data-action=${key.action}
             label=${this.i18n.t(key.label)}
             ?disabled=${this.keyDisabled(key)}
             @click=${this.#press}
-        ><svg
+        >${caption ? html`<span class="face">${glyph}<span
+            class="caption" aria-hidden="true">${this.i18n.t(caption)}</span></span>` : glyph}</ui-button></div>`;
+    }
+
+    #glyph(key, inkClass) {
+        return html`<svg
             class="glyph${inkClass}"
             viewBox="0 0 24 24"
             fill="none"
@@ -156,7 +190,7 @@ export class UiActionKeyRail extends UiElement {
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
-        >${GLYPHS[key.action]}</svg></ui-button></div>`;
+        >${GLYPHS[key.action]}</svg>`;
     }
 
     render() {
