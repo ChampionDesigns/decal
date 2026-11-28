@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "458112d4b77b3407c0a969424df08575e02d05a27d41ea7a36127ff1a2a7d3c5",
+  "sourceSha256": "c9d50356efd4481cf72d30b26441ddf4d82f384b1e1772c7b15d2028a0db06a7",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -514,6 +514,7 @@
     "Replace with": "Replace with",
     "Requires a connected scale": "Requires a connected scale",
     "Requires the Bengle milk temperature probe.": "Requires the Bengle milk temperature probe.",
+    "The machine holds a value outside the range this skin edits. The first step moves it into the range.": "The machine holds a value outside the range this skin edits. The first step moves it into the range.",
     "Reset": "Reset",
     "Reset to default": "Reset to default",
     "Reset to fit screen": "Reset to fit screen",

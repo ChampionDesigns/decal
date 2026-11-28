@@ -47,6 +47,8 @@ export const COMMIT_REFUSAL = Object.freeze({
     MEMORY_NOT_SAVED: 'memoryNotSaved',
 });
 
+export const OUT_OF_RANGE_NOTE = 'The machine holds a value outside the range this skin edits. The first step moves it into the range.';
+
 export function createSettingsLeafModel({
     settings, machine = null, limits = null, machineClass = null, panel = null,
     logger = NOOP_LOGGER,
@@ -364,8 +366,22 @@ export function createSettingsLeafModel({
         return gates.some((gate) => gateSaysInert(row, gate));
     }
 
+    function outOfRangeFor(row) {
+        if (row.archetype !== ARCHETYPE.STEPPER || row.source !== SOURCE.MACHINE) return false;
+        const limits = limitsNow();
+        if (!row.limit || !limits || !hasLimit(limits, row.limit)) return false;
+        const held = heldValueFor(row);
+        if (held === undefined || held === null || held === '') return false;
+        const n = Number(held);
+        if (!Number.isFinite(n)) return false;
+        const range = limits[row.limit];
+        if (n < range.min || n > range.max) return true;
+        return range.floor !== undefined && n > range.min && n < range.floor;
+    }
+
     function notesFor(row) {
         const notes = (row.items ?? []).map((item) => item.note).filter(Boolean);
+        if (outOfRangeFor(row)) notes.push(OUT_OF_RANGE_NOTE);
         if (row.unsupportedNote && row.supportedBy && fieldNow(row.supportedBy) === false) {
             notes.push(row.unsupportedNote);
         }
@@ -464,6 +480,7 @@ export function createSettingsLeafModel({
             items,
             /** Drawn, but disabled and dashed: its master switch is off. */
             inert: inertFor(row),
+            outOfRange: outOfRangeFor(row),
             pending: pendingFor(row),
             /** The sentences printed under the row — option notes, and any firmware caveat. */
             notes: notesFor(row),

@@ -509,6 +509,7 @@
     {"key":"Replace with"},
     {"key":"Requires a connected scale"},
     {"key":"Requires the Bengle milk temperature probe."},
+    {"key":"The machine holds a value outside the range this skin edits. The first step moves it into the range."},
     {"key":"Reset"},
     {"key":"Reset to default"},
     {"key":"Reset to fit screen"},

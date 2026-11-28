@@ -803,6 +803,33 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.settle();
             });
 
+            test('a heater idle value above the edit range is flagged under its row', async () => {
+                await showLeaf('machine', 'machine-advanced');
+                const readRow = () => page.evalFn(() => {
+                    const el = document.querySelector('settings-screen').shadowRoot.getElementById('leaf');
+                    const row = el.shadowRoot.querySelector('ui-settings-row[data-row="machine-advanced-heater-idle-temp"]');
+                    return {
+                        note: row.shadowRoot.getElementById('note')?.textContent.trim() ?? null,
+                        hint: row.shadowRoot.getElementById('hint')?.textContent.trim() ?? '',
+                    };
+                });
+
+                const inside = await readRow();
+                assert.equal(inside.note, null);
+
+                await page.evalFn(() => window.__settings
+                    .machineAdvancedField('heaterIdleTemp', 98).then(() => true));
+                await page.settle();
+                const outside = await readRow();
+                assert.equal(outside.note,
+                    'The machine holds a value outside the range this skin edits. The first step moves it into the range.');
+                assert.match(outside.hint, /0.95/);
+
+                await page.evalFn(() => window.__settings
+                    .machineAdvancedField('heaterIdleTemp', 20).then(() => true));
+                await page.settle();
+            });
+
             test('both flow multipliers print seconds and say how far ahead they look', async () => {
                 await page.evalFn(() => window.__settings.capabilities([]).then(() => true));
                 await page.settle();
