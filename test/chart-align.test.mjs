@@ -93,6 +93,25 @@ describe('alignChannels — the slow path a replayed shot takes', () => {
         assert.deepEqual(data[2], [7, 8, 9]);
     });
 
+    test('channels that share an axis out of time order are drawn in time order', () => {
+        const x = [0, 1, 2, 0.5, 1.5];
+        const a = { x, y: [10, 11, 12, 13, 14] };
+        const b = { x, y: [20, 21, 22, 23, 24] };
+        const data = alignChannels({ a, b }, ['a', 'b']);
+        assert.deepEqual(data[0], [0, 0.5, 1, 1.5, 2]);
+        assert.deepEqual(data[1], [10, 13, 11, 14, 12]);
+        assert.deepEqual(data[2], [20, 23, 21, 24, 22]);
+    });
+
+    test('channels that share an ordered axis still hand it over as it is', () => {
+        const x = [0, 1, 1, 2];
+        const a = { x, y: [1, 2, 3, 4] };
+        const b = { x, y: [5, 6, 7, 8] };
+        const data = alignChannels({ a, b }, ['a', 'b']);
+        assert.equal(data[0], x);
+        assert.equal(data[1], a.y);
+    });
+
     test('no channels at all is an empty axis, not a throw', () => {
         assert.deepEqual(alignChannels({}, ['a']), [[], []],
             'an x axis of nothing and one empty column — a chart before its first frame');
