@@ -790,15 +790,27 @@ export function createSettingsLeafModel({
         },
 
         restorableRows(leafId) {
-            const seen = new Set();
-            return this.rows(leafId).filter((view) => {
+            const views = this.rows(leafId);
+            const chosen = new Map();
+            for (const view of views) {
                 const row = view.row;
-                if (row.source === SOURCE.MACHINE) {
-                    if (seen.has(row.field)) return false;
-                    if (machineRestoreFor(row.field) === undefined) return false;
-                    seen.add(row.field);
-                    return true;
+                if (row.source !== SOURCE.MACHINE) continue;
+                const restore = machineRestoreFor(row.field);
+                if (restore === undefined) continue;
+                const pick = chosen.get(row.field);
+                if (!pick) {
+                    chosen.set(row.field, view);
+                    continue;
                 }
+                const toggle = pick.row.zeroSwitch ? pick : (row.zeroSwitch ? view : null);
+                if (!toggle) continue;
+                const flips = toggle.checked !== (Number(restore) > 0);
+                chosen.set(row.field, flips ? toggle : (toggle === pick ? view : pick));
+            }
+            const kept = new Set(chosen.values());
+            return views.filter((view) => {
+                const row = view.row;
+                if (row.source === SOURCE.MACHINE) return kept.has(view);
                 if (row.source === SOURCE.ROUTE) return hasDefault(row.key);
                 return false;
             });

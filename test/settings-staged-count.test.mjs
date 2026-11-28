@@ -116,3 +116,54 @@ describe('the staged marks and the Save count agree', () => {
         assert.ok(model.changeCount > 0);
     });
 });
+
+describe('restore defaults marks the row whose shown value changes', () => {
+    test('steam on at 150 marks the temperature row and not the switch', async () => {
+        const { model } = await opened({
+            steamTargetTemperature: 150, steamFlow: 1.2, steamDuration: 40,
+            milkStopTemp: 20, steamPurgeMode: 1,
+        });
+        await model.restoreDefaults('machine-steam');
+        const rows = marked(model, 'machine-steam');
+        assert.ok(rows.includes('machine-steam-temp'));
+        assert.ok(!rows.includes('machine-steam-enabled'));
+        assert.equal(model.changeCount, 5);
+        assert.equal(rows.length, 5);
+    });
+
+    test('steam off marks the switch row and not the temperature', async () => {
+        const { model } = await opened({ ...STEAM, steamTargetTemperature: 0 });
+        await model.restoreDefaults('machine-steam');
+        const rows = marked(model, 'machine-steam');
+        assert.ok(rows.includes('machine-steam-enabled'));
+        assert.ok(!rows.includes('machine-steam-temp'));
+        assert.equal(model.changeCount, rows.length);
+    });
+
+    test('a preheated tank at another temperature marks the tank temperature row', async () => {
+        const { model } = await opened({ tankTemp: 30 }, 'machine-water-tank');
+        await model.restoreDefaults('machine-water-tank');
+        const rows = marked(model, 'machine-water-tank');
+        assert.ok(rows.includes('machine-water-tank-temp'));
+        assert.ok(!rows.includes('machine-water-tank-preheat'));
+        assert.equal(model.changeCount, rows.length);
+    });
+
+    test('a tank with preheat off marks the preheat switch', async () => {
+        const { model } = await opened({ tankTemp: 0 }, 'machine-water-tank');
+        await model.restoreDefaults('machine-water-tank');
+        const rows = marked(model, 'machine-water-tank');
+        assert.ok(rows.includes('machine-water-tank-preheat'));
+        assert.ok(!rows.includes('machine-water-tank-temp'));
+    });
+
+    test('a warm cup warmer marks the switch that turns it off', async () => {
+        const { model } = await opened(
+            { cupWarmerTemperature: 65, cupWarmerPreheatLead: 30 }, 'accessories-cup-warmer');
+        await model.restoreDefaults('accessories-cup-warmer');
+        const rows = marked(model, 'accessories-cup-warmer');
+        assert.ok(rows.includes('accessories-cup-warmer-enabled'));
+        assert.ok(!rows.includes('accessories-cup-warmer-target'));
+        assert.equal(model.changeCount, rows.length);
+    });
+});
