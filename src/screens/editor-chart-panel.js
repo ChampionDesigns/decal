@@ -799,6 +799,7 @@ class EditorChartPanel extends UiElement {
     #noteTimer = 0;
     #learned = new Map();
     #loadSeq = 0;
+    #pickSeq = -1;
     #shots = null;
     #shotsBoot = null;
     #resize = null;
@@ -971,12 +972,24 @@ class EditorChartPanel extends UiElement {
 
     #onPickerOpenChange = (event) => {
         if (event.target !== event.currentTarget || event.detail?.open) return;
-        this.#loadSeq += 1;
+        if (this.#pickSeq === this.#loadSeq) {
+            this.#loadSeq += 1;
+            this.#lookAgain();
+        }
+        this.#pickSeq = -1;
         this._pickerOpen = false;
         this._pending = null;
         this._loadError = '';
         this.#emitPicker();
     };
+
+    #lookAgain() {
+        if (this._loaded || (this._auto !== AUTO_SHOT.FOUND && this._auto !== AUTO_SHOT.LOOKING)) return;
+        this._auto = AUTO_SHOT.IDLE;
+        this.#autoDue = Boolean(this.source);
+        this.#statusDue = true;
+        this.requestUpdate();
+    }
 
     #emitPicker() {
         this.dispatchEvent(new CustomEvent('chart-picker', {
@@ -1033,7 +1046,7 @@ class EditorChartPanel extends UiElement {
     }
 
     #onRowPick(row) {
-        this.#load(row.id);
+        this.#load(row.id, true);
     }
 
     get shotProfileDiffers() {
@@ -1095,10 +1108,11 @@ class EditorChartPanel extends UiElement {
         this._pending = null;
     };
 
-    async #load(id) {
+    async #load(id, picked = false) {
         const shots = this.#shotStore;
         if (!shots) return;
         const seq = ++this.#loadSeq;
+        if (picked) this.#pickSeq = seq;
         this.#loadsStarted += 1;
         this._loadError = '';
         let answer;
@@ -1131,7 +1145,10 @@ class EditorChartPanel extends UiElement {
         };
         this.#learned.set(id, this._loaded.facts);
         this.#emitStatus();
-        this.closePicker();
+        if (picked) {
+            this.#pickSeq = -1;
+            this.closePicker();
+        }
         if (plan.usable) this.#startFit(plan);
     }
 

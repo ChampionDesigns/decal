@@ -1195,3 +1195,71 @@ test('a pick that fails while the Chart tab still looks for the last shot ends t
         assert.doesNotMatch(s.noModel, /Looking for/);
     });
 });
+
+test('the shot picker and the load of the last shot do not cancel each other', async (t) => {
+    const holdNewest = async (page, data) => {
+        await page.evalFn((id) => __ux.holdShot(id), data.newest);
+        await showChartTab(page);
+        assert.equal(await page.evalFn((id) => __ux.until(`__ux.calls.some((c) => c.path === "/api/v1/shots/${id}")`), data.newest), true);
+        await openPicker(page);
+    };
+
+    await t.test('a close of the picker with no pick lets the last shot load', async () => {
+        const data = ownShotData();
+        await withApp(TABLET, async (page) => {
+            await holdNewest(page, data);
+            await page.click(`${CHART} >>> #picker-close`);
+            assert.equal(await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen')), true);
+            await page.evalFn((id) => __ux.releaseShot(id), data.newest);
+            assert.equal(await page.evalFn(() => __ux.until('__ux.chart().loadedShot !== null')), true);
+            const seen = await page.evalFn(() => ({
+                auto: __ux.chart().autoShot,
+                loaded: __ux.chart().loadedShot?.id ?? null,
+            }));
+            assert.deepEqual(seen, { auto: 'found', loaded: data.newest });
+            assert.equal(await page.evalFn(() => __ux.waitFit()), true);
+            assert.equal((await state(page)).noModel, null);
+        }, data);
+    });
+
+    await t.test('the last shot draws behind a picker that stays open', async () => {
+        const data = ownShotData();
+        await withApp(TABLET, async (page) => {
+            await holdNewest(page, data);
+            await page.evalFn((id) => __ux.releaseShot(id), data.newest);
+            assert.equal(await page.evalFn(() => __ux.until('__ux.chart().loadedShot !== null')), true);
+            await settleFor(page, 300);
+            const seen = await page.evalFn(() => ({
+                loaded: __ux.chart().loadedShot?.id ?? null,
+                open: __ux.chart().pickerOpen,
+                dialog: __ux.chart().shadowRoot.getElementById('picker').open,
+            }));
+            assert.deepEqual(seen, { loaded: data.newest, open: true, dialog: true });
+            assert.match((await state(page)).shotLine, /^Shot /);
+        }, data);
+    });
+
+    await t.test('a close of the picker after a pick that has not arrived looks for the last shot again', async () => {
+        const data = ownShotData();
+        await withApp(TABLET, async (page) => {
+            const other = data.own.find((id) => id !== data.newest);
+            await page.evalFn((id) => __ux.holdShot(id), other);
+            await holdNewest(page, data);
+            await showRow(page, other);
+            await page.click(row(other));
+            assert.equal(await page.evalFn((id) => __ux.until(`__ux.calls.some((c) => c.path === "/api/v1/shots/${id}")`), other), true);
+            await page.evalFn((id) => __ux.releaseShot(id), data.newest);
+            await settleFor(page, 300);
+            await page.click(`${CHART} >>> #picker-close`);
+            assert.equal(await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen')), true);
+            await page.evalFn((id) => __ux.releaseShot(id), other);
+            assert.equal(await page.evalFn(() => __ux.until('__ux.chart().loadedShot !== null')), true);
+            await settleFor(page, 300);
+            const seen = await page.evalFn(() => ({
+                auto: __ux.chart().autoShot,
+                loaded: __ux.chart().loadedShot?.id ?? null,
+            }));
+            assert.deepEqual(seen, { auto: 'found', loaded: data.newest });
+        }, data);
+    });
+});
