@@ -821,11 +821,13 @@ export function createSettingsLeafModel({
             let moved = 0;
             for (const view of rows) {
                 const row = view.row;
-                const value = row.source === SOURCE.MACHINE
-                    ? machineRestoreFor(row.field)
-                    : defaultFor(row.key);
+                const machineRow = row.source === SOURCE.MACHINE;
+                const value = machineRow ? machineRestoreFor(row.field) : defaultFor(row.key);
                 if (value === undefined) continue;
-                const result = await this.set({ ...row, zeroSwitch: null }, value);
+                const target = machineRow
+                    ? { ...row, zeroSwitch: null, limit: null, unit: null }
+                    : { ...row, zeroSwitch: null };
+                const result = await this.set(target, value);
                 if (result.ok) moved += 1;
             }
             for (const view of this.rows(leafId)) {

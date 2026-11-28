@@ -21,7 +21,7 @@ const STEAM = Object.freeze({
     steamTargetTemperature: 150, steamFlow: 1.2, steamDuration: 40, milkStopTemp: 0,
 });
 
-async function opened(served = STEAM, leaf = 'machine-steam') {
+async function opened(served = STEAM, leaf = 'machine-steam', unit = null) {
     const backends = {
         [LAYERS.local]: memoryBackend(),
         [LAYERS.session]: memoryBackend(),
@@ -30,6 +30,7 @@ async function opened(served = STEAM, leaf = 'machine-steam') {
     };
     const storage = createStorageRouter({ backends });
     const settings = createSettingsStore({ storage, capabilities: { capability: () => 'present' } });
+    if (unit) await settings.set('tempUnit', unit);
     const written = [];
     const machine = {
         read: async () => ({ ...served }),
@@ -165,5 +166,27 @@ describe('restore defaults marks the row whose shown value changes', () => {
         assert.ok(rows.includes('accessories-cup-warmer-enabled'));
         assert.ok(!rows.includes('accessories-cup-warmer-target'));
         assert.equal(model.changeCount, rows.length);
+    });
+});
+
+describe('restore defaults writes machine units whatever the display unit', () => {
+    test('in Fahrenheit the steam restore writes 160 and a milk stop of 0', async () => {
+        const { model, written } = await opened({
+            steamTargetTemperature: 150, steamFlow: 1.2, steamDuration: 40,
+            milkStopTemp: 20, steamPurgeMode: 1,
+        }, 'machine-steam', 'F');
+        await model.restoreDefaults('machine-steam');
+        await model.commit();
+        assert.equal(written.length, 1);
+        assert.equal(written[0].steamTargetTemperature, 160);
+        assert.equal(written[0].milkStopTemp, 0);
+    });
+
+    test('in Fahrenheit the tank restore writes 40', async () => {
+        const { model, written } = await opened({ tankTemp: 30 }, 'machine-water-tank', 'F');
+        await model.restoreDefaults('machine-water-tank');
+        await model.commit();
+        assert.equal(written.length, 1);
+        assert.equal(written[0].tankTemp, 40);
     });
 });
