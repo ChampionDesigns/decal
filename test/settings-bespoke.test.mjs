@@ -477,6 +477,22 @@ describe('the palette is a draft, the strip follows it, and Save is the only sto
         assert.equal(transport.calls.filter((call) => call.method !== 'GET').length, 0);
     });
 
+    test('power reads the strips only, so a lit switch indicator over dark strips reads off', async () => {
+        const dark = '000000000000';
+        const body = {
+            frontStrip: { sleeping: dark, awake: dark },
+            backStrip: { sleeping: dark, awake: dark },
+            frontSwitch: { sleeping: '4A4A2B2B0000', awake: 'FFFFC1C18080' },
+        };
+        const transport = transportOf(({ key }) => (key === 'GET /machine/ledStrip' ? ok(body) : bad(500)));
+        const store = createLedStripStore({ transport });
+        await store.load();
+        assert.equal(store.isOn('awake', ['frontStrip', 'frontSwitch']), false);
+        assert.equal(store.isOn('awake', ['frontStrip', 'frontSwitch', 'backStrip']), false);
+        assert.equal(store.isOn('sleeping', ['frontStrip', 'frontSwitch']), false);
+        assert.equal(store.isOn('awake', ['frontSwitch']), true);
+    });
+
     test('POWER FOLLOWS THE SELECTED ZONE — the rear strip is not the front’s business', async () => {
         const { store } = slowStore();
         await store.load();
