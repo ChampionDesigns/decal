@@ -86,6 +86,23 @@ describe('a held value outside the edit range is flagged', () => {
         assert.equal(view.outOfRange, true);
     });
 
+    test('a disabled row that holds its off value of 0 is not flagged', async () => {
+        const { model } = harness({
+            steamTargetTemperature: 150, steamDuration: 40, milkStopTemp: 0,
+        });
+        await model.load('machine-steam');
+        const milk = rowById(model, 'machine-steam', 'machine-steam-milk-target');
+        assert.equal(milk.inert, true);
+        assert.equal(milk.outOfRange, false);
+        assert.ok(!milk.notes.includes(OUTSIDE));
+
+        const off = harness({ steamTargetTemperature: 150, steamDuration: 0, milkStopTemp: 0 });
+        await off.model.load('machine-steam');
+        const duration = rowById(off.model, 'machine-steam', 'machine-steam-duration');
+        assert.equal(duration.inert, true);
+        assert.equal(duration.outOfRange, false);
+    });
+
     test('values inside the range, at its ends, and not yet read are not flagged', async () => {
         for (const [flow, idle] of [[2, 0], [8, 95], [5.5, 90]]) {
             const { model } = harness({ hotWaterFlow: flow, heaterIdleTemp: idle });

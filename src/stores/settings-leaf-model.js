@@ -399,6 +399,7 @@ export function createSettingsLeafModel({
 
     function outOfRangeFor(row) {
         if (row.archetype !== ARCHETYPE.STEPPER || row.source !== SOURCE.MACHINE) return false;
+        if (inertFor(row)) return false;
         const limits = limitsNow();
         if (!row.limit || !limits || !hasLimit(limits, row.limit)) return false;
         const held = heldValueFor(row);
