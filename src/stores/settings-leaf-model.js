@@ -580,6 +580,7 @@ export function createSettingsLeafModel({
             const keys = [...new Set(rows.filter((r) => r.source === SOURCE.ROUTE).map((r) => r.key))];
             const memoryKeys = [...new Set(rows.filter((r) => r.zeroSwitch).map((r) => r.zeroSwitch))];
             for (const key of memoryKeys) if (!keys.includes(key)) keys.push(key);
+            if (rows.some(isTemperatureRow) && !keys.includes(TEMP_UNIT_KEY)) keys.push(TEMP_UNIT_KEY);
             const needsMachine = rows.some((r) => r.source === SOURCE.MACHINE)
                 || leafReadsMachineDoc(leafId);
             await Promise.all(keys.map((key) => settings.load(key)));
