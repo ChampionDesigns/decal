@@ -85,3 +85,11 @@ export function trapTarget(items, active, { backwards = false } = {}) {
     if (!backwards && at === items.length - 1) return items[0];
     return null;
 }
+
+export function overlayKeyStep(event, items, active) {
+    if (!event || event.defaultPrevented) return null;
+    if (event.key === 'Escape') return { close: true };
+    if (event.key !== 'Tab' || event.metaKey || event.ctrlKey || event.altKey) return null;
+    const target = trapTarget(items, active, { backwards: event.shiftKey });
+    return target ? { focus: target } : null;
+}

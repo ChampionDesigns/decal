@@ -172,6 +172,50 @@ describe(`the expanded chart's modality @ ${BENCH.name}`, () => {
             `the caret must come home to the chart that opened it: ${JSON.stringify(home)}`);
         assert.equal(home.inOverlay, false, 'and not to a surface that is no longer on screen');
     }));
+
+    const openAndTapBody = async (page) => {
+        await page.eval(FEED);
+        await page.focusVisible(WELL);
+        await page.press('Enter');
+        await page.settle(3);
+        assert.equal(await page.evalFn((s) => window.__h.need(s).open === true, OVERLAY), true);
+        await page.click(`${OVERLAY} >>> #identity`);
+        await page.settle(2);
+        const dropped = await caret(page);
+        assert.equal(dropped.inOverlay, false,
+            `a tap on the chart body leaves the caret outside the overlay: ${JSON.stringify(dropped)}`);
+    };
+
+    test('Escape still closes it after a tap on the chart body drops the caret', () => mounted(async (page) => {
+        await openAndTapBody(page);
+        await page.press('Escape');
+        await page.settle(3);
+        assert.equal(await page.evalFn((s) => window.__h.need(s).open === true, OVERLAY), false,
+            'Escape returns to the Live screen with the caret on the page body');
+        assert.equal(await page.evalFn((s) => window.__h.need(s)._expanded === true, SCREEN), false);
+    }));
+
+    test('Tab after a tap on the chart body brings the caret back into the overlay', () => mounted(async (page) => {
+        await openAndTapBody(page);
+        await page.press('Tab');
+        await page.settle(2);
+        const back = await caret(page);
+        assert.equal(back.inOverlay, true, `Tab lands inside the overlay: ${JSON.stringify(back)}`);
+    }));
+
+    test('once it is closed, Escape on the page does nothing to it', () => mounted(async (page) => {
+        await openAndTapBody(page);
+        await page.press('Escape');
+        await page.settle(3);
+        const seen = await page.evalFn((s) => {
+            const overlay = window.__h.need(s);
+            let fired = 0;
+            overlay.addEventListener('expanded-close', () => { fired += 1; });
+            document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+            return fired;
+        }, OVERLAY);
+        assert.equal(seen, 0, 'a closed overlay hears no keys');
+    }));
 });
 
 /**

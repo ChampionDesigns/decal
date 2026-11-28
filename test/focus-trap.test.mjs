@@ -13,6 +13,7 @@ import {
     flatTabbables,
     isRendered,
     isTabbable,
+    overlayKeyStep,
     trapTarget,
 } from '../src/lib/focus-trap.js';
 
@@ -264,5 +265,40 @@ describe('deepActiveElement', () => {
         assert.equal(deepActiveElement({ activeElement: plain }), plain);
         assert.equal(deepActiveElement({ activeElement: null }), null);
         assert.equal(deepActiveElement(null), null);
+    });
+});
+
+describe('overlayKeyStep: what an open overlay does with a key the document heard', () => {
+    const a = control('a');
+    const b = control('b');
+    const c = control('c');
+    const items = [a, b, c];
+    const body = el('BODY');
+    const key = (k, extra = {}) => ({ key: k, shiftKey: false, metaKey: false, ctrlKey: false,
+        altKey: false, defaultPrevented: false, ...extra });
+
+    test('Escape closes, wherever the caret is', () => {
+        assert.deepEqual(overlayKeyStep(key('Escape'), items, body), { close: true });
+        assert.deepEqual(overlayKeyStep(key('Escape'), items, b), { close: true });
+    });
+
+    test('Tab from outside the overlay goes to its first control, Shift+Tab to its last', () => {
+        assert.deepEqual(overlayKeyStep(key('Tab'), items, body), { focus: a });
+        assert.deepEqual(overlayKeyStep(key('Tab', { shiftKey: true }), items, body), { focus: c });
+    });
+
+    test('Tab wraps at the ends and leaves an interior step to the browser', () => {
+        assert.deepEqual(overlayKeyStep(key('Tab'), items, c), { focus: a });
+        assert.deepEqual(overlayKeyStep(key('Tab', { shiftKey: true }), items, a), { focus: c });
+        assert.equal(overlayKeyStep(key('Tab'), items, b), null);
+    });
+
+    test('a key another layer already took, a chord, or any other key is not the overlay\'s', () => {
+        assert.equal(overlayKeyStep(key('Escape', { defaultPrevented: true }), items, body), null);
+        assert.equal(overlayKeyStep(key('Tab', { ctrlKey: true }), items, body), null);
+        assert.equal(overlayKeyStep(key('Tab', { altKey: true }), items, body), null);
+        assert.equal(overlayKeyStep(key('Tab', { metaKey: true }), items, body), null);
+        assert.equal(overlayKeyStep(key('Enter'), items, body), null);
+        assert.equal(overlayKeyStep(null, items, body), null);
     });
 });

@@ -21,7 +21,7 @@ const EVEN_TICKS = Object.freeze({
 import { CHANNEL_TREATMENTS } from 'src/components/ui-chart-card.js';
 import { complianceBadge, shotIdentity, summaryTerms } from 'src/lib/expanded-summary.js';
 import { backIcon } from 'src/lib/icons.js';
-import { deepActiveElement, flatTabbables, trapTarget } from 'src/lib/focus-trap.js';
+import { deepActiveElement, flatTabbables, overlayKeyStep } from 'src/lib/focus-trap.js';
 import { DEFAULT_TEMP_UNIT, normaliseUnit, unitSymbol } from 'src/lib/temperature.js';
 
 import 'src/components/ui-chart-card.js';
@@ -226,14 +226,15 @@ export class LiveExpandedChart extends UiElement {
 
     #returnFocusTo = null;
     #inerted = [];
+    #keysFrom = null;
 
     connectedCallback() {
         super.connectedCallback();
-        this.addEventListener('keydown', this.#onKeydown);
+        if (this.open && this.hasUpdated) this.#listen();
     }
 
     disconnectedCallback() {
-        this.removeEventListener('keydown', this.#onKeydown);
+        this.#unlisten();
         this.#releaseInert();
         this.#returnFocusTo = null;
         super.disconnectedCallback();
@@ -242,8 +243,26 @@ export class LiveExpandedChart extends UiElement {
     updated(changed) {
         super.updated?.(changed);
         if (!changed.has('open')) return;
-        if (this.open) this.#takeFocus();
-        else this.#giveFocusBack();
+        if (this.open) {
+            this.#listen();
+            this.#takeFocus();
+        } else {
+            this.#unlisten();
+            this.#giveFocusBack();
+        }
+    }
+
+    #listen() {
+        const doc = this.ownerDocument;
+        if (!doc || this.#keysFrom === doc) return;
+        this.#unlisten();
+        doc.addEventListener('keydown', this.#onKeydown);
+        this.#keysFrom = doc;
+    }
+
+    #unlisten() {
+        this.#keysFrom?.removeEventListener('keydown', this.#onKeydown);
+        this.#keysFrom = null;
     }
 
     async #takeFocus() {
@@ -268,19 +287,16 @@ export class LiveExpandedChart extends UiElement {
     }
 
     #onKeydown = (event) => {
-        if (!this.open || event.defaultPrevented) return;
-        if (event.key === 'Escape') {
-            event.preventDefault();
+        if (!this.open) return;
+        const step = overlayKeyStep(event, flatTabbables(this), deepActiveElement(this.ownerDocument));
+        if (!step) return;
+        event.preventDefault();
+        if (step.close) {
             event.stopPropagation();
             this.#close();
             return;
         }
-        if (event.key !== 'Tab' || event.metaKey || event.ctrlKey || event.altKey) return;
-        const items = flatTabbables(this);
-        const target = trapTarget(items, deepActiveElement(this.ownerDocument), { backwards: event.shiftKey });
-        if (!target) return;
-        event.preventDefault();
-        target.focus?.();
+        step.focus.focus?.();
     };
 
     #applyInert() {
