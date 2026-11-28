@@ -17,6 +17,7 @@ export class UiWeatherCorner extends UiElement {
     static properties = {
         /** The plugin's last frame, verbatim. Null until one arrives. */
         reading: { attribute: false },
+        canSetPlace: { attribute: false },
     };
 
     #i18n = new I18nController(this);
@@ -24,6 +25,7 @@ export class UiWeatherCorner extends UiElement {
     constructor() {
         super();
         this.reading = null;
+        this.canSetPlace = true;
     }
 
     static styles = [typeRoles, css`
@@ -184,7 +186,7 @@ export class UiWeatherCorner extends UiElement {
     `];
 
     render() {
-        const state = weatherState(this.reading);
+        const state = weatherState(this.reading, { canSetPlace: this.canSetPlace });
         if (state === WEATHER_STATE.HIDDEN) return nothing;
         if (state === WEATHER_STATE.PROMPT) return this.#renderPrompt();
         return this.#renderReading();

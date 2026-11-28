@@ -315,6 +315,13 @@ export class UiRatingControl extends UiElement {
 
     updated(changed) {
         super.updated(changed);
+        if (changed.has('open') && changed.get('open') !== undefined) {
+            this.dispatchEvent(new CustomEvent('sheet-change', {
+                detail: { open: this.open },
+                bubbles: true,
+                composed: true,
+            }));
+        }
         if (this.#adoptHostLabel()) this.requestUpdate();
     }
 
