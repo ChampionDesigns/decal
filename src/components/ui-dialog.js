@@ -12,6 +12,7 @@ import {
     NON_RENDERED_TAGS,
 } from 'src/lib/focus-trap.js';
 import 'src/components/ui-sheet-header.js';
+import 'src/components/ui-button.js';
 
 export const OPEN_DIALOGS = [];
 
@@ -38,6 +39,7 @@ export class UiDialog extends UiElement {
         heading: { type: String },
         label: { type: String },
         level: { type: Number },
+        closeLabel: { type: String, attribute: 'close-label' },
         /** Whether a custom `header` slot has an element in it. */
         _hasHeader: { state: true },
         /** Whether the `header-trail` cluster has one. */
@@ -237,6 +239,7 @@ export class UiDialog extends UiElement {
         this.heading = '';
         this.label = '';
         this.level = DEFAULT_LEVEL;
+        this.closeLabel = '';
         /** The element focus returns to. Null means "whoever had it at open". */
         this.invoker = null;
 
@@ -272,7 +275,7 @@ export class UiDialog extends UiElement {
     /** Is a header rendered at all? A cluster-only header is a legitimate #16 shape
      *  (ui-sheet-header.js:266-268), so a trail with no heading still makes one. */
     get headed() {
-        return Boolean(this._hasHeader || this.heading || this._hasHeaderTrail);
+        return Boolean(this._hasHeader || this.heading || this._hasHeaderTrail || this.closeLabel);
     }
 
     /** Am I the dialog a stray Escape belongs to? See ESCAPE in the header. */
@@ -542,11 +545,22 @@ export class UiDialog extends UiElement {
         this._hasActions = event.target.assignedElements({ flatten: true }).length > 0;
     };
 
+    #onCloseAction = () => {
+        this.requestClose('close');
+    };
+
+    #renderClose(slot) {
+        return html`<ui-button id="close-action" slot=${slot || nothing}
+            @click=${this.#onCloseAction}>${this.closeLabel}</ui-button>`;
+    }
+
     render() {
         const headed = this.headed;
         const sheet = !this._hasHeader;
         const name = this.accessibleName;
-        const classes = ['dialog', headed ? 'has-head' : '', this._hasActions ? 'has-actions' : '']
+        const closeInFooter = Boolean(this.closeLabel) && !sheet;
+        const actions = this._hasActions || closeInFooter;
+        const classes = ['dialog', headed ? 'has-head' : '', actions ? 'has-actions' : '']
             .filter(Boolean).join(' ');
 
         return html`<dialog
@@ -563,11 +577,12 @@ export class UiDialog extends UiElement {
             ><slot name="header" @slotchange=${this.#onHeaderSlotChange}></slot
             >${sheet ? html`<ui-sheet-header heading=${this.heading} level=${this.level}
                 ><slot name="header-trail" slot="trail" @slotchange=${this.#onHeaderTrailSlotChange}></slot
-                ></ui-sheet-header>` : nothing}</div
+                >${this.closeLabel ? this.#renderClose('trail') : nothing}</ui-sheet-header>` : nothing}</div
             ><div id="body" class="cell body"
             ><slot name="body"></slot><slot></slot></div
-            ><div id="actions" class=${this._hasActions ? 'cell actions' : 'cell actions is-empty'}
-            ><slot name="actions" @slotchange=${this.#onActionsSlotChange}></slot></div>
+            ><div id="actions" class=${actions ? 'cell actions' : 'cell actions is-empty'}
+            ><slot name="actions" @slotchange=${this.#onActionsSlotChange}></slot
+            >${closeInFooter ? this.#renderClose('') : nothing}</div>
         </dialog>`;
     }
 }
