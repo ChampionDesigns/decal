@@ -1555,7 +1555,7 @@ export class SelectorScreen extends UiElement {
         this.#previewLegendCard = card;
         card.setRuleSource(tokens => {
             this.renderRoot.getElementById('key')?.reapply();
-            const rules = comparisonStepRules({
+            return comparisonStepRules({
                 a: card.derivation,
                 paint: {
                     colour: tokens?.channels?.['step-boundary'],
@@ -1563,7 +1563,6 @@ export class SelectorScreen extends UiElement {
                     width: tokens?.geometry?.strokeMinor,
                 },
             });
-            return { ...rules, labels: rules.labels.map(label => ({ ...label, rotate: true })) };
         });
     }
 

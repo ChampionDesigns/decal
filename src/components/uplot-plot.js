@@ -8,9 +8,14 @@ import {
     SERIES_ALPHA, SERIES_LINE_CAP, SERIES_LINE_JOIN,
     dashPattern, ruleDash, tickStepFor, tickSplits,
 } from '../lib/chart-axis.js';
+import { fontExtent, layoutMarkLabels, layoutStepLabels } from '../lib/label-layout.js';
 
 const V_RULE_DASH = Object.freeze([15, 15]);
 const H_RULE_DASH = Object.freeze([3, 3]);
+const LABEL_PLATE_PX = 2;
+const LABEL_GAP_PX = 4;
+const LABEL_ROWS = 3;
+const MARK_LABEL_GAP_PX = 3;
 
 function rulesPlugin(state) {
     return {
@@ -58,37 +63,53 @@ function rulesPlugin(state) {
     };
 }
 
+function plotBox(u) {
+    return { x: u.bbox.left, y: u.bbox.top, width: u.bbox.width, height: u.bbox.height };
+}
+
+function textMeasure(ctx) {
+    const widths = new Map();
+    return (text) => {
+        if (!widths.has(text)) widths.set(text, ctx.measureText(text).width);
+        return widths.get(text);
+    };
+}
+
 function stepLabelPlugin(state) {
     return {
         hooks: {
             draw: (u) => {
+                state.stepLabelLayout = [];
                 if (!state.labels.length) return;
                 const ctx = u.ctx;
                 const dpr = state.pixelRatio;
                 ctx.save();
-                ctx.beginPath();
-                ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
-                ctx.clip();
                 const px = state.labelFontPx * dpr;
                 ctx.font = `${px}px ${state.fontFamily}`;
-                ctx.textBaseline = 'middle';
-                for (const label of state.labels) {
-                    const x = u.valToPos(label.x, 'x', true);
-                    if (!Number.isFinite(x)) continue;
-                    ctx.save();
-                    ctx.translate(x + 6 * dpr, u.bbox.top + 6 * dpr);
-                    if (label.rotate !== false) ctx.rotate(Math.PI / 2);
-                    ctx.textAlign = 'left';
+                ctx.textBaseline = 'alphabetic';
+                ctx.textAlign = 'left';
+                const placed = layoutStepLabels(
+                    state.labels.map((label) => ({ x: u.valToPos(label.x, 'x', true), text: label.text })),
+                    {
+                        plot: plotBox(u),
+                        measure: textMeasure(ctx),
+                        ...fontExtent(ctx.measureText(state.labels[0].text), px),
+                        pad: LABEL_PLATE_PX * dpr,
+                        gap: LABEL_GAP_PX * dpr,
+                        rows: state.labelRows,
+                    },
+                );
+                placed.forEach((spot, index) => {
+                    if (!spot) return;
                     if (state.labelPlate) {
-                        const w = ctx.measureText(label.text).width;
                         ctx.fillStyle = state.labelPlate;
-                        ctx.fillRect(-2 * dpr, -px * 0.62, w + 4 * dpr, px * 1.24);
+                        ctx.fillRect(spot.x, spot.y, spot.width, spot.height);
                     }
-                    ctx.fillStyle = label.color;
-                    ctx.fillText(label.text, 0, 0);
-                    ctx.restore();
-                }
+                    ctx.fillStyle = state.labels[index].color;
+                    ctx.fillText(spot.text, spot.textX, spot.textY);
+                });
                 ctx.restore();
+                state.stepLabelLayout = placed;
             },
         },
     };
@@ -152,6 +173,7 @@ function marksPlugin(state) {
         hooks: {
             draw: (u) => {
                 const marks = state.marks;
+                state.markLabelLayout = [];
                 if (!marks || !marks.length) return;
                 const ctx = u.ctx;
                 const dpr = state.pixelRatio;
@@ -159,14 +181,19 @@ function marksPlugin(state) {
                 ctx.beginPath();
                 ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
                 ctx.clip();
-                ctx.font = `${state.endLabelFontPx * dpr}px ${state.fontFamily}`;
-                ctx.textAlign = 'center';
+                const px = state.endLabelFontPx * dpr;
+                ctx.font = `${px}px ${state.fontFamily}`;
+                ctx.textAlign = 'left';
                 ctx.textBaseline = 'alphabetic';
-                for (const mark of marks) {
-                    const x = u.valToPos(mark.x, 'x', true);
-                    const y = u.valToPos(mark.y, mark.scale || 'y', true);
+                const spots = marks.map((mark) => ({
+                    x: u.valToPos(mark.x, 'x', true),
+                    y: u.valToPos(mark.y, mark.scale || 'y', true),
+                    radius: ((mark.size || state.strokeMinor * 3) / 2) * dpr,
+                    text: mark.text || null,
+                }));
+                for (const [index, mark] of marks.entries()) {
+                    const { x, y, radius: r } = spots[index];
                     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-                    const r = ((mark.size || state.strokeMinor * 3) / 2) * dpr;
                     ctx.beginPath();
                     ctx.arc(x, y, r, 0, Math.PI * 2);
                     if (mark.kind === 'ring') {
@@ -178,12 +205,20 @@ function marksPlugin(state) {
                         ctx.fillStyle = mark.color;
                         ctx.fill();
                     }
-                    if (mark.text) {
-                        ctx.fillStyle = mark.textColor || mark.color;
-                        ctx.fillText(mark.text, x, y - r - 4 * dpr);
-                    }
                 }
+                const placed = layoutMarkLabels(spots, {
+                    plot: plotBox(u),
+                    measure: textMeasure(ctx),
+                    ...fontExtent(ctx.measureText('0'), px),
+                    gap: MARK_LABEL_GAP_PX * dpr,
+                });
+                placed.forEach((spot, index) => {
+                    if (!spot) return;
+                    ctx.fillStyle = marks[index].textColor || marks[index].color;
+                    ctx.fillText(spot.text, spot.textX, spot.textY);
+                });
                 ctx.restore();
+                state.markLabelLayout = placed;
             },
         },
     };
@@ -288,6 +323,9 @@ export function createPlot(element, spec) {
         strokeMinor: spec.strokeMinor ?? 2,
         // The plot's own ground, for the step-name plates.
         labelPlate: spec.colors.plate ?? null,
+        labelRows: spec.labelRows ?? LABEL_ROWS,
+        stepLabelLayout: [],
+        markLabelLayout: [],
     };
 
     const colors = spec.colors;

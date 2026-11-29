@@ -287,7 +287,7 @@ export class HistoryFlowPage extends UiElement {
                         alpha: COMPARISON_ALPHA,
                     },
                 });
-                rules.labels = rules.labels.map((label, index) => ({ ...label, text: String(index + 1), rotate: false }));
+                rules.labels = rules.labels.map((label, index) => ({ ...label, text: String(index + 1) }));
                 return rules;
             });
         }

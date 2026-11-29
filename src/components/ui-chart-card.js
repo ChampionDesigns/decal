@@ -503,7 +503,7 @@ export class UiChartCard extends PlotSurfaceElement {
         for (const mark of derivation.stepMarks) {
             if (!Number.isFinite(mark.t)) continue;
             vertical.push({ x: mark.t, color: colour, width });
-            if (mark.name) labels.push({ x: mark.t, text: mark.name, rotate: true, color: ink });
+            if (mark.name) labels.push({ x: mark.t, text: mark.name, color: ink });
         }
         this.setRules({ vertical, labels });
     }
