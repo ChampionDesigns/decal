@@ -8,7 +8,7 @@ import { FIT_SHOT_IDS, REFERENCE_FIT, firstDifference, fitInput, fitRecord, read
 const GOLDEN = readGolden();
 const SHORT_ID = FIT_SHOT_IDS[1];
 
-function fakeWorkers({ failAt = -1 } = {}) {
+function fakeWorkers({ failAt = -1, failWith = 'error', throwOnPost = 0 } = {}) {
     const made = [];
     const make = () => {
         const target = new EventTarget();
@@ -18,12 +18,13 @@ function fakeWorkers({ failAt = -1 } = {}) {
             addEventListener: (type, fn) => target.addEventListener(type, fn),
             terminate() { this.terminated = true; },
             postMessage(data) {
+                if (throwOnPost && w.posted + 1 === throwOnPost) throw new Error('cannot post');
                 const copy = structuredClone(data);
                 w.posted++;
                 setTimeout(() => {
                     if (w.terminated) return;
                     if (made.indexOf(w) === failAt) {
-                        target.dispatchEvent(new Event('error'));
+                        target.dispatchEvent(new Event(failWith));
                         return;
                     }
                     runFitStart(copy, (m) => {
@@ -94,6 +95,24 @@ test('two workers take the four starts in turn and give the golden result exactl
 test('a worker error moves the fit to the main thread with the same result', async () => {
     const workers = fakeWorkers({ failAt: 1 });
     const job = startFit(fitInput(SHORT_ID), { useWorkers: true, makeWorker: workers.make, workerCount: 4 });
+    const r = await job.done;
+    assert.equal(job.path, FIT_PATH.MAIN);
+    assert.ok(workers.made.every((w) => w.terminated));
+    assert.equal(firstDifference(fitRecord(r), GOLDEN.fits[SHORT_ID]), null);
+});
+
+test('a message a worker cannot read moves the fit to the main thread with the same result', async () => {
+    const workers = fakeWorkers({ failAt: 0, failWith: 'messageerror' });
+    const job = startFit(fitInput(SHORT_ID), { useWorkers: true, makeWorker: workers.make, workerCount: 4 });
+    const r = await job.done;
+    assert.equal(job.path, FIT_PATH.MAIN);
+    assert.ok(workers.made.every((w) => w.terminated));
+    assert.equal(firstDifference(fitRecord(r), GOLDEN.fits[SHORT_ID]), null);
+});
+
+test('a worker that cannot take its next start moves the fit to the main thread with the same result', async () => {
+    const workers = fakeWorkers({ throwOnPost: 2 });
+    const job = startFit(fitInput(SHORT_ID), { useWorkers: true, makeWorker: workers.make, workerCount: 2 });
     const r = await job.done;
     assert.equal(job.path, FIT_PATH.MAIN);
     assert.ok(workers.made.every((w) => w.terminated));

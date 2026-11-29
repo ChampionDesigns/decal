@@ -175,7 +175,11 @@ export function startFit(input, {
                     return;
                 }
                 note(true);
-                give(w);
+                try {
+                    give(w);
+                } catch {
+                    fallBack();
+                }
             }
         };
         const onError = () => {
