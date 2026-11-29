@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "158d9e2b9e82e7e89992b1da5c10f1afff7f88c8468cdf5d4ba8e3fdc440bead",
+  "sourceSha256": "2beb34e27c913b59a8ab2bacfae4074a4902fdaa031e26547eade7ade9fa3715",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -1001,7 +1001,14 @@
     "coarser": "coarser",
     "DE1 emulation is on. The machine then ignores the native shaping, and this model does not cover DE1 emulation. Turn DE1 emulation off in Settings to use this chart.": "DE1 emulation is on. The machine then ignores the native shaping, and this model does not cover DE1 emulation. Turn DE1 emulation off in Settings to use this chart.",
     "Model fit is poor for this shot: {rms} bar rms": "Model fit is poor for this shot: {rms} bar rms",
-    "The model is fitting to this shot.": "The model is fitting to this shot.",
+    "Fitting the model to this shot": "Fitting the model to this shot",
+    "{done} of {total} fits done": "{done} of {total} fits done",
+    "{runs} model runs": "{runs} model runs",
+    "Model fit": "Model fit",
+    "The model fit was cancelled.": "The model fit was cancelled.",
+    "The model could not fit this shot.": "The model could not fit this shot.",
+    "Fit again": "Fit again",
+    "Fitting": "Fitting",
     "Model run": "Model run",
     "Time (s)": "Time (s)",
     "About the model run": "About the model run",
