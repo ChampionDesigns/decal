@@ -199,6 +199,7 @@ const cumulativeAt = (ys, index) => (index < 0 ? null : lastReading(ys, 0, index
 /* ═══════════════════════════════════════════════════════════════════════ the one walk */
 
 const CADENCE_WINDOW = 9;
+const LEAD_IN_MINIMUM = 3;
 
 export function createShotDerivationVisitor({ record = null } = {}) {
     const stored = readStoredShot(record);
@@ -235,7 +236,7 @@ export function createShotDerivationVisitor({ record = null } = {}) {
     };
     const cadence = () => {
         if (intervals.length) return median(intervals);
-        return leadIn.length ? median(leadIn) : 0;
+        return leadIn.length >= LEAD_IN_MINIMUM ? median(leadIn) : 0;
     };
     let sawScale = false;
     let sawVolume = false;
