@@ -718,7 +718,9 @@ const api = {
 
     /** The listable records, for the same. */
     rawListable() {
-        return screen.store.get().listable.map((r) => ({ id: r.id, title: r.profile?.title ?? '' }));
+        return screen.store.get().listable.map((r) => ({
+            id: r.id, title: r.profile?.title ?? '', isDefault: r.isDefault === true,
+        }));
     },
 
     /**

@@ -38,6 +38,12 @@ import {
 } from 'src/lib/profile-listbox.js';
 import { listboxStyles } from 'src/screens/selector-list.js';
 import { generatorHandoff, openProfileGenerator } from 'src/lib/profile-handoff.js';
+import {
+    canDeleteProfile,
+    favouriteMenuSlots,
+    shareCodeOf,
+    toggleHiddenView,
+} from 'src/lib/selector-actions.js';
 
 import { legendItems } from 'src/lib/history-series.js';
 import { comparisonStepRules } from 'src/lib/history-compare.js';
@@ -348,6 +354,8 @@ export class SelectorScreen extends UiElement {
             cursor: pointer;
         }
 
+        ui-list-row:is([selected], [aria-selected="true"]) .row-dots { color: inherit; }
+
         .row-dots:focus-visible { ${focusRing} }
 
         .row-menu {
@@ -455,6 +463,7 @@ export class SelectorScreen extends UiElement {
     #entryGeneration = 0;
     #replacementResolve = null;
     #importFile = null;
+    #mainSelection = null;
 
     #legendCache = null;
     #previewLegendCard = null;
@@ -765,6 +774,10 @@ export class SelectorScreen extends UiElement {
         if (storage && typeof storage.set === 'function') {
             Promise.resolve(storage.set('profileFoldersOpen', [...open])).catch(() => {});
         }
+        this.updateComplete.then(() => {
+            this.renderRoot.getElementById(optionIdFor(folderNodeId(folder)))
+                ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        });
     }
 
     #onFolderPick = (event) => {
@@ -937,8 +950,22 @@ export class SelectorScreen extends UiElement {
     }
 
     #onToggleHidden = () => {
-        this._showHidden = !this._showHidden;
-        this.#store?.select?.(null);
+        const next = toggleHiddenView({
+            showHidden: this._showHidden,
+            selectedId: this._state?.selectedId ?? null,
+            activeId: this._activeId,
+            remembered: this.#mainSelection,
+            listable: this._state?.listable ?? [],
+        });
+        this._showHidden = next.showHidden;
+        this._activeId = next.activeId;
+        this.#mainSelection = next.remembered;
+        this.#store?.select?.(next.selectedId);
+        if (!next.selectedId) return;
+        this.updateComplete.then(() => {
+            this.renderRoot.getElementById(optionIdFor(next.selectedId))
+                ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        });
     };
 
     #onHidePress = () => {
@@ -959,6 +986,7 @@ export class SelectorScreen extends UiElement {
     #onConfirmRemove = () => {
         const id = this._state?.selectedId;
         if (!id || typeof this.#store?.purge !== 'function') return;
+        if (!canDeleteProfile(this.#store.recordFor?.(id))) return;
         this.#reportManage(
             this.#store.purge(id),
             this.#i18n.t('That profile could not be deleted. Try again.'),
@@ -990,7 +1018,7 @@ export class SelectorScreen extends UiElement {
     #onEditPress = () => { this.#openEditor(); };
 
     #onDeletePress = () => {
-        if (!this._state?.selectedId) return;
+        if (!canDeleteProfile(this.#selectedRecord)) return;
         this.renderRoot.getElementById('confirm-remove')?.show({ reason: 'actions' });
     };
 
@@ -1067,25 +1095,26 @@ export class SelectorScreen extends UiElement {
 
     #rowMenuItems(record) {
         const t = this.#i18n.t;
-        const assignments = this._state?.favourites?.assignments ?? {};
-        const items = SLOT_NUMBERS.map((number) => {
-            const held = assignments[number - 1] ?? null;
-            const holder = held ? this.#store?.recordFor?.(held) : null;
-            const name = this.#nameOf(holder?.profile);
+        const slots = favouriteMenuSlots(this._state?.favourites?.assignments, record.id);
+        const items = slots.map(({ number, holder, current, refused }) => {
+            const name = this.#nameOf(holder ? this.#store?.recordFor?.(holder)?.profile : null);
+            let label = t('Favourite {n}', { n: number });
+            if (current) label = t('Favourite {n} — this profile', { n: number });
+            else if (name) label = t('Favourite {n} — replace {name}', { n: number, name });
             return {
                 id: `${ACTION.ASSIGN}:${number}`,
-                label: name
-                    ? t('Favourite {n} — replace {name}', { n: number, name })
-                    : t('Favourite {n}', { n: number }),
-                selected: held === record.id,
+                label,
+                selected: current,
+                disabled: refused,
             };
         });
         items.push({ separator: true });
         items.push({ id: ACTION.EDIT, label: t('Edit profile') });
         items.push({ id: ACTION.VERSIONS, label: t('Previous versions') });
-        items.push({ separator: true });
-        if (!this._showHidden) items.push({ id: ACTION.HIDE, label: t('Hide'), danger: true });
-        items.push({ id: ACTION.REMOVE, label: t('Delete'), danger: true });
+        const manage = [];
+        if (!this._showHidden) manage.push({ id: ACTION.HIDE, label: t('Hide'), danger: true });
+        if (canDeleteProfile(record)) manage.push({ id: ACTION.REMOVE, label: t('Delete'), danger: true });
+        if (manage.length) items.push({ separator: true }, ...manage);
         return items;
     }
 
@@ -1108,6 +1137,7 @@ export class SelectorScreen extends UiElement {
             return;
         }
         if (chosen === ACTION.REMOVE) {
+            if (!canDeleteProfile(this.#store?.recordFor?.(id))) return;
             this.#store?.select(id);
             this.renderRoot.getElementById('confirm-remove')?.show({ reason: 'row-menu' });
             return;
@@ -1192,12 +1222,14 @@ export class SelectorScreen extends UiElement {
 
     #manageItems() {
         const t = this.#i18n.t;
+        const manage = [
+            ...(!this._showHidden ? [{ id: ACTION.HIDE, label: t('Hide'), danger: true }] : []),
+            ...(canDeleteProfile(this.#selectedRecord) ? [{ id: ACTION.REMOVE, label: t('Delete'), danger: true }] : []),
+        ];
         return [
             { id: ACTION.VERSIONS, label: t('Previous versions') },
             ...(this.#canReset ? [{ id: 'reset', label: t('Reset to factory') }] : []),
-            { separator: true },
-            ...(!this._showHidden ? [{ id: ACTION.HIDE, label: t('Hide'), danger: true }] : []),
-            { id: ACTION.REMOVE, label: t('Delete'), danger: true },
+            ...(manage.length ? [{ separator: true }, ...manage] : []),
         ];
     }
 
@@ -1261,6 +1293,10 @@ export class SelectorScreen extends UiElement {
         if (status === LIBRARY_STATUS.LOADING) {
             return html`<p slot="list" class="list-empty" id="list-loading" role="status"
                 >${t('Reading the profile list…')}</p>`;
+        }
+        if (this._showHidden) {
+            return html`<p slot="list" class="list-empty" id="list-empty"
+                >${this._query ? t('No hidden profiles match this filter.') : t('No profiles are hidden.')}</p>`;
         }
         return html`<p slot="list" class="list-empty" id="list-empty"
             >${t('No profiles found.')}</p>`;
@@ -1433,12 +1469,13 @@ export class SelectorScreen extends UiElement {
     }
 
     #onShareInput = (event) => {
-        this._shareCode = String(event.detail?.value ?? event.target?.value ?? '').trim();
+        this._shareCode = String(event.currentTarget?.value ?? event.target?.value ?? '');
     };
 
     #onShareImport = async () => {
-        if (!this._shareCode || !this.#store?.importShareCode) return;
-        await this.#store.importShareCode(this._shareCode);
+        const code = shareCodeOf(this._shareCode);
+        if (!code || !this.#store?.importShareCode) return;
+        await this.#store.importShareCode(code);
         if (this.#store.get?.()?.add?.status === ADD_STATUS.ADDED) {
             this._shareCode = '';
             this.renderRoot.getElementById('share-code')?.hide('imported');
@@ -1617,7 +1654,7 @@ export class SelectorScreen extends UiElement {
                             ? html`<ui-button
                                 id="restore-open"
                                 @click=${this.#onRestoreOpen}
-                                >${t('Restore')}</ui-button
+                                >${t('Restore bundled profiles')}</ui-button
                             >`
                             : nothing}
                     </div>
@@ -1625,8 +1662,8 @@ export class SelectorScreen extends UiElement {
                     <ui-search-field
                         slot="filter"
                         id="filter"
-                        label=${t('Filter profiles')}
-                        placeholder=${t('Filter profiles')}
+                        label=${this._showHidden ? t('Filter hidden profiles') : t('Filter profiles')}
+                        placeholder=${this._showHidden ? t('Filter hidden profiles') : t('Filter profiles')}
                         .value=${this._query}
                         @input=${this.#onFilterInput}
                         @search=${this.#onSearch}
@@ -1638,7 +1675,7 @@ export class SelectorScreen extends UiElement {
                         id="rows"
                         role="tree"
                         tabindex="0"
-                        aria-label=${t('Profiles')}
+                        aria-label=${this._showHidden ? t('Hidden profiles') : t('Profiles')}
                         aria-activedescendant=${this.activeDescendantId ?? nothing}
                         @keydown=${this.#onListKeyDown}
                     >
@@ -1751,6 +1788,7 @@ export class SelectorScreen extends UiElement {
                                     id="share-input"
                                     label=${t('Share code')}
                                     .value=${this._shareCode}
+                                    @input=${this.#onShareInput}
                                     @change=${this.#onShareInput}
                                 ></ui-text-field>
                                 ${this.#addMessage()}
@@ -1762,7 +1800,7 @@ export class SelectorScreen extends UiElement {
                                 id="share-import"
                                 slot="actions"
                                 variant="primary"
-                                ?disabled=${!this._shareCode || this.#adding}
+                                ?disabled=${!shareCodeOf(this._shareCode) || this.#adding}
                                 @click=${this.#onShareImport}
                                 >${t('Import')}</ui-button
                             >
@@ -1812,6 +1850,7 @@ export class SelectorScreen extends UiElement {
                         <ui-dialog
                             id="versions"
                             heading=${t('Previous versions')}
+                            close-label=${t('Close')}
                             @close-request=${this.#onVersionsClose}
                         >
                             <div slot="body">${this.#versionsBody()}</div>
