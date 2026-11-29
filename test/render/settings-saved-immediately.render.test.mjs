@@ -52,7 +52,7 @@ for (const geometry of [BENCH, FLOOR]) {
         const band = () => page.evalFn(() => document.querySelector('settings-screen')
             .shadowRoot.getElementById('band').shadowRoot.getElementById('save').textContent.trim());
 
-        test('every Screen Saver row is marked, and a change leaves the header at Done', async () => {
+        test('every Screen Saver row is marked, and a change leaves the header with no count', async () => {
             await show('display', 'display-screen-saver');
             const notes = await rowNotes();
             assert.ok(Object.keys(notes).length >= 3, JSON.stringify(notes));
@@ -62,7 +62,7 @@ for (const geometry of [BENCH, FLOOR]) {
             }
             await page.evalFn(() => window.__settings.change('display-screen-saver-enabled', false));
             await page.settle();
-            assert.equal(await band(), 'Done', 'the change is kept already, so nothing waits for Save');
+            assert.equal(await band(), 'Save and close', 'the change is kept already, so nothing waits for Save');
         });
 
         test('on a mixed page only the stored row is marked', async () => {

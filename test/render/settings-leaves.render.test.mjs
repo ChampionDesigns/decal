@@ -1300,8 +1300,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.settle();
                 const band = await bandText();
                 assert.equal(band.count, 0);
-                assert.match(band.all, /Done/, 'nothing is staged, so the press only leaves');
-                assert.doesNotMatch(band.all, /Save/, 'and no Save is offered');
+                assert.match(band.all, /Save and close/, 'the press leaves Settings, and the band says so');
+                assert.doesNotMatch(band.all, /\(/, 'with no count, because nothing is staged');
             });
 
             test('two staged machine fields reach the band as "Save and close (2)"', async () => {
@@ -1334,8 +1334,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.settle();
                 const band = await bandText();
                 assert.equal(band.count, 0);
-                assert.doesNotMatch(band.all, /Save/, 'the count is gone with the staged edits');
-                assert.match(band.all, /Done/, 'and the press only leaves');
+                assert.doesNotMatch(band.all, /\(/, 'the count is gone with the staged edits');
+                assert.match(band.all, /Save and close/, 'and the word stays');
             });
         });
 

@@ -286,13 +286,15 @@ describe('the Settings header commit says that it leaves Settings', () => {
         assert.deepEqual(word.params, { count: 3 });
     });
 
-    test('with nothing staged the press only leaves, so it reads Done', () => {
-        assert.equal(commitWordOf({ ...SETTINGS_COMMIT, changeCount: 0 }).key, COMMIT_WORD.DONE);
+    test('with nothing staged it still reads Save and close, with no count', () => {
+        const word = commitWordOf({ ...SETTINGS_COMMIT, changeCount: 0 });
+        assert.equal(word.key, COMMIT_WORD.SAVE_AND_CLOSE);
+        assert.equal(word.params, null);
     });
 
-    test('a count that cannot be read is zero, never a false Save and close', () => {
+    test('a count that cannot be read is zero, so no count is shown', () => {
         for (const value of [-1, 'x', null, undefined, Number.NaN]) {
-            assert.equal(commitWordOf({ ...SETTINGS_COMMIT, changeCount: value }).key, COMMIT_WORD.DONE);
+            assert.equal(commitWordOf({ ...SETTINGS_COMMIT, changeCount: value }).key, COMMIT_WORD.SAVE_AND_CLOSE);
         }
         assert.equal(commitWordOf({ ...SETTINGS_COMMIT, changeCount: 2.7 }).params.count, 2);
     });
