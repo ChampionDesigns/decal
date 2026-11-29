@@ -19,6 +19,7 @@ import {
     isSearching,
     leavesFor,
     leafShownOn,
+    searchContextOf,
 } from 'src/lib/settings-nav.js';
 
 import 'src/screens/settings-master-detail.js';
@@ -641,7 +642,10 @@ export class SettingsScreen extends UiElement {
             ></ui-empty-state>`;
         }
 
-        return rows.map((row) => html`<ui-nav-row
+        return rows.map((row) => {
+            const context = searchContextOf(row);
+            const heading = row.kind === NAV_KIND.ROW ? row.heading : navName(row.node);
+            return html`<ui-nav-row
             data-id=${row.node.id}
             data-kind=${row.kind}
             data-category=${row.category.id}
@@ -649,10 +653,11 @@ export class SettingsScreen extends UiElement {
             data-target=${row.target ?? nothing}
             data-primitive=${row.primitive ? 'true' : nothing}
             ?current=${this.#isCurrentRow(row)}
-        >${row.kind === NAV_KIND.ROW
-            ? html`<span class="search-result"><span>${t(row.heading)}</span><span class="search-context"
-                >${t(navName(row.category))} › ${t(navName(row.leaf))}</span></span>`
-            : t(navName(row.node))}</ui-nav-row>`);
+        >${context.length > 0
+            ? html`<span class="search-result"><span>${t(heading)}</span><span class="search-context"
+                >${context.map((name) => t(name)).join(' › ')}</span></span>`
+            : t(heading)}</ui-nav-row>`;
+        });
     }
 
     /** A category row is current when it is the category; a leaf result, the leaf. */
