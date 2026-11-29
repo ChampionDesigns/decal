@@ -2,7 +2,9 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { deriveFromRecord } from '../src/lib/shot-derivation.js';
+import { deriveFromRecord, deriveFromBuffer } from '../src/lib/shot-derivation.js';
+import { createShotBuffer } from '../src/stores/shot-buffer.js';
+import { readShotStateFrame, SHOT_STATE } from '../src/stores/feed-readers.js';
 import { alignChannels } from '../src/lib/chart-align.js';
 import {
     FLOW_TOP_CHANNELS,
@@ -90,37 +92,25 @@ describe('a shot whose clock steps back draws forward only', () => {
         }
     });
 
-    test('a sample stamped before one already placed is counted and not placed', () => {
+    test('the step back is counted once and every sample is still placed', () => {
         const got = deriveFromRecord(record);
         const clean = deriveFromRecord(plain);
-        const raw = rawPour(record, 'groupTemperature');
-        let latest = -Infinity;
-        let behind = 0;
-        for (const { t } of raw) {
-            if (t < latest) behind += 1; else latest = t;
-        }
-        assert.ok(behind > 0);
-        assert.equal(got.counts.steppedBack, behind);
-        assert.equal(got.counts.inShot, clean.counts.inShot - behind);
+        assert.equal(got.counts.steppedBack, 1);
+        assert.equal(got.counts.inShot, clean.counts.inShot);
         assert.equal(clean.counts.steppedBack, 0);
     });
 
-    test('the arrays sent to the renderer are the raw readings in arrival order, less the stepped-back ones', () => {
+    test('the arrays sent to the renderer are every raw reading in arrival order', () => {
         const got = deriveFromRecord(record);
+        const clean = deriveFromRecord(plain);
         const raw = rawPour(record, 'groupTemperature');
-        let latest = -Infinity;
-        const kept = [];
-        for (const r of raw) {
-            if (r.t < latest) continue;
-            latest = r.t;
-            kept.push(r);
-        }
         const records = abRecords(FLOW_TEMP_CHANNELS, { a: got });
         const data = alignChannels(records, FLOW_TEMP_CHANNELS);
         assert.equal(ascending(data[0]), -1, `the plotted x goes back at ${ascending(data[0])}`);
         const column = data[1 + FLOW_TEMP_CHANNELS.indexOf('groupTemp')];
-        assert.deepEqual(data[0], kept.map((r) => r.t));
-        assert.deepEqual(column, kept.map((r) => r.y));
+        assert.deepEqual(column, raw.map((r) => r.y));
+        assert.equal(data[0].length, clean.axis.t.length);
+        assert.deepEqual(data[0], [...got.axis.t]);
     });
 });
 
@@ -185,5 +175,170 @@ describe('two different shots compared, one with a clock that steps back', () =>
             if (!records[key]) return;
             assert.equal(turns(data[i + 1]), turns(records[key].y), key);
         });
+    });
+});
+
+/** The largest change between neighbouring readings of a column, nulls skipped. */
+function largestJump(ys) {
+    let most = 0;
+    let prev = null;
+    for (const y of ys) {
+        if (typeof y !== 'number') continue;
+        if (prev !== null) most = Math.max(most, Math.abs(y - prev));
+        prev = y;
+    }
+    return most;
+}
+
+function largestInterval(xs) {
+    let most = 0;
+    for (let i = 1; i < xs.length; i += 1) most = Math.max(most, xs[i] - xs[i - 1]);
+    return most;
+}
+
+describe('a clock that steps back keeps every reading on the shot time', () => {
+    const plain = load(SHOT_A);
+    const clean = deriveFromRecord(plain);
+    const gap = largestInterval(clean.axis.t);
+
+    for (const { afterPoured, backMs } of [
+        { afterPoured: 5, backMs: 300 },
+        { afterPoured: 28, backMs: 1650 },
+        { afterPoured: 50, backMs: 2800 },
+        { afterPoured: 99, backMs: 583 },
+        { afterPoured: 40, backMs: 9000 },
+    ]) {
+        const got = deriveFromRecord(steppedBack(plain, { afterPoured, backMs }));
+
+        test(`back ${backMs} ms after ${afterPoured} samples: every sample is placed in order`, () => {
+            assert.equal(got.ok, true, got.reason);
+            assert.equal(got.counts.inShot, clean.counts.inShot);
+            assert.equal(got.counts.beforeOrigin, clean.counts.beforeOrigin);
+            assert.equal(ascending(got.axis.t), -1, `the axis goes back at ${ascending(got.axis.t)}`);
+        });
+
+        test(`back ${backMs} ms after ${afterPoured} samples: each reading stays within one sample of its time`, () => {
+            got.axis.t.forEach((t, i) => {
+                assert.ok(Math.abs(t - clean.axis.t[i]) <= gap,
+                    `sample ${i} at ${t} s, recorded at ${clean.axis.t[i]} s`);
+            });
+        });
+
+        test(`back ${backMs} ms after ${afterPoured} samples: no trace gains a jump`, () => {
+            for (const [key, series] of Object.entries(clean.series)) {
+                const ys = got.series[key].y;
+                assert.deepEqual(ys, series.y, `${key} readings`);
+                assert.equal(ascending(got.series[key].x), -1, `${key} goes back`);
+                assert.equal(largestJump(ys), largestJump(series.y), key);
+            }
+        });
+    }
+
+    test('a shot compared with itself after a step back draws two traces that agree', () => {
+        const a = deriveFromRecord(steppedBack(plain, { afterPoured: 28, backMs: 1650 }));
+        const records = abRecords(FLOW_TOP_CHANNELS, { a, b: clean, offset: 0 });
+        const keys = [...FLOW_TOP_CHANNELS, ...FLOW_TOP_CHANNELS.map(comparisonKey)];
+        const data = alignChannels(records, keys);
+        assert.equal(ascending(data[0]), -1);
+        FLOW_TOP_CHANNELS.forEach((key, i) => {
+            if (!records[key]) return;
+            assert.equal(largestJump(data[i + 1]), largestJump(clean.series[key].y), key);
+            const lastA = a.series[key].x.at(-1);
+            const lastB = clean.series[key].x.at(-1);
+            assert.ok(Math.abs(lastA - lastB) <= gap, `${key} ends at ${lastA} s, B at ${lastB} s`);
+        });
+    });
+});
+
+/** The record with the stamps of chosen pouring samples moved by `ms` from the one before. */
+function restamped(record, moves) {
+    let poured = 0;
+    let previous = null;
+    const measurements = record.measurements.map((row) => {
+        const machine = row.machine;
+        const state = machine?.state;
+        const index = state && isPouring(state.state, state.substate) ? poured++ : -1;
+        let ms = Date.parse(machine.timestamp);
+        if (moves.has(index) && previous !== null) ms = previous + moves.get(index);
+        previous = Date.parse(machine.timestamp);
+        return { ...row, machine: { ...machine, timestamp: new Date(ms).toISOString() } };
+    });
+    return { ...record, measurements };
+}
+
+describe('stamps out of order by less than a sample do not stretch the shot', () => {
+    const plain = load(SHOT_A);
+    const clean = deriveFromRecord(plain);
+    const gap = largestInterval(clean.axis.t);
+    const moves = new Map();
+    for (let i = 0; i < 20; i += 1) moves.set(20 + i * 12, -(1 + (i % 5)));
+    const got = deriveFromRecord(restamped(plain, moves));
+
+    test('twenty reversals of 1 to 5 ms keep every sample in order', () => {
+        assert.equal(got.counts.inShot, clean.counts.inShot);
+        assert.equal(ascending(got.axis.t), -1);
+    });
+
+    test('the shot ends where it ended, and each reading stays within one sample of its time', () => {
+        assert.ok(Math.abs(got.axis.t.at(-1) - clean.axis.t.at(-1)) < 0.001,
+            `ends at ${got.axis.t.at(-1)} s against ${clean.axis.t.at(-1)} s`);
+        got.axis.t.forEach((t, i) => assert.ok(Math.abs(t - clean.axis.t[i]) <= gap, `sample ${i}`));
+    });
+});
+
+describe('a single stamp far ahead does not stretch the shot twice', () => {
+    const plain = load(SHOT_A);
+    const clean = deriveFromRecord(plain);
+    const gap = largestInterval(clean.axis.t);
+    const got = deriveFromRecord(restamped(plain, new Map([[60, 3600 * 1000]])));
+
+    test('every sample is placed in order after the outlier', () => {
+        assert.equal(got.counts.inShot, clean.counts.inShot);
+        assert.equal(ascending(got.axis.t), -1);
+    });
+
+    test('the rest of the shot follows the outlier at the shot cadence', () => {
+        const span = got.axis.t.at(-1);
+        assert.ok(span <= clean.axis.t.at(-1) + 3600 + gap, `span ${span} s`);
+    });
+});
+
+describe('a step back right after the first sample', () => {
+    const plain = load(SHOT_A);
+    const clean = deriveFromRecord(plain);
+    const got = deriveFromRecord(steppedBack(plain, { afterPoured: 1, backMs: 500 }));
+
+    test('every sample is placed and the axis never goes back', () => {
+        assert.equal(got.counts.inShot, clean.counts.inShot);
+        assert.equal(ascending(got.axis.t), -1);
+    });
+});
+
+describe('the live walk places a stepped clock as the stored record does', () => {
+    const record = steppedBack(load(SHOT_A), { afterPoured: 28, backMs: 1650 });
+    const first = record.measurements[0].machine;
+    const frame = readShotStateFrame({
+        event: 'state',
+        timestamp: first.timestamp,
+        shotId: record.id,
+        state: SHOT_STATE.PREHEATING,
+        machineState: first.state.state,
+        machineSubstate: first.state.substate,
+        profileFrame: 0,
+        scaleConnected: true,
+        scaleLost: false,
+    });
+
+    test('same axis and counts on both paths', () => {
+        const buffer = createShotBuffer();
+        buffer.noteShotState(frame);
+        for (const row of record.measurements) buffer.addSample(row);
+        const live = deriveFromBuffer(buffer, { record });
+        const stored = deriveFromRecord(record);
+        assert.equal(live.ok, true, live.reason);
+        assert.ok(stored.counts.steppedBack > 0);
+        assert.deepEqual([...live.axis.t], [...stored.axis.t]);
+        assert.equal(live.counts.steppedBack, stored.counts.steppedBack);
+        assert.equal(live.counts.inShot, stored.counts.inShot);
     });
 });
