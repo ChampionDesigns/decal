@@ -187,3 +187,9 @@ export function searchSettings(query, tree = SETTINGS_TREE, machineClass = null,
     }
     return results;
 }
+
+export function searchContextOf(result) {
+    if (result?.kind === NAV_KIND.ROW) return [result.category, result.leaf].filter(Boolean).map(navName);
+    if (result?.kind === NAV_KIND.LEAF && result.category) return [navName(result.category)];
+    return [];
+}

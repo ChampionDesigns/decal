@@ -275,7 +275,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const clean = await page.evalFn(
                     (s) => window.__h.need(s).textContent.trim(), EDITOR.save,
                 );
-                assert.equal(clean, 'Save', 'zero changes: Save, with no count beside it');
+                assert.equal(clean, 'Done', 'zero changes on a stored record: the press only closes');
                 assert.equal(await page.count(EDITOR.cancel), 1,
                     'and Cancel beside it — the decided pair');
 
@@ -788,9 +788,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 /* The saved record is the new baseline, so the count is spent. */
                 assert.equal(await page.evalFn((sel) => window.__h.need(sel).textContent.trim(), EDITOR.save),
-                    'Save', 'nothing is unsaved after a save: the COUNT is gone, and the '
-                    + 'word at zero is "Save" (the decided pair on both '
-                    + 'committing screens)');
+                    'Done', 'nothing is unsaved after a save: the count is gone, and the '
+                    + 'press only closes');
             }));
 
         test('the rename takes the PUT, carrying the SERVED content and only a new name',

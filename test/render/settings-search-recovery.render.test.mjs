@@ -52,6 +52,34 @@ test('a search result navigates to and highlights the exact row without staging 
     assert.ok(await page.exists('settings-screen >>> #nav [data-id="accessories-usb-charger-night"]'));
 }));
 
+test('Clear shows while the search holds text, and a press of it brings back the category list', () => browser.withPage({ geometry: BENCH, theme: 'light' }, async (page) => {
+    await settingsPage(page);
+    const navState = () => page.eval(`(()=>{const s=__settings.screen().shadowRoot;return [...s.querySelectorAll('#nav ui-nav-row')].map(r=>r.dataset.kind+':'+r.dataset.id)})()`);
+    const browse = await navState();
+    assert.ok(browse.length > 1 && browse.every((row) => row.startsWith('category:')), 'the category list shows first');
+    assert.equal(await page.exists('settings-screen >>> #search >>> #clear'), false, 'an empty search has no Clear');
+
+    await search(page, 'steam');
+    assert.notDeepEqual(await navState(), browse, 'the results replace the category list');
+    const clear = await page.box('settings-screen >>> #search >>> #clear');
+    const field = await page.box('settings-screen >>> #search');
+    assert.ok(clear.width > 0 && clear.height > 0, 'Clear is drawn');
+    assert.ok(clear.x >= field.x && clear.x + clear.width <= field.x + field.width + 0.5, 'Clear sits in the field');
+    const named = await page.eval(`(()=>{const b=__settings.screen().shadowRoot.getElementById('search').shadowRoot.getElementById('clear');return {text:b.textContent.trim(),name:b.getAttribute('aria-label')}})()`);
+    assert.deepEqual(named, { text: 'Clear', name: 'Clear search' });
+    const leafRow = await page.eval(`(()=>{const r=__settings.screen().shadowRoot.querySelector('#nav ui-nav-row[data-kind="leaf"][data-id="machine-steam"]');return r?{context:r.querySelector('.search-context')?.textContent.trim()??null,text:r.textContent.replace(/\\s+/g,' ').trim()}:null})()`);
+    assert.ok(leafRow, 'the Steam page is a result');
+    assert.equal(leafRow.context, 'Machine', 'a page result names its category');
+    await capture(page, 'settings-search-clear');
+
+    await page.click('settings-screen >>> #search >>> #clear');
+    await page.settle();
+    assert.deepEqual(await navState(), browse, 'the category list is back');
+    const after = await page.eval(`(()=>{const s=__settings.screen().shadowRoot.getElementById('search');const input=s.shadowRoot.getElementById('field').shadowRoot.querySelector('input');return {value:s.value,input:input.value,focused:s.shadowRoot.getElementById('field').shadowRoot.activeElement===input}})()`);
+    assert.deepEqual(after, { value: '', input: '', focused: true }, 'the field is empty and keeps the focus');
+    assert.equal(await page.exists('settings-screen >>> #search >>> #clear'), false, 'and Clear is gone');
+}));
+
 test('known absent features disappear and selection moves to an available page on capability change', () => browser.withPage({ geometry: BENCH, theme: 'light' }, async (page) => {
     await settingsPage(page);
     await page.click('settings-screen >>> #nav [data-id="accessories"]');

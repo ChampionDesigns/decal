@@ -236,6 +236,14 @@ class UiStepper extends UiElement {
             user-select: none;
         }
 
+        button.value:not(:disabled) .num {
+            text-decoration-line: underline;
+            text-decoration-style: dashed;
+            text-decoration-color: var(--ui-muted);
+            text-decoration-thickness: var(--ui-border-w);
+            text-underline-offset: 0.2em;
+        }
+
         /* Whatever is inside shares that one line: the number, and the unit beside it. */
         .num,
         .unit {

@@ -265,3 +265,7 @@ export function commitPlan({
 
     return plan(SAVE_OPERATION.NEW_VERSION, true, 'a content save keeps the old version (DQ-629), and closes');
 }
+
+export function closesWithoutSaving(plan) {
+    return Boolean(plan && plan.close && !plan.operation);
+}

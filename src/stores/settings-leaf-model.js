@@ -15,6 +15,7 @@ import {
 } from '../lib/settings-leaves.js';
 import { hasLimit, step as stepLimit, clamp, padBand } from '../lib/machine-limits.js';
 import { rowShownOn } from '../lib/settings-nav.js';
+import { SAVED_IMMEDIATELY_NOTE } from '../lib/header-commit.js';
 import {
     TEMP_UNIT, TEMP_UNIT_KEY, DEFAULT_TEMP_UNIT, normaliseUnit, unitSymbol,
     toDisplayTemp, fromDisplayTemp, displayRange, displayRangeHint, decimalsForStep,
@@ -411,8 +412,13 @@ export function createSettingsLeafModel({
         return range.floor !== undefined && n > range.min && n < range.floor;
     }
 
+    function savesAtOnce(row) {
+        return row.source === SOURCE.ROUTE && row.archetype !== ARCHETYPE.READING;
+    }
+
     function notesFor(row) {
         const notes = (row.items ?? []).map((item) => item.note).filter(Boolean);
+        if (savesAtOnce(row)) notes.push(SAVED_IMMEDIATELY_NOTE);
         if (outOfRangeFor(row)) notes.push(OUT_OF_RANGE_NOTE);
         if (row.unsupportedNote && row.supportedBy && fieldNow(row.supportedBy) === false) {
             notes.push(row.unsupportedNote);
@@ -519,6 +525,7 @@ export function createSettingsLeafModel({
             /** The live machine channel this row shows beside its value, or null. */
             live: row.live ?? null,
             staged: row.source === SOURCE.MACHINE && [...stagedBy.values()].includes(row.id),
+            savesAtOnce: savesAtOnce(row),
             surface: row.supportedBy && fieldNow(row.supportedBy) === false ? 'hidden' : gate.surface,
             capability: gate.capability,
             verdict: gate.verdict,

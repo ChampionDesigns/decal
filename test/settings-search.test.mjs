@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { searchSettingControls, BESPOKE_SEARCH_FIELDS } from '../src/lib/settings-search.js';
-import { SETTINGS_TREE, LEAF_CAPABILITIES, leavesFor, categoriesFor, searchSettings, leafFor } from '../src/lib/settings-nav.js';
+import { SETTINGS_TREE, LEAF_CAPABILITIES, leavesFor, categoriesFor, searchSettings, leafFor, searchContextOf, NAV_KIND } from '../src/lib/settings-nav.js';
 const available = { machineClass: 'bengle', capability: () => 'present' };
 const ids = (query, options = available) => searchSettingControls(query, options).map((hit) => hit.node.id);
 
@@ -51,4 +51,22 @@ test('machine-specific hidden rows and view-hidden controls are never returned',
     assert.ok(ids('flow calibration', { machineClass: 'de1', capability: () => 'absent' }).includes('calibration-flow-multiplier-factor'));
     assert.deepEqual(searchSettingControls('brightness', { ...available, views: () => [], fields: [] }), []);
     assert.ok(BESPOKE_SEARCH_FIELDS.every((field) => leafFor(field.leaf) && field.target));
+});
+
+test('a page match names its category, a control match its category and page, a category match nothing', () => {
+    const results = searchSettingControls('steam', available);
+    const leaf = results.find((hit) => hit.kind === NAV_KIND.LEAF && hit.node.id === 'machine-steam');
+    assert.ok(leaf, 'the Steam page is a match');
+    assert.deepEqual(searchContextOf(leaf), ['Machine']);
+    const row = results.find((hit) => hit.kind === NAV_KIND.ROW && hit.leaf.id === 'machine-steam');
+    assert.ok(row, 'a Steam control is a match');
+    assert.deepEqual(searchContextOf(row), ['Machine', 'Steam']);
+    const category = searchSettingControls('accessories', available)
+        .find((hit) => hit.kind === NAV_KIND.CATEGORY);
+    assert.ok(category, 'the Accessories category is a match');
+    assert.deepEqual(searchContextOf(category), []);
+    for (const hit of searchSettings('e', SETTINGS_TREE).filter((r) => r.kind === NAV_KIND.LEAF)) {
+        assert.deepEqual(searchContextOf(hit), [hit.category.name], hit.node.id);
+    }
+    assert.deepEqual(searchContextOf(null), []);
 });

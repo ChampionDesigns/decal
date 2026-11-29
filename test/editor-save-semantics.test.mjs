@@ -15,8 +15,9 @@ import {
 import {
     changeCountOf, headerCommitFor, saveReportFrom, saveFailureFrom,
     CHANGE_TELL, OUTCOME_SOURCE, PROFILE_RECORD_KEYS,
-    commitPlan, COMMIT_GESTURE, SAVE_OPERATION,
+    commitPlan, COMMIT_GESTURE, SAVE_OPERATION, closesWithoutSaving,
 } from '../src/lib/editor-commit.js';
+import { commitWordOf, COMMIT_WORD } from '../src/lib/header-commit.js';
 import {
     lineageFactsOf, versionKeptBy, versionNoteFacts, VERSION_KEPT, SAVE_INTENT,
 } from '../src/lib/profile-lineage.js';
@@ -647,5 +648,49 @@ describe('commitPlan: the route follows the gesture, never a diff', () => {
     test('the plan is frozen — a caller cannot edit the decision it was handed', () => {
         const plan = commitPlan({ gesture: COMMIT_GESTURE.SAVE, dirty: true, seated: true });
         assert.equal(Object.isFrozen(plan), true);
+    });
+});
+
+describe('the Editor header commit word follows what a press does', () => {
+    const wordFor = (state) => {
+        const plan = commitPlan({ gesture: COMMIT_GESTURE.SAVE, ...state });
+        return commitWordOf({
+            changeCount: state.count ?? 0,
+            done: closesWithoutSaving(plan),
+        }).key;
+    };
+
+    test('a clean draft of a stored record reads Done, and the press still closes', () => {
+        const state = { dirty: false, tell: CHANGE_TELL.COMPARED, seated: true, persisted: true };
+        const plan = commitPlan({ gesture: COMMIT_GESTURE.SAVE, ...state });
+        assert.equal(plan.close, true);
+        assert.equal(plan.operation, null);
+        assert.equal(wordFor(state), COMMIT_WORD.DONE);
+    });
+
+    test('a clean draft that was never stored keeps Save, because the press creates it', () => {
+        assert.equal(wordFor({ dirty: false, seated: true, persisted: false }), COMMIT_WORD.SAVE);
+    });
+
+    test('a draft whose changes cannot be told keeps Save, because the press writes', () => {
+        assert.equal(wordFor({
+            dirty: false, tell: CHANGE_TELL.CANNOT_TELL, seated: true, persisted: true,
+        }), COMMIT_WORD.SAVE);
+    });
+
+    test('a draft with changes reads Save with its count', () => {
+        const word = commitWordOf({
+            changeCount: 2,
+            done: closesWithoutSaving(commitPlan({
+                gesture: COMMIT_GESTURE.SAVE, dirty: true, seated: true, persisted: true,
+            })),
+        });
+        assert.equal(word.key, COMMIT_WORD.SAVE_COUNT);
+        assert.deepEqual(word.params, { count: 2 });
+    });
+
+    test('a rename plan never reads as a close', () => {
+        assert.equal(closesWithoutSaving(commitPlan({ gesture: COMMIT_GESTURE.RENAME, seated: true })), false);
+        assert.equal(closesWithoutSaving(null), false);
     });
 });

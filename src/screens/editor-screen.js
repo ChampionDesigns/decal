@@ -16,7 +16,7 @@ import {
 } from 'src/lib/editor-draft.js';
 import { STEP_ACTION } from 'src/components/ui-action-key-rail.js';
 import {
-    commitPlan, COMMIT_GESTURE, SAVE_OPERATION, CHANGE_TELL, changeCountOf,
+    commitPlan, COMMIT_GESTURE, SAVE_OPERATION, CHANGE_TELL, changeCountOf, closesWithoutSaving,
 } from 'src/lib/editor-commit.js';
 import {
     profileFailureSentence, PROFILE_VISIBILITY, profileVisibilityOf,
@@ -697,6 +697,7 @@ export class EditorScreen extends UiElement {
                 heading=${identity ? '' : t('Profile editor')}
                 ?commit=${!unseated}
                 change-count=${this.#count}
+                ?done=${closesWithoutSaving(this.#savePlan())}
                 @commit=${this.#onCommit}
                 @cancel=${this.#onCancel}
                 @change=${this.#onTabChange}
@@ -1732,16 +1733,20 @@ export class EditorScreen extends UiElement {
 
     #closeOnSaved = false;
 
-    #commit(gesture, { profile = null } = {}) {
+    #savePlan(gesture = COMMIT_GESTURE.SAVE) {
         const change = this.#change;
-        const plan = commitPlan({
+        return commitPlan({
             gesture,
             dirty: change.count > 0,
             tell: change.tell,
             seated: Boolean(this.#record),
             persisted: Boolean(this.#record?.id),
         });
-        if (plan.close && !plan.operation) { this.#leave(); return plan; }
+    }
+
+    #commit(gesture, { profile = null } = {}) {
+        const plan = this.#savePlan(gesture);
+        if (closesWithoutSaving(plan)) { this.#leave(); return plan; }
 
         if (!plan.operation || !this.#store) return this.#nothingToSave(plan);
         if (this.#saving) return this.#alreadySaving(plan);
