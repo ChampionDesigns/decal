@@ -553,6 +553,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.deepEqual(cells.map((c) => c.pressed), ['false', 'false', 'true'],
                     'the machine is at 400, so 400 is lit even though the row will not take the press');
                 assert.deepEqual(cells.map((c) => c.ariaDisabled), [false, false, true]);
+                assert.deepEqual(cells.map((c) => c.disabled), [false, false, false],
+                    'a disabled preset is disabled for a screen reader but can still take the caret');
 
                 await page.evalFn(() => { document.getElementById('mixed').value = '50'; return true; });
                 await page.settle(2);

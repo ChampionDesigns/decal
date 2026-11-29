@@ -1823,7 +1823,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     const bank = row.control[0];
                     const cells = [...bank.shadowRoot.querySelectorAll('button')].map((b) => ({
                         label: b.textContent.trim(),
-                        disabled: b.disabled,
+                        disabled: b.getAttribute('aria-disabled') === 'true',
+                        native: b.disabled,
                     }));
                     const stopRow = window.__settings.model().allRows('machine-hot-water')
                         .find((view) => view.id === 'machine-water-stop').row;
@@ -1838,8 +1839,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 });
                 assert.equal(seen.value, 'volume', "the rule: volume selected when there is no scale");
                 assert.deepEqual(seen.cells, [
-                    { label: 'Volume', disabled: false },
-                    { label: 'Weight', disabled: true },
+                    { label: 'Volume', disabled: false, native: false },
+                    { label: 'Weight', disabled: true, native: false },
                 ], 'one disabled cell inside a live bank — not a hidden row and not a hidden option');
                 assert.equal(seen.ok, false, 'greying a cell is the paint; refusing the write is what makes it true');
                 assert.equal(seen.reason, 'capability');
