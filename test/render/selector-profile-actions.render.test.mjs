@@ -243,46 +243,55 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }
         });
 
-        test('Enter on a folder keeps its header in the list viewport', async () => {
-            const result = await page.evalFn(async () => {
+        test('Enter on a folder at the top edge brings its header into the list viewport', async () => {
+            const headState = (folder) => page.evalFn((folder) => {
+                const root = __ux.screen().shadowRoot;
+                const head = root.getElementById('opt-folder:' + folder);
+                const list = root.getElementById('list-pane').shadowRoot.getElementById('list').getBoundingClientRect();
+                const box = head.getBoundingClientRect();
+                return { expanded: head.getAttribute('aria-expanded'),
+                    inside: box.top >= list.top - 1 && box.bottom <= list.bottom + 1,
+                    clipped: box.top < list.top - 1 && box.bottom > list.top + 1 };
+            }, folder);
+            const picked = await page.evalFn(async () => {
+                const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
                 const screen = __ux.screen();
                 const root = screen.shadowRoot;
                 const list = root.getElementById('list-pane').shadowRoot.getElementById('list');
-                const heads = [...root.querySelectorAll('ui-list-row.family-row')];
-                const shut = heads.filter((row) => row.getAttribute('aria-expanded') === 'false');
-                const head = shut[shut.length - 1];
-                if (!head) return null;
-                const folder = head.dataset.folder;
-                head.scrollIntoView({ block: 'end' });
-                list.scrollTop += head.getBoundingClientRect().height * 0.25;
-                screen._activeId = 'folder:' + folder;
-                await __ux.settle();
-                root.getElementById('rows').focus();
-                return folder;
+                const rows = [...root.querySelectorAll('ui-list-row')];
+                for (const head of rows.filter((row) => row.dataset.folder && row.getAttribute('aria-expanded') === 'false')) {
+                    const below = rows.slice(rows.indexOf(head) + 1)
+                        .find((row) => !row.dataset.folder && row.id.startsWith('opt-'));
+                    if (!below) continue;
+                    __ux.boot.library.select(below.id.slice(4));
+                    await __ux.settle();
+                    await frames();
+                    await __ux.settle();
+                    screen._activeId = 'folder:' + head.dataset.folder;
+                    await __ux.settle();
+                    root.getElementById('rows').focus({ preventScroll: true });
+                    for (let i = 0; i < 5; i++) {
+                        const box = list.getBoundingClientRect();
+                        const lift = head.getBoundingClientRect();
+                        list.scrollTop += (lift.top - box.top + lift.height / 2) * (list.clientHeight / box.height);
+                        await frames();
+                    }
+                    return { folder: head.dataset.folder, selected: below.id.slice(4) };
+                }
+                return null;
             });
-            assert.ok(result, 'the fixture must show a shut folder');
-            await page.press('Enter');
-            await page.settle(4);
-            const after = await page.evalFn((folder) => {
-                const root = __ux.screen().shadowRoot;
-                const head = root.getElementById('opt-folder:' + folder);
-                const list = root.getElementById('list-pane').shadowRoot.getElementById('list').getBoundingClientRect();
-                const box = head.getBoundingClientRect();
-                return { expanded: head.getAttribute('aria-expanded'),
-                    inside: box.top >= list.top - 1 && box.bottom <= list.bottom + 1 };
-            }, result);
-            assert.deepEqual(after, { expanded: 'true', inside: true });
-            await page.press('Enter');
-            await page.settle(4);
-            const shut = await page.evalFn((folder) => {
-                const root = __ux.screen().shadowRoot;
-                const head = root.getElementById('opt-folder:' + folder);
-                const list = root.getElementById('list-pane').shadowRoot.getElementById('list').getBoundingClientRect();
-                const box = head.getBoundingClientRect();
-                return { expanded: head.getAttribute('aria-expanded'),
-                    inside: box.top >= list.top - 1 && box.bottom <= list.bottom + 1 };
-            }, result);
-            assert.deepEqual(shut, { expanded: 'false', inside: true });
+            assert.ok(picked, 'the fixture must show a selected profile below a shut folder');
+            try {
+                assert.deepEqual(await headState(picked.folder), { expanded: 'false', inside: false, clipped: true });
+                await page.press('Enter');
+                await page.settle(6);
+                assert.deepEqual(await headState(picked.folder), { expanded: 'true', inside: true, clipped: false });
+                await page.press('Enter');
+                await page.settle(6);
+                assert.deepEqual(await headState(picked.folder), { expanded: 'false', inside: true, clipped: false });
+            } finally {
+                await select(page, mounted.selected);
+            }
         });
 
         test('a favourite row menu marks its own slot and offers no refused slot', async () => {
