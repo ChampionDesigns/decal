@@ -19,6 +19,19 @@ export const FIT_STARTS = Object.freeze([
 
 export const SPREAD_J_FACTOR = 1.2;
 
+export function multiStartResult(fits) {
+    if (!fits.length) return null;
+    let best = fits[0];
+    let iterations = 0;
+    let evals = 0;
+    for (const f of fits) {
+        if (f.J < best.J) best = f;
+        iterations += f.iterations;
+        evals += f.evals;
+    }
+    return { best, fits: fits.slice(), iterations, evals };
+}
+
 export function createMultiStartFit({ shot, steps, settings, targetWeight, starts = FIT_STARTS }) {
     const fits = [];
     let current = null;
@@ -72,10 +85,7 @@ export function createMultiStartFit({ shot, steps, settings, targetWeight, start
     }
 
     function result() {
-        if (!fits.length) return null;
-        let best = fits[0];
-        for (const f of fits) if (f.J < best.J) best = f;
-        return { best, fits: fits.slice(), iterations, evals };
+        return multiStartResult(fits);
     }
 
     return { run, stop, progress, result };
