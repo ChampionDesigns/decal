@@ -37,7 +37,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 const before = await L(page, 'editor()');
                 assert.equal(before.recordId, openedId, 'the editor opened the row that was picked');
-                assert.equal(before.saveLabel, 'Save', 'nothing is unsaved yet');
+                assert.equal(before.saveLabel, 'Done', 'nothing is unsaved yet');
                 const wasTemperature = before.temperatures[0];
                 assert.ok(Number.isFinite(wasTemperature), 'step 1 has a temperature to move');
 
@@ -80,7 +80,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(reopened.temperatures[0], wanted,
                     `re-opening the editor must show the saved value (${wanted}), not the `
                     + `one it was saved over (${wasTemperature})`);
-                assert.equal(reopened.saveLabel, 'Save', 'and nothing is unsaved in it');
+                assert.equal(reopened.saveLabel, 'Done', 'and nothing is unsaved in it');
 
                 /* EXACTLY ONE WRITE. A follow-through that re-saved, or a re-read that
                  * looped, would show up here before it showed up anywhere else. */
@@ -143,7 +143,7 @@ describe('every save arms the machine with what was saved', () => {
 
             const before = await L(page, 'editor()');
             assert.equal(before.recordId, heldId, 'the editor opened the held record');
-            assert.equal(before.saveLabel, 'Save', 'nothing is unsaved yet');
+            assert.equal(before.saveLabel, 'Done', 'nothing is unsaved yet');
             const wasTemperature = before.temperatures[0];
             assert.ok(Number.isFinite(wasTemperature), 'step 1 has a temperature to move');
 

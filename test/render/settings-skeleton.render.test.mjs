@@ -170,7 +170,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const label = (await page.evalFn(
                     (s) => window.__h.need(s).textContent.trim(), commit,
                 ));
-                assert.equal(label, 'Save', 'zero changes: Save, with no count beside it');
+                assert.equal(label, 'Done', 'zero changes: the press only leaves Settings');
                 assert.equal(await page.count(`${HEADER} >>> #cancel`), 1,
                     'and Cancel beside it — the decided pair');
             }));

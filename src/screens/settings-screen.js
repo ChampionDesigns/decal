@@ -29,6 +29,7 @@ import 'src/screens/settings-bespoke-leaf.js';
 import 'src/components/ui-numeric-keypad.js';
 
 import 'src/components/ui-page-header.js';
+import { SETTINGS_COMMIT } from 'src/lib/header-commit.js';
 import 'src/components/ui-search-field.js';
 import 'src/components/ui-nav-row.js';
 import 'src/components/ui-subnav-row.js';
@@ -484,6 +485,8 @@ export class SettingsScreen extends UiElement {
                 id="band"
                 heading=${t('Settings')}
                 commit
+                ?closes=${SETTINGS_COMMIT.closes}
+                ?done=${SETTINGS_COMMIT.done}
                 change-count=${this.changeCount + (this.#ledPending ? 1 : 0) + (this.#pluginPending ? 1 : 0)}
                 @commit=${this.#onCommit}
                 @cancel=${this.#onCancel}

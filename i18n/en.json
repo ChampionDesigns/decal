@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "3920e0fa5decc7ea9b6efc862811521bdaf997b96de27512a5b84ec71d945053",
+  "sourceSha256": "c785d5748fa9a512dd83b6268797776cf7b48971b6b3dd0f28da11602d95ddee",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -544,6 +544,8 @@
     "Sat": "Sat",
     "Save": "Save",
     "Save Credentials": "Save Credentials",
+    "Save and close": "Save and close",
+    "Save and close ({count})": "Save and close ({count})",
     "Save current ({value}) here": "Save current ({value}) here",
     "Save this profile first — the library has nothing to hide yet.": "Save this profile first — the library has nothing to hide yet.",
     "Saved": "Saved",

@@ -23,6 +23,7 @@ import {
     gatedSettingsKeys,
 } from '../src/lib/storage-routes.js';
 import { createStorageRouter, ERROR_CODES } from '../src/lib/storage-router.js';
+import { commitWordOf, COMMIT_WORD, SETTINGS_COMMIT } from '../src/lib/header-commit.js';
 
 const REPO = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 
@@ -277,3 +278,22 @@ function shippedSources() {
     try { statSync(index); out.push(index); } catch { /* no index.html yet */ }
     return out;
 }
+
+describe('the Settings header commit says that it leaves Settings', () => {
+    test('staged changes read Save and close with their count', () => {
+        const word = commitWordOf({ ...SETTINGS_COMMIT, changeCount: 3 });
+        assert.equal(word.key, COMMIT_WORD.SAVE_AND_CLOSE_COUNT);
+        assert.deepEqual(word.params, { count: 3 });
+    });
+
+    test('with nothing staged the press only leaves, so it reads Done', () => {
+        assert.equal(commitWordOf({ ...SETTINGS_COMMIT, changeCount: 0 }).key, COMMIT_WORD.DONE);
+    });
+
+    test('a count that cannot be read is zero, never a false Save and close', () => {
+        for (const value of [-1, 'x', null, undefined, Number.NaN]) {
+            assert.equal(commitWordOf({ ...SETTINGS_COMMIT, changeCount: value }).key, COMMIT_WORD.DONE);
+        }
+        assert.equal(commitWordOf({ ...SETTINGS_COMMIT, changeCount: 2.7 }).params.count, 2);
+    });
+});

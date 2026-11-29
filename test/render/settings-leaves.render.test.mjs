@@ -1300,11 +1300,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.settle();
                 const band = await bandText();
                 assert.equal(band.count, 0);
-                assert.match(band.all, /Save/, 'the band still offers Save, and #31 owns the word');
-                assert.doesNotMatch(band.all, /Save \(/, 'with no count, because nothing is staged');
+                assert.match(band.all, /Done/, 'nothing is staged, so the press only leaves');
+                assert.doesNotMatch(band.all, /Save/, 'and no Save is offered');
             });
 
-            test('two staged machine fields reach the band as "Save (2)"', async () => {
+            test('two staged machine fields reach the band as "Save and close (2)"', async () => {
                 await showLeaf('machine', 'machine-flush');
                 await page.evalFn(async () => {
                     await window.__settings.change('machine-flush-temp', 88);
@@ -1314,7 +1314,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.settle();
                 const band = await bandText();
                 assert.equal(band.count, 2, 'the count crosses, and nothing else');
-                assert.match(band.all, /Save \(2\)/, 'the sentence is #31\'s, built from the count');
+                assert.match(band.all, /Save and close \(2\)/, 'the sentence is the band\'s, built from the count');
                 assert.match(band.all, /Cancel/, 'and Cancel appears beside it');
             });
 
@@ -1334,8 +1334,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.settle();
                 const band = await bandText();
                 assert.equal(band.count, 0);
-                assert.doesNotMatch(band.all, /Save \(/, 'the count is gone with the staged edits');
-                assert.match(band.all, /Save/, 'and the decided pair stays');
+                assert.doesNotMatch(band.all, /Save/, 'the count is gone with the staged edits');
+                assert.match(band.all, /Done/, 'and the press only leaves');
             });
         });
 

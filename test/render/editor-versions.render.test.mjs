@@ -173,7 +173,7 @@ describe(`profile versions @ ${GEOMETRY.name}`, () => {
             assert.equal(reopened.temperatures[0], original,
                 `re-opening shows the restored value (${original}), not the tip it was `
                 + 'restored over');
-            assert.equal(reopened.saveLabel, 'Save', 'and nothing is unsaved in it');
+            assert.equal(reopened.saveLabel, 'Done', 'and nothing is unsaved in it');
 
             assert.equal(await L(page, 'openVersions()'), 'ready');
             const after = await L(page, 'versionRows()');
