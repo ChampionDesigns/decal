@@ -64,6 +64,49 @@ describe('step labels', () => {
         assert.ok(placed[0].x >= 100, 'it stays right of its marker');
     });
 
+    test('a gap in a curve does not block the place above it', () => {
+        const y = PLOT.y + STEP.gap + 8;
+        const line = [{ x: PLOT.x, y }, { x: 90, y }, null, { x: 300, y }, { x: 400, y }];
+        const [box] = layoutStepLabels([{ x: 100, text: 'bloom' }], { ...STEP, lines: [line], clearance: 1 });
+        assert.equal(box.y, PLOT.y + STEP.gap, 'the name keeps the top row over the gap');
+    });
+
+    test('a curve just outside the plate but inside the clearance moves the name', () => {
+        const top = PLOT.y + STEP.gap;
+        const height = FONT.ascent + FONT.descent + 2 * STEP.pad;
+        const y = top + height + 2;
+        const line = [{ x: PLOT.x, y }, { x: PLOT.x + PLOT.width, y }];
+        const near = layoutStepLabels([{ x: 100, text: 'bloom' }], { ...STEP, lines: [line], clearance: 1 });
+        assert.equal(near[0].y, top, 'two pixels clear is enough for a clearance of one');
+        const wide = layoutStepLabels([{ x: 100, text: 'bloom' }], { ...STEP, lines: [line], clearance: 3 });
+        assert.ok(wide[0].y > y, 'a clearance of three moves the name below the curve');
+    });
+
+    test('a name fits in a narrow band between two curves', () => {
+        const top = PLOT.y + STEP.gap;
+        const height = FONT.ascent + FONT.descent + 2 * STEP.pad;
+        const row = height + STEP.gap;
+        const upper = top + 2;
+        const lower = top + row + height / 2;
+        const across = (y) => [{ x: PLOT.x, y }, { x: PLOT.x + PLOT.width, y }];
+        const [box] = layoutStepLabels([{ x: 100, text: 'bloom' }], {
+            ...STEP, lines: [across(upper), across(lower), across(top + 2 * row + height / 2)], clearance: 1,
+        });
+        assert.ok(box.y > upper + 1 && box.y + box.height < lower - 1, JSON.stringify(box));
+    });
+
+    test('a diagonal curve through the row blocks only the part it crosses', () => {
+        const top = PLOT.y + STEP.gap;
+        const line = [{ x: 160, y: PLOT.y }, { x: 200, y: PLOT.y + PLOT.height }];
+        const [box] = layoutStepLabels([{ x: 100, text: 'a long step name here' }], {
+            ...STEP, lines: [line], clearance: 1,
+        });
+        const lineX = (y) => 160 + (40 * (y - PLOT.y)) / PLOT.height;
+        assert.ok(box.text.endsWith(ELLIPSIS), box.text);
+        assert.ok(box.x + box.width + 1 <= lineX(box.y), JSON.stringify(box));
+        assert.ok(box.y > top, 'a longer cut fits lower down, where the curve is further right');
+    });
+
     test('without curves the first rows are used, as before', () => {
         const [box] = layoutStepLabels([{ x: 100, text: 'bloom' }], { ...STEP, lines: [], clearance: 1 });
         assert.equal(box.y, PLOT.y + STEP.gap);

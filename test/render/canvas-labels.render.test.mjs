@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
+import { mountEditing, selectPanel } from '../harness/editor.js';
 
 const REPO = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const SHOT_A = '/tools/rea-fixtures/api__v1__shots__5fc3f631-6b18-471b-9800-00d552dbbecb.json';
@@ -96,6 +97,7 @@ const readLabels = (page, cardExpr) => page.eval(`(() => {
       r: ((m.size || state.strokeMinor * 3) / 2) * state.pixelRatio, text: m.text ?? null,
     })),
     markLabels: state.markLabelLayout ?? null,
+    clearance: (Math.max(state.strokeMinor, ...u.series.slice(1).map((s) => s.width || 0)) * state.pixelRatio) / 2,
     lines: u.series.slice(1).map((s, i) => (s.show === false ? [] : u.data[0].map((x, k) => {
       const y = u.data[i + 1][k];
       return x == null || y == null ? null
@@ -132,6 +134,9 @@ function assertStepLabels(got, what) {
         if (!box) return;
         assert.ok(box.height < line, `${what}: "${box.text}" is one horizontal line (${box.height} < ${line})`);
         const marker = got.markers[i].x;
+        assert.ok(Math.abs(box.leader.x1 - marker) < 0.01, `${what}: "${box.text}" has a leader from its own marker`);
+        assert.ok(Math.abs(box.leader.x2 - (box.x >= marker ? box.x : box.x + box.width)) < 0.01,
+            `${what}: "${box.text}" has a leader that reaches its plate`);
         assert.ok(box.x >= marker || box.x + box.width <= marker,
             `${what}: "${box.text}" sits beside its marker, not across it`);
     });
@@ -153,7 +158,9 @@ function assertLinesClear(got, what) {
                     || p.y < got.plot.y || p.y > got.plot.y + got.plot.height) continue;
                 samples += 1;
                 for (const box of boxes) {
-                    assert.ok(!(p.x > box.x && p.x < box.x + box.width && p.y > box.y && p.y < box.y + box.height),
+                    const c = got.clearance;
+                    assert.ok(!(p.x > box.x - c && p.x < box.x + box.width + c
+                        && p.y > box.y - c && p.y < box.y + box.height + c),
                         `${what}: "${box.text}" covers the curve at ${JSON.stringify(p)}`);
                 }
             }
@@ -208,11 +215,32 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     const got = await readLabels(page,
                         "document.querySelector('selector-screen').shadowRoot.getElementById('preview')");
                     assertLinesClear(got, title);
+                    assert.equal(got.steps.filter(Boolean).length, got.markers.length,
+                        `${title}: every step keeps a name`);
                 }
                 assert.deepEqual(page.pageErrors, []);
             } finally {
                 await page.close();
                 mock.stop();
+            }
+        });
+
+        test('the editor preview names its steps clear of the curves', async () => {
+            const page = await browser.newPage({ geometry });
+            try {
+                await mountEditing(page);
+                await selectPanel(page, 'review');
+                await page.settle(6);
+                const got = await readLabels(page,
+                    "window.__h.q('editor-preview').renderRoot.querySelector('ui-chart-card')");
+                assert.ok(got.markers.length > 0, 'the preview has named steps');
+                assertStepLabels(got, 'editor preview');
+                assertLinesClear(got, 'editor preview');
+                assert.equal(got.steps.filter(Boolean).length, got.markers.length,
+                    'editor preview: every step keeps a name');
+                assert.deepEqual(page.pageErrors, []);
+            } finally {
+                await page.close();
             }
         });
 
