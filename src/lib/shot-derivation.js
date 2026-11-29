@@ -199,6 +199,7 @@ const cumulativeAt = (ys, index) => (index < 0 ? null : lastReading(ys, 0, index
 /* ═══════════════════════════════════════════════════════════════════════ the one walk */
 
 const CADENCE_WINDOW = 9;
+const LEAD_IN_MINIMUM = 3;
 
 export function createShotDerivationVisitor({ record = null } = {}) {
     const stored = readStoredShot(record);
@@ -226,10 +227,16 @@ export function createShotDerivationVisitor({ record = null } = {}) {
     let firstPourIndex = -1;
     let clockShift = 0;
     const intervals = [];
-    const cadence = () => {
-        if (!intervals.length) return 0;
-        const sorted = [...intervals].sort((x, y) => x - y);
+    const leadIn = [];
+    let leadInSeconds = null;
+    let pendingFrom = null;
+    const median = (xs) => {
+        const sorted = [...xs].sort((x, y) => x - y);
         return sorted[sorted.length >> 1];
+    };
+    const cadence = () => {
+        if (intervals.length) return median(intervals);
+        return leadIn.length >= LEAD_IN_MINIMUM ? median(leadIn) : 0;
     };
     let sawScale = false;
     let sawVolume = false;
@@ -266,6 +273,14 @@ export function createShotDerivationVisitor({ record = null } = {}) {
             if (addressed.sensorsRecorded) sawSensors = true;
             if (hasReading(addressed.volume)) sawVolume = true;
 
+            if (!t.length && position.seconds !== null) {
+                if (leadInSeconds !== null && position.seconds > leadInSeconds) {
+                    leadIn.push(position.seconds - leadInSeconds);
+                    if (leadIn.length > CADENCE_WINDOW) leadIn.shift();
+                }
+                leadInSeconds = position.seconds;
+            }
+
             const machine = addressed.machine;
             if (!isPouring(machine.state, machine.substate)) return;
             if (position.seconds === null) {
@@ -278,11 +293,21 @@ export function createShotDerivationVisitor({ record = null } = {}) {
                 counts.beforeOrigin += 1;
                 return;
             }
+            if (pendingFrom !== null) {
+                const raw = position.seconds - pendingFrom;
+                pendingFrom = position.seconds;
+                if (raw > 0) {
+                    clockShift += t[t.length - 1] + raw - seconds;
+                    seconds = t[t.length - 1] + raw;
+                    pendingFrom = null;
+                }
+            }
             if (t.length && seconds < t[t.length - 1]) {
                 const latest = t[t.length - 1];
                 const step = cadence();
                 const resumed = latest - seconds > step ? latest + step : latest;
                 if (resumed > latest) clockShift += resumed - seconds;
+                else if (!step) pendingFrom = position.seconds;
                 seconds = resumed;
                 counts.steppedBack += 1;
             }

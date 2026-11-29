@@ -314,8 +314,94 @@ describe('a step back right after the first sample', () => {
     });
 });
 
-describe('the live walk places a stepped clock as the stored record does', () => {
-    const record = steppedBack(load(SHOT_A), { afterPoured: 28, backMs: 1650 });
+/** The record without the samples that come before the first pouring one. */
+function fromFirstPour(record) {
+    const first = record.measurements.findIndex((row) => {
+        const state = row.machine?.state;
+        return state && isPouring(state.state, state.substate);
+    });
+    return { ...record, measurements: record.measurements.slice(first) };
+}
+
+describe('a step back inside the first pour interval keeps the shot time', () => {
+    const cases = [
+        { name: 'with the lead-in samples', record: load(SHOT_A) },
+        { name: 'from the first pouring sample', record: fromFirstPour(load(SHOT_A)) },
+    ];
+
+    for (const { name, record } of cases) {
+        const clean = deriveFromRecord(record);
+        const gap = largestInterval(clean.axis.t);
+
+        for (const backMs of [500, 3000]) {
+            const got = deriveFromRecord(steppedBack(record, { afterPoured: 1, backMs }));
+            const label = `${name}, back ${backMs} ms after 1 sample`;
+
+            test(`${label}: every sample is placed in order`, () => {
+                assert.equal(got.ok, true, got.reason);
+                assert.equal(got.counts.inShot, clean.counts.inShot);
+                assert.equal(got.counts.steppedBack, 1);
+                assert.equal(ascending(got.axis.t), -1, `the axis goes back at ${ascending(got.axis.t)}`);
+            });
+
+            test(`${label}: each reading stays within one sample of its time`, () => {
+                got.axis.t.forEach((t, i) => {
+                    assert.ok(Math.abs(t - clean.axis.t[i]) <= gap,
+                        `sample ${i} at ${t} s, recorded at ${clean.axis.t[i]} s`);
+                });
+            });
+
+            test(`${label}: the shot ends within one sample of the clean shot`, () => {
+                const end = got.axis.t.at(-1);
+                const cleanEnd = clean.axis.t.at(-1);
+                assert.ok(Math.abs(end - cleanEnd) <= gap, `ends at ${end} s against ${cleanEnd} s`);
+            });
+
+            test(`${label}: no trace gains a jump`, () => {
+                for (const [key, series] of Object.entries(clean.series)) {
+                    assert.deepEqual(got.series[key].y, series.y, `${key} readings`);
+                    assert.equal(ascending(got.series[key].x), -1, `${key} goes back`);
+                }
+            });
+        }
+    }
+});
+
+describe('a forward jump in a short lead-in does not set the cadence', () => {
+    const plain = load(SHOT_A);
+    const first = plain.measurements.findIndex((row) => isPouring(row.machine.state.state, row.machine.state.substate));
+    const trimmed = { ...plain, measurements: plain.measurements.slice(first - 2) };
+    const moved = (row, ms) => ({
+        ...row,
+        machine: { ...row.machine, timestamp: new Date(Date.parse(row.machine.timestamp) + ms).toISOString() },
+    });
+    const record = {
+        ...trimmed,
+        measurements: trimmed.measurements.map((row, i) => {
+            if (i === 1) return moved(row, 3000);
+            return i > 2 ? moved(row, -5000) : row;
+        }),
+    };
+    const clean = deriveFromRecord(trimmed);
+    const got = deriveFromRecord(record);
+    const gap = largestInterval(clean.axis.t);
+
+    test('every sample is placed in order', () => {
+        assert.equal(got.counts.inShot, clean.counts.inShot);
+        assert.equal(ascending(got.axis.t), -1);
+    });
+
+    test('the shot ends within one sample of the clean shot', () => {
+        const end = got.axis.t.at(-1);
+        assert.ok(Math.abs(end - clean.axis.t.at(-1)) <= gap, `ends at ${end} s against ${clean.axis.t.at(-1)} s`);
+    });
+});
+
+for (const { name, record } of [
+    { name: 'after 28 samples', record: steppedBack(load(SHOT_A), { afterPoured: 28, backMs: 1650 }) },
+    { name: 'after 1 sample', record: steppedBack(load(SHOT_A), { afterPoured: 1, backMs: 3000 }) },
+    { name: 'after 1 sample with no lead-in', record: steppedBack(fromFirstPour(load(SHOT_A)), { afterPoured: 1, backMs: 3000 }) },
+]) describe(`the live walk places a stepped clock as the stored record does, ${name}`, () => {
     const first = record.measurements[0].machine;
     const frame = readShotStateFrame({
         event: 'state',
