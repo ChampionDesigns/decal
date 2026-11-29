@@ -161,29 +161,27 @@ describe('the History screen\'s wires', () => {
                 'the reason on the wire that DOES fire is what performs the reset');
         }));
 
-    test('the header disc is a TAG — no button, no tab stop, no state',
+    test('the header slot name is plain text with no button, no tab stop and no state',
         () => armed(async (page) => {
             const got = await page.eval(`(async () => {
               const screen = document.querySelector('history-screen');
               screen.comparing = true;
               await screen.updateComplete;
-              const disc = screen.renderRoot.getElementById('disc-b');
+              const name = screen.renderRoot.getElementById('name-b');
               return {
-                letter: disc.textContent.trim(),
-                button: Boolean(disc.renderRoot.querySelector('button')),
-                interactive: disc.hasAttribute('interactive'),
-                focusable: disc.renderRoot.querySelector('[tabindex], button, a[href]') !== null,
+                text: name.textContent.trim(),
+                tag: name.tagName,
+                focusable: name.matches('[tabindex], button, a[href]')
+                  || name.querySelector('[tabindex], button, a[href]') !== null,
                 screenHasSlotState: 'activeSlot' in screen,
                 attr: screen.getAttribute('active-slot'),
               };
             })()`);
-            assert.equal(got.letter, 'B', 'the tag still NAMES the slot beside it');
-            assert.equal(got.button, false, 'a tag renders a span, not a button');
-            assert.equal(got.interactive, false);
+            assert.equal(got.text, 'Shot B', 'the name still says which slot is beside it');
+            assert.equal(got.tag, 'SPAN');
             assert.equal(got.focusable, false,
                 'it must not take a tab stop for an action it does not have');
-            assert.equal(got.screenHasSlotState, false,
-                'the state the press moved is gone with the press');
-            assert.equal(got.attr, null, 'and so is the attribute it reflected');
+            assert.equal(got.screenHasSlotState, false);
+            assert.equal(got.attr, null);
         }));
 });

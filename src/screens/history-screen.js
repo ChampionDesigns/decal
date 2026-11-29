@@ -9,7 +9,9 @@ import { seams } from 'src/components/seams.js';
 import { typeRoles } from 'src/components/type-roles.js';
 import { I18nController } from 'src/lib/i18n.js';
 import { ALIGNMENT_SLOT } from 'src/lib/alignment-offset.js';
-import { HistoryViewer } from 'src/lib/history-viewer.js';
+import {
+    HISTORY_PAGES, HistoryViewer, SHOT_UNCHOSEN, shotPicker,
+} from 'src/lib/history-viewer.js';
 import { SHOTS_STATUS, createShotsStore } from 'src/stores/shots-store.js';
 import { DEFAULT_TEMP_UNIT, normaliseUnit } from 'src/lib/temperature.js';
 
@@ -21,16 +23,10 @@ import 'src/screens/history-data-page.js';
 
 import 'src/components/ui-button.js';
 import 'src/components/ui-select.js';
-import 'src/components/ui-pick-disc.js';
 import 'src/components/ui-tab-bar.js';
 import 'src/components/ui-compare-bar.js';
 
-const B_UNCHOSEN = '\u0000unchosen';
-export const HISTORY_PAGES = Object.freeze([
-    Object.freeze({ value: 'flow', label: 'Flow' }),
-    Object.freeze({ value: 'power', label: 'Power' }),
-    Object.freeze({ value: 'data', label: 'Data' }),
-]);
+export { HISTORY_PAGES };
 
 export const DEFAULT_HISTORY_PAGE = 'flow';
 
@@ -75,6 +71,31 @@ export class HistoryScreen extends UiElement {
         .compare-open {
             display: flex;
             align-items: center;
+        }
+
+        .pick-field {
+            display: flex;
+            flex-direction: column;
+            gap: var(--ui-space-1);
+            flex: 1 1 0;
+            min-inline-size: calc(3 * var(--ui-hit-min) + var(--ui-space-4));
+            max-inline-size: max-content;
+        }
+
+        .slot-name {
+            color: var(--ui-text-2);
+            white-space: nowrap;
+        }
+
+        #compare-end {
+            flex: 0 1 auto;
+            min-inline-size: min-content;
+        }
+
+        @media (max-width: 1100px) {
+            history-header {
+                gap: var(--ui-space-2);
+            }
         }
 
         ui-compare-bar {
@@ -243,13 +264,17 @@ export class HistoryScreen extends UiElement {
                     @click=${this.#onBack}
                 >${t('Back')}</ui-button>
 
-                ${this.#renderPicker('picker-a', ALIGNMENT_SLOT.REFERENCE, 'A', t('Shot A'), this.shotA, options)}
+                ${this.#renderPicker('picker-a', ALIGNMENT_SLOT.REFERENCE, t('Shot A'), this.shotA, options)}
 
                 ${this.#comparing
-                    ? this.#renderPicker('picker-b', ALIGNMENT_SLOT.MOVING, 'B', t('Shot B'),
-                        this.shotB || B_UNCHOSEN,
-                        [...(this.shotB ? [] : [{ value: B_UNCHOSEN, label: t('Choose a shot') }]),
-                            { value: '', label: t('No comparison') }, ...options])
+                    ? html`${this.#renderPicker('picker-b', ALIGNMENT_SLOT.MOVING, t('Shot B'),
+                        this.shotB, options)}
+                        <ui-button
+                            id="compare-end"
+                            slot="end"
+                            @click=${this.#onCompareEnd}
+                            >${t('End comparison')}</ui-button
+                        >`
                     : html`<div slot="picker-b" class="compare-open">
                         <ui-button
                             id="compare-open"
@@ -321,22 +346,25 @@ export class HistoryScreen extends UiElement {
         `;
     }
 
-    #renderPicker(region, slotId, letter, name, value, options) {
+    #renderPicker(region, slotId, name, value, options) {
         const t = this.#i18n.t;
+        const picker = shotPicker({ slot: slotId, value: value ?? '', options, t });
         return html`
-            <ui-pick-disc
-                id="disc-${slotId}"
-                slot=${region}
-                label=${name}
-            >${letter}</ui-pick-disc>
-            <ui-select
-                id="select-${slotId}"
-                slot=${region}
-                label=${t('Choose {name}', { name })}
-                .options=${options}
-                .value=${value ?? ''}
-                @change=${(event) => this.#onShotChange(slotId, event)}
-            ></ui-select>
+            <div class="pick-field" slot=${region}>
+                <span
+                    id="name-${slotId}"
+                    class="slot-name ui-caption"
+                    aria-hidden="true"
+                >${name}</span>
+                <ui-select
+                    id="select-${slotId}"
+                    fill
+                    label=${t('Choose {name}', { name })}
+                    .options=${picker.options}
+                    .value=${picker.value}
+                    @change=${(event) => this.#onShotChange(slotId, event)}
+                ></ui-select>
+            </div>
         `;
     }
 
@@ -416,6 +444,17 @@ export class HistoryScreen extends UiElement {
 
     get #comparing() { return this.comparing || Boolean(this.shotB); }
 
+    #onCompareEnd = async () => {
+        this.#onShotChange(ALIGNMENT_SLOT.MOVING, { detail: { value: '' } });
+        this.comparing = false;
+        await this.updateComplete;
+        const open = this.renderRoot?.getElementById?.('compare-open');
+        if (open) {
+            await open.updateComplete;
+            open.focus({ preventScroll: true });
+        }
+    };
+
     #onRowPick = (event) => {
         event.stopPropagation();
         const slot = event?.detail?.slot;
@@ -425,14 +464,15 @@ export class HistoryScreen extends UiElement {
 
     #onShotChange(slotId, event) {
         const value = event?.detail?.value ?? event?.target?.value ?? '';
-        if (value === B_UNCHOSEN) return;
+        if (value === SHOT_UNCHOSEN) return;
         this.#pin(slotId, value);
         if (slotId === ALIGNMENT_SLOT.REFERENCE) this.shotA = value;
         else {
             this.shotB = value;
             if (!value) this.comparing = false;
         }
-        this.#viewer?.select(slotId, value);
+        if (slotId === ALIGNMENT_SLOT.MOVING && !value) this.#viewer?.endComparison();
+        else this.#viewer?.select(slotId, value);
         this.dispatchEvent(new CustomEvent('shot-change', {
             detail: { slot: slotId, value },
             bubbles: true,

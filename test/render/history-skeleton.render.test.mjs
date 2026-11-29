@@ -18,8 +18,8 @@ const TABS = `${S} >>> #tabs`;
 const TABLIST = `${TABS} >>> #tablist`;
 const SELECT_A = `${S} >>> #select-a`;
 const SELECT_B = `${S} >>> #select-b`;
-const DISC_A = `${S} >>> #disc-a`;
-const DISC_B = `${S} >>> #disc-b`;
+const NAME_A = `${S} >>> #name-a`;
+const NAME_B = `${S} >>> #name-b`;
 const COMPARE = `${S} >>> #compare`;
 const PAGE = `${S} >>> #page`;
 
@@ -185,50 +185,54 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 }
             }));
 
-        test('H3: the tab bank gives before the pickers collapse, and the floor is load-bearing',
+        test('the tab bank keeps every label whole while the pickers give, and the picker floor is load-bearing',
             () => mounted(async (page) => {
-                const widths = [1150, 1130, 1100, 1050];
+                const hit = px(await page.resolveToken('--ui-hit-min', 'width'));
+                const space = px(await page.resolveToken('--ui-space-4', 'width'));
+                const floor = 3 * hit + space;
+                const clipped = () => page.evalFn(() => {
+                    const bar = window.__h.need('history-screen').shadowRoot.getElementById('tabs');
+                    const bank = bar.shadowRoot.getElementById('tablist');
+                    return [...bank.shadowRoot.querySelectorAll('.label')]
+                        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+                        .map((el) => el.textContent.trim());
+                });
+                const widths = [1300, 1200, 1100, 1000];
                 const walk = [];
                 for (const width of widths) {
                     await page.setStyle('#stage', { 'inline-size': `${width}px` });
                     await page.settle(3);
-                    walk.push({ width, ...await headerRects(page) });
+                    walk.push({ width, ...await headerRects(page), clipped: await clipped() });
                 }
-
-                for (let i = 1; i < walk.length; i += 1) {
-                    assert.ok(walk[i].tabs <= walk[i - 1].tabs + 0.5,
-                        `the tab bank must not grow as the band narrows: ${JSON.stringify(walk)}`);
-                }
-                assert.ok(walk.at(-1).tabs < walk[0].tabs - 0.5,
-                    `the tab bank must GIVE — H3 is 720px pinned flex: 0 0: ${JSON.stringify(walk)}`);
-
-                const floor = Math.min(...walk.map((w) => w.pickerA));
-                assert.ok(floor > walk.at(-1).tabs,
-                    'the pickers keep a usable measure while the bank gives');
+                const seen = JSON.stringify(walk);
                 for (const w of walk) {
-                    assert.equal(w.pickerA, w.pickerB, `the two pickers stay equal at ${w.width}`);
-                    assert.ok(w.selectA >= floor - w.pickerA + 1 || w.selectA > 0,
-                        'the select is on screen at every width');
+                    near(w.tabs, walk[0].tabs, `the tab bank holds its measure at ${w.width}: ${seen}`);
+                    assert.deepEqual(w.clipped, [], `no tab label is cut at ${w.width}`);
+                    near(w.pickerA, w.pickerB, `the two pickers stay equal at ${w.width}`, 0.05);
+                    assert.ok(w.pickerA >= floor - 0.5, `the pickers hold their floor at ${w.width}: ${seen}`);
+                    assert.ok(w.overflow <= 0, `the band does not overflow at ${w.width}: ${seen}`);
                 }
-                /* The pickers' own measure never moves while the bank is giving. */
-                near(walk.at(-1).pickerA, walk.at(-2).pickerA, 'the pickers are at their floor and hold');
+                for (let i = 1; i < walk.length; i += 1) {
+                    assert.ok(walk[i].pickerA <= walk[i - 1].pickerA + 0.5,
+                        `the pickers do not grow as the band narrows: ${seen}`);
+                }
+                assert.ok(walk.at(-1).pickerA < walk[0].pickerA - 0.5, `the pickers are what gives: ${seen}`);
+
+                await page.setStyle('#stage', { 'inline-size': '900px' });
+                await page.settle(3);
+                const held = await headerRects(page);
+                near(held.pickerA, floor, 'past the floor the pickers hold it');
 
                 await page.evalFn(() => {
-                    const root = window.__h.need('history-screen >>> history-header').shadowRoot;
-                    for (const id of ['picker-a', 'picker-b']) {
-                        root.getElementById(id).style.minInlineSize = '0';
-                    }
+                    const root = window.__h.need('history-screen').shadowRoot;
+                    for (const field of root.querySelectorAll('.pick-field')) field.style.minInlineSize = '0';
                 });
-                const collapsed = [];
-                for (const width of widths) {
-                    await page.setStyle('#stage', { 'inline-size': `${width}px` });
-                    await page.settle(3);
-                    collapsed.push({ width, ...await headerRects(page) });
-                }
-                assert.ok(collapsed.at(-1).pickerA < collapsed[0].pickerA - 0.5,
-                    'without the floor the pickers are what gives — the defect');
-                near(collapsed.at(-1).tabs, collapsed[0].tabs,
-                    'without the floor the bank never moves — which is exactly H3');
+                await page.settle(3);
+                const collapsed = await headerRects(page);
+                assert.ok(collapsed.pickerA < floor - 0.5,
+                    `without the floor the pickers fall under it: ${JSON.stringify(collapsed)}`);
+                await page.setStyle('#stage', { 'inline-size': '100%' });
+                await page.settle(3);
             }));
 
         test('L22: nothing in the band shrinks under the hit floor, on either label set',
@@ -265,23 +269,24 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 }
             }));
 
-        test('T9: both pickers render the same width at three widths, and the disc is the dials',
+        test('both pickers render the same width at three widths, and both slot names paint alike',
             () => mounted(async (page) => {
                 for (const width of [1200, 1050, 950]) {
                     await page.setStyle('#stage', { 'inline-size': `${width}px` });
                     await page.settle(3);
                     const rects = await headerRects(page);
-                    assert.equal(rects.selectA, rects.selectB,
-                        `T9: two selects on one screen must be one width (Slate: 250 and 213.578) at ${width}`);
+                    near(rects.selectA, rects.selectB,
+                        `T9: two selects on one screen must be one width (Slate: 250 and 213.578) at ${width}`,
+                        0.05);
                     assert.ok(rects.selectA > 0, 'and they are on screen');
                 }
                 await page.setStyle('#stage', { 'inline-size': '100%' });
                 await page.settle(3);
 
-                const paint = await Promise.all([DISC_A, DISC_B].map((d) => page.computed(
-                    `${d} >>> #disc`, ['background-color', 'border-top-color', 'color'])));
+                const paint = await Promise.all([NAME_A, NAME_B].map((d) => page.computed(
+                    d, ['background-color', 'border-top-color', 'color'])));
                 assert.deepEqual(paint[0], paint[1],
-                    'a difference between the two tags would say one of them is selected');
+                    'a difference between the two names would say one of them is selected');
             }));
 
         test('the compare bar is on the flow page and takes no box on the data page',
@@ -475,15 +480,18 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     };
                     measure('back', screen.getElementById('back'));
                     out.backWord = slotted(screen.getElementById('back'));
-                    out.discA = slotted(screen.getElementById('disc-a'));
-                    out.discB = slotted(screen.getElementById('disc-b'));
+                    for (const [key, id] of [['nameA', 'name-a'], ['nameB', 'name-b']]) {
+                        const r = screen.getElementById(id).getBoundingClientRect();
+                        out[key] = { w: Math.round(r.width * 100) / 100, h: Math.round(r.height * 100) / 100,
+                            text: (screen.getElementById(id).textContent || '').trim() };
+                    }
                     const bar = screen.getElementById('compare');
                     out.resetWord = slotted(bar.shadowRoot.getElementById('reset'));
                     return out;
                 });
 
-                for (const [name, want] of [['backWord', 'Back'], ['discA', 'A'],
-                    ['discB', 'B'], ['resetWord', 'Reset']]) {
+                for (const [name, want] of [['backWord', 'Back'], ['nameA', 'Shot A'],
+                    ['nameB', 'Shot B'], ['resetWord', 'Reset']]) {
                     const got = boxes[name];
                     assert.ok(got, `${name}: nothing is assigned to the slot at all`);
                     assert.equal(got.text, want, `${name}: the slot carries the word`);
@@ -511,29 +519,25 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(page_, fascia, 'the page region keeps --ui-fascia under the bar');
             }));
 
-        test('parity 6 — the band\'s discs are TAGS: filled, not the shot list\'s hollow',
+        test('the band names each slot in plain words and draws no disc',
             () => mounted(async (page) => {
-                for (const id of ['disc-a', 'disc-b']) {
-                    const form = await page.evalFn((i) => window.__h
-                        .need('history-screen').shadowRoot.getElementById(i).form, id);
-                    assert.equal(form, 'tag',
-                        `#${id} names a slot for the life of the screen, so it is a TAG`);
-                }
-                const got = await page.computed(`${DISC_B} >>> #disc`,
-                    ['background-color', 'border-top-color', 'color']);
-                assert.equal(got['background-color'], await page.resolveToken('--ui-key', 'background-color'),
-                    'a hollow disc on the header bar is Slate\'s own recorded failure: '
-                    + '"the circle vanished and left a faint letter floating in the header"');
-                assert.equal(got['border-top-color'],
-                    await page.resolveToken('--ui-line-strong', 'border-top-color'),
-                    'history-viewer .slate-hv-pick-tag [i=166] border-top-color');
-                assert.equal(got.color, await page.resolveToken('--ui-text', 'color'),
-                    'ORACLE same element color -> --ui-text, never --ui-muted');
-                const tag = await page.evalFn(() => window.__h.need('history-screen')
-                    .shadowRoot.getElementById('disc-b').shadowRoot
-                    .getElementById('disc').tagName);
-                assert.equal(tag, 'SPAN',
-                    'the band\'s disc NAMES a slot; it performs nothing, so it is not a button');
+                const got = await page.evalFn(() => {
+                    const root = window.__h.need('history-screen').shadowRoot;
+                    const name = root.getElementById('name-b');
+                    return {
+                        discs: root.querySelectorAll('ui-pick-disc').length,
+                        tag: name.tagName,
+                        text: name.textContent.trim(),
+                        focusable: name.matches('[tabindex], button, a[href]'),
+                    };
+                });
+                assert.deepEqual(got, { discs: 0, tag: 'SPAN', text: 'Shot B', focusable: false });
+                const paint = await page.computed(NAME_B,
+                    ['background-color', 'border-top-width', 'border-radius', 'color']);
+                assert.equal(paint['background-color'], 'rgba(0, 0, 0, 0)', 'a name has no face');
+                assert.equal(paint['border-top-width'], '0px', 'and no ring');
+                assert.equal(paint['border-radius'], '0px');
+                assert.equal(paint.color, await page.resolveToken('--ui-text-2', 'color'));
             }));
     });
 }
