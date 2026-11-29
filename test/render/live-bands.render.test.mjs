@@ -330,6 +330,60 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(pressable, 1, 'more than one gauge became a control');
         }));
 
+        test('the WEIGHT tile paints a Tare cue, and a press on the cue tares', () => mounted(async (page) => {
+            await page.evalFn(async () => {
+                const { computeFit } = await import('/src/lib/app-fit.js');
+                const { scale, designWidth, designHeight } = computeFit({
+                    width: window.innerWidth, height: window.innerHeight,
+                });
+                const stage = document.getElementById('stage');
+                stage.style.zoom = String(scale);
+                stage.style.inlineSize = `${designWidth}px`;
+                stage.style.blockSize = `${designHeight}px`;
+                await window.__h.q('live-screen').updateComplete;
+            });
+            await page.settle(4);
+            await configure(page, { targets: TARGETS });
+
+            const tile = `${S} >>> .gauges ui-stat-tile[data-press="tare"]`;
+            const cue = `${tile} >>> #cue`;
+            assert.ok(await page.exists(cue), 'the WEIGHT tile has no Tare cue');
+
+            const seen = await page.evalFn((tileSel, cueSel) => {
+                const el = window.__h.q(cueSel);
+                const style = getComputedStyle(el);
+                const own = window.__h.q(tileSel).getBoundingClientRect();
+                const box = el.getBoundingClientRect();
+                return {
+                    text: el.textContent.trim(),
+                    visible: style.visibility === 'visible' && style.display !== 'none'
+                        && Number(style.opacity) > 0.5,
+                    width: box.width,
+                    height: box.height,
+                    inside: box.left >= own.left - 0.5 && box.right <= own.right + 0.5
+                        && box.top >= own.top - 0.5 && box.bottom <= own.bottom + 0.5,
+                    clipped: el.scrollWidth > el.clientWidth + 0.5,
+                };
+            }, tile, cue);
+            assert.equal(seen.text, 'Tare');
+            assert.ok(seen.visible, 'the Tare cue is not painted');
+            assert.ok(seen.width > 0 && seen.height > 0, `the Tare cue is ${seen.width}x${seen.height}`);
+            assert.ok(seen.inside, 'the Tare cue falls outside its tile');
+            assert.equal(seen.clipped, false, 'the Tare cue is cut off');
+
+            const others = await page.evalFn(() => [...window.__h.q('live-screen').shadowRoot
+                .querySelectorAll('.gauges ui-stat-tile:not([data-press])')]
+                .filter((el) => el.shadowRoot.getElementById('cue')).length);
+            assert.equal(others, 0, 'a tile that does not tare shows a cue');
+
+            await page.evalFn(() => {
+                window.__tares = 0;
+                window.__h.q('live-screen').addEventListener('scale-tare', () => { window.__tares += 1; });
+            });
+            await page.click(cue);
+            assert.equal(await page.eval('window.__tares'), 1, 'a press on the cue does not tare');
+        }));
+
         test('the steppers take their range from the table, and no other place',
             () => mounted(async (page) => {
                 await configure(page, { targets: TARGETS, offers: { milkProbe: true } });

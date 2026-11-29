@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "cc5ac2ebaf7b8db4748449aadafb40eadc76a6f2ddc0db65f58b5ef9611f3dec",
+  "sourceSha256": "c28b5bbb1316c2eb6bf27972d49bb32f1a38ef0ae599eefe17609b7bad6b940b",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -137,6 +137,7 @@
     "Decaid Lab did not allow this skin to use the Decent account. Check the account permissions in Decaid Lab.": "Decaid Lab did not allow this skin to use the Decent account. Check the account permissions in Decaid Lab.",
     "Decaid Lab has not answered for its installed plugins.": "Decaid Lab has not answered for its installed plugins.",
     "Decaid Lab has not answered. The status arrives once it is reachable.": "Decaid Lab has not answered. The status arrives once it is reachable.",
+    "Drag across the chart to read the values": "Drag across the chart to read the values",
     "Drizzle": "Drizzle",
     "DYE2 is installed but has not started — open it once from Settings › Extensions": "DYE2 is installed but has not started — open it once from Settings › Extensions",
     "Dark": "Dark",
@@ -204,6 +205,7 @@
     "Exit condition": "Exit condition",
     "Exit conditions": "Exit conditions",
     "Exit on": "Exit on",
+    "Expand": "Expand",
     "Experimental": "Experimental",
     "Extensions": "Extensions",
     "Fahrenheit (°F)": "Fahrenheit (°F)",

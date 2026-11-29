@@ -139,17 +139,3 @@ const WEATHER_MARKS = Object.freeze({
 export function weatherIcon(mark) {
     return (WEATHER_MARKS[mark] || overcastIcon)();
 }
-
-export function gearIcon() {
-    return html`<svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.7"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-    >${svg`<path d="M20 7h-9M14 17H5"></path><circle cx="17" cy="17" r="3"></circle><circle
-        cx="7" cy="7" r="3"
-    ></circle>`}</svg>`;
-}
