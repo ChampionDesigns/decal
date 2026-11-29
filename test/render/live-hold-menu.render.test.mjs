@@ -78,6 +78,31 @@ const MENU_STATE = (sel, i) => {
     };
 };
 
+/** The drawn pointer tip and the held cell's edges, in CSS pixels on the screen. */
+const TIP_STATE = (sel, i) => {
+    const screen = window.__h.q('live-screen');
+    const menu = screen.shadowRoot.getElementById('hold-menu');
+    const surface = menu.shadowRoot.getElementById('surface');
+    const bank = screen.shadowRoot.querySelector(sel);
+    const cells = bank.shadowRoot.querySelector('ui-bank').shadowRoot.querySelectorAll('.item');
+    const cell = cells[i];
+    const box = surface.getBoundingClientRect();
+    const scale = surface.offsetWidth > 0 ? box.width / surface.offsetWidth : 1;
+    const pointer = getComputedStyle(surface, '::before');
+    const cellBox = cell.getBoundingClientRect();
+    return {
+        open: menu.open,
+        cells: cells.length,
+        tipX: box.left + parseFloat(pointer.left) * scale,
+        left: cellBox.left,
+        right: cellBox.right,
+    };
+};
+
+const cellCount = (page, selector) => page.evalFn((sel) => window.__h.q('live-screen').shadowRoot
+    .querySelector(sel).shadowRoot.querySelector('ui-bank').shadowRoot.querySelectorAll('.item').length,
+selector);
+
 let browser;
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
@@ -120,6 +145,23 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     assert.ok(Math.abs(state.arrowX - at.x) <= 2,
                         `the pointer is at x ${state.arrowX.toFixed(1)}; the held cell's centre is ${at.x.toFixed(1)}`);
                 }));
+        }
+
+        for (const [name, selector] of [['preset', PRESETS], ['favourite', FAVOURITE_BAR]]) {
+            for (const end of ['first', 'last']) {
+                test(`the pointer tip for the ${end} ${name} cell is inside that cell`,
+                    () => mounted(async (page) => {
+                        const count = await cellCount(page, selector);
+                        assert.ok(count >= 2, `the ${name} bank has ${count} cells`);
+                        const index = end === 'first' ? 0 : count - 1;
+                        await hold(page, selector, index);
+                        const tip = await page.evalFn(TIP_STATE, selector, index);
+                        assert.equal(tip.open, true, 'the hold opens the menu');
+                        assert.ok(Number.isFinite(tip.tipX), 'the pointer has a position');
+                        assert.ok(tip.tipX >= tip.left && tip.tipX <= tip.right,
+                            `the tip is at x ${tip.tipX.toFixed(1)}; cell ${index} spans ${tip.left.toFixed(1)} to ${tip.right.toFixed(1)}`);
+                    }));
+            }
         }
 
         test('every preset and favourite cell carries a visible cue that a hold opens a menu',
