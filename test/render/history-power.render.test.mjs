@@ -624,16 +624,18 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     floor: getComputedStyle(bank).minInlineSize,
                     expected: `${3 * hit + 2 * space}px`,
                     bankWidth: +bank.getBoundingClientRect().width.toFixed(2),
+                    cut: [...bar.shadowRoot.getElementById('tablist').shadowRoot.querySelectorAll('.label')]
+                        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+                        .map((el) => el.textContent.trim()),
                     panels: bar.panels ? bar.panels.size : 0,
                 };
             });
             assert.deepEqual(read.tabs, ['flow', 'power', 'data'],
                 'three tabs, and Power is where §4.5 draws it — between the two chart pages');
-            assert.equal(read.floor, read.expected,
-                'the tab bank\'s floor is one hit target per page plus the gaps, as its own '
-                + 'comment promised the third page would make it');
-            assert.ok(read.bankWidth >= parseFloat(read.floor) - 0.5,
-                'and the bank is on or above that floor');
+            assert.equal(read.floor, 'max-content', 'the tab bank never cuts a page name to fit');
+            assert.deepEqual(read.cut, [], 'and no tab label is cut');
+            assert.ok(read.bankWidth >= parseFloat(read.expected) - 0.5,
+                'and the bank is at least one hit target per page plus the gaps');
         });
 
         test('the compare bar is SHOWN on this page — the offset has somewhere to land', async () => {
