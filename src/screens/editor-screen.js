@@ -49,6 +49,7 @@ import {
     nativeShapingShown, withDe1Emulation,
 } from 'src/lib/de1-emulation.js';
 import { shownProfileName } from 'src/lib/profile-name.js';
+import { discardLine } from 'src/lib/editor-wording.js';
 import { CAPABILITY } from 'src/stores/capabilities-store.js';
 import { historyIcon, penIcon } from 'src/lib/icons.js';
 import { NATIVE_SHAPING_KEY } from 'src/lib/shot-model.js';
@@ -96,7 +97,7 @@ export const DEFAULT_EDITOR_TAB = 'steps';
 
 const CHART_TAB = 'chart';
 
-function chevronLeftIcon() {
+function chevronRightIcon() {
     return html`<svg
         class="chevron"
         viewBox="0 0 24 24"
@@ -106,7 +107,20 @@ function chevronLeftIcon() {
         stroke-linecap="round"
         stroke-linejoin="round"
         aria-hidden="true"
-    ><path d="M15 5l-7 7 7 7"></path></svg>`;
+    ><path d="M9 6l6 6-6 6"></path></svg>`;
+}
+
+function chevronDownIcon() {
+    return html`<svg
+        class="chevron"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    ><path d="M6 9l6 6 6-6"></path></svg>`;
 }
 
 export const EDITOR_REGIONS = Object.freeze(['steps', 'settings', 'preview', 'overlays']);
@@ -137,6 +151,8 @@ export class EditorScreen extends UiElement {
         _renameRefusal: { state: true },
 
         _shotLine: { state: true },
+        _opened: { state: true },
+        _moreSteps: { state: true },
 
         _pickerOpen: { state: true },
     };
@@ -169,6 +185,10 @@ export class EditorScreen extends UiElement {
             grid-column: 1;
             min-inline-size: 0;
             min-block-size: 0;
+        }
+
+        editor-body[hidden] {
+            display: none;
         }
 
 
@@ -255,6 +275,41 @@ export class EditorScreen extends UiElement {
             display: none;
         }
 
+        #steps > slot::slotted(*),
+        #matrix {
+            grid-row: 1;
+            grid-column: 1;
+        }
+
+        #more-steps {
+            grid-row: 1;
+            grid-column: 1;
+            z-index: 2;
+            align-self: center;
+            justify-self: end;
+            display: inline-flex;
+            align-items: center;
+            gap: var(--ui-space-1);
+            min-block-size: max(var(--ui-hit-min), var(--_ui-hit-floor, 0px));
+            margin-inline-end: var(--ui-space-2);
+            padding-inline: var(--ui-space-4) var(--ui-space-2);
+            border: var(--ui-border-w) solid var(--ui-steel);
+            border-radius: var(--ui-radius);
+            background-color: var(--ui-bar);
+            box-shadow: 0 0 0 var(--ui-space-2) color-mix(in srgb, var(--ui-fascia) 70%, transparent);
+            color: var(--ui-text);
+            font: inherit;
+            font-size: var(--ui-text-note);
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        #more-steps .chevron {
+            flex: 0 0 auto;
+            inline-size: max(20px, calc(20px / var(--ui-app-scale, 1)));
+            block-size: max(20px, calc(20px / var(--ui-app-scale, 1)));
+        }
+
         #steps > slot,
         slot[name="settings"],
         slot[name="preview"],
@@ -319,33 +374,63 @@ export class EditorScreen extends UiElement {
             padding-block: var(--ui-space-1);
         }
 
-        #editor-title.pick {
+        #editor-title.shown {
+            display: block;
+            align-content: center;
+            cursor: default;
+        }
+
+        #versions-open {
+            flex: none;
+            min-block-size: var(--ui-control-h);
+            min-inline-size: var(--ui-control-h);
+        }
+
+        #versions-open .face {
+            display: grid;
+            justify-items: center;
+            align-content: center;
+            gap: 2px;
+            padding: var(--ui-space-1) var(--ui-space-1);
+            color: var(--ui-text-2);
+        }
+
+        #versions-open svg {
+            inline-size: var(--ui-icon);
+            block-size: var(--ui-icon);
+        }
+
+        #versions-open .versions-word {
+            font-size: var(--ui-text-2xs);
+            line-height: 1.1;
+            white-space: nowrap;
+        }
+
+        #pick-shot {
             display: inline-flex;
+            flex: 0 0 auto;
             align-items: center;
             gap: var(--ui-space-2);
             min-block-size: max(var(--ui-hit-min), var(--_ui-hit-floor, 0px));
-            max-inline-size: 100%;
-            padding-inline: var(--ui-space-2) var(--ui-space-4);
+            padding-inline: var(--ui-space-4) var(--ui-space-2);
             border: var(--ui-border-w) solid var(--ui-line);
             border-radius: var(--ui-radius);
             background-color: transparent;
             color: inherit;
+            font: inherit;
+            font-size: var(--ui-text-body);
+            white-space: nowrap;
+            cursor: pointer;
         }
 
-        #editor-title.pick[aria-expanded="true"] {
+        #pick-shot[aria-expanded="true"] {
             border-color: var(--ui-steel);
         }
 
-        #editor-title .chevron {
+        #pick-shot .chevron {
             flex: 0 0 auto;
             inline-size: max(20px, calc(20px / var(--ui-app-scale, 1)));
             block-size: max(20px, calc(20px / var(--ui-app-scale, 1)));
-        }
-
-        #editor-title .label {
-            min-inline-size: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
         }
 
         #idline {
@@ -417,6 +502,8 @@ export class EditorScreen extends UiElement {
         this._callerRegions = EMPTY_REGIONS;
         this._renameRefusal = null;
         this._shotLine = '';
+        this._opened = null;
+        this._moreSteps = false;
         this._pickerOpen = false;
     }
 
@@ -621,15 +708,17 @@ export class EditorScreen extends UiElement {
                             ><span id="totals" class="ui-numeric">${this.#totalsLine()}</span></p>`
                             : html`<span id="eyebrow" class="ui-microcap">${t('Profile editor')}</span>`}
                         <div class="name-row">
-                            ${this.tab === CHART_TAB ? html`<button
+                            ${this.tab === CHART_TAB ? html`<span
                                 id="editor-title"
-                                class="ui-title pick"
+                                class="ui-title shown"
+                            >${shownName}</span>
+                            <button
+                                id="pick-shot"
                                 type="button"
                                 aria-haspopup="dialog"
                                 aria-expanded=${this._pickerOpen ? 'true' : 'false'}
-                                aria-label=${t('Pick a shot: {title}', { title: shownName })}
                                 @click=${this.#onPickShot}
-                            >${chevronLeftIcon()}<span class="label">${shownName}</span></button>` : html`<button
+                            ><span class="label">${t('Pick a shot')}</span>${chevronDownIcon()}</button>` : html`<button
                                 id="editor-title"
                                 class="ui-title"
                                 type="button"
@@ -661,17 +750,19 @@ export class EditorScreen extends UiElement {
                 ></ui-tab-bar>
 
                 ${identity && this.#canBrowseVersions ? html`
-                    <ui-icon-button
+                    <ui-button
                         slot="trail"
                         id="versions-open"
-                        size="lg"
+                        variant="ghost"
+                        bare
                         label=${t('Previous versions')}
                         @click=${this.#onVersionsOpen}
-                        >${historyIcon()}</ui-icon-button
+                        ><span class="face">${historyIcon()}<span class="versions-word"
+                            >${t('Versions')}</span></span></ui-button
                     >` : nothing}
             </ui-page-header>
 
-            <editor-body id="body">
+            <editor-body id="body" ?hidden=${unseated}>
                 <div id="steps" part="steps" slot="steps">
                     <slot name="steps" @slotchange=${this.#onSlotChange}>
                         ${this.#owns('steps') ? html`<step-matrix
@@ -684,8 +775,14 @@ export class EditorScreen extends UiElement {
                             ?power-exit-offered=${this.#modes.powerExit}
                             .ranges=${this.#ranges}
                             .steps=${steps}
+                            @matrix-overflow=${this.#onMatrixOverflow}
                         ></step-matrix>` : nothing}
                     </slot>
+                    ${this._moreSteps && this.#owns('steps') ? html`<button
+                        id="more-steps"
+                        type="button"
+                        @click=${this.#onMoreSteps}
+                    ><span class="label">${t('More steps')}</span>${chevronRightIcon()}</button>` : nothing}
                 </div>
 
                 <editor-settings-panel id="settings-panel" slot="settings">
@@ -700,6 +797,8 @@ export class EditorScreen extends UiElement {
                     .boot=${this.boot}
                     .profile=${this._draft}
                     .baseline=${this._state?.baseline ?? null}
+                    .source=${this._opened}
+                    ?active=${this.tab === CHART_TAB && !unseated}
                     ?shaping=${nativeShapingShown(this._draft, this.boot?.capabilities)}
                     ?dirty=${this.#count > 0}
                     ?saving=${this.#saving}
@@ -764,7 +863,7 @@ export class EditorScreen extends UiElement {
 
             <ui-dialog id="discard-dialog" standard-actions heading=${t('Discard your changes?')}>
                 <div slot="body">
-                    <p>${t('{count} changes will be lost.', { count: this.#count })}</p>
+                    <p>${this.#discardText(t)}</p>
                 </div>
                     <ui-button id="discard-cancel" slot="actions" @click=${this.#onDiscardCancel}
                         >${t('Keep editing')}</ui-button
@@ -857,6 +956,23 @@ export class EditorScreen extends UiElement {
         bar.panels = map;
     }
 
+    #onMatrixOverflow = (event) => {
+        this._moreSteps = event.detail?.end === true;
+    };
+
+    #onMoreSteps = () => {
+        const matrix = this.renderRoot.getElementById('matrix');
+        if (!matrix) return;
+        const head = matrix.renderRoot?.querySelector?.('[data-cell="head-0"]') ?? null;
+        const by = head ? head.getBoundingClientRect().width : matrix.clientWidth / 2;
+        matrix.scrollBy({ left: by, behavior: 'smooth' });
+    };
+
+    #discardText(t) {
+        const line = discardLine(this.#count);
+        return t(line.text, line.params);
+    }
+
     #onPickShot = (event) => {
         this.renderRoot.getElementById('chart-panel')?.openPicker(event.currentTarget);
     };
@@ -899,9 +1015,15 @@ export class EditorScreen extends UiElement {
         } else if (record !== this.#seatedFrom) {
             if (!editedSinceSubmitting) this._draft = served;
         }
+        const status = state ? state.save : SAVE_STATUS.IDLE;
+        const saved = status === SAVE_STATUS.SAVED && this.#announced !== SAVE_STATUS.SAVED;
+        if (!record) {
+            this._opened = null;
+        } else if (record !== this.#seatedFrom && this.#pending === null && !saved) {
+            this._opened = record;
+        }
         this.#seatedFrom = record;
 
-        const status = state ? state.save : SAVE_STATUS.IDLE;
         if (status !== this.#announced) {
             this.#announced = status;
             if (status !== SAVE_STATUS.SAVING && status !== SAVE_STATUS.IDLE) {

@@ -127,6 +127,7 @@ export async function seatProfile(page, {
     answers = null,
     machineClass = null,
     late = false,
+    versions = false,
 } = {}) {
     const seated = record ?? {
         id: 'profile:seated',
@@ -187,10 +188,11 @@ export async function seatProfile(page, {
                 subscribe: (listener) => machine.subscribe(listener),
             },
             logger: null,
+            ...(payload.versions ? { library: { get: () => ({ versions: null }), clearVersions: () => {} } } : {}),
         };
         editor.open(payload.seated);
         await screen.updateComplete;
-    }, { seated, capabilities, answers, machineClass, late });
+    }, { seated, capabilities, answers, machineClass, late, versions });
     await page.settle(6);
     return seated.id;
 }

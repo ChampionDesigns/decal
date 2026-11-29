@@ -47,6 +47,7 @@ const TIPS = Object.freeze({
     },
     ftau: {
         heading: 'Flow τ',
+        lead: 'Smooths each flow step. 0 = a plain step.',
         body: [
             'Time constant of a flow step, 0 to 5 s, in steps of 0.02 s. 0 = a plain step. Both, Rise, Fall: the step directions it acts on.',
             'Chart: a flow step up at 0 s and down at 2.5 s. Dashed: the step. Solid: the shaped target.',
@@ -54,6 +55,7 @@ const TIPS = Object.freeze({
     },
     ptau: {
         heading: 'Pressure τ',
+        lead: 'Smooths each pressure step. 0 = a plain step.',
         body: [
             'Time constant of a pressure step, 0 to 5 s, in steps of 0.02 s. 0 = a plain step. Both, Rise, Fall: the step directions it acts on.',
             'Chart: a pressure step up at 0 s and down at 2.5 s. Dashed: the step. Solid: the shaped target.',
@@ -64,6 +66,7 @@ const TIPS = Object.freeze({
     },
     ramp: {
         heading: 'Ramp time',
+        lead: 'The filter after the ramp of a smooth step.',
         body: [
             'Smooth steps: the ramp, then a filter with this time constant. 0 to 5 s, in steps of 0.02 s. 0 = the plain ramp.',
             'Each ramp follows the mode of its kind: the pressure ramp follows the Pressure τ mode, and the flow ramp follows the Flow τ mode.',
@@ -484,6 +487,12 @@ export class EditorShapingPage extends UiElement {
 
         .card-head .tt {
             display: grid;
+            min-inline-size: 0;
+        }
+
+        .card-head .lead {
+            color: var(--ui-text-2);
+            font-size: var(--ui-text-note);
         }
 
         .ctl-side .bank {
@@ -1128,7 +1137,9 @@ export class EditorShapingPage extends UiElement {
         return html`<section class="panel ctl-card" id=${`${id}-sec`}>
             <div class="ctl-side">
                 <div class="card-head">
-                    <div class="tt"><h3 class="ui-heading" id=${`${id}-h`}>${t(heading)}</h3><span class="ui-caption" id=${`${id}-u`}>${t(unit)}</span></div>
+                    <div class="tt"><h3 class="ui-heading" id=${`${id}-h`}>${t(heading)}</h3><span class="ui-caption" id=${`${id}-u`}>${t(unit)}</span>${TIPS[tip]?.lead
+                        ? html`<span class="ui-caption lead" id=${`${id}-lead`}
+                            >${t(TIPS[tip].lead)}</span>` : nothing}</div>
                     <ui-icon-button class="info" id=${`tip-${id}-btn`} label=${t('About {name}', { name: t(heading) })}
                         @click=${(e) => this.#openTip(tip, e.currentTarget)}>${infoIcon()}</ui-icon-button>
                 </div>

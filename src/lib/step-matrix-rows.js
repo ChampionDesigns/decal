@@ -19,6 +19,14 @@ export const PROBE_OPTIONS = Object.freeze([
 
 export const HELD_TARGET_TEXT = 'Holds previous target';
 
+export const STEP_ACTION_CAPTIONS = Object.freeze({
+    'move-left': 'Left',
+    delete: 'Delete',
+    'insert-after': 'Insert',
+    duplicate: 'Duplicate',
+    'move-right': 'Right',
+});
+
 /** The per-cell accessible-name template. `{label}` is already translated. */
 export const CELL_NAME_KEY = '{label}, step {n}';
 
@@ -48,6 +56,7 @@ export const STEP_MATRIX_ROWS = Object.freeze([
     Object.freeze({
         key: 'probe',
         label: 'Probe',
+        note: 'Coffee: basket. Water: mix.',
         kind: 'bank',
         field: 'sensor',
         rangeField: null,

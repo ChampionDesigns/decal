@@ -917,6 +917,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 census.add(await scanRules(page, HOSTS), 'settings-composed');
                 await mountEditor(page, { matrix: null, fields: 0 });
                 census.add(await scanRules(page, HOSTS), 'unseated');
+                await seatProfile(page, {
+                    profile: editingProfile(Array.from({ length: 4 }, (_, i) => matrixStep({ name: `Step ${i + 1}` }))),
+                    versions: true,
+                });
+                census.add(await scanRules(page, HOSTS), 'screen-steps+versions');
 
                 const sheets = census.sheets();
                 assert.equal(sheets.length, HOSTS.length,
