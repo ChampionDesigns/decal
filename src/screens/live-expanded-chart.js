@@ -21,7 +21,8 @@ const EVEN_TICKS = Object.freeze({
 import { CHANNEL_TREATMENTS } from 'src/components/ui-chart-card.js';
 import { complianceBadge, shotIdentity, summaryTerms } from 'src/lib/expanded-summary.js';
 import { backIcon } from 'src/lib/icons.js';
-import { deepActiveElement, flatTabbables, overlayKeyStep } from 'src/lib/focus-trap.js';
+import { deepActiveElement, flatTabbables, otherOverlayOwns, overlayKeyStep } from 'src/lib/focus-trap.js';
+import { OPEN_DIALOGS } from 'src/components/ui-dialog.js';
 import { DEFAULT_TEMP_UNIT, normaliseUnit, unitSymbol } from 'src/lib/temperature.js';
 
 import 'src/components/ui-chart-card.js';
@@ -288,6 +289,7 @@ export class LiveExpandedChart extends UiElement {
 
     #onKeydown = (event) => {
         if (!this.open) return;
+        if (otherOverlayOwns(event, this) || this.#coveredByDialog()) return;
         const step = overlayKeyStep(event, flatTabbables(this), deepActiveElement(this.ownerDocument));
         if (!step) return;
         event.preventDefault();
@@ -298,6 +300,16 @@ export class LiveExpandedChart extends UiElement {
         }
         step.focus.focus?.();
     };
+
+    #coveredByDialog() {
+        return OPEN_DIALOGS.some((dialog) => {
+            if (dialog.open !== true) return false;
+            for (let at = dialog; at; at = at.parentNode ?? at.host ?? null) {
+                if (at === this) return false;
+            }
+            return true;
+        });
+    }
 
     #applyInert() {
         const marked = [];

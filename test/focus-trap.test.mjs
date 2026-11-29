@@ -13,6 +13,8 @@ import {
     flatTabbables,
     isRendered,
     isTabbable,
+    isOpenOverlay,
+    otherOverlayOwns,
     overlayKeyStep,
     trapTarget,
 } from '../src/lib/focus-trap.js';
@@ -300,5 +302,34 @@ describe('overlayKeyStep: what an open overlay does with a key the document hear
         assert.equal(overlayKeyStep(key('Tab', { metaKey: true }), items, body), null);
         assert.equal(overlayKeyStep(key('Enter'), items, body), null);
         assert.equal(overlayKeyStep(null, items, body), null);
+    });
+});
+
+describe('otherOverlayOwns: whether a key belongs to an open layer above this one', () => {
+    const layer = (localName, extra = {}) => ({ nodeType: 1, localName, open: true, hide() {}, ...extra });
+    const plain = (localName) => ({ nodeType: 1, localName });
+    const through = (...path) => ({ composedPath: () => path });
+
+    test('an open custom element with hide is an overlay; a closed one or a plain element is not', () => {
+        assert.equal(isOpenOverlay(layer('ui-dialog')), true);
+        assert.equal(isOpenOverlay(layer('ui-dialog', { open: false })), false);
+        assert.equal(isOpenOverlay(layer('dialog')), false);
+        assert.equal(isOpenOverlay({ nodeType: 1, localName: 'ui-menu', open: true }), false);
+        assert.equal(isOpenOverlay(null), false);
+    });
+
+    test('an open overlay between the target and the boundary owns the key', () => {
+        const boundary = plain('live-expanded-chart');
+        const dialog = layer('ui-dialog');
+        assert.equal(otherOverlayOwns(through(plain('button'), dialog, plain('body')), boundary), true);
+    });
+
+    test('a key that reaches the boundary first, or never meets an overlay, is the boundary\'s', () => {
+        const boundary = plain('live-expanded-chart');
+        const outer = layer('ui-dialog');
+        assert.equal(otherOverlayOwns(through(plain('button'), boundary, outer), boundary), false);
+        assert.equal(otherOverlayOwns(through(plain('body'), plain('html')), boundary), false);
+        assert.equal(otherOverlayOwns({}, boundary), false);
+        assert.equal(otherOverlayOwns(null, boundary), false);
     });
 });

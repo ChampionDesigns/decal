@@ -8,6 +8,8 @@ import {
     deepActiveElement,
     firstAutofocus,
     flatTabbables,
+    isOpenOverlay,
+    otherOverlayOwns,
     trapTarget,
     NON_RENDERED_TAGS,
 } from 'src/lib/focus-trap.js';
@@ -19,15 +21,6 @@ export const OPEN_DIALOGS = [];
 /** The levels #16 accepts. Kept in step with SHEET_HEADING_LEVELS by forwarding the
  *  raw value: #16 normalises it, so this file has no second opinion. */
 export const DEFAULT_LEVEL = 2;
-
-const isOpenOverlay = (node) => Boolean(
-    node
-    && node.nodeType === 1 /* Node.ELEMENT_NODE */
-    && typeof node.localName === 'string'
-    && node.localName.includes('-')
-    && node.open === true
-    && typeof node.hide === 'function',
-);
 
 const LIVE_REGION_SELECTOR = '[aria-live], [role="status"], [role="alert"], [role="log"], [role="timer"]';
 
@@ -464,7 +457,7 @@ export class UiDialog extends UiElement {
 
     #onKeydown = (event) => {
         if (event.key === 'Escape' || event.keyCode === 27) {
-            if (this.#nestedOverlayOwns(event)) return;
+            if (otherOverlayOwns(event, this.dialog)) return;
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation?.();
@@ -487,16 +480,6 @@ export class UiDialog extends UiElement {
         event.preventDefault();
         target.focus();
     };
-
-    #nestedOverlayOwns(event) {
-        const boundary = this.dialog;
-        const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
-        for (const node of path) {
-            if (node === boundary) return false;
-            if (isOpenOverlay(node)) return true;
-        }
-        return false;
-    }
 
     #onCancel = (event) => {
         event.preventDefault();
