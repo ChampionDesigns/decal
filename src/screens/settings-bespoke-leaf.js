@@ -24,9 +24,7 @@ import 'src/components/ui-stepper.js';
 import 'src/components/ui-file-button.js';
 import 'src/components/ui-colour-wheel.js';
 import 'src/components/ui-dialog.js';
-import 'src/components/ui-icon-button.js';
 
-import { gearIcon } from 'src/lib/icons.js';
 import 'src/components/ui-time-picker.js';
 import 'src/components/ui-list-row.js';
 import 'src/components/ui-confirm-dialog.js';
@@ -2882,12 +2880,12 @@ export class SettingsBespokeLeaf extends UiElement {
             ></ui-switch>
             <span class="device-actions">
                 ${pluginHasSettings(plugin)
-                    ? html`<ui-icon-button
+                    ? html`<ui-button
                         class="plugin-settings"
                         data-plugin-settings=${plugin.id}
                         label=${`${t('Settings for')} ${plugin.name ?? plugin.id}`}
                         @click=${() => this.#openPluginSettings(plugin.id)}
-                    >${gearIcon()}</ui-icon-button>`
+                    >${t('Settings')}</ui-button>`
                     : nothing}
                 ${page
                     ? html`<ui-button

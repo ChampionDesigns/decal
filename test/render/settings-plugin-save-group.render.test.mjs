@@ -274,7 +274,7 @@ describe('the plugin form is a pending write group', () => {
                     fields: dialog.querySelectorAll('[data-field]').length,
                 };
             });
-            assert.equal(modal.gear, true, 'the gear must be on the Plugins page');
+            assert.equal(modal.gear, true, 'the Settings press must be on the Plugins page');
             assert.equal(modal.open, true);
             assert.deepEqual(modal.actions.map((a) => a.text), ['Close', 'Save'],
                 'the way out and the affirmative, in the dialog footer');

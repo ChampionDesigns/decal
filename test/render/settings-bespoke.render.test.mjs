@@ -2522,7 +2522,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'a websocket is not a page either');
             });
 
-            test('the gear appears only where there is something to configure', async () => {
+            test('the Settings press appears only where there is something to configure', async () => {
                 await show('extensions', 'extensions-plugins');
                 const rows = await rowsOf();
                 const by = Object.fromEntries(rows.map((r) => [r.id, r]));
@@ -2533,14 +2533,36 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'and no `ui` page — the case that had no way in at all');
 
                 assert.equal(by['settings.reaplugin'].settings, 0,
-                    'an EMPTY settings map is nothing to configure; a gear onto it would do nothing');
+                    'an EMPTY settings map is nothing to configure; a Settings press onto it would do nothing');
                 assert.equal(by['settings.reaplugin'].open, 1,
                     'it has a page, which is a different affordance and stays');
 
                 assert.equal(by['time-to-ready.reaplugin'].settings, 0);
             });
 
-            test('the gear opens THAT plugin’s generated form, and closing clears it', async () => {
+            test('the plugin Settings press shows its word, as Open does', async () => {
+                await show('extensions', 'extensions-plugins');
+                const seen = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    const el = root.querySelector('.plugin[data-plugin="visualizer.reaplugin"] .plugin-settings');
+                    const box = el.getBoundingClientRect();
+                    const inner = el.shadowRoot?.querySelector('button');
+                    return {
+                        text: el.textContent.trim(),
+                        name: inner?.getAttribute('aria-label') ?? el.getAttribute('aria-label'),
+                        width: box.width,
+                        height: box.height,
+                        clipped: el.scrollWidth > el.clientWidth + 0.5,
+                    };
+                });
+                assert.equal(seen.text, 'Settings', 'the press is a bare glyph with no word');
+                assert.ok(seen.width > 0 && seen.height > 0, `the press is ${seen.width}x${seen.height}`);
+                assert.equal(seen.clipped, false, 'the word is cut off');
+                assert.equal(seen.name, 'Settings for Visualizer upload',
+                    'the press no longer names the plugin it configures');
+            });
+
+            test('the Settings press opens THAT plugin’s generated form, and closing clears it', async () => {
                 await show('extensions', 'extensions-plugins');
                 const opened = await page.evalFn(async () => {
                     const el = window.__settings.bespokeEl();
@@ -2555,7 +2577,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         heading: dialog?.getAttribute('heading') ?? null,
                     };
                 });
-                assert.equal(opened.open, true, 'the gear opens a dialog');
+                assert.equal(opened.open, true, 'the Settings press opens a dialog');
                 assert.equal(opened.forWhich, 'visualizer.reaplugin',
                     'and it is that plugin’s, not the one the Visualizer leaf hard-codes');
 
