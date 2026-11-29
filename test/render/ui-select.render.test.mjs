@@ -496,3 +496,21 @@ test('the bench and the floor render the same control', async () => {
     assert.equal(bench.height, floor.height, 'the control height is a token - 64px at both');
     assert.equal(bench.padRight, floor.padRight, 'the caret band is a token derivation, not a fraction');
 });
+
+test('an owner that sets the value back to an empty choice gets that choice', async () => {
+    await browser.withPage({ geometry: FLOOR }, async (page) => {
+        await page.mount('<ui-select id="pick" label="Shot"></ui-select>', MODULE);
+        const seen = await page.evalFn(async () => {
+            const el = document.getElementById('pick');
+            el.options = [{ value: '', label: 'None' }, { value: 'x', label: 'Shot x' }];
+            el.value = 'x';
+            await el.updateComplete;
+            el.value = '';
+            await el.updateComplete;
+            await el.updateComplete;
+            const control = el.shadowRoot.getElementById('control');
+            return { value: el.value, shown: control.value, text: control.selectedOptions[0]?.label };
+        });
+        assert.deepEqual(seen, { value: '', shown: '', text: 'None' });
+    });
+});
