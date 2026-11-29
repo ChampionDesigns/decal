@@ -1192,10 +1192,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
             test('the page gives its one instruction ONCE, exactly as its sibling does', async () => {
                 const leaves = [
-                    ['units-language', 'units-language-select-language', 'The language this app is written in.'],
-                    ['units-language', 'units-language-units', 'Celsius or Fahrenheit, and how the time is written.'],
+                    ['units-language', 'units-language-select-language', 'The language this app is written in.',
+                        ['Saved immediately.']],
+                    ['units-language', 'units-language-units', 'Celsius or Fahrenheit, and how the time is written.',
+                        []],
                 ];
-                for (const [cluster, leaf, sentence] of leaves) {
+                for (const [cluster, leaf, sentence, notes] of leaves) {
                     await show(cluster, leaf);
                     const seen = await page.evalFn(() => {
                         const bespoke = window.__settings.bespokeEl();
@@ -1211,8 +1213,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                             : [];
                         return { captions, rowCaptions, desc: desc ? desc.textContent.trim() : null };
                     });
-                    assert.deepEqual(seen.captions, [],
-                        `${leaf} draws no bespoke caption — the leaf description is the sentence`);
+                    assert.deepEqual(seen.captions, notes,
+                        `${leaf} draws no bespoke caption but its save note — the leaf description is the sentence`);
                     assert.deepEqual(seen.rowCaptions, [],
                         `${leaf} draws no row caption either`);
                     assert.equal(seen.desc, sentence,

@@ -2020,6 +2020,7 @@ export class SettingsBespokeLeaf extends UiElement {
             <div class="form-row">
                 <div class="sw-label">
                     <span class="ui-heading">${t('Display language')}</span>
+                    <span class="ui-caption" id="language-note">${t(SAVED_IMMEDIATELY_NOTE)}</span>
                 </div>
                 <ui-select
                     id="language-select"
