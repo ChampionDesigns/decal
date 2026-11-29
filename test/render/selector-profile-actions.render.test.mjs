@@ -37,6 +37,21 @@ const rowMenuItems = (page, id) => page.evalFn((id) => {
     }));
 }, id);
 
+const until = (page, predicate) => page.evalFn(async (source) => {
+    for (let i = 0; i < 250; i++) {
+        if (Function(`return (${source})`)()) { await __ux.settle(); return true; }
+        await new Promise((r) => setTimeout(r, 20));
+    }
+    return false;
+}, predicate);
+
+const search = (page, value) => page.evalFn(async (value) => {
+    const filter = __ux.screen().shadowRoot.getElementById('filter');
+    filter.value = value;
+    filter.dispatchEvent(new CustomEvent('search', { detail: { value }, bubbles: true, composed: true }));
+    await __ux.settle();
+}, value);
+
 const manageIds = (page) => page.evalFn(() => __ux.screen().shadowRoot.getElementById('manage')
     .items.map((item) => item.id ?? null));
 
@@ -196,6 +211,36 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }, mounted.selected);
             const title = await page.evalFn((id) => __ux.boot.library.recordFor(id).profile.title, mounted.selected);
             assert.deepEqual(back, { selected: mounted.selected, title, tree: 'Profiles', revealed: true });
+        });
+
+        test('the main selection survives an edit made from the Hidden view', async () => {
+            await select(page, mounted.selected);
+            await page.click(`${S} >>> #hidden-toggle`);
+            await page.settle(3);
+            await select(page, await page.evalFn(() => __ux.boot.library.get().hidden[0].id));
+            await page.click(`${S} >>> #act-edit`);
+            assert.equal(await until(page, '__ux.root.route === "editor"'), true);
+            await page.click('app-root >>> editor-screen >>> #band >>> #cancel');
+            assert.equal(await until(page, '__ux.root.route === "selector"'), true);
+            assert.equal(await page.evalFn(() => __ux.screen().shadowRoot.getElementById('hidden-toggle')
+                .getAttribute('aria-pressed')), 'true');
+            await page.click(`${S} >>> #hidden-toggle`);
+            await page.settle(3);
+            assert.equal(await page.evalFn(() => __ux.boot.library.get().selectedId), mounted.selected);
+        });
+
+        test('a filter that hides the last selection leaves the main list with none', async () => {
+            await select(page, mounted.selected);
+            await page.click(`${S} >>> #hidden-toggle`);
+            await page.settle(3);
+            await search(page, 'zzzz no such profile');
+            await page.click(`${S} >>> #hidden-toggle`);
+            await page.settle(3);
+            try {
+                assert.equal(await page.evalFn(() => __ux.boot.library.get().selectedId), null);
+            } finally {
+                await search(page, '');
+            }
         });
 
         test('Enter on a folder keeps its header in the list viewport', async () => {

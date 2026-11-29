@@ -607,6 +607,7 @@ export class SelectorScreen extends UiElement {
             showHidden: this._showHidden, query: this._query,
             openFolders: [...this._openFolders], activeId: this._activeId,
             selectedId: this._state?.selectedId ?? null, editorRecordId,
+            mainSelection: this.#mainSelection,
             scrollTop: list?.scrollTop ?? 0, scrollLeft: list?.scrollLeft ?? 0,
         });
     }
@@ -643,6 +644,7 @@ export class SelectorScreen extends UiElement {
             this._showHidden = returning.showHidden;
             this._query = returning.query;
             this._openFolders = new Set(returning.openFolders);
+            this.#mainSelection = returning.mainSelection ?? null;
         }
         this.#unwatch = this.#store.subscribe((state) => { this._state = state; });
         this.#capabilitiesWatch = this.boot.capabilities?.subscribe?.(() => this.requestUpdate()) ?? null;
@@ -955,7 +957,7 @@ export class SelectorScreen extends UiElement {
             selectedId: this._state?.selectedId ?? null,
             activeId: this._activeId,
             remembered: this.#mainSelection,
-            listable: this._state?.listable ?? [],
+            listable: matchProfiles(this._state?.listable ?? [], this._query),
         });
         this._showHidden = next.showHidden;
         this._activeId = next.activeId;

@@ -1,6 +1,5 @@
 import { isDefaultProfile } from '../data/rea-profile.js';
-
-const FAVOURITE_SLOTS = 5;
+import { FAVOURITE_SLOT_COUNT } from './profile-rules.js';
 
 export function canDeleteProfile(record) {
     return Boolean(record?.id) && !isDefaultProfile(record);
@@ -12,7 +11,7 @@ export function shareCodeOf(value) {
 
 export function favouriteMenuSlots(assignments, id) {
     const held = assignments ?? {};
-    const slots = Array.from({ length: FAVOURITE_SLOTS }, (_, index) => held[index] ?? null);
+    const slots = Array.from({ length: FAVOURITE_SLOT_COUNT }, (_, index) => held[index] ?? null);
     const onSlot = id ? slots.indexOf(id) : -1;
     return slots.map((holder, index) => ({
         number: index + 1,
