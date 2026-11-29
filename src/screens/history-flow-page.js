@@ -155,6 +155,8 @@ export class HistoryFlowPage extends UiElement {
                         data-plot=${plot.id}
                         label=${t(plot.label)}
                         scrub-label=${t('{name} scrub', { name: t(plot.label) })}
+                        scrub-cue=${t('Drag across the chart to read the values')}
+                        time-label=${t('Time')}
                         y-floor=${plot.yFloor ?? nothing}
                         y-policy=${plot.yPolicy ?? nothing}
                         temp-unit=${this.#unit}

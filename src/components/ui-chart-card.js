@@ -13,6 +13,7 @@ import {
     DEFAULT_TEMP_UNIT, TEMP_UNIT, fromDisplayTemp, normaliseUnit, toDisplayTemp,
 } from '../lib/temperature.js';
 import { computeDampedYMax, computeTempRange, widenBand } from '../lib/chart-autoscale.js';
+import { inspectionTime } from '../lib/chart-readout.js';
 
 export const DEFAULT_CHANNELS = Object.freeze([
     Object.freeze({ key: 'pressure' }),
@@ -62,6 +63,12 @@ export class UiChartCard extends PlotSurfaceElement {
 
         scrubLabel: { type: String, attribute: 'scrub-label' },
 
+        /** The words painted under the plot at rest, saying how to read it. Already translated. */
+        scrubCue: { type: String, attribute: 'scrub-cue', reflect: true },
+
+        /** The word put before the second the cursor stands on. Already translated. */
+        timeLabel: { type: String, attribute: 'time-label' },
+
         activate: { type: Boolean, reflect: true },
 
         /** The activation control's accessible name. Already translated. */
@@ -96,8 +103,11 @@ export class UiChartCard extends PlotSurfaceElement {
 
                 --_ui-chart-card-pad-top: var(--ui-space-6);
 
+                --_ui-chart-card-scrub-h: 0px;
+
                 --_ui-chart-card-chrome: calc(
-                    var(--_ui-chart-card-pad-top) + var(--ui-space-3) + 2 * var(--ui-border-w));
+                    var(--_ui-chart-card-pad-top) + var(--ui-space-3) + 2 * var(--ui-border-w)
+                    + var(--_ui-chart-card-scrub-h));
 
                 min-block-size: calc(var(--ui-chart-min-h) + var(--_ui-chart-card-chrome));
             }
@@ -105,7 +115,11 @@ export class UiChartCard extends PlotSurfaceElement {
             :host([has-legend]) {
                 --_ui-chart-card-chrome: calc(
                     var(--_ui-chart-card-pad-top) + var(--ui-space-3) + 2 * var(--ui-border-w)
-                    + var(--ui-legend-chip-h) + var(--ui-space-2));
+                    + var(--ui-legend-chip-h) + var(--ui-space-2) + var(--_ui-chart-card-scrub-h));
+            }
+
+            :host([scrub-cue]:not([scrub-cue=""])) {
+                --_ui-chart-card-scrub-h: calc(var(--ui-text-note) * 1.5);
             }
 
             .frame {
@@ -212,6 +226,22 @@ export class UiChartCard extends PlotSurfaceElement {
                 display: block;
                 min-inline-size: 0;
             }
+
+            .scrub-line {
+                display: block;
+                min-inline-size: 0;
+                block-size: var(--_ui-chart-card-scrub-h);
+                overflow: hidden;
+                padding-inline-start: var(--ui-chart-gutter-l);
+
+                color: var(--ui-muted);
+                font-family: var(--ui-font-family);
+                font-size: var(--ui-text-note);
+                font-variant-numeric: tabular-nums;
+                line-height: 1.5;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
         `,
     ];
 
@@ -249,6 +279,8 @@ export class UiChartCard extends PlotSurfaceElement {
         this.channelKeys = null;
         this.label = '';
         this.scrubLabel = '';
+        this.scrubCue = null;
+        this.timeLabel = '';
         this.activateCue = '';
         this.empty = true;
         this.y2 = null;
@@ -318,8 +350,15 @@ export class UiChartCard extends PlotSurfaceElement {
                     ? html`<div class="empty" part="empty"><slot name="empty"></slot></div>`
                     : nothing}
             </div>
-            <div class="foot" part="foot"><slot name="foot"></slot></div>
+            <div class="foot" part="foot">${this.scrubCue
+                ? html`<div id="scrub-line" class="scrub-line" part="scrub-line" aria-hidden="true"></div>`
+                : nothing}<slot name="foot"></slot></div>
         </div>`;
+    }
+
+    updated(changed) {
+        super.updated?.(changed);
+        if (changed.has('scrubCue') || changed.has('timeLabel') || changed.has('empty')) this.#paintScrubLine();
     }
 
     firstUpdated(changed) {
@@ -705,7 +744,18 @@ export class UiChartCard extends PlotSurfaceElement {
         if (had) this.#emitCursor();
     }
 
+    #paintScrubLine() {
+        const line = this.renderRoot?.getElementById?.('scrub-line');
+        if (!line) return;
+        const time = inspectionTime(this.#cursor);
+        let text = '';
+        if (time !== null) text = this.timeLabel ? `${this.timeLabel} ${time}` : time;
+        else if (!this.#cursor.active && !this.empty) text = this.scrubCue;
+        if (line.textContent !== text) line.textContent = text;
+    }
+
     #placeCursor() {
+        this.#paintScrubLine();
         const line = this.renderRoot?.querySelector('.cursor');
         if (!line) return;
         const plot = this.plotHandle;

@@ -192,6 +192,8 @@ export class HistoryPowerPage extends UiElement {
                     data-plot="derived"
                     label=${t('Puck resistance and load impedance')}
                     scrub-label=${t('{name} scrub', { name: t('Puck resistance and load impedance') })}
+                    scrub-cue=${t('Drag across the chart to read the values')}
+                    time-label=${t('Time')}
                     .derivation=${a ?? null}
                     @cursor-change=${this.#onCursor}
                     @legend-change=${this.#onLegendChange}
@@ -229,6 +231,7 @@ export class HistoryPowerPage extends UiElement {
                         label=${t('Pressure versus flow trajectory')}
                         scrub-label=${t('{name} scrub',
                             { name: t('Pressure versus flow trajectory') })}
+                        scrub-cue=${t('Drag across the chart to read the values')}
                         @cursor-change=${this.#onCursor}
                     >
                         <span
