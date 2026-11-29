@@ -198,6 +198,8 @@ const cumulativeAt = (ys, index) => (index < 0 ? null : lastReading(ys, 0, index
 
 /* ═══════════════════════════════════════════════════════════════════════ the one walk */
 
+const CADENCE_WINDOW = 9;
+
 export function createShotDerivationVisitor({ record = null } = {}) {
     const stored = readStoredShot(record);
     const sensorIds = record ? storedShotSensors(record) : null;
@@ -223,7 +225,12 @@ export function createShotDerivationVisitor({ record = null } = {}) {
     let frame = null;
     let firstPourIndex = -1;
     let clockShift = 0;
-    let lastInterval = 0;
+    const intervals = [];
+    const cadence = () => {
+        if (!intervals.length) return 0;
+        const sorted = [...intervals].sort((x, y) => x - y);
+        return sorted[sorted.length >> 1];
+    };
     let sawScale = false;
     let sawVolume = false;
     let sawSensors = false;
@@ -272,8 +279,10 @@ export function createShotDerivationVisitor({ record = null } = {}) {
                 return;
             }
             if (t.length && seconds < t[t.length - 1]) {
-                const resumed = t[t.length - 1] + lastInterval;
-                clockShift += resumed - seconds;
+                const latest = t[t.length - 1];
+                const step = cadence();
+                const resumed = latest - seconds > step ? latest + step : latest;
+                if (resumed > latest) clockShift += resumed - seconds;
                 seconds = resumed;
                 counts.steppedBack += 1;
             }
@@ -286,7 +295,10 @@ export function createShotDerivationVisitor({ record = null } = {}) {
             }
 
             const index = t.length;
-            if (index && seconds > t[index - 1]) lastInterval = seconds - t[index - 1];
+            if (index && seconds > t[index - 1]) {
+                intervals.push(seconds - t[index - 1]);
+                if (intervals.length > CADENCE_WINDOW) intervals.shift();
+            }
             t.push(seconds);
             stampMs.push(position.stampMs);
             counts.inShot += 1;
