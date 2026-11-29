@@ -441,6 +441,38 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual(seen, ['input', 'search'], 'the native pair, in the native order');
         }));
 
+        test('clearable draws Clear only while the field holds text, and a press empties it', () => {
+            const markup = '<div style="inline-size:600px">'
+                + '<ui-search-field id="a" placeholder="Search" clearable></ui-search-field>'
+                + '<ui-search-field id="b" placeholder="Search"></ui-search-field>'
+                + '<ui-search-field id="c" placeholder="Search" clearable disabled value="x"></ui-search-field>'
+                + '</div>';
+            return mounted(markup, async (page) => {
+                assert.equal(await page.exists('#a >>> #clear'), false, 'an empty field has no Clear');
+                await page.evalFn(() => {
+                    for (const id of ['a', 'b']) document.getElementById(id).value = 'steam';
+                    return true;
+                });
+                await page.settle(2);
+                assert.equal(await page.exists('#a >>> #clear'), true, 'text brings Clear');
+                assert.equal(await page.exists('#b >>> #clear'), false, 'only a clearable field draws it');
+                assert.equal(await page.exists('#c >>> #clear'), false, 'a disabled field takes no press');
+                await assertHitFloor(page, '#a >>> #clear', { mode: 'box' });
+                await page.recordEvents('#a', ['input', 'search']);
+                await page.click('#a >>> #clear');
+                await page.settle(2);
+                const state = await page.evalFn(() => {
+                    const host = document.getElementById('a');
+                    const input = host.shadowRoot.querySelector('#field').shadowRoot.querySelector('#control');
+                    return { value: host.value, input: input.value,
+                        focused: host.shadowRoot.querySelector('#field').shadowRoot.activeElement === input };
+                });
+                assert.deepEqual(state, { value: '', input: '', focused: true });
+                assert.deepEqual((await page.recordedEvents()).map((e) => e.type), ['input', 'search']);
+                assert.equal(await page.exists('#a >>> #clear'), false, 'Clear goes with the text');
+            });
+        });
+
         test('no UA clear button is drawn inside the field', () => mounted(PLAIN, async (page) => {
             await page.focusVisible(INPUT);
             await page.press('c');

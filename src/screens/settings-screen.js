@@ -519,6 +519,7 @@ export class SettingsScreen extends UiElement {
                     slot="search"
                     label=${t('Search settings')}
                     placeholder=${t('Search settings...')}
+                    clearable
                     .value=${this._query}
                     @input=${this.#onSearch}
                     @search=${this.#onSearch}
