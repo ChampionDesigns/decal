@@ -109,8 +109,8 @@ function inset(box, by) {
  * a name longer than that is cut on an ellipsis before it moves to the left.
  * `lines` are the drawn curves, `[[{ x, y }]]` in canvas pixels: a place that crosses
  * one, or comes within `clearance` of it, is not used, so a name never hides the data.
- * With curves, a label may go below the first `rows` rows, down to the plot bottom,
- * and a shorter cut is tried before a name is omitted.
+ * With curves, a label may go below the first `rows` rows, in steps of a quarter row
+ * down to the plot bottom, and a shorter cut is tried before a name is omitted.
  * Returns one entry per label, in input order:
  * `{ text, x, y, width, height, textX, textY, leader }` with `textY` the alphabetic
  * baseline and `leader` `{ x1, x2, y }` the short line from the marker to the plate,
@@ -123,9 +123,13 @@ export function layoutStepLabels(labels, {
     const right = bounds.x + bounds.width;
     const height = ascent + descent + 2 * pad;
     const segments = segmentsOf(lines);
-    const slots = segments.length
-        ? Math.max(rows, Math.floor((bounds.height + gap) / (height + gap)))
-        : rows;
+    const levels = Array.from({ length: rows }, (_, row) => bounds.y + row * (height + gap));
+    if (segments.length) {
+        const step = (height + gap) / 4;
+        for (let y = bounds.y + step; y + height <= bounds.y + bounds.height; y += step) {
+            if (!levels.some((taken) => Math.abs(taken - y) < 0.5)) levels.push(y);
+        }
+    }
     const result = labels.map(() => null);
     const order = labels
         .map((label, index) => ({ label, index }))
@@ -134,18 +138,18 @@ export function layoutStepLabels(labels, {
         .sort((a, b) => a.label.x - b.label.x);
     const xs = order.map(({ label }) => label.x);
     const taken = [];
-    const rowY = (row) => bounds.y + row * (height + gap);
-    const spans = Array.from({ length: slots }, (_, row) => (segments.length
-        ? blockedSpans(segments, rowY(row), rowY(row) + height, clearance)
-        : []));
+    const spans = new Map();
+    const spansAt = (y) => {
+        if (!spans.has(y)) spans.set(y, blockedSpans(segments, y, y + height, clearance));
+        return spans.get(y);
+    };
 
-    const tryPlace = (index, marker, text, x, row) => {
-        const y = rowY(row);
+    const tryPlace = (index, marker, text, x, y) => {
         const box = { x, y, width: measure(text) + 2 * pad, height };
         if (!boxInside(box, bounds)) return false;
         if (taken.some((other) => boxesOverlap(box, other, gap))) return false;
         const end = box.x + box.width;
-        if (!spanFree(spans[row], box.x, end)) return false;
+        if (segments.length && !spanFree(spansAt(y), box.x, end)) return false;
         taken.push(box);
         const edge = box.x >= marker ? box.x : end;
         result[index] = {
@@ -164,8 +168,8 @@ export function layoutStepLabels(labels, {
         ];
         for (const side of sides) {
             for (const text of textChoices(label.text, side.space, measure)) {
-                for (let row = 0; row < slots; row += 1) {
-                    if (tryPlace(index, label.x, text, side.at(measure(text)), row)) return;
+                for (const y of levels) {
+                    if (tryPlace(index, label.x, text, side.at(measure(text)), y)) return;
                 }
             }
         }

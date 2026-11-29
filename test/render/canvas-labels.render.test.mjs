@@ -229,6 +229,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         `document.querySelector('${tag}').renderRoot.getElementById('${id}')`);
                     assert.ok(got.markers.length > 0, `${id}: the plot has step numerals`);
                     assertStepLabels(got, id);
+                    assertLinesClear(got, id);
+                    if (id !== 'plot-temp') {
+                        assert.equal(got.steps.filter(Boolean).length, got.markers.length,
+                            `${id}: every step keeps its numeral`);
+                    }
                     for (const box of got.steps.filter(Boolean)) {
                         assert.ok(box.y > got.plot.y, `${id}: "${box.text}" has a top inset`);
                         assert.ok(box.x > got.plot.x, `${id}: "${box.text}" has a left inset`);
