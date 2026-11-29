@@ -271,7 +271,7 @@ export class HistoryDataPage extends UiElement {
                     ${id ? html`<ui-button
                         id="clear-${slot}"
                         label=${shot ? t(clear, { shot }) : nothing}
-                        @click=${() => this.#onPick(pick, '')}
+                        @click=${() => this.#onClear(pick, id)}
                         >${t(letter === 'A' ? 'Clear A' : 'Clear B')}</ui-button
                     >` : nothing}
                 </div>
@@ -338,6 +338,13 @@ export class HistoryDataPage extends UiElement {
                 @pick=${() => this.#onPick(slot, chosen ? '' : id)}
                 >${letter}</ui-pick-disc>`;
         });
+    }
+
+    #onClear(slot, id) {
+        const disc = [...this.renderRoot.querySelectorAll('ui-pick-disc[data-pick]')]
+            .find((el) => el.dataset.pick === slot && el.dataset.shot === id);
+        disc?.shadowRoot?.getElementById('disc')?.focus();
+        this.#onPick(slot, '');
     }
 
     #onPick(slot, value) {

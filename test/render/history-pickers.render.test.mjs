@@ -92,9 +92,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
             return result;
         });
 
-        test('Clear A on the Data page empties the Shot A header and dropdown', () => mounted(async (page) => {
+        test('Clear A on the Data page empties the Shot A header and dropdown and keeps the focus on the page', () => mounted(async (page) => {
             const got = await page.evalFn(async (a) => {
-                const { screen, settle, pick, press, shown } = window.__p;
+                const { screen, settle, pick, press, shown, deepActive } = window.__p;
                 await pick('select-a', a);
                 const before = shown('select-a');
                 screen().page = 'data';
@@ -109,11 +109,16 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     after: shown('select-a'),
                     phase: data.renderRoot.getElementById('shot-a').textContent.trim(),
                     clearA: Boolean(data.renderRoot.getElementById('clear-a')),
+                    focus: (() => {
+                        const host = deepActive()?.getRootNode()?.host;
+                        return host ? `${host.localName} ${host.dataset.pick} ${host.dataset.shot}` : null;
+                    })(),
                 };
             }, SHOT_A);
             assert.notEqual(got.before, 'No shot selected', 'the drive starts with a shot in A');
             assert.deepEqual({ ...got, before: undefined }, {
                 before: undefined, shotA: '', after: 'No shot selected', phase: '', clearA: false,
+                focus: `ui-pick-disc a ${SHOT_A}`,
             });
         }));
 
