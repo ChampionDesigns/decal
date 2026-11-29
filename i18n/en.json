@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "59828f59cba6e942bee3651c8f92c54d4f41c59bf0a4a1e2f2e0b523ec689e80",
+  "sourceSha256": "80ec4076727978bcda866a6eebb7cdb99168de87735e1e18e552e4b34283ebca",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -550,6 +550,7 @@
     "Save current ({value}) here": "Save current ({value}) here",
     "Save this profile first — the library has nothing to hide yet.": "Save this profile first — the library has nothing to hide yet.",
     "Saved": "Saved",
+    "Saved immediately.": "Saved immediately.",
     "Saved.": "Saved.",
     "Saved. One record, updated in place.": "Saved. One record, updated in place.",
     "Saved. The previous version is kept.": "Saved. The previous version is kept.",

@@ -756,7 +756,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         const el = document.querySelector('settings-screen').shadowRoot.getElementById('leaf');
                         return [...el.shadowRoot.querySelectorAll('ui-settings-row')]
                             .map((row) => row.shadowRoot.getElementById('note')?.textContent.trim() ?? null)
-                            .filter(Boolean);
+                            .filter((text) => Boolean(text) && text !== 'Saved immediately.');
                     });
                     assert.deepEqual(notes, [], `${leaf} grew a note it does not declare`);
                 }

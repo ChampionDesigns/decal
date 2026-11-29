@@ -72,6 +72,7 @@ import { clockTime, clockTimeFromMinutes, normaliseClockFormat } from 'src/lib/w
 import { parseTime24 } from 'src/lib/time-picker-core.js';
 
 import { hostEntryUrl, hostServesThisPage } from 'src/lib/host-exit.js';
+import { SAVED_IMMEDIATELY_NOTE } from 'src/lib/header-commit.js';
 
 export const BESPOKE_NUMBER_FIELDS = Object.freeze({
     'schedule-keep-awake': Object.freeze({ heading: 'Stay awake for', range: KEEP_AWAKE_RANGE }),
@@ -432,8 +433,16 @@ export class SettingsBespokeLeaf extends UiElement {
             min-inline-size: 0;
         }
 
-        .group > h3 {
+        .group > h3,
+        .group-name > h3,
+        .group-name > p {
             margin: 0;
+        }
+
+        .group-name {
+            display: grid;
+            gap: var(--ui-space-1);
+            min-inline-size: 0;
         }
 
         .prose {
@@ -1680,7 +1689,10 @@ export class SettingsBespokeLeaf extends UiElement {
         const theme = this.theme ?? null;
         if (!theme || typeof theme.set !== 'function') return nothing;
         return html`<div class="group inline">
-            <h3 class="ui-heading" id="theme-label">${t('Theme')}</h3>
+            <div class="group-name">
+                <h3 class="ui-heading" id="theme-label">${t('Theme')}</h3>
+                <p class="ui-caption" id="theme-note">${t(SAVED_IMMEDIATELY_NOTE)}</p>
+            </div>
             <ui-bank
                 id="theme-bank"
                 label=${t('Theme')}

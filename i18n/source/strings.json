@@ -545,6 +545,7 @@
     {"key":"Save current ({value}) here","note":"{value} is the current, already-formatted value being stored into a preset slot."},
     {"key":"Save this profile first — the library has nothing to hide yet.","note":"Editor, Settings panel: the visibility switch on an UNSEATED draft. A profile with no record id is not in the library at all, so there is nothing to hide; the caption says why rather than leaving a dead control."},
     {"key":"Saved"},
+    {"key":"Saved immediately.","note":"Settings: under a tablet preference that is kept as soon as it changes. The header Save and Cancel do not cover it."},
     {"key":"Saved.","note":"Editor: a save landed and the server said nothing about what became of the previous version."},
     {"key":"Saved. One record, updated in place.","note":"Editor: the saved id came back unchanged — one record, no second version."},
     {"key":"Saved. The previous version is kept.","note":"Editor: the saved record carries parentId = the id the editor opened from, so ReaPrime linked them."},

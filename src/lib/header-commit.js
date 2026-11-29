@@ -10,6 +10,8 @@ export const COMMIT_WORD = Object.freeze({
     DONE: 'Done',
 });
 
+export const SAVED_IMMEDIATELY_NOTE = 'Saved immediately.';
+
 export const SETTINGS_COMMIT = Object.freeze({ closes: true, done: true });
 
 export function commitCountOf(changeCount) {
