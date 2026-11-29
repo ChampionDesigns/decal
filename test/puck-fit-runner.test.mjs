@@ -140,3 +140,25 @@ test('a cancel of the main-thread path ends it with no result', async () => {
     await new Promise((r) => setTimeout(r, 50));
     assert.equal(job.progress().evals, before);
 });
+
+test('an error in the main-thread fit rejects the result', async () => {
+    const input = fitInput(SHORT_ID);
+    const job = startFit({ ...input, steps: null }, { useWorkers: false });
+    await assert.rejects(job.done);
+    assert.equal(job.progress().done, true);
+});
+
+test('the work share counts each start up to the iteration cap', async () => {
+    const workers = fakeWorkers();
+    const seen = [];
+    let clock = 0;
+    const r = await startFit(fitInput(SHORT_ID), {
+        useWorkers: true, makeWorker: workers.make, workerCount: 4, onProgress: (p) => seen.push(p), now: () => (clock += 1000),
+    }).done;
+    assert.ok(seen.length > 4);
+    for (let i = 1; i < seen.length; i++) assert.ok(seen[i].work >= seen[i - 1].work);
+    assert.ok(seen.every((p) => p.work > 0 && p.work < 1));
+    const last = seen[seen.length - 1];
+    assert.equal(last.finished, 3);
+    assert.equal(last.work, (3 * 1500 + r.fits[3].iterations) / 6000);
+});

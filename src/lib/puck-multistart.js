@@ -52,6 +52,7 @@ export function createMultiStartFit({ shot, steps, settings, targetWeight, start
             starts: starts.length,
             iterations: iterations + (live ? live.iterations : 0),
             evals: evals + (live ? live.evals : 0),
+            current: live ? live.iterations : 0,
         };
     }
 

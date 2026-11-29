@@ -1,4 +1,4 @@
-import { createPuckFit } from './puck-fit.js';
+import { createPuckFit, FIT_STOP } from './puck-fit.js';
 import { createMultiStartFit, multiStartResult, FIT_STARTS } from './puck-multistart.js';
 
 export const FIT_SLICE_MS = 12;
@@ -50,21 +50,40 @@ export function startFit(input, {
     let workers = [];
     let sliced = null;
     let lastNote = -Infinity;
+    let final = null;
     let resolve;
-    const done = new Promise((r) => { resolve = r; });
+    let reject;
+    const done = new Promise((ok, fail) => {
+        resolve = ok;
+        reject = fail;
+    });
 
-    function progress() {
-        let iterations = doneIterations;
-        let evals = doneEvals;
+    function work(count, current) {
+        const cap = FIT_STOP.maxIterations;
+        return Math.min(1, (count * cap + current) / (starts.length * cap));
+    }
+
+    function measure() {
         if (sliced) {
             const p = sliced.progress();
-            return { path, starts: starts.length, finished: p.start, iterations: p.iterations, evals: p.evals, done: ended };
+            return {
+                path, starts: starts.length, finished: p.start, iterations: p.iterations, evals: p.evals,
+                work: work(p.start, Math.min(p.current, FIT_STOP.maxIterations)), done: ended,
+            };
         }
+        let iterations = doneIterations;
+        let evals = doneEvals;
+        let current = 0;
         for (const v of live.values()) {
             iterations += v.iterations;
             evals += v.evals;
+            current += Math.min(v.iterations, FIT_STOP.maxIterations);
         }
-        return { path, starts: starts.length, finished, iterations, evals, done: ended };
+        return { path, starts: starts.length, finished, iterations, evals, work: work(finished, current), done: ended };
+    }
+
+    function progress() {
+        return final ?? measure();
     }
 
     function note(force) {
@@ -75,14 +94,20 @@ export function startFit(input, {
         onProgress(progress());
     }
 
-    function end(result) {
+    function end(result, error) {
         if (ended) return;
         ended = true;
+        try {
+            final = measure();
+        } catch {
+            final = { path, starts: starts.length, finished, iterations: doneIterations, evals: doneEvals, work: work(finished, 0), done: true };
+        }
         if (timer) clearTimeout(timer);
         timer = 0;
         for (const w of workers) w.terminate();
         workers = [];
-        resolve(result);
+        if (error) reject(error);
+        else resolve(result);
     }
 
     function runSliced() {
@@ -94,7 +119,12 @@ export function startFit(input, {
             const until = now() + FIT_SLICE_MS;
             let p = sliced.progress();
             const before = p.start;
-            while (!p.done && now() < until) p = sliced.run(2);
+            try {
+                while (!p.done && now() < until) p = sliced.run(2);
+            } catch (error) {
+                end(null, error);
+                return;
+            }
             if (p.done) {
                 end(sliced.result());
                 return;
