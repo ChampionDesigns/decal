@@ -75,6 +75,16 @@ function textMeasure(ctx) {
     };
 }
 
+function seriesLines(u) {
+    const xs = u.data[0] ?? [];
+    return u.series.slice(1).map((series, i) => {
+        if (series.show === false) return [];
+        const ys = u.data[i + 1] ?? [];
+        return xs.map((x, k) => (x == null || ys[k] == null ? null
+            : { x: u.valToPos(x, 'x', true), y: u.valToPos(ys[k], series.scale || 'y', true) }));
+    });
+}
+
 function stepLabelPlugin(state) {
     return {
         hooks: {
@@ -97,6 +107,8 @@ function stepLabelPlugin(state) {
                         pad: LABEL_PLATE_PX * dpr,
                         gap: LABEL_GAP_PX * dpr,
                         rows: state.labelRows,
+                        lines: seriesLines(u),
+                        clearance: (Math.max(state.strokeMinor, ...u.series.slice(1).map((s) => s.width || 0)) * dpr) / 2,
                     },
                 );
                 placed.forEach((spot, index) => {
@@ -107,6 +119,13 @@ function stepLabelPlugin(state) {
                     }
                     ctx.fillStyle = state.labels[index].color;
                     ctx.fillText(spot.text, spot.textX, spot.textY);
+                    ctx.strokeStyle = state.labels[index].color;
+                    ctx.lineWidth = dpr;
+                    ctx.setLineDash([]);
+                    ctx.beginPath();
+                    ctx.moveTo(spot.leader.x1, spot.leader.y);
+                    ctx.lineTo(spot.leader.x2, spot.leader.y);
+                    ctx.stroke();
                 });
                 ctx.restore();
                 state.stepLabelLayout = placed;

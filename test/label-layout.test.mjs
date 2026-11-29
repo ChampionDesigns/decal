@@ -26,6 +26,60 @@ function assertApart(boxes) {
 }
 
 describe('step labels', () => {
+    const crosses = (box, line) => line.some((p, k) => {
+        if (k === 0) return false;
+        const a = line[k - 1];
+        for (let j = 0; j <= 100; j += 1) {
+            const x = a.x + ((p.x - a.x) * j) / 100;
+            const y = a.y + ((p.y - a.y) * j) / 100;
+            if (x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height) return true;
+        }
+        return false;
+    });
+
+    test('a name never covers a curve; it moves to a free row below it', () => {
+        const top = STEP.gap + PLOT.y;
+        const line = [{ x: PLOT.x, y: top + 10 }, { x: PLOT.x + PLOT.width, y: top + 10 }];
+        const placed = layoutStepLabels([{ x: 100, text: 'preinfusion' }], { ...STEP, lines: [line], clearance: 1 });
+        assert.ok(placed[0], 'the name keeps a place');
+        assert.equal(crosses(placed[0], line), false);
+        assert.ok(placed[0].y > top + 10, 'it sits below the curve');
+    });
+
+    test('a curve across every row leaves the name out, not drawn over the curve', () => {
+        const wall = (x) => [{ x, y: PLOT.y }, { x, y: PLOT.y + PLOT.height }];
+        const placed = layoutStepLabels([{ x: 100, text: 'preinfusion' }], {
+            ...STEP, lines: [wall(85), wall(120)], clearance: 1,
+        });
+        assert.equal(placed[0], null);
+    });
+
+    test('a name is cut short to stop before a curve when no row is free for all of it', () => {
+        const line = [{ x: 200, y: PLOT.y }, { x: 200, y: PLOT.y + PLOT.height }];
+        const placed = layoutStepLabels([{ x: 100, text: 'a long step name here' }], {
+            ...STEP, lines: [line], clearance: 1,
+        });
+        assert.ok(placed[0].text.endsWith(ELLIPSIS), placed[0].text);
+        assert.ok(placed[0].x + placed[0].width < 199);
+        assert.ok(placed[0].x >= 100, 'it stays right of its marker');
+    });
+
+    test('without curves the first rows are used, as before', () => {
+        const [box] = layoutStepLabels([{ x: 100, text: 'bloom' }], { ...STEP, lines: [], clearance: 1 });
+        assert.equal(box.y, PLOT.y + STEP.gap);
+    });
+
+    test('each name has a leader from its own marker to its plate', () => {
+        const placed = layoutStepLabels([
+            { x: 100, text: 'bloom' },
+            { x: PLOT.x + PLOT.width - 2, text: 'end of the shot' },
+        ], STEP);
+        assert.deepEqual(placed[0].leader, { x1: 100, x2: placed[0].x, y: placed[0].y + placed[0].height / 2 });
+        const last = placed[1];
+        assert.ok(last.x + last.width <= PLOT.x + PLOT.width - 2, 'the last name sits left of its marker');
+        assert.deepEqual(last.leader, { x1: PLOT.x + PLOT.width - 2, x2: last.x + last.width, y: last.y + last.height / 2 });
+    });
+
     test('close markers with long names stagger into rows and never overlap', () => {
         const labels = [
             { x: 60, text: 'preinfusion temp boost' },

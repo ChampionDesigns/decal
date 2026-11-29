@@ -96,6 +96,11 @@ const readLabels = (page, cardExpr) => page.eval(`(() => {
       r: ((m.size || state.strokeMinor * 3) / 2) * state.pixelRatio, text: m.text ?? null,
     })),
     markLabels: state.markLabelLayout ?? null,
+    lines: u.series.slice(1).map((s, i) => (s.show === false ? [] : u.data[0].map((x, k) => {
+      const y = u.data[i + 1][k];
+      return x == null || y == null ? null
+        : { x: u.valToPos(x, 'x', true), y: u.valToPos(y, s.scale || 'y', true) };
+    }))),
   };
 })()`);
 
@@ -132,6 +137,31 @@ function assertStepLabels(got, what) {
     });
 }
 
+function assertLinesClear(got, what) {
+    assert.ok(Array.isArray(got.steps), `${what}: the plot records where it put its step labels`);
+    const boxes = got.steps.filter(Boolean);
+    let samples = 0;
+    for (const line of got.lines) {
+        for (let k = 1; k < line.length; k += 1) {
+            const a = line[k - 1];
+            const b = line[k];
+            if (!a || !b) continue;
+            const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y)));
+            for (let j = 0; j <= n; j += 1) {
+                const p = { x: a.x + ((b.x - a.x) * j) / n, y: a.y + ((b.y - a.y) * j) / n };
+                if (p.x < got.plot.x || p.x > got.plot.x + got.plot.width
+                    || p.y < got.plot.y || p.y > got.plot.y + got.plot.height) continue;
+                samples += 1;
+                for (const box of boxes) {
+                    assert.ok(!(p.x > box.x && p.x < box.x + box.width && p.y > box.y && p.y < box.y + box.height),
+                        `${what}: "${box.text}" covers the curve at ${JSON.stringify(p)}`);
+                }
+            }
+        }
+    }
+    assert.ok(samples > 0, `${what}: the preview draws a curve`);
+}
+
 let browser;
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
@@ -157,6 +187,27 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         assert.equal(got.steps.filter(Boolean).length, got.markers.length,
                             'Default: every step keeps a name');
                     }
+                }
+                assert.deepEqual(page.pageErrors, []);
+            } finally {
+                await page.close();
+                mock.stop();
+            }
+        });
+
+        test('the Profiles preview names never cover a curve', async () => {
+            const mock = await startMock();
+            const page = await browser.newPage({ geometry });
+            try {
+                await page.mount('<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>',
+                    ['/test/fixtures/selector-loop-fixture.js']);
+                await page.evalFn((port) => window.__sel.mount({ port }), mock.port);
+                for (const title of ['Default', 'Extractamundo Dos! (2)', 'Classic Italian espresso']) {
+                    assert.ok(await page.evalFn((t) => window.__sel.selectByTitle(t), title), `${title} is listed`);
+                    await page.settle(8);
+                    const got = await readLabels(page,
+                        "document.querySelector('selector-screen').shadowRoot.getElementById('preview')");
+                    assertLinesClear(got, title);
                 }
                 assert.deepEqual(page.pageErrors, []);
             } finally {
