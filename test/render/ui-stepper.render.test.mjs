@@ -627,6 +627,43 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual(events[0].detail, { value: 155 });
         }));
 
+        test('an editable value shows an edit cue, and a read-only or disabled one does not', () => mounted(`
+<div id="stage" style="${STAGE}">
+  <ui-stepper id="edit" label="Flow" value="2" editable></ui-stepper>
+  <ui-stepper id="read" label="Flow" value="2"></ui-stepper>
+  <ui-stepper id="off" label="Flow" value="2" editable disabled></ui-stepper>
+</div>`, async (page) => {
+            const cue = (id) => page.computed(`#${id} >>> #number`, [
+                'text-decoration-line', 'text-decoration-style', 'text-decoration-color',
+                'text-decoration-thickness',
+            ]);
+            const edit = await cue('edit');
+            assert.equal(edit['text-decoration-line'], 'underline');
+            assert.equal(edit['text-decoration-style'], 'dashed');
+            assert.ok(px(edit['text-decoration-thickness']) >= 1, 'the cue has a drawn width');
+            const muted = await page.evalFn(() => {
+                const probe = document.createElement('span');
+                probe.style.color = 'var(--ui-muted)';
+                document.getElementById('read').shadowRoot.appendChild(probe);
+                const value = getComputedStyle(probe).color;
+                probe.remove();
+                return value;
+            });
+            assert.equal(edit['text-decoration-color'], muted, 'the cue is drawn in --ui-muted');
+            assert.equal((await cue('read'))['text-decoration-line'], 'none',
+                'a read-only value has no cue');
+            assert.equal((await cue('off'))['text-decoration-line'], 'none',
+                'a disabled value takes no press, so it has no cue');
+            const shot = await page.evalFn(() => {
+                const num = document.getElementById('edit').shadowRoot.getElementById('number');
+                const cell = document.getElementById('edit').shadowRoot.getElementById('value');
+                const a = num.getBoundingClientRect();
+                const b = cell.getBoundingClientRect();
+                return { numBottom: a.bottom, cellBottom: b.bottom };
+            });
+            assert.ok(shot.numBottom < shot.cellBottom, 'the underline sits inside the value cell');
+        }));
+
         test('disabled: one dial on the host, behaviour on the controls, no compounding', () => mounted(
             one('disabled min="135" max="165"'), async (page) => {
                 const dial = await page.resolveValue('var(--ui-opacity-disabled)', 'opacity');
