@@ -1737,6 +1737,7 @@ export class LiveScreen extends UiElement {
                     ?activate=${!this.#steaming}
                     label=${this.#steaming ? t('Steam chart') : t('Shot chart')}
                     activate-label=${this.#steaming ? nothing : t('Open the shot charts')}
+                    activate-cue=${this.#steaming ? nothing : t('Expand')}
                     .channelKeys=${this.#steaming ? this.#steamSpecs : DEFAULT_CHANNELS}
                     y-policy="capped"
                     y-floor=${SHOT_Y_RANGE[1]}
