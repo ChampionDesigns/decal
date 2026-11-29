@@ -5,6 +5,9 @@ const TAU_PUMP = 0.15;
 const TAU_CTL = 0.25;
 const MAX_FLOW = 20;
 const RECORD_EVERY = 12;
+const SUB_STEP = DT / 4;
+const LIMIT_LAG = 1 - Math.exp(-DT / 0.1);
+const PUMP_LAG = 1 - Math.exp(-DT / TAU_PUMP);
 const SHAPING_MODES = Object.freeze(['both', 'rise', 'fall']);
 
 export const NATIVE_SHAPING_KEY = 'native_shaping';
@@ -140,31 +143,37 @@ export function shapedGoal({ pump, smooth, seed, target, tau, mode, tau2 = 0 }) 
     };
 }
 
-function fillShape(pk, V) {
-    const a = pk.V_fill - pk.w;
-    const b = pk.V_fill + pk.w;
-    if (V <= a) return 0;
-    if (V >= b) return 1;
-    const x = (V - a) / (b - a);
-    return x * x * (3 - 2 * x);
-}
-
-function resistanceAt(pk, V) {
-    const a = pk.V_fill - pk.w;
-    const b = pk.V_fill + pk.w;
-    if (V <= a) return pk.R_fill;
-    if (V >= b) return pk.R_end;
-    const x = (V - a) / (b - a);
-    const s = x * x * (3 - 2 * x);
-    return Math.exp(Math.log(pk.R_fill) + s * (Math.log(pk.R_end) - Math.log(pk.R_fill)));
+function puckShape(puck, g) {
+    const R_fill = puck.R_fill * g;
+    const R_end = puck.R_end * g;
+    const a = puck.V_fill - puck.w;
+    const b = puck.V_fill + puck.w;
+    const lnFill = Math.log(R_fill);
+    return {
+        R_fill,
+        R_end,
+        a,
+        b,
+        span: b - a,
+        lnFill,
+        lnRise: Math.log(R_end) - lnFill,
+        mLess1: puck.m - 1,
+        ts: puck.ts,
+        Vo: puck.Vo,
+        V_hold: puck.V_hold,
+    };
 }
 
 function effectiveResistance(pk, V, u) {
-    return resistanceAt(pk, V) * (1 + (pk.m - 1) * u * fillShape(pk, V));
+    if (V <= pk.a) return pk.R_fill * (1 + pk.mLess1 * u * 0);
+    if (V >= pk.b) return pk.R_end * (1 + pk.mLess1 * u * 1);
+    const x = (V - pk.a) / pk.span;
+    const s = x * x * (3 - 2 * x);
+    return Math.exp(pk.lnFill + s * pk.lnRise) * (1 + pk.mLess1 * u * s);
 }
 
-function puckFlow(pk, V, P, u) {
-    return P <= 0 ? 0 : P / effectiveResistance(pk, V, u);
+function flowThrough(Re, P) {
+    return P <= 0 ? 0 : P / Re;
 }
 
 function settle(pk, u, q, qp, h) {
@@ -200,16 +209,7 @@ export function runShotModel(steps, settings, puck, options) {
     const g = opt.grind || 1;
     const stopW = opt.stopW || 0;
     const tMax = opt.tMax || 120;
-    const pk = {
-        V_fill: puck.V_fill,
-        w: puck.w,
-        R_fill: puck.R_fill * g,
-        R_end: puck.R_end * g,
-        m: puck.m,
-        ts: puck.ts,
-        Vo: puck.Vo,
-        V_hold: puck.V_hold,
-    };
+    const pk = puckShape(puck, g);
     let u = 0;
     const curve = makePumpCurve(set.curve);
     const fTau = set.fTau || 0;
@@ -220,8 +220,6 @@ export function runShotModel(steps, settings, puck, options) {
     const fMode = set.fMode || 'both';
     const pMode = set.pMode || 'both';
     const nS = steps.length;
-    const h = DT / 4;
-    const lagA = 1 - Math.exp(-DT / 0.1);
     let P = 0;
     let V = 0;
     let Qp = 0;
@@ -311,7 +309,7 @@ export function runShotModel(steps, settings, puck, options) {
                     lim.f = fT;
                     lim.seeded = true;
                 } else {
-                    lim.f += (fT - lim.f) * lagA;
+                    lim.f += (fT - lim.f) * LIMIT_LAG;
                 }
                 const q8 = Math.min(req, 8);
                 const a2 = q8 / r;
@@ -328,7 +326,7 @@ export function runShotModel(steps, settings, puck, options) {
         } else {
             lastReq = 0;
             tp = x;
-            cmd = softKnee(puckFlow(pk, V, P, u) + compliance(P) * (tp - P) / TAU_CTL, Lr[0], Lr[1]);
+            cmd = softKnee(flowThrough(Re, P) + compliance(P) * (tp - P) / TAU_CTL, Lr[0], Lr[1]);
             if (tp > 0.1) {
                 const pm = lim.pf === null ? P : lim.pf;
                 const rt = Math.min(pm / tp, 1);
@@ -339,15 +337,15 @@ export function runShotModel(steps, settings, puck, options) {
             const cv = curve(P);
             if (cv < cmd) cmd = cv;
         }
-        lim.pf = lim.pf === null ? P : lim.pf + (P - lim.pf) * lagA;
+        lim.pf = lim.pf === null ? P : lim.pf + (P - lim.pf) * LIMIT_LAG;
         cmd = pressureCeiling(cmd, P);
-        Qp += (cmd - Qp) * (1 - Math.exp(-DT / TAU_PUMP));
+        Qp += (cmd - Qp) * PUMP_LAG;
         for (let i = 0; i < 4; i++) {
-            const qo = puckFlow(pk, V, P, u);
-            u = settle(pk, u, qo, Qp, h);
-            P += (Qp - qo) * h / compliance(P);
+            const qo = flowThrough(i === 0 ? Re : effectiveResistance(pk, V, u), P);
+            u = settle(pk, u, qo, Qp, SUB_STEP);
+            P += (Qp - qo) * SUB_STEP / compliance(P);
             if (P < 0) P = 0;
-            V += qo * h;
+            V += qo * SUB_STEP;
         }
         fVol += Qp * DT;
         t += DT;
