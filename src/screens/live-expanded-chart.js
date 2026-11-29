@@ -9,16 +9,8 @@ import { typeRoles } from 'src/components/type-roles.js';
 import { I18nController } from 'src/lib/i18n.js';
 import { FLOW_PLOTS, abChannelSpecs, legendItems } from 'src/lib/history-series.js';
 
-/** Whole even numbers only, so a shared axis reads the same on every plot. */
-const EVEN_TICKS = Object.freeze({
-    splits: (u, _i, min, max) => {
-        const from = Math.ceil(min / 2) * 2;
-        const out = [];
-        for (let v = from; v <= max; v += 2) out.push(v);
-        return out;
-    },
-});
 import { CHANNEL_TREATMENTS } from 'src/components/ui-chart-card.js';
+import { evenTickStep, tickSplits } from 'src/lib/chart-axis.js';
 import { complianceBadge, shotIdentity, summaryTerms } from 'src/lib/expanded-summary.js';
 import { backIcon } from 'src/lib/icons.js';
 import { deepActiveElement, flatTabbables, otherOverlayOwns, overlayKeyStep } from 'src/lib/focus-trap.js';
@@ -31,6 +23,27 @@ import 'src/components/ui-icon-button.js';
 import 'src/components/ui-tab-bar.js';
 import 'src/components/ui-empty-state.js';
 import 'src/screens/history-power-page.js';
+
+const LABEL_SPACING = 1.5;
+
+function tickLabelHeight(u, axisIndex, max) {
+    const ctx = u.ctx;
+    const font = u.axes[axisIndex]?.font?.[0];
+    if (!ctx || !font) return 0;
+    ctx.save();
+    ctx.font = font;
+    const m = ctx.measureText(String(Math.round(max)));
+    ctx.restore();
+    return m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+}
+
+/** Whole even numbers only, spaced so that no two labels meet. */
+const EVEN_TICKS = Object.freeze({
+    splits: (u, axisIndex, min, max) => {
+        const gap = tickLabelHeight(u, axisIndex, max) * LABEL_SPACING;
+        return tickSplits(min, max, evenTickStep(max - min, u.bbox.height, gap));
+    },
+});
 
 const labelsFor = (unit) => Object.freeze({
     pressure: 'Pressure (bar)',
@@ -109,7 +122,7 @@ export class LiveExpandedChart extends UiElement {
             display: grid;
             grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
             align-items: center;
-            gap: var(--ui-space-4);
+            gap: var(--ui-space-2) var(--ui-space-4);
             padding: var(--ui-space-4) var(--ui-space-5);
             border-block-end: var(--ui-border-w) solid var(--ui-line);
         }
@@ -140,6 +153,7 @@ export class LiveExpandedChart extends UiElement {
         }
 
         #badges {
+            grid-column: 1 / -1;
             display: flex;
             justify-content: flex-end;
             align-items: baseline;
@@ -179,8 +193,10 @@ export class LiveExpandedChart extends UiElement {
 
         #summary {
             display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
             align-items: baseline;
-            gap: var(--ui-space-5);
+            gap: var(--ui-space-2) var(--ui-space-5);
             margin: 0;
             min-inline-size: 0;
         }
@@ -189,7 +205,6 @@ export class LiveExpandedChart extends UiElement {
             display: flex;
             flex-direction: column;
             gap: var(--ui-space-1);
-            min-inline-size: 0;
             white-space: nowrap;
         }
 
