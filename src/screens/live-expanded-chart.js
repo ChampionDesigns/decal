@@ -429,7 +429,10 @@ export class LiveExpandedChart extends UiElement {
 
     #badges() {
         const summary = this.#summary();
-        return summary === nothing ? nothing : html`<div id="badges">${summary}</div>`;
+        if (summary === nothing) return nothing;
+        return html`
+            <div id="badges">${summary}</div>
+        `;
     }
 
     #summary() {
