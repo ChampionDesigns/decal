@@ -222,6 +222,8 @@ export function createShotDerivationVisitor({ record = null } = {}) {
     let ctx = null;
     let frame = null;
     let firstPourIndex = -1;
+    let clockShift = 0;
+    let lastInterval = 0;
     let sawScale = false;
     let sawVolume = false;
     let sawSensors = false;
@@ -264,13 +266,16 @@ export function createShotDerivationVisitor({ record = null } = {}) {
                 counts.unplaceable += 1;
                 return;
             }
-            if (position.seconds < 0) {
+            let seconds = position.seconds + clockShift;
+            if (!t.length && seconds < 0) {
                 counts.beforeOrigin += 1;
                 return;
             }
-            if (t.length && position.seconds < t[t.length - 1]) {
+            if (t.length && seconds < t[t.length - 1]) {
+                const resumed = t[t.length - 1] + lastInterval;
+                clockShift += resumed - seconds;
+                seconds = resumed;
                 counts.steppedBack += 1;
-                return;
             }
 
             if (heldBy === 'derivation' && anyUndecided(held)) {
@@ -281,7 +286,7 @@ export function createShotDerivationVisitor({ record = null } = {}) {
             }
 
             const index = t.length;
-            const seconds = position.seconds;
+            if (index && seconds > t[index - 1]) lastInterval = seconds - t[index - 1];
             t.push(seconds);
             stampMs.push(position.stampMs);
             counts.inShot += 1;

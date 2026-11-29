@@ -18,7 +18,7 @@ const stage = (tag) => `
   <${tag} id="page-under-test"></${tag}>
 </div>`;
 
-const FEED = ({ tag, a, stepBackMs = 0 }) => `(async () => {
+const FEED = ({ tag, a, stepBackMs = 0, afterPoured = 50 }) => `(async () => {
   const { deriveFromRecord } = await import('/src/lib/shot-derivation.js');
   const { isPouring } = await import('/src/data/machine-state.js');
   const load = (url) => fetch(url).then((r) => r.json());
@@ -43,7 +43,7 @@ const FEED = ({ tag, a, stepBackMs = 0 }) => `(async () => {
     return { ...m, machine: next };
   }) });
   const page = document.querySelector('${tag}');
-  const a = ${a ? `deriveFromRecord(stepped(await load('${SHOT_A}'), 50, ${stepBackMs}))` : 'null'};
+  const a = ${a ? `deriveFromRecord(stepped(await load('${SHOT_A}'), ${afterPoured}, ${stepBackMs}))` : 'null'};
   const b = deriveFromRecord(upgrade(await load('${SHOT_B}')));
   page.derivationA = a;
   page.derivationB = b;
@@ -52,7 +52,8 @@ const FEED = ({ tag, a, stepBackMs = 0 }) => `(async () => {
   const cards = [...page.renderRoot.querySelectorAll('ui-chart-card')];
   await Promise.all(cards.map((c) => c.ready));
   for (let i = 0; i < 4; i += 1) await new Promise((r) => requestAnimationFrame(r));
-  return { a: Boolean(a && a.ok), b: Boolean(b && b.ok), steppedBack: a ? a.counts.steppedBack : 0 };
+  return { a: Boolean(a && a.ok), b: Boolean(b && b.ok), steppedBack: a ? a.counts.steppedBack : 0,
+    placed: a ? a.counts.inShot : 0 };
 })()`;
 
 /** Per series on the live uPlot instance: x order, and direction changes of its y. */
@@ -76,10 +77,19 @@ const READ_TRACES = (tag, id) => `(() => {
     }
     return n;
   };
+  const jump = (ys) => {
+    let most = 0; let prev = null;
+    for (const y of ys) {
+      if (typeof y !== 'number') continue;
+      if (prev !== null) most = Math.max(most, Math.abs(y - prev));
+      prev = y;
+    }
+    return most;
+  };
   const series = {};
   u.series.slice(1).forEach((s, i) => {
     const ys = u.data[i + 1] || [];
-    series[s.label] = { turns: turns(ys), drawn: ys.filter((y) => typeof y === 'number').length };
+    series[s.label] = { turns: turns(ys), jump: jump(ys), drawn: ys.filter((y) => typeof y === 'number').length };
   });
   return { back, slots: xs.length, series };
 })()`;
@@ -124,9 +134,9 @@ describe('History charts — two different shots each keep their own trace', () 
     before(async () => { browser = await launch({ geometry: BENCH }); });
     after(async () => { await browser?.close(); });
 
-    const read = (stepBackMs) => browser.withPage({ geometry: BENCH }, async (page) => {
+    const read = (stepBackMs, afterPoured = 50) => browser.withPage({ geometry: BENCH }, async (page) => {
         await page.mount(stage('history-flow-page'), MODULES);
-        const fed = await page.eval(FEED({ tag: 'history-flow-page', a: true, stepBackMs }));
+        const fed = await page.eval(FEED({ tag: 'history-flow-page', a: true, stepBackMs, afterPoured }));
         assert.equal(fed.a && fed.b, true, 'both shots must derive');
         return {
             fed,
@@ -147,6 +157,20 @@ describe('History charts — two different shots each keep their own trace', () 
             for (const [label, turns] of Object.entries(after)) {
                 assert.ok(turns <= before[label] + 2,
                     `${plot} ${label}: ${turns} direction changes against ${before[label]} on the clean pair`);
+            }
+        }
+    });
+    test('a clock that steps back in A keeps every reading and draws no jump', async () => {
+        const clean = await read(0);
+        const stepped = await read(1650, 28);
+        assert.ok(stepped.fed.steppedBack > 0, 'the stepped record must exercise the rule');
+        assert.equal(stepped.fed.placed, clean.fed.placed, 'every sample of A is placed');
+        for (const plot of ['top', 'temp']) {
+            assert.equal(stepped[plot].back, -1, `${plot}: the stepped pair's x goes back`);
+            for (const [label, row] of Object.entries(stepped[plot].series)) {
+                const was = clean[plot].series[label];
+                assert.ok(row.jump <= was.jump + 1e-9,
+                    `${plot} ${label}: largest jump ${row.jump} against ${was.jump} on the clean pair`);
             }
         }
     });
