@@ -140,11 +140,12 @@ describe('profile selector — a hide or a delete the server refused is explaine
     let page;
 
     /** Select the first listable row and answer what the suite needs to know about it. */
-    const pickRow = () => page.evalFn(async () => {
-        const [first] = window.__sel.rawListable();
+    const pickRow = ({ deletable = false } = {}) => page.evalFn(async (deletable) => {
+        const rows = window.__sel.rawListable();
+        const first = deletable ? rows.find((row) => !row.isDefault) : rows[0];
         await window.__sel.select(first.id);
         return first;
-    });
+    }, deletable);
 
     /** Press one of the detail pane's destructive buttons and confirm the question. */
     const confirmAction = async (button, dialog) => {
@@ -229,7 +230,7 @@ describe('profile selector — a hide or a delete the server refused is explaine
 
     test('a 503 on Delete is said out loud, and the record is still on the list',
         async () => {
-            const row = await pickRow();
+            const row = await pickRow({ deletable: true });
             const linesBefore = await notices(page);
             await page.evalFn((id) => window.__sel.answer(
                 'DELETE', `/api/v1/profiles/${encodeURIComponent(id)}/purge`,
