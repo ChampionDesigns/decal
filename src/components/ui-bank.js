@@ -147,7 +147,7 @@ export class UiBank extends UiElement {
                 color: var(--ui-text-2);
             }
 
-            .item:where(:disabled) {
+            .item:where(:disabled, [aria-disabled="true"]) {
                 cursor: default;
             }
 
@@ -297,7 +297,8 @@ export class UiBank extends UiElement {
                     aria-selected=${mode.state === 'aria-selected' ? String(on) : nothing}
                     aria-pressed=${mode.state === 'aria-pressed' ? String(on) : nothing}
                     tabindex=${index === stop ? '0' : '-1'}
-                    ?disabled=${this.disabled || item.disabled}
+                    aria-disabled=${item.disabled ? 'true' : nothing}
+                    ?disabled=${this.disabled}
                     @click=${() => this.#choose(index)}
                     @keydown=${(event) => this.#onKeydown(event, index)}
                 >

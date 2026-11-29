@@ -96,6 +96,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
         for (const [name, selector, index] of [
             ['a preset', PRESETS, 3],
             ['a favourite', FAVOURITE_BAR, 0],
+            ['an empty favourite slot', FAVOURITE_BAR, 3],
         ]) {
             test(`holding ${name} puts the caret in the menu, and Escape closes it back onto the cell`,
                 () => mounted(async (page) => {

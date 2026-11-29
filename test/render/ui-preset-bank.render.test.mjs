@@ -72,6 +72,7 @@ const CELLS = (rowId) => `(${((id) => {
         checked: el.getAttribute('aria-checked'),
         tabindex: el.getAttribute('tabindex'),
         disabled: el.hasAttribute('disabled'),
+        ariaDisabled: el.getAttribute('aria-disabled') === 'true',
     }));
 }).toString()})(${JSON.stringify(rowId)})`;
 
@@ -551,7 +552,18 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const cells = await page.eval(CELLS('mixed'));
                 assert.deepEqual(cells.map((c) => c.pressed), ['false', 'false', 'true'],
                     'the machine is at 400, so 400 is lit even though the row will not take the press');
-                assert.deepEqual(cells.map((c) => c.disabled), [false, false, true]);
+                assert.deepEqual(cells.map((c) => c.ariaDisabled), [false, false, true]);
+                assert.deepEqual(cells.map((c) => c.disabled), [false, false, false],
+                    'a disabled preset is disabled for a screen reader but can still take the caret');
+
+                await page.evalFn(() => { document.getElementById('mixed').value = '50'; return true; });
+                await page.settle(2);
+                await page.recordEvents('#mixed', ['preset-select', 'change']);
+                await page.click(cell('mixed', 2));
+                await page.press('Enter');
+                await page.press(' ');
+                await page.settle(2);
+                assert.deepEqual(await page.recordedEvents(), [], 'a disabled preset took a press');
             }));
     });
 }
