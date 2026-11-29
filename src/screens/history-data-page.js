@@ -136,6 +136,7 @@ export class HistoryDataPage extends UiElement {
         .shot {
             color: var(--ui-text-2);
             min-inline-size: 0;
+            flex: 1 1 auto;
         }
 
         #table-a,
@@ -254,6 +255,7 @@ export class HistoryDataPage extends UiElement {
     }
     #renderPhaseTable(slot, letter, id, derivation, name, refusal) {
         const t = this.#i18n.t;
+        const { slot: pick, clear } = SLOTS.find((entry) => entry.letter === letter);
         const ok = Boolean(derivation && derivation.ok);
         const shot = this.#identityOf(id);
         return html`
@@ -266,6 +268,12 @@ export class HistoryDataPage extends UiElement {
                         >${letter}</ui-pick-disc
                     >
                     <span id="shot-${slot}" class="shot ui-body">${shot ?? ''}</span>
+                    ${id ? html`<ui-button
+                        id="clear-${slot}"
+                        label=${shot ? t(clear, { shot }) : nothing}
+                        @click=${() => this.#onClear(pick, id)}
+                        >${t(letter === 'A' ? 'Clear A' : 'Clear B')}</ui-button
+                    >` : nothing}
                 </div>
 
                 <ui-data-grid
@@ -304,7 +312,7 @@ export class HistoryDataPage extends UiElement {
             ink: column.ink,
         })), {
             key: 'picks',
-            label: t('Charts'),
+            label: t('Shot selection'),
             align: 'end',
             grow: 0,
             slot: true,
@@ -330,6 +338,13 @@ export class HistoryDataPage extends UiElement {
                 @pick=${() => this.#onPick(slot, chosen ? '' : id)}
                 >${letter}</ui-pick-disc>`;
         });
+    }
+
+    #onClear(slot, id) {
+        const disc = [...this.renderRoot.querySelectorAll('ui-pick-disc[data-pick]')]
+            .find((el) => el.dataset.pick === slot && el.dataset.shot === id);
+        disc?.shadowRoot?.getElementById('disc')?.focus();
+        this.#onPick(slot, '');
     }
 
     #onPick(slot, value) {

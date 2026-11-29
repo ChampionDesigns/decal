@@ -413,3 +413,43 @@ describe('shotGrind — it is on the record after all', () => {
         assert.equal(shotGrind(shot({ grinderSetting: '0.00' })), 0);
     });
 });
+
+describe('two shots never share an option label', () => {
+    const base = PAGE.items[0];
+    const at = (offsetSeconds) => new Date(Date.parse(base.timestamp) + offsetSeconds * 1000).toISOString();
+    const twin = (id, offsetSeconds) => ({ ...base, id, timestamp: at(offsetSeconds) });
+
+    test('two shots in the same minute with the same profile and yield show their seconds', () => {
+        const start = new Date(base.timestamp);
+        const toMinute = 60 - start.getSeconds();
+        const first = twin('twin-1', toMinute);
+        const second = twin('twin-2', toMinute + 20);
+        assert.equal(shotOptionLabel(first), shotOptionLabel(second),
+            'the two shots are the same to the minute, or this test proves nothing');
+        const rows = shotRows([first, second]);
+        assert.notEqual(rows[0].label, rows[1].label);
+        const stamp = (row) => row.label.split('  ·  ')[0];
+        assert.match(stamp(rows[0]), /^\d\d\/\d\d \d\d:\d\d:00$/);
+        assert.match(stamp(rows[1]), /^\d\d\/\d\d \d\d:\d\d:20$/);
+    });
+
+    test('shots in the same second get a suffix that does not depend on the list order', () => {
+        const first = twin('twin-a', 0);
+        const second = twin('twin-b', 0);
+        const forward = shotRows([first, second]);
+        const backward = shotRows([second, first]);
+        assert.notEqual(forward[0].label, forward[1].label);
+        const byId = (rows) => Object.fromEntries(rows.map((row) => [row.id, row.label]));
+        assert.deepEqual(byId(forward), byId(backward));
+    });
+
+    test('a label with no twin keeps its short form', () => {
+        const rows = shotRows(PAGE.items);
+        for (const [i, row] of rows.entries()) {
+            const twins = rows.filter((other) => shotOptionLabel(PAGE.items[rows.indexOf(other)])
+                === shotOptionLabel(PAGE.items[i]));
+            if (twins.length === 1) assert.equal(row.label, shotOptionLabel(PAGE.items[i]));
+        }
+        assert.equal(new Set(rows.map((row) => row.label)).size, rows.length);
+    });
+});

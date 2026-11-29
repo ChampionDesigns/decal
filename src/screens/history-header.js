@@ -33,7 +33,11 @@ export class HistoryHeader extends UiElement {
 
         .tabs {
             flex: 0 1 auto;
-            min-inline-size: calc(3 * var(--ui-hit-min) + 2 * var(--ui-space-3));
+            min-inline-size: max-content;
+        }
+
+        .end {
+            display: contents;
         }
 
         :host,
@@ -49,6 +53,7 @@ export class HistoryHeader extends UiElement {
             <div class="back" id="back" part="back"><slot name="back"></slot></div>
             <div class="picker" id="picker-a" part="picker-a"><slot name="picker-a"></slot></div>
             <div class="picker" id="picker-b" part="picker-b"><slot name="picker-b"></slot></div>
+            <div class="end" id="end" part="end"><slot name="end"></slot></div>
             <div class="tabs" id="tabs" part="tabs"><slot name="tabs"></slot></div>
         `;
     }
