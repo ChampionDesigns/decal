@@ -18,6 +18,15 @@
       ],
       "reason": "emitted by the vendored uPlot at vendor/uPlot.esm.js:81 (`win.dispatchEvent(new CustomEvent(dppxchange))`), outside the gate's src/-only scan. Live: test/render/ui-chart-card.render.test.mjs:1037 drives the same event.",
       "added": "2026-08-29"
+    },
+    {
+      "event": "messageerror",
+      "kind": "orphan-listener",
+      "sites": [
+        "src/lib/puck-fit-runner.js:194"
+      ],
+      "reason": "fired by the browser on a Worker when a message from it cannot be read, so nothing in src/ emits it. The handler moves the fit to the main thread. Live: test/puck-fit-runner.test.mjs drives the same event in 'a message a worker cannot read moves the fit to the main thread with the same result'.",
+      "added": "2026-11-29"
     }
   ]
 }
