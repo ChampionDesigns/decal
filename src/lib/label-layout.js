@@ -49,9 +49,10 @@ function inset(box, by) {
  * `labels` is `[{ x, text }]`, x in canvas pixels. A label sits right of its marker,
  * in the first of `rows` rows that is free, or left of it when the right has no room.
  * A label reaches at most to the marker `rows` places on, so every marker keeps a row;
- * a name longer than that is cut on an ellipsis before it moves to the left. Returns one entry per label, in input
- * order: `{ text, x, y, width, height, textX, textY }` with `textY` the alphabetic
- * baseline, or null for a label with no place.
+ * a name longer than that is cut on an ellipsis before it moves to the left.
+ * Returns one entry per label, in input order:
+ * `{ text, x, y, width, height, textX, textY }` with `textY` the alphabetic baseline,
+ * or null for a label with no place.
  */
 export function layoutStepLabels(labels, {
     plot, measure, ascent, descent, pad = 0, gap = 0, rows = 1,
