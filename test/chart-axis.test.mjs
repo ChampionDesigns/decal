@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 
 import {
     DASH_PATTERNS,
+    EVEN_TICK_STEPS,
     TICK_STEPS,
     dashPattern,
+    evenTickStep,
     ruleDash,
     tickSplits,
     tickStepFor,
@@ -79,6 +81,35 @@ describe('tickSplits — every tick on the ladder inside the range', () => {
         assert.deepEqual(tickSplits(0, 30, 0), []);
         assert.deepEqual(tickSplits(0, 30, -5), []);
         assert.deepEqual(tickSplits(30, 0, 5), []);
+    });
+});
+
+describe('evenTickStep — the finest even interval that keeps value labels apart', () => {
+    test('a tall axis keeps the interval of 2', () => {
+        assert.equal(evenTickStep(14, 220, 20), 2);
+    });
+
+    test('a short axis over a wide span moves to a coarser even interval', () => {
+        assert.equal(evenTickStep(30, 95, 20), 10);
+    });
+
+    test('the step is the first on the ladder that is far enough apart', () => {
+        assert.equal(evenTickStep(14, 96, 20), 4);
+        assert.equal(evenTickStep(14, 96, 27.5), 10);
+    });
+
+    test('every step on the ladder is a whole even number', () => {
+        for (const step of EVEN_TICK_STEPS) assert.equal(step % 2, 0, `${step} is not even`);
+    });
+
+    test('a span past the end of the ladder saturates at the coarsest step', () => {
+        assert.equal(evenTickStep(1e6, 100, 20), EVEN_TICK_STEPS[EVEN_TICK_STEPS.length - 1]);
+    });
+
+    test('a nonsense input falls back to the finest step', () => {
+        assert.equal(evenTickStep(0, 100, 20), 2);
+        assert.equal(evenTickStep(14, 0, 20), 2);
+        assert.equal(evenTickStep(14, 100, 0), 2);
     });
 });
 
