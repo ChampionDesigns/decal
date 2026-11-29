@@ -129,8 +129,10 @@ for (const geometry of [BENCH, FLOOR]) {
 
             test(`shot ${shot}: no two header texts print over each other`, () => opened(id, async (page) => {
                 const { pieces } = await page.eval(HEADER_TEXT);
-                assert.ok(pieces.some((p) => p.owner.includes('pressure')),
-                    'the premise: the summary shows the pressure term');
+                for (const term of ['time', 'pressure', 'flow', 'compliance']) {
+                    assert.ok(pieces.some((p) => p.owner.includes(term)),
+                        `the premise: the summary shows the ${term} term`);
+                }
                 for (let i = 0; i < pieces.length; i += 1) {
                     for (let j = i + 1; j < pieces.length; j += 1) {
                         assert.ok(!overlaps(pieces[i], pieces[j]),
@@ -168,5 +170,47 @@ for (const geometry of [BENCH, FLOOR]) {
                 }
             }));
         }
+
+        test('with no shot and nothing to summarise, the header keeps one row', () => browser.withPage({ geometry }, async (page) => {
+            await page.mount(STAGE, MODULE);
+            await page.settle(4);
+            const C_OBSERVED_BIT = await page.eval(`import('/src/lib/expanded-summary.js').then((m) => m.C_OBSERVED_BIT)`);
+            const rows = await page.evalFn((s, bit) => {
+                const overlay = window.__h.need(s);
+                overlay.compliance = { compliance: 1.2, flags: bit };
+                overlay.open = true;
+                return overlay.updateComplete.then(() => {
+                    const head = overlay.shadowRoot.getElementById('head');
+                    const style = getComputedStyle(head);
+                    const inner = head.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+                    const tallest = Math.max(...[...head.children].map((c) => c.getBoundingClientRect().height));
+                    return {
+                        inner,
+                        tallest,
+                        empty: Boolean(overlay.shadowRoot.getElementById('empty')),
+                        summary: Boolean(overlay.shadowRoot.getElementById('summary')),
+                    };
+                });
+            }, OVERLAY, C_OBSERVED_BIT);
+            assert.equal(rows.summary, false, 'the premise: there is no summary term to show');
+            assert.equal(rows.empty, true, 'the premise: the overlay shows its empty state');
+            assert.ok(Math.abs(rows.inner - rows.tallest) < 0.5,
+                `the header is taller than its tallest cell: ${JSON.stringify(rows)}`);
+        }));
+
+        test('a value scale without a finite end draws no ticks and does not hang', () => browser.withPage({ geometry }, async (page) => {
+            await page.mount(STAGE, MODULE);
+            const out = await page.eval(`(async () => {
+                const { EVEN_TICKS } = await import('/src/screens/live-expanded-chart.js');
+                const u = { ctx: null, axes: [], bbox: { height: 100 } };
+                return [
+                    EVEN_TICKS.splits(u, 1, 0, Infinity),
+                    EVEN_TICKS.splits(u, 1, -Infinity, 10),
+                    EVEN_TICKS.splits(u, 1, NaN, 10),
+                    EVEN_TICKS.splits(u, 1, 60, 90).length > 0,
+                ];
+            })()`);
+            assert.deepEqual(out, [[], [], [], true]);
+        }));
     });
 }

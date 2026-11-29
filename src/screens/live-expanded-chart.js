@@ -38,8 +38,9 @@ function tickLabelHeight(u, axisIndex, max) {
 }
 
 /** Whole even numbers only, spaced so that no two labels meet. */
-const EVEN_TICKS = Object.freeze({
+export const EVEN_TICKS = Object.freeze({
     splits: (u, axisIndex, min, max) => {
+        if (!Number.isFinite(min) || !Number.isFinite(max)) return [];
         const gap = tickLabelHeight(u, axisIndex, max) * LABEL_SPACING;
         return tickSplits(min, max, evenTickStep(max - min, u.bbox.height, gap));
     },
@@ -367,7 +368,7 @@ export class LiveExpandedChart extends UiElement {
                     @change=${this.#onPage}
                 ></ui-tab-bar>
 
-                <div id="badges">${this.#summary()}</div>
+                ${this.#badges()}
             </div>
 
             <div id="page">${this.#page()}</div>
@@ -424,6 +425,11 @@ export class LiveExpandedChart extends UiElement {
                         </ui-chart-card>`)}
                 </div>
         `;
+    }
+
+    #badges() {
+        const summary = this.#summary();
+        return summary === nothing ? nothing : html`<div id="badges">${summary}</div>`;
     }
 
     #summary() {
