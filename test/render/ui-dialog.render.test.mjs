@@ -1036,3 +1036,111 @@ for (const geometry of GATE_A_GEOMETRIES) {
         }));
     });
 }
+
+describe('a labelled Close action from close-label', () => {
+    const CLOSABLE = `
+<div id="page" style="padding: 60px">
+  <ui-button id="invoker">Open</ui-button>
+  <ui-dialog id="d" heading="Weather" close-label="Close">
+    <div slot="body"><p>Body</p></div>
+  </ui-dialog>
+  <ui-dialog id="plain" heading="Plain">
+    <div slot="body"><p>Body</p></div>
+  </ui-dialog>
+  <ui-dialog id="custom" close-label="Close">
+    <div slot="header"><p>Own header</p></div>
+    <div slot="body"><p>Body</p></div>
+  </ui-dialog>
+</div>`;
+
+    const CLOSE = () => {
+        const d = document.getElementById('d');
+        const button = d.shadowRoot.getElementById('close-action');
+        const actions = d.shadowRoot.getElementById('actions');
+        const head = d.shadowRoot.getElementById('head');
+        const box = button ? button.getBoundingClientRect() : null;
+        const headBox = head.getBoundingClientRect();
+        return {
+            open: d.open,
+            text: button ? button.textContent.trim() : null,
+            height: box ? box.height : 0,
+            width: box ? box.width : 0,
+            inHead: Boolean(box && box.top >= headBox.top && box.bottom <= headBox.bottom + 0.5),
+            actionsShown: getComputedStyle(actions).display !== 'none',
+        };
+    };
+
+    for (const geometry of GATE_A_GEOMETRIES) {
+        test(`shows a Close button in the header, and a press closes with reason close @ ${geometry.name}`,
+            () => browser.withPage({ geometry }, async (page) => {
+                await page.mount(CLOSABLE, MODULE);
+                await page.evalFn(() => {
+                    window.__reasons = [];
+                    const d = document.getElementById('d');
+                    d.addEventListener('close-request', (e) => window.__reasons.push(e.detail.reason));
+                    d.show({ invoker: document.getElementById('invoker') });
+                });
+                await page.settle(3);
+                const shown = await page.evalFn(CLOSE);
+                assert.equal(shown.text, 'Close');
+                assert.equal(shown.inHead, true, 'the Close action sits in the header row');
+                assert.equal(shown.actionsShown, false, 'it costs the body no footer');
+                assert.ok(shown.height >= 44, `the Close button is ${shown.height}px high`);
+
+                await page.click('#d >>> #close-action');
+                await page.settle(3);
+                const closed = await page.evalFn(CLOSE);
+                assert.equal(closed.open, false, 'a press on Close closes the dialog');
+                assert.deepEqual(await page.eval('window.__reasons'), ['close']);
+            }));
+    }
+
+    test('a cancelled close request keeps the dialog open', () => browser.withPage({ geometry: GATE_A_GEOMETRIES[0] },
+        async (page) => {
+            await page.mount(CLOSABLE, MODULE);
+            await page.evalFn(() => {
+                const d = document.getElementById('d');
+                d.addEventListener('close-request', (e) => e.preventDefault());
+                d.show();
+            });
+            await page.settle(3);
+            await page.click('#d >>> #close-action');
+            await page.settle(2);
+            assert.equal((await page.evalFn(CLOSE)).open, true);
+        }));
+
+    test('a dialog with its own header gets the Close action in its footer',
+        () => browser.withPage({ geometry: GATE_A_GEOMETRIES[0] }, async (page) => {
+            await page.mount(CLOSABLE, MODULE);
+            await page.evalFn(() => { document.getElementById('custom').show(); });
+            await page.settle(3);
+            const got = await page.evalFn(() => {
+                const d = document.getElementById('custom');
+                const button = d.shadowRoot.getElementById('close-action');
+                const actions = d.shadowRoot.getElementById('actions');
+                return {
+                    inFooter: Boolean(button && actions.contains(button)),
+                    actionsShown: getComputedStyle(actions).display !== 'none',
+                };
+            });
+            assert.deepEqual(got, { inFooter: true, actionsShown: true });
+            await page.click('#custom >>> #close-action');
+            await page.settle(2);
+            assert.equal(await page.evalFn(() => document.getElementById('custom').open), false);
+        }));
+
+    test('a dialog with no close-label draws no Close action and no empty footer',
+        () => browser.withPage({ geometry: GATE_A_GEOMETRIES[0] }, async (page) => {
+            await page.mount(CLOSABLE, MODULE);
+            await page.evalFn(() => { document.getElementById('plain').show(); });
+            await page.settle(3);
+            const got = await page.evalFn(() => {
+                const d = document.getElementById('plain');
+                return {
+                    button: Boolean(d.shadowRoot.getElementById('close-action')),
+                    actionsShown: getComputedStyle(d.shadowRoot.getElementById('actions')).display !== 'none',
+                };
+            });
+            assert.deepEqual(got, { button: false, actionsShown: false });
+        }));
+});

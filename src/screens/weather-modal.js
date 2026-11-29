@@ -214,6 +214,7 @@ export class WeatherModal extends UiElement {
             ?open=${this.open}
             heading=${t('Weather')}
             label=${t('Weather')}
+            close-label=${t('Close')}
             @open-change=${this.#onOpenChange}
         >
             <div class="body">

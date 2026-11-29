@@ -235,10 +235,10 @@ export class UiMenu extends UiElement {
     }
 
     /** Open and take focus, as a press would. */
-    show({ focus = 'first', reason = 'api' } = {}) {
+    show({ focus = 'first', reason = 'api', returnTo = null } = {}) {
         if (this.open || this.disabled) return;
         this.#pendingFocus = focus;
-        this.#returnFocusTo = deepActiveElement();
+        this.#returnFocusTo = returnTo ?? deepActiveElement();
         this.open = true;
         this.#announce(reason);
     }

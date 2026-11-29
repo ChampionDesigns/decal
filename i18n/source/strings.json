@@ -90,7 +90,7 @@
     {"key":"Classic","note":"Lever feel preset chip. The review sentence says \"classic\" mid-sentence; a chip is its own surface."},
     {"key":"Clear","note":"Two uses. Weather dialog: the condition word under the temperature, for a clear sky, by day or by night. Profile editor, Native shaping dialog: the button that removes the shaping block, so the machine uses its own settings."},
     {"key":"Clear this favourite","note":"Live rail, favourites strip: the press-and-hold menu item that empties an OCCUPIED slot."},
-    {"key":"Close"},
+    {"key":"Close","note":"A button that closes a dialog or a sheet without a change: the weather detail, shot notes and the editor sheets."},
     {"key":"Coffee"},
     {"key":"Colour","note":"the lighting leaf heading above the colour wheel."},
     {"key":"Colour picker failed to load"},

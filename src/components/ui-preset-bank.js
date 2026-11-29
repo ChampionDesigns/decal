@@ -182,7 +182,8 @@ export class UiPresetBank extends UiElement {
         const preset = this.#presets[index];
         if (!preset || this.disabled) return;
         this.dispatchEvent(new CustomEvent('preset-hold', {
-            detail: { value: preset.value, label: this.#items[index].label, index },
+            detail: { value: preset.value, label: this.#items[index].label, index,
+                anchor: event.detail?.anchor ?? null },
             bubbles: true,
             composed: true,
         }));

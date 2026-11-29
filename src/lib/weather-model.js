@@ -28,10 +28,10 @@ export const WEATHER_STATE = Object.freeze({
     HIDDEN: 'hidden',
 });
 
-export function weatherState(reading, { maxAgeMinutes = MAX_AGE_MINUTES } = {}) {
+export function weatherState(reading, { maxAgeMinutes = MAX_AGE_MINUTES, canSetPlace = true } = {}) {
     if (!reading || typeof reading !== 'object') return WEATHER_STATE.HIDDEN;
     if (reading.ok !== true) {
-        return reading.reason === 'no_location' ? WEATHER_STATE.PROMPT : WEATHER_STATE.HIDDEN;
+        return reading.reason === 'no_location' && canSetPlace ? WEATHER_STATE.PROMPT : WEATHER_STATE.HIDDEN;
     }
     /* `Number(null)` IS 0, WHICH IS FINITE — so a coercing check reads a missing
      * temperature as a real zero and draws "0 °C". Test the type first, every time a
@@ -44,6 +44,15 @@ export function weatherState(reading, { maxAgeMinutes = MAX_AGE_MINUTES } = {}) 
         return WEATHER_STATE.HIDDEN;
     }
     return WEATHER_STATE.READING;
+}
+
+export function canSetWeatherPlace(plugins) {
+    return plugins?.canManage !== false;
+}
+
+export function cornerTakesFoot(state, { shotActions = false, inUse = false } = {}) {
+    if (state === WEATHER_STATE.HIDDEN) return false;
+    return !(shotActions && inUse);
 }
 
 export function windowOf(reading, count = CORNER_PERIODS) {

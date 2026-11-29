@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 import { launch, BENCH } from '../harness/index.js';
 
-const MODULE = ['/src/screens/live-screen.js'];
+const MODULE = ['/src/screens/live-screen.js', '/src/components/ui-dialog.js'];
 const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"><live-screen></live-screen></div>';
 const SHOT_URL = '/tools/rea-fixtures/api__v1__shots__cd020a51-f353-4ffb-8389-72c931640181.json';
 
@@ -171,6 +171,111 @@ describe(`the expanded chart's modality @ ${BENCH.name}`, () => {
         assert.equal(home.hostTag, 'ui-chart-card',
             `the caret must come home to the chart that opened it: ${JSON.stringify(home)}`);
         assert.equal(home.inOverlay, false, 'and not to a surface that is no longer on screen');
+    }));
+
+    const openAndTapBody = async (page) => {
+        await page.eval(FEED);
+        await page.focusVisible(WELL);
+        await page.press('Enter');
+        await page.settle(3);
+        assert.equal(await page.evalFn((s) => window.__h.need(s).open === true, OVERLAY), true);
+        await page.click(`${OVERLAY} >>> #identity`);
+        await page.settle(2);
+        const dropped = await caret(page);
+        assert.equal(dropped.inOverlay, false,
+            `a tap on the chart body leaves the caret outside the overlay: ${JSON.stringify(dropped)}`);
+    };
+
+    test('Escape still closes it after a tap on the chart body drops the caret', () => mounted(async (page) => {
+        await openAndTapBody(page);
+        await page.press('Escape');
+        await page.settle(3);
+        assert.equal(await page.evalFn((s) => window.__h.need(s).open === true, OVERLAY), false,
+            'Escape returns to the Live screen with the caret on the page body');
+        assert.equal(await page.evalFn((s) => window.__h.need(s)._expanded === true, SCREEN), false);
+    }));
+
+    test('Tab after a tap on the chart body brings the caret back into the overlay', () => mounted(async (page) => {
+        await openAndTapBody(page);
+        await page.press('Tab');
+        await page.settle(2);
+        const back = await caret(page);
+        assert.equal(back.inOverlay, true, `Tab lands inside the overlay: ${JSON.stringify(back)}`);
+    }));
+
+    const OVER = `(async () => {
+        const host = document.createElement('div');
+        host.innerHTML = '<ui-dialog id="over" heading="Over"><button id="d1">one</button><button id="d2">two</button><button id="d3">three</button></ui-dialog>';
+        document.body.appendChild(host);
+        const dialog = document.getElementById('over');
+        await dialog.updateComplete;
+        dialog.open = true;
+        await dialog.updateComplete;
+        await new Promise((r) => setTimeout(r, 200));
+        document.getElementById('d1').focus();
+        return dialog.open === true;
+    })()`;
+    const overCaret = (page) => page.eval(`(async () => {
+        const { deepActiveElement } = await import('/src/lib/focus-trap.js');
+        return deepActiveElement()?.id ?? null;
+    })()`);
+
+    test('Tab moves through a dialog that opens over it', () => mounted(async (page) => {
+        await page.eval(FEED);
+        await page.focusVisible(WELL);
+        await page.press('Enter');
+        await page.settle(3);
+        assert.equal(await page.evalFn((s) => window.__h.need(s).open === true, OVERLAY), true);
+        assert.equal(await page.eval(OVER), true);
+        await page.settle(2);
+        const seen = [await overCaret(page)];
+        for (let i = 0; i < 3; i += 1) {
+            await page.press('Tab');
+            await page.settle(1);
+            seen.push(await overCaret(page));
+        }
+        assert.deepEqual(seen, ['d1', 'd2', 'd3', 'd1'], 'the caret steps through the dialog and wraps inside it');
+        await page.press('Tab', { modifiers: 8 });
+        await page.settle(1);
+        assert.equal(await overCaret(page), 'd3', 'Shift+Tab wraps back inside the dialog');
+        await page.press('Escape');
+        await page.settle(2);
+        assert.equal(await page.eval(`document.getElementById('over').open === true`), false,
+            'Escape closes the dialog on top');
+        assert.equal(await page.evalFn((s) => window.__h.need(s).open === true, OVERLAY), true,
+            'and leaves the chart under it open');
+    }));
+
+    test('Tab from the page body goes to a dialog that is open over it', () => mounted(async (page) => {
+        await page.eval(FEED);
+        await page.focusVisible(WELL);
+        await page.press('Enter');
+        await page.settle(3);
+        assert.equal(await page.eval(OVER), true);
+        await page.settle(2);
+        await page.eval(`(() => { document.activeElement?.blur?.(); return true; })()`);
+        await page.settle(1);
+        await page.press('Tab');
+        await page.settle(1);
+        const at = await overCaret(page);
+        assert.ok(['d1', 'd2', 'd3'].includes(at),
+            `the chart does not take the caret back from the dialog: ${JSON.stringify(at)}`);
+        const inChart = await page.eval(CARET);
+        assert.equal(inChart.inOverlay, false, `the caret is not pulled into the covered chart: ${JSON.stringify(inChart)}`);
+    }));
+
+    test('once it is closed, Escape on the page does nothing to it', () => mounted(async (page) => {
+        await openAndTapBody(page);
+        await page.press('Escape');
+        await page.settle(3);
+        const seen = await page.evalFn((s) => {
+            const overlay = window.__h.need(s);
+            let fired = 0;
+            overlay.addEventListener('expanded-close', () => { fired += 1; });
+            document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+            return fired;
+        }, OVERLAY);
+        assert.equal(seen, 0, 'a closed overlay hears no keys');
     }));
 });
 

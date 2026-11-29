@@ -85,3 +85,29 @@ export function trapTarget(items, active, { backwards = false } = {}) {
     if (!backwards && at === items.length - 1) return items[0];
     return null;
 }
+
+export const isOpenOverlay = (node) => Boolean(
+    node
+    && node.nodeType === 1 /* Node.ELEMENT_NODE */
+    && typeof node.localName === 'string'
+    && node.localName.includes('-')
+    && node.open === true
+    && typeof node.hide === 'function',
+);
+
+export function otherOverlayOwns(event, boundary) {
+    const path = typeof event?.composedPath === 'function' ? event.composedPath() : [];
+    for (const node of path) {
+        if (node === boundary) return false;
+        if (isOpenOverlay(node)) return true;
+    }
+    return false;
+}
+
+export function overlayKeyStep(event, items, active) {
+    if (!event || event.defaultPrevented) return null;
+    if (event.key === 'Escape') return { close: true };
+    if (event.key !== 'Tab' || event.metaKey || event.ctrlKey || event.altKey) return null;
+    const target = trapTarget(items, active, { backwards: event.shiftKey });
+    return target ? { focus: target } : null;
+}

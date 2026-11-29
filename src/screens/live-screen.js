@@ -58,7 +58,7 @@ import 'src/components/ui-data-grid.js';
 import 'src/components/ui-rating-control.js';
 import 'src/components/ui-weather-corner.js';
 import 'src/screens/weather-modal.js';
-import { WEATHER_STATE, weatherState } from 'src/lib/weather-model.js';
+import { canSetWeatherPlace, cornerTakesFoot, weatherState } from 'src/lib/weather-model.js';
 import { WEATHER_PLUGIN_ID } from 'src/lib/weather-model.js';
 import 'src/components/ui-status-chip.js';
 import 'src/components/ui-alert-banner.js';
@@ -269,6 +269,7 @@ export class LiveScreen extends UiElement {
          * Written by `LiveWiring` from `weather-store.js` and by nothing else.
          */
         weather: { attribute: false },
+        _ratingOpen: { state: true },
         historyCount: { type: Number, attribute: 'history-count' },
 
         dye2: { type: Boolean },
@@ -782,6 +783,7 @@ export class LiveScreen extends UiElement {
         this.milkPresent = false;
         this.readings = null;
         this.weather = null;
+        this._ratingOpen = false;
         this.warmer = null;
         this.limits = null;
         this.targets = null;
@@ -844,6 +846,7 @@ export class LiveScreen extends UiElement {
     willUpdate(changed) {
         super.willUpdate?.(changed);
         if (changed.has('boot') && !this.shot) this.shot = this.boot?.live?.shot ?? null;
+        if (this.shotSaving || this.shotUnsaved || !this.shotId) this._ratingOpen = false;
         const identity = this.liveShotProfile;
         this.#chart.record = identity?.shotId === this.shot?.get?.().shotId ? identity?.record ?? null : null;
         this.#chart.watch(this.shot ?? null);
@@ -910,9 +913,25 @@ export class LiveScreen extends UiElement {
 
     /** Is the machine doing something the STOP target would abort? The enum decides
      *  (`isRunning`), not this file, and #47 is told rather than asked. */
-    get #weatherShowing() {
-        return weatherState(this.weather) !== WEATHER_STATE.HIDDEN;
+    get #canSetPlace() {
+        return canSetWeatherPlace(this.boot?.plugins);
     }
+
+    get #hasShotActions() {
+        return Boolean(this.shotSaving || this.shotUnsaved || this.shotId);
+    }
+
+    get #weatherShowing() {
+        const state = weatherState(this.weather, { canSetPlace: this.#canSetPlace });
+        return cornerTakesFoot(state, {
+            shotActions: this.#hasShotActions,
+            inUse: this._ratingOpen,
+        });
+    }
+
+    #onRatingSheet = (event) => {
+        this._ratingOpen = event.detail?.open === true;
+    };
 
     get #running() { return isRunning(this.machineState); }
 
@@ -1222,7 +1241,7 @@ export class LiveScreen extends UiElement {
         const index = event.detail?.index;
         if (!key || !Number.isInteger(index)) return;
         this._hold = { kind: 'preset', key, index, value: event.detail.value };
-        this.#openHoldMenu(event.currentTarget);
+        this.#openHoldMenu(event.detail?.anchor ?? event.currentTarget);
     }
 
     #onFavouriteHold(event) {
@@ -1230,14 +1249,15 @@ export class LiveScreen extends UiElement {
         if (!Number.isInteger(slot)) return;
         this._hold = { kind: 'favourite', slot, value: event.detail.value ?? null,
             filled: !!event.detail.filled };
-        this.#openHoldMenu(event.currentTarget);
+        this.#openHoldMenu(event.detail?.anchor ?? event.currentTarget);
     }
 
     #openHoldMenu(anchorElement) {
         const menu = this.renderRoot?.getElementById?.('hold-menu');
         if (!menu) return;
         menu.anchorElement = anchorElement;
-        menu.open = true;
+        const returnTo = anchorElement && !anchorElement.disabled ? anchorElement : null;
+        menu.show({ focus: 'first', reason: 'hold', returnTo });
     }
 
     #holdItems() {
@@ -1424,7 +1444,7 @@ export class LiveScreen extends UiElement {
             open
             .reading=${this.weather}
             .pending=${this._weatherPending}
-            ?locked=${this.boot?.plugins?.canManage === false}
+            ?locked=${!this.#canSetPlace}
             @weather-location=${this.#saveWeatherLocation}
             @open-change=${this.#onWeatherOpenChange}
         ></weather-modal>`;
@@ -1805,6 +1825,7 @@ export class LiveScreen extends UiElement {
                         ${this.#weatherShowing
                             ? html`<ui-weather-corner
                                 .reading=${this.weather}
+                                .canSetPlace=${this.#canSetPlace}
                                 @weather-open=${this.#openWeather}
                             ></ui-weather-corner>`
                             : this.shotSaving
@@ -1822,6 +1843,7 @@ export class LiveScreen extends UiElement {
                                 handoff-label=${t(DYE2_BUTTON)}
                                 @notes-open=${this.#openNotes}
                                 @dye-handoff=${this.#openDye2}
+                                @sheet-change=${this.#onRatingSheet}
                             ></ui-rating-control>`
                             : nothing}
                     </div>

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {
     MAX_AGE_MINUTES, CORNER_PERIODS, MODAL_PERIODS, WEATHER_STATE, WET_THRESHOLD,
     weatherState, windowOf, wetIndex, unitsOf, markFor, conditionWord, hoursOf, rangeOf,
+    canSetWeatherPlace, cornerTakesFoot,
 } from '../src/lib/weather-model.js';
 
 const period = (over = {}) => ({
@@ -178,5 +179,53 @@ describe('rangeOf — today\'s high and low', () => {
         assert.equal(rangeOf(null), null);
         assert.equal(rangeOf(undefined), null);
         assert.equal(rangeOf('21'), null);
+    });
+});
+
+describe('one permission for the corner and the detail', () => {
+    test('a skin that cannot manage plugins cannot set the place; anything else can try', () => {
+        assert.equal(canSetWeatherPlace({ canManage: false }), false);
+        assert.equal(canSetWeatherPlace({ canManage: true }), true);
+        assert.equal(canSetWeatherPlace({}), true);
+        assert.equal(canSetWeatherPlace(null), true);
+        assert.equal(canSetWeatherPlace(undefined), true);
+    });
+
+    test('with no permission, the corner does not ask for a place', () => {
+        const ask = { ok: false, reason: 'no_location' };
+        assert.equal(weatherState(ask, { canSetPlace: true }), WEATHER_STATE.PROMPT);
+        assert.equal(weatherState(ask, { canSetPlace: false }), WEATHER_STATE.HIDDEN);
+        assert.equal(weatherState(ask), WEATHER_STATE.PROMPT, 'the default is the old behaviour');
+    });
+
+    test('with no permission, a reading still shows: it is information, not an offer', () => {
+        assert.equal(weatherState(reading(), { canSetPlace: false }), WEATHER_STATE.READING);
+        assert.equal(weatherState(null, { canSetPlace: false }), WEATHER_STATE.HIDDEN);
+        assert.equal(weatherState({ ok: false, reason: 'network' }, { canSetPlace: true }), WEATHER_STATE.HIDDEN);
+    });
+});
+
+describe('who holds the Live foot corner: the weather or the shot actions', () => {
+    const { READING, PROMPT, HIDDEN } = WEATHER_STATE;
+
+    test('a hidden corner never takes it', () => {
+        assert.equal(cornerTakesFoot(HIDDEN, { shotActions: false }), false);
+        assert.equal(cornerTakesFoot(HIDDEN, { shotActions: true }), false);
+    });
+
+    test('a reading or the place prompt takes it, also from shot actions that are not in use', () => {
+        for (const state of [READING, PROMPT]) {
+            assert.equal(cornerTakesFoot(state, { shotActions: false }), true);
+            assert.equal(cornerTakesFoot(state, { shotActions: true }), true);
+        }
+    });
+
+    test('nothing takes it while the shot actions are in use', () => {
+        assert.equal(cornerTakesFoot(READING, { shotActions: true, inUse: true }), false);
+        assert.equal(cornerTakesFoot(PROMPT, { shotActions: true, inUse: true }), false);
+    });
+
+    test('in use means nothing when there are no shot actions on screen', () => {
+        assert.equal(cornerTakesFoot(READING, { shotActions: false, inUse: true }), true);
     });
 });
