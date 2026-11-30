@@ -365,7 +365,7 @@ export class HistoryDataPage extends UiElement {
 
     #lacksNumbers(rows) {
         const filled = HISTORY_COLUMNS.filter((column) => column.source === CELL_SOURCE.DERIVATION);
-        return rows.some((row) => Boolean(row?.id)
+        return rows.some((row) => Boolean(row?.id) && row.listValues !== true
             && filled.some((column) => row?.cells?.[column.key]?.present !== true));
     }
 

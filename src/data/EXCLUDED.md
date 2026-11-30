@@ -10,7 +10,7 @@ reviewer sees what was written, not what was left out — so the omissions are w
 here with a reason and a citation each.
 
 Everything below was checked against ReaPrime **as written** at
-`31c9a9ba83ac2e5e4bea40dc36f7337448982919`
+`a7ac5e4525d57e23b171f7c957d79655eecbc757`
 (the pinned ReaPrime checkout, read-only). Old-skin line numbers are from that module and
 go soft the moment anything moves — **re-anchor by symbol**.
 
@@ -40,7 +40,7 @@ what drives the strip without storing anything.
 
 ## Routes the app serves and this skin does not call
 
-Documented in `rest_v1.yml` at `31c9a9ba`, served, and not called, because no Decal screen
+Documented in `rest_v1.yml` at `a7ac5e45`, served, and not called, because no Decal screen
 asks for them. They are not dead surface: a screen that wants one adds a caller through
 `callRoute` and its own contract row.
 
@@ -54,7 +54,7 @@ asks for them. They are not dead surface: a screen that wants one adds a caller 
 
 ## Fields the app serves and this skin does not read
 
-Served or accepted at `31c9a9ba` and not used. A screen that wants one reads it through the
+Served or accepted at `a7ac5e45` and not used. A screen that wants one reads it through the
 route's own contract row.
 
 | Not read | Why | Citation |

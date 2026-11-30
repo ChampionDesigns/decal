@@ -22,7 +22,6 @@ export const CELL_SOURCE = Object.freeze({
 export const SUMMARY_SCALAR_KEYS = Object.freeze({
     /** R5. `shot_record.dart` emits no duration in either toJson. */
     durationSeconds: null,
-    /** R5. Nothing computes a peak server-side. */
     peakPressure: null,
     /** R5. */
     averageFlow: null,
@@ -39,6 +38,25 @@ export const SUMMARY_SCALAR_KEYS = Object.freeze({
     /** SERVED, but through `shotDose`'s two named rungs — see `summaryScalars`. */
     dose: 'actualDoseWeight',
 });
+
+const LIST_SCALAR_FIELDS = Object.freeze({
+    durationSeconds: 'durationSeconds',
+    peakPressure: 'peakPressureBar',
+    averageFlow: 'averageFlowMlPerSecond',
+});
+
+function servesListScalars(summary) {
+    return !!summary && typeof summary === 'object'
+        && Object.values(LIST_SCALAR_FIELDS).every((field) => Object.hasOwn(summary, field));
+}
+
+function withListScalars(scalars, summary) {
+    const merged = { ...scalars };
+    for (const [scalar, field] of Object.entries(LIST_SCALAR_FIELDS)) {
+        merged[scalar] = hasReading(summary[field]) ? summary[field] : null;
+    }
+    return Object.freeze(merged);
+}
 
 /** Scalars a summary can never answer today. Their dash is R5's shape, stated once. */
 export const R5_ABSENT_SCALARS = Object.freeze(
@@ -238,7 +256,9 @@ export function columnScalarKey(column) {
 export function shotRow({
     summary = null, derivation = null, dash = DEFAULT_DASH, keys = SUMMARY_SCALAR_KEYS, label = null,
 } = {}) {
-    const scalars = shotScalars({ summary, derivation, keys });
+    const listValues = servesListScalars(summary);
+    const walkedOrStated = shotScalars({ summary, derivation, keys });
+    const scalars = listValues ? withListScalars(walkedOrStated, summary) : walkedOrStated;
     const clock = shotClock(summary && summary.timestamp);
     const title = shotName(summary);
     const cells = {};
@@ -274,6 +294,7 @@ export function shotRow({
         clock,
         scalars,
         cells: Object.freeze(cells),
+        listValues,
         /** Whether these scalars came from the one walk. False is not a failure. */
         hasDerivation: !!(derivation && derivation.ok === true),
     });
