@@ -23,8 +23,8 @@ export const SHOT_DECISION_KINDS = Object.freeze(['advance', 'stop', 'abort', 't
 
 /** `enum ShotDecisionReason`. Rendered as text by a screen; never branched on here. */
 export const SHOT_DECISION_REASONS = Object.freeze([
-    'noScale', 'targetWeight', 'targetVolume', 'apiStop', 'appStop', 'machineEnded',
-    'profileAdvance', 'profileSkip', 'error', 'disconnected', 'stoppingBackstop',
+    'noScale', 'tareUnconfirmed', 'targetWeight', 'targetVolume', 'apiStop', 'appStop',
+    'machineEnded', 'profileAdvance', 'profileSkip', 'error', 'disconnected', 'stoppingBackstop',
 ]);
 
 /**
