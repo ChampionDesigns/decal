@@ -1435,12 +1435,12 @@
       ],
       "notes": [
         "items, not shots. The old skin's numpad read `response.shots`, so its history chips were empty on every machine ever built, silently.",
-        "items are toJsonWithoutMeasurements. Writing them into a store keyed by shot id OVERWRITES a full record with a meta-only one; the IDB mirror must merge, not put (the data layer).",
+        "items are toJsonWithoutMeasurements plus the three list values (shotListItemJson, shot_list_summary.dart:27-30), with no measurements. Writing them into a store keyed by shot id OVERWRITES a full record with a meta-only one; the IDB mirror must merge, not put (the data layer).",
         "`offset` is clamped 0..2^30 (:129) and echoed the same way as `limit`.",
         "The rea-routes.js `shots` helper was deleted in w0b's fix pass: it had zero consumers, and a wrapper with no caller is unverified surface. callRoute(transport,'getShots') is the spelling when a shots reader exists.",
         "Path, verb and paginated response shape unchanged at 8fee86dd. The ids= branch SILENTLY SKIPS an id that does not resolve (`if (shot != null)` :91), so a short array cannot say which id was missing. History therefore takes two getShotsById calls rather than one batch — recorded as reversible, see the store header.",
         "`minEnjoyment` is new at 8fee86dd: a number in 0..10 (enjoymentMax, lib/src/import/parsers/enjoyment_scale.dart:2), counted as a filter, and refused 400 when unparseable, non-finite or out of range (:46-62).",
-        "THE R5 GAP IS ON THIS ROW'S RESPONSE. items are toJsonWithoutMeasurements, which emits id/timestamp/createdAt/updatedAt/workflow/annotations/stopReason/de1Emulation plus the two legacy aliases and NO duration in any spelling (shot_record.dart:82-95; toJson :66-80 has none either). annotations.actualYield and annotations.enjoyment DO ride on the list payload when the shot carries them — the absence is duration, peak pressure and average flow, not yield. See absentRoutes 'R5'."
+        "R5 IS PARTLY SERVED ON THIS ROW'S RESPONSE from a7ac5e45. Each item is shotListItemJson (shots_handler.dart:154; shot_list_summary.dart:27-30): toJsonWithoutMeasurements (shot_record.dart:82-95) plus durationSeconds, peakPressureBar and averageFlowMlPerSecond, all three null when the record has no espresso preinfusion or pour sample (shot_list_summary.dart:8-25). annotations.actualYield and annotations.enjoyment DO ride on the list payload when the shot carries them. Average pressure, peak flow after the first drop and time to the first drop are still absent, and an older server sends none of the three. See absentRoutes 'R5'."
       ]
     },
     {
@@ -1472,7 +1472,7 @@
         },
         {
           "kind": "the-expensive-read-is-the-picked-one",
-          "meaning": "~221 KB per record, and the list has no duration or peak on it, so a list that wanted those numbers would call this once PER ROW",
+          "meaning": "~221 KB per record. A server older than a7ac5e45 has no duration or peak on the list, so a list that wanted those numbers would call this once PER ROW; the pinned list serves them (getShots)",
           "action": "never per row. shots-store.js calls it only for a shot a person picked, and test/shot-summary.test.mjs asserts the per-row fetch count is exactly 0 while twenty rows paint. ADDED BY WAVE 5.6's contract check."
         }
       ],
