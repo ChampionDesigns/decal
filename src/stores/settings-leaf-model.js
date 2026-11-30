@@ -69,6 +69,7 @@ export function createSettingsLeafModel({
     const stagedBy = new Map();
 
     const stagedMemory = new Map();
+    const memoryBy = new Map();
 
     const FORGET = null;
     const beacon = createStore({ version: 0, changeCount: 0, machineLoaded: false }, {
@@ -86,8 +87,27 @@ export function createSettingsLeafModel({
         machineLoaded,
     });
 
+    function stagedRows() {
+        return new Set([...stagedBy.values(), ...memoryBy.values()]);
+    }
+
     function stagedRowCount() {
-        return new Set(stagedBy.values()).size;
+        return stagedRows().size;
+    }
+
+    function stageMemory(key, value, rowId) {
+        stagedMemory.set(key, value);
+        memoryBy.set(key, rowId);
+    }
+
+    function unstageMemory(key) {
+        stagedMemory.delete(key);
+        memoryBy.delete(key);
+    }
+
+    function unstageAllMemory() {
+        stagedMemory.clear();
+        memoryBy.clear();
     }
 
     function sameAsRead(field, value) {
@@ -524,7 +544,7 @@ export function createSettingsLeafModel({
             notes: notesFor(row),
             /** The live machine channel this row shows beside its value, or null. */
             live: row.live ?? null,
-            staged: row.source === SOURCE.MACHINE && [...stagedBy.values()].includes(row.id),
+            staged: row.source === SOURCE.MACHINE && stagedRows().has(row.id),
             savesAtOnce: savesAtOnce(row),
             surface: row.supportedBy && fieldNow(row.supportedBy) === false ? 'hidden' : gate.surface,
             capability: gate.capability,
@@ -652,7 +672,7 @@ export function createSettingsLeafModel({
                 if (!on) {
                     const current = Number(heldValueFor(row));
                     if (Number.isFinite(current) && current > 0) {
-                        stagedMemory.set(row.zeroSwitch, current);
+                        stageMemory(row.zeroSwitch, current, row.id);
                     }
                     return this.set({ ...row, zeroSwitch: null }, 0);
                 }
@@ -660,7 +680,7 @@ export function createSettingsLeafModel({
                 if (restore === undefined) {
                     return Object.freeze({ ok: false, staged: false, key: row.field, reason: 'no value to restore' });
                 }
-                stagedMemory.delete(row.zeroSwitch);
+                unstageMemory(row.zeroSwitch);
                 return this.set({ ...row, zeroSwitch: null }, restore);
             }
             const chosenItem = (itemsFor(row) ?? []).find(
@@ -780,7 +800,7 @@ export function createSettingsLeafModel({
                 if (result && result.ok === false) {
                     memoryReason = result.reason ?? 'refused';
                 } else {
-                    stagedMemory.delete(key);
+                    unstageMemory(key);
                 }
             }
             unstageAll();
@@ -842,7 +862,7 @@ export function createSettingsLeafModel({
                 if (!key || stagedMemory.has(key)) continue;
                 if (typeof settings.storedValue !== 'function') continue;
                 if (settings.storedValue(key) === undefined) continue;
-                stagedMemory.set(key, FORGET);
+                stageMemory(key, FORGET, view.row.id);
                 bump();
             }
             return Object.freeze({ ok: true, moved, of: rows.length });
@@ -852,7 +872,7 @@ export function createSettingsLeafModel({
             if (staged.size === 0 && stagedMemory.size === 0) return 0;
             const count = stagedRowCount();
             unstageAll();
-            stagedMemory.clear();
+            unstageAllMemory();
             bump();
             return count;
         },
@@ -860,7 +880,7 @@ export function createSettingsLeafModel({
         /** Teardown — the beacon only. Neither injected store is this model's to destroy. */
         destroy() {
             unstageAll();
-            stagedMemory.clear();
+            unstageAllMemory();
             machineValues.clear();
             beacon.destroy();
         },

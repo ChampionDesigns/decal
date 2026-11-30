@@ -2015,6 +2015,12 @@ const api = {
         await settle();
     },
 
+    async cupWarmerPreheatState(patch) {
+        Object.assign(SERVER.cupWarmerPreheat, patch);
+        await model.load(screen?.getAttribute('leaf-id') ?? 'accessories-cup-warmer');
+        await settle();
+    },
+
     /** Hand the language grid a longer list — the manifest's job in the app. */
     async languages(list) {
         bespoke.languages = list;
