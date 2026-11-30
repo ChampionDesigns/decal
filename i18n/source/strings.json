@@ -571,6 +571,7 @@
     {"key":"Select"},
     {"key":"Select a category from the navigation panel to view and edit settings."},
     {"key":"Select a firmware file to upload to the machine. The machine will restart automatically once the update is complete."},
+    {"key":"Select a shot to see its numbers."},
     {"key":"Select a sub-category from the menu"},
     {"key":"Select measurement units for the application"},
     {"key":"Select measurement units used throughout the application"},
