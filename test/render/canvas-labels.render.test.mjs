@@ -354,6 +354,40 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }
         });
 
+        test('in the fitted app, History time ticks over 13 seconds keep the token gap', async () => {
+            const page = await browser.newPage({ geometry });
+            try {
+                await page.mount('', ['/test/fixtures/history-route-fixture.js']);
+                await page.evalFn(() => window.__history.mount());
+                await page.evalFn(() => window.__history.open());
+                await page.evalFn(() => window.__history.stagePages({ page: 'flow' }));
+                await page.settle(4);
+                const got = await page.evalFn(async () => {
+                    const card = document.querySelector('app-root').shadowRoot
+                        .querySelector('history-screen')
+                        .querySelector('history-flow-page').renderRoot.getElementById('plot-top');
+                    const u = card.plotHandle.raw;
+                    u.setScale('x', { min: 0, max: 13 });
+                    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                    const splits = u.axes[0]._splits ?? [];
+                    const xs = splits.map((v) => u.valToPos(v, 'x'));
+                    const gaps = xs.slice(1).map((x, i) => x - xs[i]);
+                    return {
+                        gaps,
+                        token: parseFloat(getComputedStyle(card).getPropertyValue('--ui-chart-tick-gap')),
+                    };
+                });
+                assert.ok(got.gaps.length > 0, 'the time axis has at least two ticks');
+                for (const gap of got.gaps) {
+                    assert.ok(gap >= got.token - 0.5,
+                        `time ticks are ${gap.toFixed(1)}px apart, the token gap is ${got.token}px`);
+                }
+                assert.deepEqual(page.pageErrors, []);
+            } finally {
+                await page.close();
+            }
+        });
+
         test('in the fitted app, the Profiles preview names are drawn at their token size', async () => {
             const mock = await startMock();
             const page = await browser.newPage({ geometry });

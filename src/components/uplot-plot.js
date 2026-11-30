@@ -349,7 +349,6 @@ export function createPlot(element, spec) {
     };
 
     const colors = spec.colors;
-    const dpr = spec.pixelRatio;
     const minGap = spec.minTickGapPx;
     const tickFont = `${spec.tickFontPx}px ${spec.fontFamily}`;
     const width = Math.max(1, element.clientWidth);
@@ -393,7 +392,7 @@ export function createPlot(element, spec) {
             label: spec.xLabel,
             labelSize: spec.xLabel ? 26 : 0,
             labelFont: tickFont,
-            splits: (u, _i, min, max) => tickSplits(min, max, tickStepFor(max - min, u.bbox.width / dpr, minGap)),
+            splits: (u, _i, min, max) => tickSplits(min, max, tickStepFor(max - min, u.bbox.width / uPlot.pxRatio, minGap)),
             values: (u, splits) => splits.map((v) => String(v)),
         },
         {
