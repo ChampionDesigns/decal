@@ -326,6 +326,45 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }
         });
 
+        test('Live after a shot names its steps, or numbers a step with no room', async () => {
+            const page = await browser.newPage({ geometry });
+            try {
+                await page.mount('<div id="stage" style="inline-size: 100%; block-size: 100dvh">'
+                    + '<live-screen></live-screen></div>', ['/src/screens/live-screen.js']);
+                await page.settle(6);
+                await page.evalFn(async (url) => {
+                    const { r2MachineLimits } = await import('/src/data/adapters-r.js');
+                    const { deriveFromRecord } = await import('/src/lib/shot-derivation.js');
+                    const record = await fetch(url).then((r) => r.json());
+                    const screen = window.__h.q('live-screen');
+                    screen.limits = r2MachineLimits(['cupWarmer']).value;
+                    Object.assign(screen, {
+                        storedDerivation: deriveFromRecord(record), storedShot: record,
+                        shotId: record.id, historyCount: 3,
+                    });
+                    await screen.updateComplete;
+                    const card = screen.shadowRoot.getElementById('live-chart');
+                    await card.ready;
+                    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                    return true;
+                }, SHOT_B);
+                const got = await readLabels(page,
+                    "window.__h.q('live-screen').shadowRoot.getElementById('live-chart')");
+                assert.deepEqual(got.markers.map((m) => m.text), ['preinfusion', 'dynamic bloom', '6 bar'],
+                    'Live hands the stored shot\'s step names to the chart');
+                assertStepLabels(got, 'Live');
+                assert.ok(got.steps.some((box) => box?.text === 'dynamic bloom'),
+                    'Live: the step with room keeps its whole name');
+                if (geometry.name === 'bench') {
+                    assert.equal(got.steps[0]?.text, '1',
+                        `Live: the first step has no room for its name and shows its number, got ${JSON.stringify(got.steps.map((b) => b?.text ?? null))}`);
+                }
+                assert.deepEqual(page.pageErrors, []);
+            } finally {
+                await page.close();
+            }
+        });
+
         test('History step numerals sit inside the top and left of the plot', async () => {
             for (const [tag, id] of [['history-flow-page', 'plot-top'], ['history-flow-page', 'plot-temp'],
                 ['history-power-page', 'plot-derived']]) {
