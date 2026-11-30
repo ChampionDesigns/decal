@@ -266,7 +266,9 @@ function endLabelPlugin(state) {
                     }
                     placed.push(y);
                     ctx.fillStyle = label.color;
-                    ctx.fillText(label.text, x + 6 * dpr, y);
+                    const metrics = ctx.measureText(label.text);
+                    const width = Math.max(metrics.width, metrics.actualBoundingBoxRight || 0);
+                    ctx.fillText(label.text, Math.min(x + 6 * dpr, ctx.canvas.width - width), y);
                 }
                 ctx.restore();
             },
