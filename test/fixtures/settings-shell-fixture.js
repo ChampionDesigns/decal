@@ -204,7 +204,8 @@ const updateFeedState = () => {
     if (SERVER.updateReply === null) return { value };
     const reply = SERVER.updateReply;
     const error = typeof reply.error === 'string' ? reply.error : String(reply.error ?? 'error');
-    return { value, error, signal: { kind: 'error', error, data: { ...reply } } };
+    const signal = SERVER.updateSignal === 'error' ? { kind: 'error', error, data: reply } : { kind: SERVER.updateSignal };
+    return { value, error, errorData: reply, signal };
 };
 const publishUpdateFeed = () => {
     for (const listener of [...updateFeedListeners]) {
@@ -958,6 +959,8 @@ const SERVER = {
     updateRefusal: null,
     /** The last error envelope the update socket sent, raw, or null for none. */
     updateReply: null,
+    /** The kind of the last signal on the update socket after that envelope. */
+    updateSignal: 'error',
     /** The answer a refused route gives in place of the device refusal, by key. */
     failAnswers: new Map(),
     /** Every plugin this skin asked the machine to DELETE. It must stay empty — see the
@@ -1818,7 +1821,16 @@ const api = {
      * in error and the whole reply in signal.data. A later frame clears it, as in the app.
      */
     async appUpdateReply(reply) {
-        SERVER.updateReply = reply === null || reply === undefined ? null : { ...reply };
+        SERVER.updateReply = reply === null || reply === undefined ? null : Object.freeze({ ...reply });
+        SERVER.updateSignal = 'error';
+        publishUpdateFeed();
+        await settle();
+        return true;
+    },
+
+    /** A later signal on the update socket, such as close or open. The envelope stays. */
+    async appUpdateSignal(kind) {
+        SERVER.updateSignal = kind;
         publishUpdateFeed();
         await settle();
         return true;

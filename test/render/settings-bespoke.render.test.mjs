@@ -3376,6 +3376,27 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(approval.reply, null, 'the approval words stand in for the raw reply');
                 assert.match(approval.install ?? '', /9\.0\.0/, 'Install stays, for a second try after approval');
 
+                await page.evalFn(() => window.__settings.appUpdateSignal('open'));
+                await page.settle();
+                const reopened = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    return {
+                        approval: Boolean(root.getElementById('app-install-approval')),
+                        reply: Boolean(root.getElementById('app-update-reply')),
+                    };
+                });
+                assert.deepEqual(reopened, { approval: true, reply: false },
+                    'a reconnect after the reply keeps the approval words');
+
+                await page.evalFn(() => {
+                    window.__settings.bespokeEl().shadowRoot.getElementById('app-install').click();
+                    return true;
+                });
+                await page.settle();
+                const pressed = await page.evalFn(() => Boolean(
+                    window.__settings.bespokeEl().shadowRoot.getElementById('app-install-approval')));
+                assert.equal(pressed, false, 'a new press sets the old reply aside');
+
                 await page.evalFn(() => window.__settings.appUpdateReply({
                     error: 'In-app install is not supported on this platform',
                     url: 'https://example.invalid/releases',

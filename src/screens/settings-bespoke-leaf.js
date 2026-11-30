@@ -998,6 +998,7 @@ export class SettingsBespokeLeaf extends UiElement {
     #lastStep = null;
 
     #lastUpdatePhase = null;
+    #setAsideReply = null;
 
     #loadKey = null;
     #saverImages = null;
@@ -1064,6 +1065,7 @@ export class SettingsBespokeLeaf extends UiElement {
             if (this.leafId !== 'display-screen-saver') this.#saverTiles.clear();
             this.#lastStep = null;
             this.#lastUpdatePhase = null;
+            this.#setAsideReply = null;
             this._calStarted = false;
             this._calZeroed = false;
 
@@ -1853,8 +1855,11 @@ export class SettingsBespokeLeaf extends UiElement {
         const feed = this.deps?.appUpdate?.feed?.get?.() ?? null;
         const frame = feed?.value ?? null;
         const dash = (value) => (typeof value === 'string' && value !== '' ? value : MACHINE_INFO_DASH);
-        const reply = typeof feed?.error === 'string' && feed.error !== '' ? feed.error : null;
-        const replyData = feed?.signal?.kind === 'error' ? feed.signal.data ?? null : null;
+        const replyData = feed?.errorData ?? null;
+        const reply = typeof feed?.error === 'string' && feed.error !== ''
+            && (replyData ?? feed.error) !== this.#setAsideReply
+            ? feed.error
+            : null;
         const needsApproval = reply !== null && replyData?.reason === LOCAL_APPROVAL_REQUIRED;
         const replyUrl = reply !== null && typeof replyData?.url === 'string' && replyData.url !== ''
             ? replyData.url
@@ -1954,7 +1959,7 @@ export class SettingsBespokeLeaf extends UiElement {
                         id="app-install"
                         variant="primary"
                         ?disabled=${busy}
-                        @click=${() => { this.deps?.appUpdate?.install?.(); }}
+                        @click=${this.#onInstall}
                     >${t('Install {version}', { version: latest })}</ui-button>
                 </div>`
                 : nothing}
@@ -2019,7 +2024,19 @@ export class SettingsBespokeLeaf extends UiElement {
         if (phase === 'idle' || phase === 'available') this._updateAnswered = true;
     }
 
+    #setAsideShownReply() {
+        const feed = this.deps?.appUpdate?.feed?.get?.() ?? null;
+        this.#setAsideReply = feed?.errorData ?? feed?.error ?? null;
+        this.requestUpdate();
+    }
+
+    #onInstall = () => {
+        this.#setAsideShownReply();
+        this.deps?.appUpdate?.install?.();
+    };
+
     #onCheckUpdate = () => {
+        this.#setAsideShownReply();
         const result = this.deps?.appUpdate?.check?.();
         const reason = result && result.ok === false
             ? (typeof result.reason === 'string' && result.reason !== '' ? result.reason : 'refused')
