@@ -190,6 +190,12 @@ function seriesDashPlugin(series) {
     } } };
 }
 
+function bandLines(u, bands) {
+    return (bands ?? []).map((spec) => (spec.points ?? []).map((p) => (
+        Number.isFinite(p?.x) && Number.isFinite(p?.y)
+            ? { x: u.valToPos(p.x, 'x', true), y: u.valToPos(p.y, 'y', true) } : null)));
+}
+
 function marksPlugin(state) {
     return {
         hooks: {
@@ -233,6 +239,12 @@ function marksPlugin(state) {
                     measure: textMeasure(ctx),
                     ...fontExtent(ctx.measureText('0'), px),
                     gap: MARK_LABEL_GAP_PX * dpr,
+                    lines: [...seriesLines(u), ...bandLines(u, state.bands)],
+                    clearance: (Math.max(
+                        state.strokeMinor,
+                        ...u.series.slice(1).map((s) => s.width || 0),
+                        ...(state.bands ?? []).map((spec) => spec.width || 0),
+                    ) * dpr) / 2,
                 });
                 placed.forEach((spot, index) => {
                     if (!spot) return;

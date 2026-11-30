@@ -190,37 +190,52 @@ export function layoutStepLabels(labels, {
 }
 
 /**
- * Text beside point marks: above the mark, else right, left or below it.
+ * Text beside point marks: above the mark, else right, left, below or on a diagonal.
  *
  * `marks` is `[{ x, y, radius, text }]` in canvas pixels. Every mark is an obstacle,
- * whether or not it has text. Marks are placed in input order. Returns one entry per
+ * whether or not it has text. `lines` are the drawn curves, `[[{ x, y }]]` in canvas
+ * pixels: a place that crosses one, or comes within `clearance` of it, is not used.
+ * When no place next to the mark is free, the places one text height further out are tried.
+ * Marks are placed in input order. Returns one entry per
  * mark: `{ text, x, y, width, height, textX, textY }` with `textX` the left edge and
  * `textY` the alphabetic baseline, or null for a mark with no text or no free place.
  */
 export function layoutMarkLabels(marks, {
-    plot, measure, ascent, descent, gap = 0,
+    plot, measure, ascent, descent, gap = 0, lines = [], clearance = 0,
 } = {}) {
     const height = ascent + descent;
+    const segments = segmentsOf(lines);
     const taken = [];
     for (const mark of marks) {
         if (!Number.isFinite(mark?.x) || !Number.isFinite(mark?.y)) continue;
         const r = mark.radius > 0 ? mark.radius : 0;
         taken.push({ x: mark.x - r, y: mark.y - r, width: 2 * r, height: 2 * r });
     }
+    const clearOfLines = (box) => !segments.length
+        || spanFree(blockedSpans(segments, box.y, box.y + box.height, clearance), box.x, box.x + box.width);
     return marks.map((mark) => {
         if (!mark?.text || !Number.isFinite(mark.x) || !Number.isFinite(mark.y)) return null;
         const r = mark.radius > 0 ? mark.radius : 0;
         const width = measure(mark.text);
-        const candidates = [
-            { x: mark.x - width / 2, y: mark.y - r - gap - height },
-            { x: mark.x + r + gap, y: mark.y - height / 2 },
-            { x: mark.x - r - gap - width, y: mark.y - height / 2 },
-            { x: mark.x - width / 2, y: mark.y + r + gap },
-        ];
+        const candidates = [];
+        for (const away of [gap, gap + height]) {
+            const reach = r + away;
+            candidates.push(
+                { x: mark.x - width / 2, y: mark.y - reach - height },
+                { x: mark.x + reach, y: mark.y - height / 2 },
+                { x: mark.x - reach - width, y: mark.y - height / 2 },
+                { x: mark.x - width / 2, y: mark.y + reach },
+                { x: mark.x + reach, y: mark.y - reach - height },
+                { x: mark.x - reach - width, y: mark.y - reach - height },
+                { x: mark.x + reach, y: mark.y + reach },
+                { x: mark.x - reach - width, y: mark.y + reach },
+            );
+        }
         for (const { x, y } of candidates) {
             const box = { x, y, width, height };
             if (!boxInside(box, plot)) continue;
             if (taken.some((other) => boxesOverlap(box, other, 0))) continue;
+            if (!clearOfLines(box)) continue;
             taken.push(box);
             return { text: mark.text, ...box, textX: x, textY: y + ascent };
         }

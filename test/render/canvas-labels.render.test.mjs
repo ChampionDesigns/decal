@@ -98,6 +98,11 @@ const readLabels = (page, cardExpr) => page.eval(`(() => {
       r: ((m.size || state.strokeMinor * 3) / 2) * state.pixelRatio, text: m.text ?? null,
     })),
     markLabels: state.markLabelLayout ?? null,
+    bands: (state.bands ?? []).map((band) => ({
+      clearance: ((band.width || state.strokeMinor) * state.pixelRatio) / 2,
+      line: (band.points ?? []).map((p) => (Number.isFinite(p.x) && Number.isFinite(p.y)
+        ? { x: u.valToPos(p.x, 'x', true), y: u.valToPos(p.y, 'y', true) } : null)),
+    })),
     clearance: (Math.max(state.strokeMinor, ...u.series.slice(1).map((s) => s.width || 0)) * state.pixelRatio) / 2,
     lines: u.series.slice(1).map((s, i) => (s.show === false ? [] : u.data[0].map((x, k) => {
       const y = u.data[i + 1][k];
@@ -492,7 +497,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }
         });
 
-        test('History trajectory times do not collide on the steep part of the curve', async () => {
+        test('History trajectory times stay clear of each other and of the curve on its steep part', async () => {
             const page = await browser.newPage({ geometry });
             try {
                 await page.mount(pageStage('history-power-page'),
@@ -511,6 +516,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         const dot = { x: m.x - m.r, y: m.y - m.r, width: 2 * m.r, height: 2 * m.r };
                         assert.equal(overlap(box, dot), false, `"${box.text}" covers a mark`);
                     }
+                }
+                const times = got.markLabels.filter(Boolean);
+                assert.equal(times.length, labelled.length, 'every timed mark keeps its time');
+                for (const band of got.bands) {
+                    assertLinesClear({ ...got, steps: times, lines: [band.line], clearance: band.clearance },
+                        'plot-pq trajectory');
                 }
                 const xs = labelled.map((m) => m.x);
                 assert.ok(Math.max(...xs) - Math.min(...xs) < 20,
