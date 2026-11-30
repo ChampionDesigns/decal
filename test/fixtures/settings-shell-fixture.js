@@ -1945,6 +1945,7 @@ const api = {
      */
     /** Make the next machine write fail, or let it succeed again. */
     refuseWrites(on = true) { SERVER.settingsRefuse = Boolean(on); },
+    servePluginSettings(id, values) { SERVER.pluginSettings[id] = { ...values }; return true; },
     refuseRemembered(on = true) { SERVER.rememberRefuse = Boolean(on); },
     refuseLocalWrites(on = true) { SERVER.localWriteRefuse = Boolean(on); },
     refuseReads(on = true) { SERVER.readRefuse = Boolean(on); },

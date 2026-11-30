@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "c28b5bbb1316c2eb6bf27972d49bb32f1a38ef0ae599eefe17609b7bad6b940b",
+  "sourceSha256": "45c81331ed50765fc9f7819696854b056dec2ca109ee04dec46df58dfbed9a4c",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -537,6 +537,8 @@
     "Restore a previous version. Your current version is kept until you Save.": "Restore a previous version. Your current version is kept until you Save.",
     "Restore factory defaults": "Restore factory defaults",
     "Restore these seven settings?": "Restore these seven settings?",
+    "Restore the defaults on this page?": "Restore the defaults on this page?",
+    "Every setting on this page goes back to its default value.": "Every setting on this page goes back to its default value.",
     "Restores fan threshold, heater idle temp, heater phase flows, phase 2 timeout, refill kit mode, flow multiplier, and steam purge to factory defaults.": "Restores fan threshold, heater idle temp, heater phase flows, phase 2 timeout, refill kit mode, flow multiplier, and steam purge to factory defaults.",
     "Retry": "Retry",
     "Retry calibration": "Retry calibration",

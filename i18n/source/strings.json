@@ -532,6 +532,8 @@
     {"key":"Restore a previous version. Your current version is kept until you Save."},
     {"key":"Restore factory defaults"},
     {"key":"Restore these seven settings?","note":"Calibration › Default load settings: the confirmation question."},
+    {"key":"Restore the defaults on this page?","note":"Settings page: the question before Restore defaults stages the default values."},
+    {"key":"Every setting on this page goes back to its default value.","note":"Settings page: the detail under the Restore defaults question."},
     {"key":"Restores fan threshold, heater idle temp, heater phase flows, phase 2 timeout, refill kit mode, flow multiplier, and steam purge to factory defaults."},
     {"key":"Retry"},
     {"key":"Retry calibration"},
