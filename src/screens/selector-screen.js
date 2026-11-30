@@ -374,7 +374,7 @@ export class SelectorScreen extends UiElement {
             cursor: pointer;
         }
 
-        ui-list-row:is([selected], [aria-selected="true"]) .row-dots { color: inherit; }
+        ui-list-row[aria-selected="true"] .row-dots { color: inherit; }
 
         .row-dots:focus-visible { ${focusRing} }
 
@@ -1284,7 +1284,7 @@ export class SelectorScreen extends UiElement {
                 data-index=${index}
                 ?data-active=${id === activeRecordId}
                 ?data-r1-provisional=${isLoaded && loaded.provisional === true}
-                ?selected=${id === this._state?.selectedId}
+                .selected=${id === this._state?.selectedId}
                 provenance=${isLoaded ? t('Loaded') : nothing}
                 @click=${this.#onPick}
                 >${this.#titleParts(title)}${this.#favouriteMarkFor(id)}${this.#rowMenu(record, id === activeRecordId)}</ui-list-row
@@ -1300,7 +1300,7 @@ export class SelectorScreen extends UiElement {
                 data-title=${row.title}
                 data-placeholder
                 provenance=${t(row.provenance)}
-                ?selected=${this._placeholder === row.title}
+                .selected=${this._placeholder === row.title}
                 @click=${this.#onPickPlaceholder}
                 >${row.title}</ui-list-row
             >`;

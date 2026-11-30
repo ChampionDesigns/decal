@@ -149,7 +149,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const colours = await page.evalFn((id) => {
                     const row = __ux.screen().shadowRoot.getElementById('opt-' + id);
                     const dots = row.querySelector('.row-dots');
-                    return { selected: row.hasAttribute('selected'),
+                    return { selected: row.getAttribute('aria-selected') === 'true',
                         ink: getComputedStyle(dots).color, face: getComputedStyle(row).backgroundColor };
                 }, mounted.selected);
                 assert.equal(colours.selected, true);
