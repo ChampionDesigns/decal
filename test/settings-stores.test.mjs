@@ -702,6 +702,21 @@ describe('the scan sends connect=false and never quick=true', () => {
         assert.equal(store.get().writeError.reason, message);
     });
 
+    test('a good preferred save after a refusal clears the refusal', async () => {
+        let refuse = true;
+        const transport = transportOf(({ key }) => {
+            if (key === 'POST /settings') return refuse ? bad(400, { message: 'no' }) : ok(null);
+            if (key === 'GET /settings') return ok({ preferredScaleId: 'scale-1' });
+            return bad(500);
+        });
+        const store = createScaleConnectStore({ transport });
+        await store.setPreferred('scale', 'scale-1');
+        assert.notEqual(store.get().writeError, null);
+        refuse = false;
+        assert.equal(await store.setPreferred('scale', 'scale-1'), true);
+        assert.equal(store.get().writeError, null);
+    });
+
     test('FORGET IS HERE NOW — this store IS the connection surface (26 Aug 2026)', async () => {
         const transport = transportOf(({ key }) => (
             key === 'PUT /devices/forget' || key === 'GET /devices' ? ok([]) : bad(500)));

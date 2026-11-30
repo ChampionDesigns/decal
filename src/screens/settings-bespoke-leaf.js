@@ -3728,8 +3728,8 @@ export class SettingsBespokeLeaf extends UiElement {
                 @change=${async (event) => {
                     const control = event?.currentTarget ?? null;
                     const on = event?.detail?.checked === true;
-                    const saved = await store?.setPreferred(type, on ? device.id : null);
-                    if (saved === true || !control) return;
+                    await store?.setPreferred(type, on ? device.id : null);
+                    if (!control) return;
                     const preferred = store?.get?.()?.preferred ?? null;
                     const held = type === DEVICE_TYPE.MACHINE ? preferred?.machine : preferred?.scale;
                     control.checked = (held ?? null) === device.id;

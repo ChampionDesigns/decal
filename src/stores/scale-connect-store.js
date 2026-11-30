@@ -115,6 +115,7 @@ export function createScaleConnectStore({ transport, logger = null } = {}) {
                 body: { [key]: deviceId ?? null },
             });
             if (!result.ok) return refuse(WRITE_OP.PREFERRED, result);
+            publish({ writeError: null });
             await this.loadPreferred();
             return true;
         },
