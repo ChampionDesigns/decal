@@ -459,8 +459,10 @@ export class HistoryScreen extends UiElement {
     };
 
     #pageFromAddress = () => {
-        const page = historyPageFromHash(globalThis.location?.hash);
-        if (page && page !== this.page) this.page = page;
+        const hash = globalThis.location?.hash;
+        if (routeIdFromHash(hash) !== ROUTES.history.id) return;
+        const page = historyPageFromHash(hash) ?? DEFAULT_HISTORY_PAGE;
+        if (page !== this.page) this.page = page;
     };
 
     /** Comparing was asked for. The B picker appears; nothing is loaded until it is used. */

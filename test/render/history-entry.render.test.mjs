@@ -83,6 +83,31 @@ describe('a History address that names a page opens that page', () => {
         assert.deepEqual(page.pageErrors, []);
     }, { hash: '#/history/nothing' }));
 
+    test('#/history with no page, while History shows Data, shows the Flow page',
+        () => booted(async (page) => {
+            await page.evalFn(() => window.__history.waitForScreen('history-screen'));
+            assert.equal(await waitForPage(page, 'data'), 'data');
+            await page.evalFn(() => { location.hash = '#/history'; });
+            assert.equal(await waitForPage(page, 'flow'), 'flow');
+            const state = await screenPage(page);
+            assert.equal(state.tab, 'flow', 'the tab bar marks the Flow page');
+            assert.deepEqual(state.shown, ['flow'], 'and only the Flow page has a box');
+        }, { hash: '#/history/data' }));
+
+    test('Back to History opens the page that its address names', () => booted(async (page) => {
+        await page.evalFn(() => { location.hash = '#/history'; });
+        await page.evalFn(() => window.__history.waitForScreen('history-screen'));
+        await page.click('app-root >>> history-screen >>> #tabs >>> #tablist >>> #item-2');
+        await waitForPage(page, 'data');
+        await page.evalFn(() => { location.hash = '#/live'; });
+        await page.evalFn(() => window.__history.waitForScreen('live-screen'));
+        await page.evalFn(() => { history.back(); });
+        await page.evalFn(() => window.__history.waitForScreen('history-screen'));
+        assert.equal(await waitForPage(page, 'data'), 'data');
+        assert.equal(await page.evalFn(() => location.hash), '#/history/data');
+        assert.deepEqual((await screenPage(page)).shown, ['data']);
+    }));
+
     test('a tab press writes its page into the address, with no new history entry',
         () => booted(async (page) => {
             await page.evalFn(() => { location.hash = '#/history'; });
