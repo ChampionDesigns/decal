@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-    intentFor, HEADER_ACTION_ROUTES, HEADER_ACTION_MACHINE, INTENT_EVENTS,
+    intentFor, HEADER_ACTION_ROUTES, HEADER_ACTION_MACHINE, INTENT_EVENTS, recordToEdit,
 } from '../src/lib/app-intents.js';
 import { ROUTES } from '../src/lib/app-routes.js';
 
@@ -68,4 +68,27 @@ test('the listener list and the mapping agree', () => {
     const answered = INTENT_EVENTS.filter((type) => intentFor(type, { action: 'Settings', value: 'p' }));
     assert.deepEqual([...answered].sort(), [...INTENT_EVENTS].sort(),
         'an event is listened for that the mapping cannot answer');
+});
+
+const libraryWith = ({ records = [], loaded = null, selectedId = null, draft = null } = {}) => ({
+    get: () => ({ loaded, selectedId }),
+    recordFor: (id) => records.find((r) => r.id === id) ?? null,
+    activeDraft: () => draft,
+    selected() { return this.recordFor(selectedId); },
+});
+
+test('an edit opens the named record, else the loaded one, else the running recipe, else the selection', () => {
+    const records = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    const draft = { id: null };
+    assert.equal(recordToEdit(libraryWith({ records, loaded: { id: 'b' }, selectedId: 'c' }), 'a'), records[0]);
+    assert.equal(recordToEdit(libraryWith({ records, loaded: { id: 'b' }, selectedId: 'c', draft })), records[1]);
+    assert.equal(recordToEdit(libraryWith({ records, loaded: { id: null }, selectedId: 'c', draft })), draft);
+    assert.equal(recordToEdit(libraryWith({ records, loaded: null, selectedId: 'c' })), records[2]);
+    assert.equal(recordToEdit(libraryWith({ records })), null);
+});
+
+test('a named record that is not listed opens nothing', () => {
+    const library = libraryWith({ records: [{ id: 'b' }], loaded: { id: 'b' }, draft: { id: null } });
+    assert.equal(recordToEdit(library, 'gone'), null);
+    assert.equal(recordToEdit(null), null);
 });

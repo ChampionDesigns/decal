@@ -43,7 +43,8 @@ const VERSION_FIELD_WORDS = Object.freeze({
     [DE1_EMULATION_KEY]: 'DE1 emulation',
     [NATIVE_SHAPING_KEY]: 'Native shaping',
 });
-import { SAVE_STATUS, VISIBILITY_WRITE } from 'src/stores/profile-editor-store.js';
+import { EDITOR_LOAD_STATUS, SAVE_STATUS, VISIBILITY_WRITE } from 'src/stores/profile-editor-store.js';
+import { recordToEdit } from 'src/lib/app-intents.js';
 import {
     DE1_EMULATION_KEY, de1EmulationBlockOf, de1EmulationOf, de1EmulationSupported,
     nativeShapingShown, withDe1Emulation,
@@ -464,6 +465,7 @@ export class EditorScreen extends UiElement {
 
     /** The shell's editor store, or null when this screen was mounted without a boot. */
     #store = null;
+    #libraryWatch = null;
 
     /** The subscription to it. One in, one out. */
     #unwatch = null;
@@ -529,6 +531,8 @@ export class EditorScreen extends UiElement {
         this.#unwatch = null;
         this.#capabilitiesWatch?.();
         this.#capabilitiesWatch = null;
+        this.#libraryWatch?.();
+        this.#libraryWatch = null;
         this.#store = null;
         super.disconnectedCallback();
     }
@@ -552,6 +556,33 @@ export class EditorScreen extends UiElement {
         this.#capabilitiesWatch?.();
         this.#capabilitiesWatch = this.boot.capabilities?.subscribe?.(() => this.requestUpdate()) ?? null;
         this.#onStoreState(this.#store.get());
+        this.#seatLoaded();
+    }
+
+    /** With nothing seated, open what the Edit profile action would open, once the library has it. */
+    #seatLoaded() {
+        this.#libraryWatch?.();
+        this.#libraryWatch = null;
+        const library = this.boot?.library;
+        if (typeof library?.get !== 'function') return;
+        const settled = () => {
+            const state = this.#store?.get?.();
+            if (!state || state.record || state.load !== EDITOR_LOAD_STATUS.IDLE || !this.#unseated) return true;
+            const record = recordToEdit(library);
+            if (!record) return false;
+            this.#store.open(record);
+            return true;
+        };
+        if (settled() || typeof library.subscribe !== 'function') return;
+        let done = false;
+        const unwatch = library.subscribe(() => {
+            if (done || !settled()) return;
+            done = true;
+            this.#libraryWatch?.();
+            this.#libraryWatch = null;
+        });
+        if (done) unwatch?.();
+        else this.#libraryWatch = unwatch ?? null;
     }
 
     #readModes() {

@@ -19,7 +19,7 @@ import {
 } from 'src/lib/app-routes.js';
 import { installFit } from 'src/lib/app-fit.js';
 import { startupFailureDetails, canOpenDashboard, openDashboard } from 'src/lib/startup-recovery.js';
-import { intentFor, INTENT_EVENTS } from 'src/lib/app-intents.js';
+import { intentFor, INTENT_EVENTS, recordToEdit } from 'src/lib/app-intents.js';
 import { logger as appLogger } from 'src/lib/logger.js';
 import { watchInput } from 'src/lib/input-modality.js';
 
@@ -387,18 +387,8 @@ export class AppRoot extends UiElement {
         }
 
         if (intent.kind === 'edit') {
-            const library = this.boot?.library;
             const editor = this.boot?.profileEditor;
-            const state = typeof library?.get === 'function' ? library.get() : null;
-            const namedId = intent.profileId ?? null;
-            const loadedId = namedId ?? state?.loaded?.id ?? null;
-            const record = (loadedId && typeof library?.recordFor === 'function'
-                ? library.recordFor(loadedId)
-                : null)
-                ?? (namedId ? null
-                    : (typeof library?.activeDraft === 'function' ? library.activeDraft() : null))
-                ?? (namedId ? null
-                    : (typeof library?.selected === 'function' ? library.selected() : null));
+            const record = recordToEdit(this.boot?.library, intent.profileId ?? null);
             if (!editor || !record) {
                 appLogger.warn('edit: no profile record to seat — staying on the current route');
                 return;
