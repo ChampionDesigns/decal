@@ -563,6 +563,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     scale.push(px(await page.resolveToken(token, 'padding-left')));
                 }
                 const onScale = (value) => value === 0 || scale.some((s) => Math.abs(s - value) < 0.51);
+                const seam = px(await page.resolveToken('--ui-seam', 'column-gap'));
 
                 const boxes = [S, SPLIT, GRID, LIST_PANE, DETAIL_PANE, TOOLBAR, TITLE_ROW,
                     SUMMARY, ROWS, LIST_REGION, NOTES_REGION];
@@ -575,7 +576,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     for (const [prop, value] of Object.entries(got)) {
                         const n = px(value);
                         if (!Number.isFinite(n)) continue;      /* a gap of `normal` */
-                        if (n === 1 && /gap/.test(prop)) continue;
+                        if (n === seam && /gap/.test(prop)) continue;
                         if (!onScale(n)) off.push(`${box} ${prop} = ${value}`);
                     }
                 }

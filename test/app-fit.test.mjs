@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
     computeFit, applyFit, installFit, effectivePixelRatio, readScale,
     FIT_EVENT, MIN_DESIGN_HEIGHT, MIN_DESIGN_WIDTH, MIN_SCALE, MAX_SCALE,
-    MIN_GLASS_HIT, HIT_FLOOR_PROPERTY,
+    MIN_GLASS_HIT, HIT_FLOOR_PROPERTY, DEVICE_PX_PROPERTY,
 } from '../src/lib/app-fit.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -121,6 +121,7 @@ function fakeWindow(width, height) {
         fire: (type) => (listeners.get(type) ?? []).forEach((fn) => fn()),
     };
     win.props = props;
+    win.document.defaultView = win;
     return win;
 }
 
@@ -140,6 +141,24 @@ test('the hit floor is published as the design length that renders as the floor'
         assert.ok(Number.isFinite(published), `${width}x${height} published no hit floor`);
         near(published * scale, MIN_GLASS_HIT, 0.02);
     }
+});
+
+test('one device pixel is published in design units', () => {
+    for (const [width, height, dpr] of [[1281, 801, 1.5], [1000, 600, 1], [1920, 1200, 1], [1280, 800, 2]]) {
+        const win = fakeWindow(width, height);
+        win.devicePixelRatio = dpr;
+        const fit = applyFit(win.document, computeFit({ width, height }));
+        const published = parseFloat(win.props.get(DEVICE_PX_PROPERTY));
+        assert.ok(win.props.get(DEVICE_PX_PROPERTY).endsWith('px'));
+        near(published * fit.scale * dpr, 1, 1e-9);
+    }
+});
+
+test('a page with no window publishes one device pixel at dpr 1', () => {
+    const win = fakeWindow(1000, 600);
+    delete win.document.defaultView;
+    applyFit(win.document, computeFit({ width: 1000, height: 600 }));
+    assert.equal(win.props.get(DEVICE_PX_PROPERTY), '2px');
 });
 
 test('the floor is the token, not a second opinion about a fingertip', () => {

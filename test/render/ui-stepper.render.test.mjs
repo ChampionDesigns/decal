@@ -82,11 +82,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('the seam is drawn once, by the component, on each cap (L9, structurally)', () => plain(async (page) => {
             const shadows = await page.computed('#s >>> #decrement', ['box-shadow']);
             assert.match(shadows['box-shadow'], /inset/, 'the seam is an inset shadow');
-            assert.match(shadows['box-shadow'], /-1px/, 'one hairline, offset inward');
+            assert.match(shadows['box-shadow'], /-1\.5px/, 'one seam, offset inward');
 
             const plus = await page.prop('#s >>> #increment', 'box-shadow');
             assert.match(plus, /inset/);
-            assert.ok(!/-1px/.test(plus), 'the plus cap draws its seam on the other side');
+            assert.ok(!/-1\.5px/.test(plus), 'the plus cap draws its seam on the other side');
 
             await page.evalFn(() => {
                 const s = document.createElement('style');

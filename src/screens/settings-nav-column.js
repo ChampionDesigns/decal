@@ -31,6 +31,7 @@ export class SettingsNavColumn extends UiElement {
         #rows {
             align-content: start;
             min-inline-size: 0;
+            padding-block-end: var(--ui-seam);
         }
     `];
 

@@ -91,7 +91,7 @@ const ORACLE = {
     },
 };
 
-const SEAM_PX = 1;
+const SEAM_PX = 1.5;
 
 /** The gap between two boxes laid out side by side, in CSS px. */
 const inlineGap = (a, b) => b.left - (a.left + a.width);
@@ -153,7 +153,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             });
         }));
 
-        test('the seam measures one CSS px between two cells, on both axes', () => mounted(async (page) => {
+        test('the seam measures 1.5 CSS px between two cells, on both axes', () => mounted(async (page) => {
             const nav = await page.box('#zone-nav');
             const pane = await page.box('#zone-pane');
             near(inlineGap(nav, pane), SEAM_PX, 'the column seam');
@@ -163,7 +163,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             near(blockGap(r1, r2), SEAM_PX, 'the row seam');
 
             const got = await page.computed('#zone', ['column-gap', 'row-gap', 'display']);
-            assert.deepEqual(got, { 'column-gap': '1px', 'row-gap': '1px', display: 'grid' });
+            assert.deepEqual(got, { 'column-gap': '1.5px', 'row-gap': '1.5px', display: 'grid' });
 
             acrossGeometries[geometry.name] = {
                 columnSeam: Number(inlineGap(nav, pane).toFixed(3)),
@@ -175,7 +175,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const a = await page.box('#col-a1');
             const b = await page.box('#col-b1');
             near(inlineGap(a, b), SEAM_PX, `the seam at dsf ${geometry.deviceScaleFactor}`);
-            assert.equal(Math.round(inlineGap(a, b)), SEAM_PX);
+            assert.equal(Math.round(inlineGap(a, b) * 2) / 2, SEAM_PX);
         }));
 
         test('the utility gives a cell nothing to draw a seam with — the container is the only drawer',
@@ -219,23 +219,23 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.notEqual(cell, ground, 'the cell and the ground are the same colour — no seam is visible');
         }));
 
-        test('bug T19 dead: 260 + 1 + 339 = 600, one ink, one line', () => mounted(async (page) => {
+        test('a zone split: 260 + 1.5 + 338.5 = 600, one ink, one line', () => mounted(async (page) => {
             const zone = await page.box('#zone');
             const nav = await page.box('#zone-nav');
             const pane = await page.box('#zone-pane');
 
             near(zone.width, 600, 'the split');
             near(nav.width, 260, 'the nav pane');
-            near(pane.width, 339, 'the detail pane');
+            near(pane.width, 338.5, 'the detail pane');
             near(nav.width + SEAM_PX + pane.width, zone.width, 'panes + seam = container');
         }));
 
-        test('gap: 1px and gap: 0px 1px — the rail and the editor matrix', () => mounted(async (page) => {
+        test('gap: 1.5px and gap: 0px 1.5px — the rail and the editor matrix', () => mounted(async (page) => {
             const both = await page.computed('#zone', ['column-gap', 'row-gap']);
-            assert.deepEqual(both, { 'column-gap': '1px', 'row-gap': '1px' });
+            assert.deepEqual(both, { 'column-gap': '1.5px', 'row-gap': '1.5px' });
 
             const cols = await page.computed('#cols', ['column-gap', 'row-gap']);
-            assert.deepEqual(cols, { 'column-gap': '1px', 'row-gap': '0px' });
+            assert.deepEqual(cols, { 'column-gap': '1.5px', 'row-gap': '0px' });
 
             const a1 = await page.box('#col-a1');
             const a2 = await page.box('#col-a2');
@@ -243,7 +243,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
             // And the mirror image, the settings list.
             const rows = await page.computed('#rows', ['column-gap', 'row-gap']);
-            assert.deepEqual(rows, { 'column-gap': '0px', 'row-gap': '1px' });
+            assert.deepEqual(rows, { 'column-gap': '0px', 'row-gap': '1.5px' });
         }));
 
         test('drill: --ui-seam is the seam width', () => mounted(async (page) => {
@@ -257,15 +257,15 @@ for (const geometry of GATE_A_GEOMETRIES) {
             });
         }));
 
-        test('drill: --ui-hairline reaches the seam through --ui-seam', () => mounted(async (page) => {
+        test('drill: one device pixel is the least the seam can be', () => mounted(async (page) => {
             await assertTokenDrill(page, {
-                token: '--ui-hairline', value: DRILL_LENGTH,
+                token: '--_ui-device-px', value: DRILL_LENGTH,
                 selector: '#zone', property: 'column-gap',
             });
-            const seam = await page.resolveToken('--ui-seam', 'column-gap');
-            const hairline = await page.resolveToken('--ui-hairline', 'column-gap');
-            assert.equal(seam, hairline, '--ui-seam must resolve to --ui-hairline, not to its own literal');
-            assert.equal(seam, '1px');
+            await page.setToken('--_ui-device-px', '0.5px');
+            assert.equal(await page.prop('#zone', 'column-gap'), '1.5px');
+            await page.setToken('--_ui-device-px', '2px');
+            assert.equal(await page.prop('#zone', 'column-gap'), '2px');
         }));
 
         test('drill: the three weights are three tokens', () => mounted(async (page) => {
@@ -422,7 +422,7 @@ describe('the fragment inside a real component', () => {
     test('static styles = [seams, css`…`] seams the component\'s OWN descendants',
         () => mountedComponents(async (page) => {
             const got = await page.computed('#inside >>> #grid', ['display', 'column-gap', 'row-gap']);
-            assert.deepEqual(got, { display: 'grid', 'column-gap': '1px', 'row-gap': '1px' });
+            assert.deepEqual(got, { display: 'grid', 'column-gap': '1.5px', 'row-gap': '1.5px' });
 
             const theme = await page.eval('document.documentElement.dataset.theme');
             assert.equal(await page.prop('#inside >>> #grid', 'background-color'),
@@ -449,7 +449,7 @@ describe('the fragment inside a real component', () => {
 
     test(':host(.seam-grid) — the component that IS the seamed grid', () => mountedComponents(async (page) => {
         const got = await page.computed('#on-host', ['display', 'column-gap', 'row-gap']);
-        assert.deepEqual(got, { display: 'grid', 'column-gap': '1px', 'row-gap': '1px' });
+        assert.deepEqual(got, { display: 'grid', 'column-gap': '1.5px', 'row-gap': '1.5px' });
 
         const theme = await page.eval('document.documentElement.dataset.theme');
         assert.equal(await page.prop('#on-host', 'background-color'), ORACLE[theme].lineStrong,
@@ -464,7 +464,7 @@ describe('the fragment inside a real component', () => {
     test(':host(.seam-grid) is (0,2,0), so a bare :host rule written later does not beat it',
         () => mountedComponents(async (page) => {
             const got = await page.computed('#flex-host', ['display', 'column-gap']);
-            assert.deepEqual(got, { display: 'grid', 'column-gap': '1px' });
+            assert.deepEqual(got, { display: 'grid', 'column-gap': '1.5px' });
             const theme = await page.eval('document.documentElement.dataset.theme');
             assert.equal(await page.prop('#flex-host', 'background-color'), ORACLE[theme].line);
         }));
@@ -492,7 +492,7 @@ describe('the gallery entry renders what it claims', () => {
                     assert.equal(g.display, 'grid', `${state.id}[${i}] is not a grid`);
                     assert.notEqual(g.ground, 'rgba(0, 0, 0, 0)',
                         `${state.id}[${i}] has no ground, so its gaps show whatever is behind`);
-                    assert.match(g.gap, /(^|\s)1px(\s|$)/,
+                    assert.match(g.gap, /(^|\s)1\.5px(\s|$)/,
                         `${state.id}[${i}] gap is ${g.gap}, not a hairline on either axis`);
                 }
             }
@@ -500,7 +500,7 @@ describe('the gallery entry renders what it claims', () => {
 });
 
 describe('seam utility across geometries', () => {
-    test('the seam is one CSS px at dsf 1 and at dsf 1.5', () => {
+    test('the seam is 1.5 CSS px at dsf 1 and at dsf 1.5', () => {
         assert.deepEqual(Object.keys(acrossGeometries).sort(), ['bench', 'floor']);
         for (const [name, got] of Object.entries(acrossGeometries)) {
             near(got.columnSeam, SEAM_PX, `${name}: the column seam`);

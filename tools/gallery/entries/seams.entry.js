@@ -28,7 +28,7 @@ export const entry = {
     title: 'Hairline / seam',
     module: './entries/seams.demo.js',
     notes:
-        'Component #14, and NOT an element: a 1px grid gap over a coloured grid '
+        'Component #14, and NOT an element: a --ui-seam grid gap over a coloured grid '
         + 'background (spec §2.2), shipped as the shared css fragment '
         + 'src/components/seams.js and documented in CONVENTIONS §13. Classes: '
         + '.seam-grid (+ .seam-cols / .seam-rows for one axis), three weights '
