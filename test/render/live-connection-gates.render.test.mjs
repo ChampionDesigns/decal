@@ -1071,6 +1071,26 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     assert.deepEqual(page.pageErrors, []);
                 }));
 
+            test('Live put back on the page starts with the picker closed', () =>
+                mounted(async (page) => {
+                    await withListing(page);
+                    await press(page);
+                    await page.settle(4);
+                    assert.equal((await sheet(page)).open, true);
+
+                    await page.evalFn(async () => {
+                        const screen = window.__h.q('live-screen');
+                        const parent = screen.parentNode;
+                        const next = screen.nextSibling;
+                        screen.remove();
+                        parent.insertBefore(screen, next);
+                        await screen.updateComplete;
+                    });
+                    await page.settle(4);
+                    assert.equal((await sheet(page)).open, false, 'the picker stays shut when Live returns');
+                    assert.deepEqual(page.pageErrors, []);
+                }));
+
             test('the shot id is not smuggled into the URL, and no global is installed', () =>
                 mounted(async (page) => {
                     await withListing(page);

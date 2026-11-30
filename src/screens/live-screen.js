@@ -655,7 +655,7 @@ export class LiveScreen extends UiElement {
         .beans-frame {
             display: block;
             inline-size: 100%;
-            block-size: min(560px, 45vh);
+            block-size: min(560px, calc(0.45 * var(--ui-app-h)));
             border: 0;
             border-radius: var(--ui-radius-sm);
             background: var(--ui-surface);
@@ -842,6 +842,7 @@ export class LiveScreen extends UiElement {
     disconnectedCallback() {
         this.removeEventListener('stop-request', this.#onStopRequest);
         globalThis.removeEventListener?.('message', this.#onFrameMessage);
+        this._beansUrl = '';
         if (this.#clockTimer !== null) {
             clearInterval(this.#clockTimer);
             this.#clockTimer = null;

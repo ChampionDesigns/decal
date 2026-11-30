@@ -120,6 +120,8 @@ let workflow = WORKFLOW;
  */
 const SHOT_NOTE = 'Ethiopia Guji, 18 g in.\nTasted like apricot; pull again one step finer.';
 
+let pluginListing = [];
+
 const shots = [
     {
         id: 'shot-carry-newest',
@@ -202,7 +204,7 @@ const scriptedFetch = async (input, init = {}) => {
     }
     if (method === 'POST' && url.pathname === '/api/v1/machine/profile') return json(null);
     if (method === 'GET' && url.pathname === '/api/v1/settings') return json({ stopHotWaterAtWeight: false });
-    if (method === 'GET' && url.pathname === '/api/v1/plugins') return json([]);
+    if (method === 'GET' && url.pathname === '/api/v1/plugins') return json(pluginListing);
     if (method === 'GET' && url.pathname === '/api/v1/shots') {
         return json({ items: shots, total: shots.length, limit: 20, offset: 0 });
     }
@@ -303,7 +305,11 @@ const api = {
         return which;
     },
 
-    async mountShell() {
+    async mountShell({ dye2 = false } = {}) {
+        if (dye2) {
+            const listing = await fetch('/tools/rea-fixtures/api__v1__plugins.json');
+            pluginListing = (await listing.json()).filter((entry) => entry.id === 'dye2.reaplugin');
+        }
         globalThis.location.hash = '#/live';
         boot = createAppBoot({
             fetch: scriptedFetch,
