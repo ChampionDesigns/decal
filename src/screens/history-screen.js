@@ -42,7 +42,7 @@ export function historyPageFromHash(hash) {
 }
 
 export function historyPageHash(page) {
-    return `${hashFor(ROUTES.history.id)}/${page}`;
+    return hashFor(ROUTES.history.id, page);
 }
 
 export class HistoryScreen extends UiElement {
