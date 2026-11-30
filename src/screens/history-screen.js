@@ -14,6 +14,7 @@ import {
 } from 'src/lib/history-viewer.js';
 import { SHOTS_STATUS, createShotsStore } from 'src/stores/shots-store.js';
 import { DEFAULT_TEMP_UNIT, normaliseUnit } from 'src/lib/temperature.js';
+import { ROUTES, hashFor, routeIdFromHash } from 'src/lib/app-routes.js';
 
 import 'src/screens/history-header.js';
 
@@ -32,6 +33,16 @@ export const DEFAULT_HISTORY_PAGE = 'flow';
 
 /** The control the caret lands on when this screen is entered. See `#focusEntry`. */
 export const HISTORY_ENTRY_FOCUS = 'back';
+
+export function historyPageFromHash(hash) {
+    if (routeIdFromHash(hash) !== ROUTES.history.id) return null;
+    const segment = String(hash).trim().replace(/^#/, '').replace(/^\/+/, '').split(/[?]/)[0].split('/')[1];
+    return HISTORY_PAGES.some(({ value }) => value === segment) ? segment : null;
+}
+
+export function historyPageHash(page) {
+    return `${hashFor(ROUTES.history.id)}/${page}`;
+}
 
 export class HistoryScreen extends UiElement {
     static properties = {
@@ -184,9 +195,12 @@ export class HistoryScreen extends UiElement {
     connectedCallback() {
         super.connectedCallback();
         this.classList.add('seam-grid', 'seam-strong');
+        this.#pageFromAddress();
+        globalThis.addEventListener?.('hashchange', this.#pageFromAddress);
     }
 
     disconnectedCallback() {
+        globalThis.removeEventListener?.('hashchange', this.#pageFromAddress);
         /* The pairing S10 is the absence of. The store keeps its records — another
          * viewer may hold them — and only this screen's subscription goes. */
         this.#viewer?.stop();
@@ -437,6 +451,15 @@ export class HistoryScreen extends UiElement {
         const value = event?.detail?.value;
         if (typeof value !== 'string') return;
         this.page = value;
+        const hash = globalThis.location?.hash;
+        if (routeIdFromHash(hash) !== ROUTES.history.id) return;
+        if (historyPageFromHash(hash) === value) return;
+        globalThis.history?.replaceState?.(globalThis.history.state, '', historyPageHash(value));
+    };
+
+    #pageFromAddress = () => {
+        const page = historyPageFromHash(globalThis.location?.hash);
+        if (page && page !== this.page) this.page = page;
     };
 
     /** Comparing was asked for. The B picker appears; nothing is loaded until it is used. */
