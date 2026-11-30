@@ -523,6 +523,7 @@
     {"key":"Milk Temp requires the Bengle milk temperature probe."},
     {"key":"Restore bundled profiles","note":"Profiles: the toolbar button and the heading of the dialog that brings back hidden bundled profiles."},
     {"key":"Shot selection","note":"History data page: the heading of the shot list column with the A and B choices."},
+    {"key":"Tap anywhere to wake","note":"Screensaver: the dim line at the foot of an image or clock screensaver. A tap anywhere on the screen wakes the machine."},
     {"key":"The machine holds a value outside the range this skin edits. The first step moves it into the range."},
     {"key":"Reset"},
     {"key":"Reset to default"},

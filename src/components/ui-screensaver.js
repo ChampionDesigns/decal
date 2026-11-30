@@ -31,6 +31,7 @@ export const SCREENSAVER_EVENT = Object.freeze({
 
 /** The press target's name, as an i18n KEY — keys are English text (`src/lib/i18n.js`). */
 const WAKE_LABEL_KEY = 'Wake the machine';
+const WAKE_HINT_KEY = 'Tap anywhere to wake';
 const IMAGE_PLAYLISTS = new WeakMap();
 
 const SUPPORTS_POPOVER = typeof HTMLElement !== 'undefined'
@@ -171,6 +172,17 @@ export class UiScreensaver extends UiElement {
 
                 color: color-mix(in oklab, var(--ui-blackout-ink) calc(var(--_ui-clock-alpha) * 100%), transparent);
 
+                pointer-events: none;
+            }
+
+            .wake-hint {
+                position: absolute;
+                inset-block-end: var(--ui-space-6);
+                inset-inline: 0;
+                text-align: center;
+                font-family: var(--ui-font-family);
+                font-size: var(--ui-text-md);
+                color: color-mix(in oklab, var(--ui-blackout-ink) 40%, transparent);
                 pointer-events: none;
             }
 
@@ -316,13 +328,16 @@ export class UiScreensaver extends UiElement {
         releaseBlank(this);
     }
 
+    get #showsSomething() {
+        return this.clock === true
+            || this.imageMode === true
+            || (typeof this.image === 'string' && this.image !== '');
+    }
+
     #applyDisplay() {
         if (!this.#dimPending) return;
         if (this.brightnessSupported !== true) return;
-        const showsSomething = this.clock === true
-            || this.imageMode === true
-            || (typeof this.image === 'string' && this.image !== '');
-        if (showsSomething) return;
+        if (this.#showsSomething) return;
         this.#dimPending = false;
         this.#emit(SCREENSAVER_EVENT.DIM, { brightness: SCREENSAVER_BRIGHTNESS });
     }
@@ -497,7 +512,10 @@ export class UiScreensaver extends UiElement {
             >${this.wakeError
                 ? html`<span id="wake-error" class="wake-error" role="status"
                     >${this.wakeError}</span>`
-                : nothing}
+                : this.#showsSomething
+                    ? html`<span id="wake-hint" class="wake-hint" aria-hidden="true"
+                        >${this.i18n.t(WAKE_HINT_KEY)}</span>`
+                    : nothing}
         `;
     }
 }

@@ -596,6 +596,49 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'the previous attempt\'s sentence outlived the attempt');
             }));
 
+        for (const [mode, markup] of [['image', IMAGE], ['clock', CLOCK]]) {
+            test(`the ${mode} saver says how to wake it, dimly, and a tap on the words still wakes`,
+                () => mounted(async (page) => {
+                    await page.settle(2);
+                    const got = await page.evalFn(() => {
+                        const root = document.getElementById('s1').shadowRoot;
+                        const hint = root.getElementById('wake-hint');
+                        if (!hint) return null;
+                        const box = hint.getBoundingClientRect();
+                        const at = root.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+                        return {
+                            text: hint.textContent.trim(),
+                            box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+                            hit: at ? at.id : null,
+                            view: { width: innerWidth, height: innerHeight },
+                        };
+                    });
+                    assert.ok(got, 'the blank shows a line that says how to wake the machine');
+                    assert.equal(got.text, 'Tap anywhere to wake');
+                    assert.ok(got.box.top >= 0 && got.box.bottom <= got.view.height
+                        && got.box.left >= 0 && got.box.right <= got.view.width,
+                        `the line is on the screen ${JSON.stringify(got)}`);
+                    assert.ok(got.box.bottom - got.box.top > 0, 'the line has height');
+                    assert.equal(got.hit, 'blank', 'a tap on the line wakes the machine');
+                    const style = await page.computed('#s1 >>> #wake-hint', ['pointer-events', 'color']);
+                    assert.equal(style['pointer-events'], 'none');
+                    const alpha = Number(/(?:\/\s*|,\s*)([\d.]+)\s*\)\s*$/.exec(style.color)?.[1] ?? '1');
+                    assert.ok(alpha < 1, `the line is dim (${style.color})`);
+
+                    await page.evalFn(() => { document.getElementById('s1').wakeError = 'The machine did not wake.'; });
+                    await page.settle(2);
+                    assert.equal(await page.exists('#s1 >>> #wake-hint'), false,
+                        'a wake error takes the place of the line');
+                    assert.equal(await page.exists('#s1 >>> #wake-error'), true);
+                }, markup));
+        }
+
+        test('a black saver stays black, with no line on it', () => mounted(async (page) => {
+            await page.settle(2);
+            assert.equal(await page.prop('#s1', 'display'), 'block');
+            assert.equal(await page.exists('#s1 >>> #wake-hint'), false);
+        }));
+
         test('the press target takes the one focus ring, drawn INSIDE the blank',
             () => mounted(async (page) => {
                 await assertFocusUnclipped(page, '#s1 >>> #blank');
