@@ -32,9 +32,13 @@ describe('the Visualizer page shows a value in every field it can', () => {
         const root = window.__settings.bespokeEl().shadowRoot;
         return Object.fromEntries([...root.querySelectorAll('#plugin-settings .form-row[data-field]')]
             .map((row) => {
-                const field = row.querySelector('ui-text-field');
-                return [row.dataset.field, field
-                    ? { value: field.value, placeholder: field.placeholder ?? '' }
+                const value = row.querySelector('[data-read-only]');
+                return [row.dataset.field, value
+                    ? {
+                        value: value.querySelector('.ui-body')?.textContent.trim() ?? null,
+                        caption: value.querySelector('.ui-caption')?.textContent.trim() ?? null,
+                        controls: row.querySelectorAll('ui-text-field, ui-switch').length,
+                    }
                     : null];
             }));
     });
@@ -43,6 +47,10 @@ describe('the Visualizer page shows a value in every field it can', () => {
         const drawn = await fields();
         assert.equal(drawn.LengthThreshold?.value, '5');
         assert.equal(drawn.BackSyncIntervalSeconds?.value, '300');
+        for (const [key, row] of Object.entries(drawn)) {
+            assert.equal(row?.caption, 'Read only', `${key} says it is read only`);
+            assert.equal(row?.controls, 0, `${key} has no control`);
+        }
     });
 
     test('a stored value still wins over the plugin default', async () => {
@@ -60,10 +68,9 @@ describe('the Visualizer page shows a value in every field it can', () => {
         });
         await page.settle();
         const drawn = await fields();
-        assert.equal(drawn.Username?.value, '', 'the server holds no Username');
-        assert.equal(drawn.Username?.placeholder, 'Not set');
-        assert.equal(drawn.Password?.placeholder, '', 'a secret field keeps its own caption');
-        assert.equal(drawn.LengthThreshold?.placeholder, '', 'a field with a default shows the default');
+        assert.equal(drawn.Username?.value, 'Not set', 'the server holds no Username');
+        assert.equal(drawn.Password?.value, 'Not set', 'no secret is stored');
+        assert.equal(drawn.LengthThreshold?.value, '5', 'a field with a default shows the default');
         await page.evalFn(async () => {
             const id = 'visualizer.reaplugin';
             window.__settings.servePluginSettings(id, { Username: 'ben', Password: { isSet: true }, AutoUpload: true });
@@ -82,8 +89,8 @@ describe('the Visualizer page shows a value in every field it can', () => {
         });
         await page.settle();
         const drawn = await fields();
-        assert.equal(drawn.Username?.value, '');
-        assert.equal(drawn.Username?.placeholder, 'Not set');
+        assert.equal(drawn.Username?.value, 'Not set');
+        assert.equal(drawn.Password?.value, 'Hidden', 'a stored secret is never shown');
         await page.evalFn(async () => {
             const id = 'visualizer.reaplugin';
             window.__settings.servePluginSettings(id, { Username: 'ben', Password: { isSet: true }, AutoUpload: true });
@@ -104,6 +111,6 @@ describe('the Visualizer page shows a value in every field it can', () => {
         });
         assert.ok(drawn.note !== null && drawn.first !== null);
         assert.ok(drawn.note < drawn.first,
-            `the note (${drawn.note}) is drawn above the Enable switch (${drawn.first})`);
+            `the note (${drawn.note}) is drawn above the Enable value (${drawn.first})`);
     });
 });

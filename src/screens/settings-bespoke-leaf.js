@@ -692,8 +692,16 @@ export class SettingsBespokeLeaf extends UiElement {
             min-inline-size: 0;
         }
 
-        .form-row[data-control="switch"] {
+        .form-row[data-control="switch"],
+        .form-row[data-control="value"] {
             grid-template-columns: minmax(0, 1fr) auto;
+        }
+
+        .read-only {
+            display: grid;
+            gap: var(--ui-space-1);
+            justify-items: end;
+            text-align: end;
         }
 
         .form-row > .sw-label {
@@ -2994,19 +3002,20 @@ export class SettingsBespokeLeaf extends UiElement {
                 ${canManage
                     ? nothing
                     : html`<p id="plugin-manage-elsewhere" class="ui-caption prose"
-                        >${t('Manage skins and plugins in Decaid Lab. This skin cannot change them.')}</p>`}
-                <div class="form-row" data-control="switch">
+                        >${t('Decaid Lab can require a key for plugin changes, and this skin cannot tell if it does. So this skin only shows the values. Change them on the Plugins page of Decaid Lab.')}</p>`}
+                <div class="form-row" data-control=${canManage ? 'switch' : 'value'}>
                     <div class="sw-label">
                         <span class="ui-heading">${t('Enable')} ${manifest.name ?? pluginId}</span>
                         <span class="ui-caption">${manifest.description ?? ''}</span>
                     </div>
-                    <ui-switch
-                        id="plugin-enabled"
-                        aria-label=${`${t('Enable')} ${manifest.name ?? pluginId}`}
-                        ?checked=${manifest.autoLoad === true}
-                        ?disabled=${!canManage}
-                        @change=${(event) => this.#onPluginEnabled(pluginId, event)}
-                    ></ui-switch>
+                    ${canManage
+                        ? html`<ui-switch
+                            id="plugin-enabled"
+                            aria-label=${`${t('Enable')} ${manifest.name ?? pluginId}`}
+                            ?checked=${manifest.autoLoad === true}
+                            @change=${(event) => this.#onPluginEnabled(pluginId, event)}
+                        ></ui-switch>`
+                        : this.#readOnlyValue('plugin-enabled', t(manifest.autoLoad === true ? 'On' : 'Off'))}
                 </div>
 
                 ${this._pluginRefused && !dirty
@@ -3042,6 +3051,20 @@ export class SettingsBespokeLeaf extends UiElement {
         `;
     }
 
+    #readOnlyValue(id, text) {
+        return html`<span class="read-only" id=${id ?? nothing} data-read-only>
+            <span class="ui-body ui-numeric">${text}</span>
+            <span class="ui-caption">${this.#i18n.t('Read only')}</span>
+        </span>`;
+    }
+
+    #pluginValueText(field, shown) {
+        const t = this.#i18n.t;
+        if (field.secure) return t(field.isSet === true ? 'Hidden' : 'Not set');
+        if (field.type === 'boolean') return t(shown === true ? 'On' : 'Off');
+        return shown === undefined || shown === null || shown === '' ? t('Not set') : String(shown);
+    }
+
     #pluginField(pluginId, field, draft, canManage = true) {
         const t = this.#i18n.t;
         const staged = Object.hasOwn(draft, field.key);
@@ -3063,7 +3086,7 @@ export class SettingsBespokeLeaf extends UiElement {
         return html`<div
             class="form-row"
             data-field=${field.key}
-            data-control=${isSwitch ? 'switch' : 'field'}
+            data-control=${!canManage ? 'value' : isSwitch ? 'switch' : 'field'}
         >
             <div class="sw-label">
                 <span class="ui-heading">${t(copy.heading)}</span>
@@ -3076,18 +3099,18 @@ export class SettingsBespokeLeaf extends UiElement {
                     >`
                     : nothing}
             </div>
-            ${isSwitch
+            ${!canManage
+                ? this.#readOnlyValue(null, this.#pluginValueText(field, shown))
+                : isSwitch
                 ? html`<ui-switch
                     aria-label=${t(copy.heading)}
                     ?checked=${shown === true}
-                    ?disabled=${!canManage}
                     @change=${(event) => this.#onPluginField(pluginId, field.key, event.detail?.checked)}
                 ></ui-switch>`
 
                 : html`<ui-text-field
                     label=${t(copy.heading)}
                     hide-label
-                    ?disabled=${!canManage}
                     placeholder=${field.secure || String(shown ?? '') !== '' ? '' : t('Not set')}
                     type=${field.secure ? 'password' : field.type === 'number' ? 'number' : 'text'}
                     inputmode=${field.type === 'number' && !field.secure ? 'decimal' : nothing}
