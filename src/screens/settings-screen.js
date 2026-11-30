@@ -797,6 +797,7 @@ export class SettingsScreen extends UiElement {
         const categoryId = row.dataset.category ?? id;
         this.categoryId = categoryId;
         this._searchTarget = null;
+        if (isSearching(this._query)) this._query = '';
         if (row.dataset.kind === NAV_KIND.ROW) {
             this.leafId = row.dataset.leaf;
             this._searchTarget = {
