@@ -82,6 +82,16 @@ describe('step labels', () => {
         assert.ok(wide[0].y > y, 'a clearance of three moves the name below the curve');
     });
 
+    test('a curve on the edge of the clearance moves the name', () => {
+        const top = PLOT.y + STEP.gap;
+        const height = FONT.ascent + FONT.descent + 2 * STEP.pad;
+        for (const y of [top + height + 1, top + height + 1 - 1e-9]) {
+            const line = [{ x: PLOT.x, y }, { x: PLOT.x + PLOT.width, y }];
+            const [box] = layoutStepLabels([{ x: 100, text: 'bloom' }], { ...STEP, lines: [line], clearance: 1 });
+            assert.ok(box.y > y, `a curve at ${y} moves the name below it ${JSON.stringify(box)}`);
+        }
+    });
+
     test('a name fits in a narrow band between two curves', () => {
         const top = PLOT.y + STEP.gap;
         const height = FONT.ascent + FONT.descent + 2 * STEP.pad;
