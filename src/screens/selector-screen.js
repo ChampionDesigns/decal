@@ -315,6 +315,18 @@ export class SelectorScreen extends UiElement {
             gap: var(--ui-space-2);
         }
 
+        #add-open .add-glyph {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--ui-space-1);
+            padding-inline: var(--ui-space-2);
+        }
+
+        #add-open .menu-caret {
+            inline-size: 0.6em;
+            block-size: 0.6em;
+        }
+
         .toolbar,
         .title-row {
             display: flex;
@@ -1647,7 +1659,17 @@ export class SelectorScreen extends UiElement {
                                 slot="trigger"
                                 id="add-open"
                                 label=${t('Add a profile')}
-                                >&#43;</ui-icon-button
+                                ><span class="add-glyph" aria-hidden="true"
+                                    >&#43;<svg
+                                        class="menu-caret"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2.5"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    ><path d="M6 9l6 6 6-6"></path></svg></span
+                                ></ui-icon-button
                             >
                         </ui-menu>
 
