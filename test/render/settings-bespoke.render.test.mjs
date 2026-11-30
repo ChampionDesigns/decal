@@ -1591,6 +1591,37 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(said.rows, 0, 'and it does not pretend to a list it does not have');
                 await page.settle();
             });
+
+            test('a refused preferred scale turns the switch back and says why', async () => {
+                const message = 'Session-only scale ID is not a durable preference. Select a discovered USB HDS or use usb-hds:any.';
+                await page.evalFn((body) => window.__settings.failRoute('POST /settings', true, { status: 400, body }), { message });
+                await show('connection', 'connection-scale');
+                const before = await page.evalFn(() => {
+                    const sw = window.__settings.bespokeEl().shadowRoot.querySelector('#devices .device .device-preferred');
+                    return sw ? sw.checked : null;
+                });
+                assert.equal(before, false);
+                await page.evalFn(async () => {
+                    window.__settings.bespokeEl().shadowRoot.querySelector('#devices .device .device-preferred').click();
+                    await new Promise((r) => setTimeout(r, 80));
+                    return true;
+                });
+                await page.settle();
+                const after = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    const sw = root.querySelector('#devices .device .device-preferred');
+                    return {
+                        checked: sw ? sw.checked : null,
+                        attribute: sw ? sw.hasAttribute('checked') : null,
+                        said: root.getElementById('devices-refusal')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+                    };
+                });
+                await page.evalFn(() => window.__settings.failRoute('POST /settings', false));
+                assert.equal(after.checked, false, 'the saved preference did not change, so the switch is off');
+                assert.equal(after.attribute, false);
+                assert.match(after.said ?? '', /could not be made the preferred one/);
+                assert.ok((after.said ?? '').includes(message), 'the server reason is shown');
+            });
         });
 
         describe('the skin tiles switch, and the order is what makes it work', () => {

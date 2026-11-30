@@ -56,7 +56,8 @@ export function createScaleConnectStore({ transport, logger = null } = {}) {
     const refuse = (op, result) => {
         const answer = readConnectResult(result?.data ?? result?.problem ?? null);
         const reason = (answer && (answer.error ?? answer.outcome))
-            ?? (typeof result?.problem?.error === 'string' ? result.problem.error : null);
+            ?? (typeof result?.problem?.error === 'string' ? result.problem.error : null)
+            ?? (typeof result?.problem?.message === 'string' ? result.problem.message : null);
         publish({ writeError: Object.freeze({ op, result, reason: reason ?? null }) });
         return false;
     };

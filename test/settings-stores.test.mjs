@@ -666,6 +666,16 @@ describe('the scan sends connect=false and never quick=true', () => {
         assert.equal(call.body, undefined);
     });
 
+    test('a refused preferred scale keeps the server message as the reason', async () => {
+        const message = 'Session-only scale ID is not a durable preference. Select a discovered USB HDS or use usb-hds:any.';
+        const transport = transportOf(({ key }) => (
+            key === 'POST /settings' ? bad(400, { message }) : bad(500)));
+        const store = createScaleConnectStore({ transport });
+        assert.equal(await store.setPreferred('scale', 'usb-session-1'), false);
+        assert.equal(store.get().writeError.op, WRITE_OP.PREFERRED);
+        assert.equal(store.get().writeError.reason, message);
+    });
+
     test('FORGET IS HERE NOW — this store IS the connection surface (26 Aug 2026)', async () => {
         const transport = transportOf(({ key }) => (
             key === 'PUT /devices/forget' || key === 'GET /devices' ? ok([]) : bad(500)));

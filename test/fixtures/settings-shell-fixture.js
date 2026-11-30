@@ -951,6 +951,8 @@ const SERVER = {
     updateCommands: [],
     /** What the update channel answers a command with — null is `{ok: true}`. F-035. */
     updateRefusal: null,
+    /** The answer a refused route gives in place of the device refusal, by key. */
+    failAnswers: new Map(),
     /** Every plugin this skin asked the machine to DELETE. It must stay empty — see the
      *  DELETE branch of the fixture transport for why. */
     pluginDeletes: [],
@@ -1032,6 +1034,8 @@ function createFixtureTransport() {
              * reader: nothing in the suite had ever produced one. The body is ReaPrime's own
              * shape for a refused device operation. */
             if (SERVER.failing.has(key)) {
+                const answer = SERVER.failAnswers.get(key);
+                if (answer) return fail(answer.status, answer.body ?? null);
                 return fail(503, { outcome: 'failed', error: 'the fixture was told to refuse this' });
             }
             switch (key) {
@@ -1624,9 +1628,11 @@ const api = {
      * could not produce one — so `writeError` was written by five operations and read by
      * one, and nothing failed. Pass `false` to clear.
      */
-    failRoute(key, on = true) {
+    failRoute(key, on = true, answer = null) {
         if (on) SERVER.failing.add(key);
         else SERVER.failing.delete(key);
+        if (on && answer) SERVER.failAnswers.set(key, { ...answer });
+        else SERVER.failAnswers.delete(key);
         return true;
     },
 

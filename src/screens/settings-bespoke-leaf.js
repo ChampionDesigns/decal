@@ -3688,9 +3688,14 @@ export class SettingsBespokeLeaf extends UiElement {
                 class="device-preferred"
                 aria-label=${t('Preferred device')}
                 ?checked=${device.id === preferredId}
-                @change=${(event) => {
+                @change=${async (event) => {
+                    const control = event?.currentTarget ?? null;
                     const on = event?.detail?.checked === true;
-                    void store?.setPreferred(type, on ? device.id : null);
+                    const saved = await store?.setPreferred(type, on ? device.id : null);
+                    if (saved === true || !control) return;
+                    const preferred = store?.get?.()?.preferred ?? null;
+                    const held = type === DEVICE_TYPE.MACHINE ? preferred?.machine : preferred?.scale;
+                    control.checked = (held ?? null) === device.id;
                 }}
             ></ui-switch>
             <span class="device-actions">
