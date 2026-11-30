@@ -2991,6 +2991,10 @@ export class SettingsBespokeLeaf extends UiElement {
                 ${title ? html`<h3
                     class="ui-heading"
                 >${t(title)}</h3>` : nothing}
+                ${canManage
+                    ? nothing
+                    : html`<p id="plugin-manage-elsewhere" class="ui-caption prose"
+                        >${t('Manage skins and plugins in Decaid Lab. This skin cannot change them.')}</p>`}
                 <div class="form-row" data-control="switch">
                     <div class="sw-label">
                         <span class="ui-heading">${t('Enable')} ${manifest.name ?? pluginId}</span>
@@ -3004,10 +3008,6 @@ export class SettingsBespokeLeaf extends UiElement {
                         @change=${(event) => this.#onPluginEnabled(pluginId, event)}
                     ></ui-switch>
                 </div>
-                ${canManage
-                    ? nothing
-                    : html`<p id="plugin-manage-elsewhere" class="ui-caption prose"
-                        >${t('Manage skins and plugins in Decaid Lab. This skin cannot change them.')}</p>`}
 
                 ${this._pluginRefused && !dirty
                     ? this.#refusal('plugin-enable-refusal', 'That change was not saved.',
@@ -3045,7 +3045,8 @@ export class SettingsBespokeLeaf extends UiElement {
     #pluginField(pluginId, field, draft, canManage = true) {
         const t = this.#i18n.t;
         const staged = Object.hasOwn(draft, field.key);
-        const shown = staged ? draft[field.key] : field.value;
+        const held = staged ? draft[field.key] : field.value;
+        const shown = held === undefined && !field.secure ? field.fallback : held;
         const copy = pluginFieldCopy(pluginId, field);
         const isSwitch = field.type === 'boolean';
 
@@ -3078,7 +3079,7 @@ export class SettingsBespokeLeaf extends UiElement {
             ${isSwitch
                 ? html`<ui-switch
                     aria-label=${t(copy.heading)}
-                    ?checked=${shown === undefined ? field.fallback === true : shown === true}
+                    ?checked=${shown === true}
                     ?disabled=${!canManage}
                     @change=${(event) => this.#onPluginField(pluginId, field.key, event.detail?.checked)}
                 ></ui-switch>`
@@ -3087,6 +3088,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     label=${t(copy.heading)}
                     hide-label
                     ?disabled=${!canManage}
+                    placeholder=${field.secure || (shown !== undefined && shown !== null) ? '' : t('Not set')}
                     type=${field.secure ? 'password' : field.type === 'number' ? 'number' : 'text'}
                     inputmode=${field.type === 'number' && !field.secure ? 'decimal' : nothing}
                     .value=${shown === undefined || shown === null ? '' : String(shown)}
