@@ -7,6 +7,7 @@ import { UiElement } from 'src/components/base.js';
 import { typeRoles } from 'src/components/type-roles.js';
 import { I18nController } from 'src/lib/i18n.js';
 import { commitCountOf, commitWordOf } from 'src/lib/header-commit.js';
+import { escapeIsFree } from 'src/lib/focus-trap.js';
 
 import 'src/components/ui-button.js';
 
@@ -84,6 +85,27 @@ export class UiPageHeader extends UiElement {
         this.banner = false;
         this.i18n = new I18nController(this);
     }
+
+    connectedCallback() {
+        super.connectedCallback();
+        this.#keysFrom = this.ownerDocument ?? null;
+        this.#keysFrom?.addEventListener('keydown', this.#onDocumentKey);
+    }
+
+    disconnectedCallback() {
+        this.#keysFrom?.removeEventListener('keydown', this.#onDocumentKey);
+        this.#keysFrom = null;
+        super.disconnectedCallback();
+    }
+
+    #keysFrom = null;
+
+    /** Escape does what Cancel does, while the commit cluster is shown. */
+    #onDocumentKey = (event) => {
+        if (!this.commit || !escapeIsFree(event)) return;
+        event.preventDefault();
+        this.#onCancel();
+    };
 
     /** Normalise before paint, so layout="Centre" and layout="nope" are a documented
      *  fallback rather than a band with no tracks. */

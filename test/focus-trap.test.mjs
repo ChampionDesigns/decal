@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {
     NON_RENDERED_TAGS,
     deepActiveElement,
+    escapeIsFree,
     firstAutofocus,
     flatChildren,
     flatTabbables,
@@ -331,5 +332,41 @@ describe('otherOverlayOwns: whether a key belongs to an open layer above this on
         assert.equal(otherOverlayOwns(through(plain('body'), plain('html')), boundary), false);
         assert.equal(otherOverlayOwns({}, boundary), false);
         assert.equal(otherOverlayOwns(null, boundary), false);
+    });
+});
+
+describe('escapeIsFree', () => {
+    const node = (tagName, props = {}) => ({ nodeType: 1, tagName, localName: tagName.toLowerCase(), ...props });
+    const press = (path, over = {}) => ({
+        key: 'Escape', defaultPrevented: false, composedPath: () => path, ...over,
+    });
+    const body = node('BODY');
+
+    test('a plain Escape on the page is free', () => {
+        assert.equal(escapeIsFree(press([node('BUTTON'), body])), true);
+    });
+
+    test('another key, a taken press or a modifier is not', () => {
+        assert.equal(escapeIsFree(press([body], { key: 'Enter' })), false);
+        assert.equal(escapeIsFree(press([body], { defaultPrevented: true })), false);
+        for (const modifier of ['metaKey', 'ctrlKey', 'altKey', 'shiftKey']) {
+            assert.equal(escapeIsFree(press([body], { [modifier]: true })), false, modifier);
+        }
+        assert.equal(escapeIsFree(null), false);
+    });
+
+    test('a text field on the path keeps the press', () => {
+        for (const field of [node('INPUT'), node('INPUT', { type: 'search' }), node('TEXTAREA'),
+            node('SELECT'), node('DIV', { isContentEditable: true })]) {
+            assert.equal(escapeIsFree(press([field, body])), false, field.tagName);
+        }
+        assert.equal(escapeIsFree(press([node('INPUT', { type: 'checkbox' }), body])), true);
+    });
+
+    test('an open dialog or overlay on the path keeps the press', () => {
+        assert.equal(escapeIsFree(press([node('BUTTON'), node('DIALOG', { open: true }), body])), false);
+        assert.equal(escapeIsFree(press([node('BUTTON'), node('DIALOG', { open: false }), body])), true);
+        const overlay = node('UI-MENU', { open: true, hide() {} });
+        assert.equal(escapeIsFree(press([node('BUTTON'), overlay, body])), false);
     });
 });

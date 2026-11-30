@@ -61,12 +61,22 @@ const drawnEndLabels = (page) => page.evalFn(async () => {
     const ctx = u.ctx;
     const names = (card.plotHandle.state.endLabels ?? []).map((l) => l.text);
     const calls = [];
+    const others = [];
     const fill = ctx.fillText;
     ctx.fillText = function (text, x, y, ...rest) {
         const t = String(text);
+        const m = this.measureText(t);
+        const ink = {
+            text: t,
+            left: x - m.actualBoundingBoxLeft,
+            right: x + m.actualBoundingBoxRight,
+            top: y - m.actualBoundingBoxAscent,
+            bottom: y + m.actualBoundingBoxDescent,
+        };
         if (names.includes(t)) {
-            const m = this.measureText(t);
-            calls.push({ text: t, x, right: x + Math.max(m.width, m.actualBoundingBoxRight), font: this.font });
+            calls.push({ ...ink, x, right: x + Math.max(m.width, m.actualBoundingBoxRight), font: this.font });
+        } else {
+            others.push(ink);
         }
         return fill.call(this, text, x, y, ...rest);
     };
@@ -75,6 +85,9 @@ const drawnEndLabels = (page) => page.evalFn(async () => {
         mode: screen.chartMode,
         names,
         calls,
+        others,
+        plotRight: u.bbox.left + u.bbox.width,
+        rightAxis: u.axes.some((a) => a.side === 1 && a.show !== false),
         canvasWidth: ctx.canvas.width,
         canvasRatio: ctx.canvas.width / u.width,
         token: parseFloat(getComputedStyle(card).getPropertyValue('--ui-chart-legend')),
@@ -102,6 +115,28 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         assert.ok(call.right <= got.canvasWidth + 0.01,
                             `"${call.text}" ends at ${call.right.toFixed(1)}px, past the canvas edge `
                             + `at ${got.canvasWidth}px`);
+                    }
+                    assert.deepEqual(page.pageErrors, []);
+                }));
+
+            test(`at app fit ${scale}, no end label is drawn over a tick label of the right axis`,
+                () => browser.withPage({ geometry }, async (page) => {
+                    await mountSteam(page, scale);
+                    await feed(page, 'steam', 'pouring', 30);
+                    await feed(page, 'idle', 'idle', 3);
+                    await page.settle(6);
+                    const got = await drawnEndLabels(page);
+                    assert.ok(got.rightAxis, 'the steam chart has a right axis');
+                    const ticks = got.others.filter((o) => o.left >= got.plotRight);
+                    assert.ok(ticks.length > 0, 'the right axis draws tick labels');
+                    assert.ok(got.calls.length >= got.names.length, 'every end label was drawn');
+                    for (const label of got.calls) {
+                        for (const tick of ticks) {
+                            const apart = label.right <= tick.left || tick.right <= label.left
+                                || label.bottom <= tick.top || tick.bottom <= label.top;
+                            assert.ok(apart, `"${label.text}" ${JSON.stringify(label)} is drawn over `
+                                + `the tick label "${tick.text}" ${JSON.stringify(tick)}`);
+                        }
                     }
                     assert.deepEqual(page.pageErrors, []);
                 }));

@@ -3,7 +3,7 @@
  */
 
 import { bridgeUnspoken } from './chart-align.js';
-import { shiftSeriesX } from './shot-derivation.js';
+import { shiftSeriesX, stepNumber } from './shot-derivation.js';
 
 /** An empty column is answered with this, so a caller never has to test for null. */
 const EMPTY = Object.freeze([]);
@@ -132,11 +132,13 @@ export function comparisonStepRules({ a = null, b = null, offset = 0, paint = {}
 
     const add = (derivation, at, style) => {
         if (!derivation || derivation.ok !== true) return;
-        for (const mark of derivation.stepMarks ?? EMPTY) {
-            if (!isNumber(mark?.t)) continue;
+        (derivation.stepMarks ?? EMPTY).forEach((mark, index) => {
+            if (!isNumber(mark?.t)) return;
             vertical.push({ x: mark.t + at, color: colour, width, ...style });
-            if (style.reference && mark.name) labels.push({ x: mark.t, text: mark.name, color: ink });
-        }
+            if (style.reference && mark.name) {
+                labels.push({ x: mark.t, text: mark.name, short: stepNumber(mark, index), color: ink });
+            }
+        });
     };
 
     add(a, 0, { reference: true });

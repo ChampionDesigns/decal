@@ -31,6 +31,7 @@ export const SCREENSAVER_EVENT = Object.freeze({
 
 /** The press target's name, as an i18n KEY — keys are English text (`src/lib/i18n.js`). */
 const WAKE_LABEL_KEY = 'Wake the machine';
+const WAKE_HINT_KEY = 'Tap anywhere to wake';
 const IMAGE_PLAYLISTS = new WeakMap();
 
 const SUPPORTS_POPOVER = typeof HTMLElement !== 'undefined'
@@ -174,6 +175,24 @@ export class UiScreensaver extends UiElement {
                 pointer-events: none;
             }
 
+            .wake-hint {
+                position: absolute;
+                inset-block-end: var(--ui-space-6);
+                inset-inline: 0;
+                inline-size: fit-content;
+                max-inline-size: calc(100% - 2 * var(--ui-space-5));
+                margin-inline: auto;
+                padding-block: var(--ui-space-1);
+                padding-inline: var(--ui-space-3);
+                border-radius: var(--ui-radius);
+                background-color: color-mix(in oklab, var(--ui-blackout) 75%, transparent);
+                text-align: center;
+                font-family: var(--ui-font-family);
+                font-size: var(--ui-text-md);
+                color: color-mix(in oklab, var(--ui-blackout-ink) 60%, transparent);
+                pointer-events: none;
+            }
+
             .wake-error {
                 position: absolute;
                 inset-block-end: var(--ui-space-6);
@@ -248,12 +267,29 @@ export class UiScreensaver extends UiElement {
     /** True while THIS element is driving its own popover, so its own events are ignored. */
     #reentering = false;
 
+    /** The window whose Escape this saver holds while it is up. */
+    #escapeView = null;
+
+    /** Escape belongs to the saver while it is up, so no screen under it acts on the key. */
+    #onEscapeKey = (event) => {
+        if (event.key === 'Escape' && this.active) event.preventDefault();
+    };
+
+    #syncEscape() {
+        const view = this.active && this.isConnected ? this.ownerDocument?.defaultView ?? null : null;
+        if (view === this.#escapeView) return;
+        this.#escapeView?.removeEventListener('keydown', this.#onEscapeKey, true);
+        this.#escapeView = view;
+        view?.addEventListener('keydown', this.#onEscapeKey, true);
+    }
+
     get #viewportAnchored() {
         return this.anchor !== 'container';
     }
 
     connectedCallback() {
         super.connectedCallback();
+        this.#syncEscape();
         if (!this.active) return;
         if (this.#viewportAnchored && !claimBlank(this)) {
             this.#lower();
@@ -263,6 +299,8 @@ export class UiScreensaver extends UiElement {
     }
 
     disconnectedCallback() {
+        this.#escapeView?.removeEventListener('keydown', this.#onEscapeKey, true);
+        this.#escapeView = null;
         releaseBlank(this);
         this.#clearGrace();
         this.#stopClock();
@@ -283,6 +321,7 @@ export class UiScreensaver extends UiElement {
     }
 
     updated(changed) {
+        if (changed.has('active')) this.#syncEscape();
         if (changed.has('active') || changed.has('anchor')) this.#syncLayer();
         if (changed.has('active') || changed.has('clock')
             || changed.has('language') || changed.has('clockFormat')) this.#syncClock();
@@ -316,13 +355,16 @@ export class UiScreensaver extends UiElement {
         releaseBlank(this);
     }
 
+    get #showsSomething() {
+        return this.clock === true
+            || this.imageMode === true
+            || (typeof this.image === 'string' && this.image !== '');
+    }
+
     #applyDisplay() {
         if (!this.#dimPending) return;
         if (this.brightnessSupported !== true) return;
-        const showsSomething = this.clock === true
-            || this.imageMode === true
-            || (typeof this.image === 'string' && this.image !== '');
-        if (showsSomething) return;
+        if (this.#showsSomething) return;
         this.#dimPending = false;
         this.#emit(SCREENSAVER_EVENT.DIM, { brightness: SCREENSAVER_BRIGHTNESS });
     }
@@ -497,7 +539,10 @@ export class UiScreensaver extends UiElement {
             >${this.wakeError
                 ? html`<span id="wake-error" class="wake-error" role="status"
                     >${this.wakeError}</span>`
-                : nothing}
+                : this.#showsSomething
+                    ? html`<span id="wake-hint" class="wake-hint" aria-hidden="true"
+                        >${this.i18n.t(WAKE_HINT_KEY)}</span>`
+                    : nothing}
         `;
     }
 }

@@ -6,6 +6,7 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { launch, sleep, GATE_A_GEOMETRIES } from '../harness/index.js';
+import { decodePng } from '../harness/png.js';
 import { entry as galleryEntry } from '../../tools/gallery/entries/ui-screensaver.entry.js';
 import { assertTokenDrill, assertFocusUnclipped, DRILL_COLOUR } from '../harness/assertions.js';
 
@@ -26,6 +27,39 @@ const IMAGE = `${PANEL}
 <ui-screensaver id="s1" machine-state="sleeping" brightness-supported
     image="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 ></ui-screensaver>`;
+
+const SOLID = (hex) => `${PANEL}
+<ui-screensaver id="s1" machine-state="sleeping" brightness-supported
+    image="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23${hex}'/%3E%3C/svg%3E"
+></ui-screensaver>`;
+
+const relativeLuminance = ([r, g, b]) => {
+    const lin = (c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+};
+const contrastRatio = (a, b) => {
+    const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+};
+
+/** The most common colour in a box of a decoded screenshot, and the pixel that differs from it most. */
+function groundAndInk(img, box) {
+    const counts = new Map();
+    const pixels = [];
+    for (let y = Math.ceil(box.top); y < Math.floor(box.bottom); y++) {
+        for (let x = Math.ceil(box.left); x < Math.floor(box.right); x++) {
+            const i = (y * img.width + x) * img.channels;
+            const px = [img.data[i], img.data[i + 1], img.data[i + 2]];
+            pixels.push(px);
+            const key = px.join(',');
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+    }
+    const ground = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+    let ink = ground;
+    for (const px of pixels) if (contrastRatio(px, ground) > contrastRatio(ink, ground)) ink = px;
+    return { ground, ink };
+}
 
 /** The same, with the user's `screensaverEnabled` setting off. */
 const DISABLED = `${PANEL}
@@ -595,6 +629,83 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(await page.evalFn(() => document.getElementById('s1').wakeError), '',
                     'the previous attempt\'s sentence outlived the attempt');
             }));
+
+        for (const [mode, markup] of [['image', IMAGE], ['clock', CLOCK]]) {
+            test(`the ${mode} saver says how to wake it, dimly, and a tap on the words still wakes`,
+                () => mounted(async (page) => {
+                    await page.settle(2);
+                    const got = await page.evalFn(() => {
+                        const root = document.getElementById('s1').shadowRoot;
+                        const hint = root.getElementById('wake-hint');
+                        if (!hint) return null;
+                        const box = hint.getBoundingClientRect();
+                        const at = root.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+                        return {
+                            text: hint.textContent.trim(),
+                            box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+                            hit: at ? at.id : null,
+                            view: { width: innerWidth, height: innerHeight },
+                        };
+                    });
+                    assert.ok(got, 'the blank shows a line that says how to wake the machine');
+                    assert.equal(got.text, 'Tap anywhere to wake');
+                    assert.ok(got.box.top >= 0 && got.box.bottom <= got.view.height
+                        && got.box.left >= 0 && got.box.right <= got.view.width,
+                        `the line is on the screen ${JSON.stringify(got)}`);
+                    assert.ok(got.box.bottom - got.box.top > 0, 'the line has height');
+                    assert.equal(got.hit, 'blank', 'a tap on the line wakes the machine');
+                    const style = await page.computed('#s1 >>> #wake-hint', ['pointer-events', 'color']);
+                    assert.equal(style['pointer-events'], 'none');
+                    const alpha = Number(/(?:\/\s*|,\s*)([\d.]+)\s*\)\s*$/.exec(style.color)?.[1] ?? '1');
+                    assert.ok(alpha < 1, `the line is dim (${style.color})`);
+
+                    await page.evalFn(() => { document.getElementById('s1').wakeError = 'The machine did not wake.'; });
+                    await page.settle(2);
+                    assert.equal(await page.exists('#s1 >>> #wake-hint'), false,
+                        'a wake error takes the place of the line');
+                    assert.equal(await page.exists('#s1 >>> #wake-error'), true);
+                }, markup));
+        }
+
+        for (const [name, hex] of [['white', 'ffffff'], ['mid-grey', '808080']]) {
+            test(`the wake line reads at 3:1 or more, the WCAG 2.2 large-text minimum, on a ${name} image`,
+                () => mounted(async (page) => {
+                    const box = await page.evalFn(async () => {
+                        const root = document.getElementById('s1').shadowRoot;
+                        const picture = root.getElementById('saver-image');
+                        for (let i = 0; i < 200 && !(picture?.complete && picture.naturalWidth); i++) {
+                            await new Promise((r) => setTimeout(r, 20));
+                        }
+                        await new Promise(requestAnimationFrame);
+                        await new Promise(requestAnimationFrame);
+                        const hint = root.getElementById('wake-hint');
+                        if (!hint) return null;
+                        const r = hint.getBoundingClientRect();
+                        const pad = getComputedStyle(hint);
+                        const d = devicePixelRatio;
+                        return {
+                            left: (r.left + parseFloat(pad.paddingLeft)) * d,
+                            right: (r.right - parseFloat(pad.paddingRight)) * d,
+                            top: (r.top + parseFloat(pad.paddingTop)) * d,
+                            bottom: (r.bottom - parseFloat(pad.paddingBottom)) * d,
+                            loaded: picture.naturalWidth > 0,
+                        };
+                    });
+                    assert.ok(box, 'the image saver shows the wake line');
+                    assert.equal(box.loaded, true, 'the image is drawn');
+                    const img = decodePng(await page.screenshot());
+                    const { ground, ink } = groundAndInk(img, box);
+                    const ratio = contrastRatio(ink, ground);
+                    assert.ok(ratio >= 3,
+                        `the line is ${ratio.toFixed(2)}:1 (ink ${ink} on ${ground}) over a ${name} image`);
+                }, SOLID(hex)));
+        }
+
+        test('a black saver stays black, with no line on it', () => mounted(async (page) => {
+            await page.settle(2);
+            assert.equal(await page.prop('#s1', 'display'), 'block');
+            assert.equal(await page.exists('#s1 >>> #wake-hint'), false);
+        }));
 
         test('the press target takes the one focus ring, drawn INSIDE the blank',
             () => mounted(async (page) => {

@@ -6,7 +6,7 @@ import { css, html, nothing } from 'lit';
 
 import { PlotSurfaceElement } from './plot-surface.js';
 import { channelNameFor, readChartTokens } from '../lib/chart-tokens.js';
-import { SERIES_KEYS, indexAtTime } from '../lib/shot-derivation.js';
+import { SERIES_KEYS, indexAtTime, stepNumber } from '../lib/shot-derivation.js';
 import { effectivePixelRatio, FIT_EVENT } from '../lib/app-fit.js';
 import { valueAtTime } from '../lib/chart-align.js';
 import {
@@ -565,11 +565,11 @@ export class UiChartCard extends PlotSurfaceElement {
         const width = tokens?.geometry?.strokeMinor;
         const vertical = [];
         const labels = [];
-        for (const mark of derivation.stepMarks) {
-            if (!Number.isFinite(mark.t)) continue;
+        derivation.stepMarks.forEach((mark, index) => {
+            if (!Number.isFinite(mark.t)) return;
             vertical.push({ x: mark.t, color: colour, width });
-            if (mark.name) labels.push({ x: mark.t, text: mark.name, color: ink });
-        }
+            if (mark.name) labels.push({ x: mark.t, text: mark.name, short: stepNumber(mark, index), color: ink });
+        });
         this.setRules({ vertical, labels });
     }
 

@@ -151,6 +151,47 @@ describe('step labels', () => {
         assert.equal(placed[3].y, placed[0].y, 'the later marker reuses the row');
     });
 
+    test('a name with a short form is drawn whole or as its short form, never cut', () => {
+        const placed = layoutStepLabels([
+            { x: 100, text: 'a very long step name indeed', short: '1' },
+            { x: 110, text: 'b', short: '2' },
+            { x: 120, text: 'c', short: '3' },
+            { x: 200, text: 'decline', short: '4' },
+        ], STEP);
+        assert.equal(placed[0].text, '1');
+        assert.equal(placed[0].x, 100 + STEP.gap, 'the number sits right of its marker');
+        assert.equal(placed[3].text, 'decline');
+        for (const box of placed) assert.ok(!box.text.endsWith(ELLIPSIS), box.text);
+        assertApart(placed);
+    });
+
+    test('a name with a short form moves to the left whole before it falls back to the short form', () => {
+        const placed = layoutStepLabels([
+            { x: 300, text: 'decline', short: '1' },
+            { x: 310, text: 'b', short: '2' },
+            { x: 320, text: 'c', short: '3' },
+            { x: 330, text: 'd', short: '4' },
+        ], STEP);
+        assert.equal(placed[0].text, 'decline');
+        assert.ok(placed[0].x + placed[0].width <= 300 - STEP.gap, 'the whole name sits left of its marker');
+    });
+
+    test('a name with a short form keeps the short form beside a curve that leaves no room for the name', () => {
+        const line = [{ x: 140, y: PLOT.y }, { x: 140, y: PLOT.y + PLOT.height }];
+        const placed = layoutStepLabels([{ x: 100, text: 'a long step name here', short: '7' }], {
+            ...STEP, lines: [line, [{ x: 60, y: PLOT.y }, { x: 60, y: PLOT.y + PLOT.height }]], clearance: 1,
+        });
+        assert.equal(placed[0].text, '7');
+    });
+
+    test('a name with a short form is omitted when neither form has a place', () => {
+        const wall = (x) => [{ x, y: PLOT.y }, { x, y: PLOT.y + PLOT.height }];
+        const placed = layoutStepLabels([{ x: 100, text: 'preinfusion', short: '1' }], {
+            ...STEP, lines: [wall(95), wall(105)], clearance: 1,
+        });
+        assert.equal(placed[0], null);
+    });
+
     test('names are one horizontal line, right of their own marker', () => {
         const placed = layoutStepLabels([{ x: 100, text: 'bloom' }, { x: 400, text: 'pour' }], STEP);
         for (const [i, x] of [100, 400].entries()) {

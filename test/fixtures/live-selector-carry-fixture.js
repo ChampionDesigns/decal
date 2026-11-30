@@ -491,6 +491,7 @@ const api = {
     /** The id of the record that is deliberately NOT on the rail. */
     offRailId() { return OFF_RAIL.id; },
     offRailTitle() { return OFF_RAIL.profile.title; },
+    idAt(index) { return RECORDS[index]?.id ?? null; },
 
     /** How many profile rows the listing is showing, and the first few titles. */
     listing() {

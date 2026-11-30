@@ -638,6 +638,12 @@ export function shiftSeriesX(series, offset) {
     return { x: series.x.map((value) => value + offset), y: series.y };
 }
 
+/** The step number a mark shows when its name has no room: its frame, else its place, from 1. */
+export function stepNumber(mark, index) {
+    const position = Number.isInteger(mark?.frame) && mark.frame >= 0 ? mark.frame : index;
+    return String(position + 1);
+}
+
 export function indexAtTime(xs, t) {
     if (!xs || !xs.length) return -1;
     let lo = 0;

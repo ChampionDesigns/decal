@@ -100,7 +100,9 @@ function stepLabelPlugin(state) {
                 ctx.textBaseline = 'alphabetic';
                 ctx.textAlign = 'left';
                 const placed = layoutStepLabels(
-                    state.labels.map((label) => ({ x: u.valToPos(label.x, 'x', true), text: label.text })),
+                    state.labels.map((label) => ({
+                        x: u.valToPos(label.x, 'x', true), text: label.text, short: label.short,
+                    })),
                     {
                         plot: plotBox(u),
                         measure: textMeasure(ctx),
@@ -257,6 +259,8 @@ function endLabelPlugin(state) {
                 ctx.textAlign = 'left';
                 const placed = [];
                 const minGap = state.endLabelFontPx * 1.2 * dpr;
+                const rightAxis = u.axes.some((axis) => axis.side === 1 && axis.show !== false);
+                const limit = rightAxis ? u.bbox.left + u.bbox.width : ctx.canvas.width;
                 for (const label of state.endLabels) {
                     let y = u.valToPos(label.y, label.scale || 'y', true);
                     const x = u.valToPos(label.x, 'x', true);
@@ -268,7 +272,7 @@ function endLabelPlugin(state) {
                     ctx.fillStyle = label.color;
                     const metrics = ctx.measureText(label.text);
                     const width = Math.max(metrics.width, metrics.actualBoundingBoxRight || 0);
-                    ctx.fillText(label.text, Math.min(x + 6 * dpr, ctx.canvas.width - width), y);
+                    ctx.fillText(label.text, Math.min(x + 6 * dpr, limit - width), y);
                 }
                 ctx.restore();
             },

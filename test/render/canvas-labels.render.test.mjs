@@ -89,8 +89,9 @@ const readLabels = (page, cardExpr) => page.eval(`(() => {
   return {
     plot: { x: u.bbox.left, y: u.bbox.top, width: u.bbox.width, height: u.bbox.height },
     pixelRatio: state.pixelRatio,
+    canvasRatio: u.ctx.canvas.width / u.width,
     fontPx: state.labelFontPx,
-    markers: state.labels.map((l) => ({ text: l.text, x: u.valToPos(l.x, 'x', true) })),
+    markers: state.labels.map((l) => ({ text: l.text, short: l.short ?? null, x: u.valToPos(l.x, 'x', true) })),
     steps: state.stepLabelLayout ?? null,
     marks: state.marks.map((m) => ({
       x: u.valToPos(m.x, 'x', true), y: u.valToPos(m.y, m.scale || 'y', true),
@@ -129,7 +130,7 @@ function assertStepLabels(got, what) {
     assert.ok(Array.isArray(got.steps), `${what}: the plot records where it put its step labels`);
     assert.equal(got.steps.length, got.markers.length, `${what}: one entry per step label`);
     assertClear(got.steps, got.plot, what);
-    const line = got.fontPx * got.pixelRatio * 2;
+    const line = got.fontPx * got.canvasRatio * 2;
     got.steps.forEach((box, i) => {
         if (!box) return;
         assert.ok(box.height < line, `${what}: "${box.text}" is one horizontal line (${box.height} < ${line})`);
@@ -139,6 +140,10 @@ function assertStepLabels(got, what) {
             `${what}: "${box.text}" has a leader that reaches its plate`);
         assert.ok(box.x >= marker || box.x + box.width <= marker,
             `${what}: "${box.text}" sits beside its marker, not across it`);
+        assert.ok(/^[1-9][0-9]*$/.test(got.markers[i].short ?? ''),
+            `${what}: "${got.markers[i].text}" carries its step number (${got.markers[i].short})`);
+        assert.ok(box.text === got.markers[i].text || box.text === got.markers[i].short,
+            `${what}: "${box.text}" is the whole name "${got.markers[i].text}" or its step number`);
     });
 }
 
@@ -255,6 +260,30 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }
         });
 
+        test('a Profiles preview name with no room shows its step number, never a cut name', async () => {
+            const mock = await startMock();
+            const page = await browser.newPage({ geometry });
+            try {
+                await page.mount('<div id="stage" style="inline-size: 560px; block-size: 100dvh"></div>',
+                    ['/test/fixtures/selector-loop-fixture.js']);
+                await page.evalFn((port) => window.__sel.mount({ port }), mock.port);
+                await fitTo(page, BENCH_FIT);
+                const title = 'A-Flow / default-light';
+                assert.ok(await page.evalFn((t) => window.__sel.selectByTitle(t), title), `${title} is listed`);
+                await page.settle(8);
+                const got = await readLabels(page,
+                    "document.querySelector('selector-screen').shadowRoot.getElementById('preview')");
+                assertStepLabels(got, title);
+                const numbers = got.steps.filter((box, i) => box && box.text !== got.markers[i].text);
+                assert.ok(numbers.length > 0, `${title}: a name with no room falls back to its step number `
+                    + JSON.stringify(got.steps.map((box) => box?.text ?? null)));
+                assert.deepEqual(page.pageErrors, []);
+            } finally {
+                await page.close();
+                mock.stop();
+            }
+        });
+
         test('the Profiles preview names never cover a curve', async () => {
             const mock = await startMock();
             const page = await browser.newPage({ geometry });
@@ -291,6 +320,45 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assertLinesClear(got, 'editor preview');
                 assert.equal(got.steps.filter(Boolean).length, got.markers.length,
                     'editor preview: every step keeps a name');
+                assert.deepEqual(page.pageErrors, []);
+            } finally {
+                await page.close();
+            }
+        });
+
+        test('Live after a shot names its steps, or numbers a step with no room', async () => {
+            const page = await browser.newPage({ geometry });
+            try {
+                await page.mount('<div id="stage" style="inline-size: 100%; block-size: 100dvh">'
+                    + '<live-screen></live-screen></div>', ['/src/screens/live-screen.js']);
+                await page.settle(6);
+                await page.evalFn(async (url) => {
+                    const { r2MachineLimits } = await import('/src/data/adapters-r.js');
+                    const { deriveFromRecord } = await import('/src/lib/shot-derivation.js');
+                    const record = await fetch(url).then((r) => r.json());
+                    const screen = window.__h.q('live-screen');
+                    screen.limits = r2MachineLimits(['cupWarmer']).value;
+                    Object.assign(screen, {
+                        storedDerivation: deriveFromRecord(record), storedShot: record,
+                        shotId: record.id, historyCount: 3,
+                    });
+                    await screen.updateComplete;
+                    const card = screen.shadowRoot.getElementById('live-chart');
+                    await card.ready;
+                    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                    return true;
+                }, SHOT_B);
+                const got = await readLabels(page,
+                    "window.__h.q('live-screen').shadowRoot.getElementById('live-chart')");
+                assert.deepEqual(got.markers.map((m) => m.text), ['preinfusion', 'dynamic bloom', '6 bar'],
+                    'Live hands the stored shot\'s step names to the chart');
+                assertStepLabels(got, 'Live');
+                assert.ok(got.steps.some((box) => box?.text === 'dynamic bloom'),
+                    'Live: the step with room keeps its whole name');
+                if (geometry.name === 'bench') {
+                    assert.equal(got.steps[0]?.text, '1',
+                        `Live: the first step has no room for its name and shows its number, got ${JSON.stringify(got.steps.map((b) => b?.text ?? null))}`);
+                }
                 assert.deepEqual(page.pageErrors, []);
             } finally {
                 await page.close();

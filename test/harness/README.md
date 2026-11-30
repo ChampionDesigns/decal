@@ -166,6 +166,7 @@ No `node_modules`. `ws.js` is a ~150-line RFC 6455 client because Node 20.20 has
 | `clock-step.js` | the stepped `Date` for `DECAL_RENDER_CLOCK_STEP` |
 | `page-helpers.js` | the in-page helper blob, as a string |
 | `ws.js` | the WebSocket client |
+| `png.js` | `decodePng()`, for tests that read screenshot pixels |
 
 None of these contains a `node:test` suite; `node --test test/` imports them as
 zero-test files, which is why nothing here runs at import time.

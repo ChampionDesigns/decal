@@ -103,10 +103,13 @@ function inset(box, by) {
 /**
  * Horizontal step labels along the top of a plot, each beside its own marker.
  *
- * `labels` is `[{ x, text }]`, x in canvas pixels. A label sits right of its marker,
+ * `labels` is `[{ x, text, short }]`, x in canvas pixels, `short` optional. A label sits right of its marker,
  * in the first of `rows` rows that is free, or left of it when the right has no room.
  * A label reaches at most to the marker `rows` places on, so every marker keeps a row;
  * a name longer than that is cut on an ellipsis before it moves to the left.
+ * A label with a `short` text is never cut: when the whole name has no place on
+ * either side, the short text takes its place, and the label is omitted only when
+ * that has no place either.
  * `lines` are the drawn curves, `[[{ x, y }]]` in canvas pixels: a place that crosses
  * one, or comes within `clearance` of it, is not used, so a name never hides the data.
  * With curves, a label may go below the first `rows` rows, in steps of a quarter row
@@ -159,6 +162,9 @@ export function layoutStepLabels(labels, {
         return true;
     };
 
+    const placeWhole = (index, label, side, text) => measure(text) <= side.space
+        && levels.some((y) => tryPlace(index, label.x, text, side.at(measure(text)), y));
+
     order.forEach(({ label, index }, i) => {
         const rightLimit = i + rows < xs.length ? Math.min(right, xs[i + rows] - gap) : right;
         const leftLimit = i - rows >= 0 ? Math.max(bounds.x, xs[i - rows] + gap) : bounds.x;
@@ -166,6 +172,12 @@ export function layoutStepLabels(labels, {
             { space: rightLimit - (label.x + gap) - 2 * pad, at: () => label.x + gap },
             { space: (label.x - gap) - leftLimit - 2 * pad, at: (w) => label.x - gap - w - 2 * pad },
         ];
+        if (typeof label.short === 'string' && label.short !== '') {
+            for (const text of [label.text, label.short]) {
+                if (sides.some((side) => placeWhole(index, label, side, text))) return;
+            }
+            return;
+        }
         for (const side of sides) {
             for (const text of textChoices(label.text, side.space, measure)) {
                 for (const y of levels) {

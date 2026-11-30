@@ -38,7 +38,7 @@ async function confirmReplacement(page, index) {
         for (let i = 0; i < 200; i++) {
             await screen.updateComplete;
             if (!screen.shadowRoot.getElementById('replace-favourite').open
-                && !screen.shadowRoot.getElementById('confirm').disabled) return true;
+                && screen._usingProfile !== true) return true;
             await new Promise(resolve => setTimeout(resolve, 10));
         }
         return false;
@@ -235,7 +235,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 const heldBefore = await page.evalFn(() => window.__carry.assignments());
                 await page.evalFn(() => window.__carry.show('selector'));
-                await page.evalFn(async () => window.__carry.selectRow(window.__carry.offRailId()));
+                const chose = await page.evalFn(async () => window.__carry.selectRow(window.__carry.idAt(1)));
+                assert.equal(chose.picked, true, 'a profile that is not loaded is in the listing');
                 await page.evalFn(() => window.__carry.armNavigate());
                 await page.evalFn(() => window.__carry.clearRequests());
                 await page.evalFn(() => window.__carry.confirm());
