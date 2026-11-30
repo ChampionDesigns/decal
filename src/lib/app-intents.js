@@ -46,3 +46,17 @@ export function intentFor(type, detail = null) {
             return null;
     }
 }
+
+/**
+ * The record an edit opens: the named profile, else the loaded one, else the recipe
+ * the machine runs, else the selection. A named profile that is not listed opens nothing.
+ */
+export function recordToEdit(library, namedId = null) {
+    const state = typeof library?.get === 'function' ? library.get() : null;
+    const id = namedId ?? state?.loaded?.id ?? null;
+    const listed = id && typeof library?.recordFor === 'function' ? library.recordFor(id) : null;
+    if (listed || namedId) return listed ?? null;
+    return (typeof library?.activeDraft === 'function' ? library.activeDraft() : null)
+        ?? (typeof library?.selected === 'function' ? library.selected() : null)
+        ?? null;
+}

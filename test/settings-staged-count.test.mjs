@@ -21,7 +21,7 @@ const STEAM = Object.freeze({
     steamTargetTemperature: 150, steamFlow: 1.2, steamDuration: 40, milkStopTemp: 0,
 });
 
-async function opened(served = STEAM, leaf = 'machine-steam', unit = null) {
+async function opened(served = STEAM, leaf = 'machine-steam', unit = null, stored = {}) {
     const backends = {
         [LAYERS.local]: memoryBackend(),
         [LAYERS.session]: memoryBackend(),
@@ -31,6 +31,7 @@ async function opened(served = STEAM, leaf = 'machine-steam', unit = null) {
     const storage = createStorageRouter({ backends });
     const settings = createSettingsStore({ storage, capabilities: { capability: () => 'present' } });
     if (unit) await settings.set('tempUnit', unit);
+    for (const [key, value] of Object.entries(stored)) await settings.set(key, value);
     const written = [];
     const machine = {
         read: async () => ({ ...served }),
@@ -166,6 +167,49 @@ describe('restore defaults marks the row whose shown value changes', () => {
         assert.ok(rows.includes('accessories-cup-warmer-enabled'));
         assert.ok(!rows.includes('accessories-cup-warmer-target'));
         assert.equal(model.changeCount, rows.length);
+    });
+});
+
+describe('restore defaults counts a remembered value it forgets', () => {
+    const AT_DEFAULTS = { cupWarmerTemperature: 0, cupWarmerPreheatLead: 30 };
+
+    test('a cup warmer at its defaults with a remembered target counts one change on the switch row', async () => {
+        const { model, written } = await opened(
+            AT_DEFAULTS, 'accessories-cup-warmer', null, { cupWarmerTarget: 65 });
+        await model.restoreDefaults('accessories-cup-warmer');
+        assert.equal(model.hasPendingWrites, true);
+        assert.equal(model.changeCount, 1);
+        assert.deepEqual(marked(model, 'accessories-cup-warmer'), ['accessories-cup-warmer-enabled']);
+        await model.commit();
+        assert.deepEqual(written, []);
+        assert.equal(model.changeCount, 0);
+        assert.equal(model.hasPendingWrites, false);
+        assert.deepEqual(marked(model, 'accessories-cup-warmer'), []);
+    });
+
+    test('a cup warmer at its defaults with no remembered target counts nothing', async () => {
+        const { model } = await opened(AT_DEFAULTS, 'accessories-cup-warmer');
+        await model.restoreDefaults('accessories-cup-warmer');
+        assert.equal(model.hasPendingWrites, false);
+        assert.equal(model.changeCount, 0);
+    });
+
+    test('a warm cup warmer with a remembered target still counts the switch row once', async () => {
+        const { model } = await opened(
+            { cupWarmerTemperature: 65, cupWarmerPreheatLead: 30 }, 'accessories-cup-warmer', null,
+            { cupWarmerTarget: 65 });
+        await model.restoreDefaults('accessories-cup-warmer');
+        assert.equal(model.changeCount, 1);
+        assert.deepEqual(marked(model, 'accessories-cup-warmer'), ['accessories-cup-warmer-enabled']);
+    });
+
+    test('Cancel drops the forget and the count', async () => {
+        const { model } = await opened(
+            AT_DEFAULTS, 'accessories-cup-warmer', null, { cupWarmerTarget: 65 });
+        await model.restoreDefaults('accessories-cup-warmer');
+        assert.equal(model.discard(), 1);
+        assert.equal(model.changeCount, 0);
+        assert.equal(model.hasPendingWrites, false);
     });
 });
 

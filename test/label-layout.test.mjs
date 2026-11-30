@@ -282,6 +282,47 @@ describe('mark labels', () => {
         assert.ok(boxInside(box, PLOT));
     });
 
+    const nearCurve = (box, line, clearance) => line.some((p, k) => {
+        if (k === 0) return false;
+        const a = line[k - 1];
+        for (let j = 0; j <= 200; j += 1) {
+            const x = a.x + ((p.x - a.x) * j) / 200;
+            const y = a.y + ((p.y - a.y) * j) / 200;
+            if (x > box.x - clearance && x < box.x + box.width + clearance
+                && y > box.y - clearance && y < box.y + box.height + clearance) return true;
+        }
+        return false;
+    });
+
+    test('times on a vertical curve sit beside it, never on it', () => {
+        const line = [{ x: 150, y: 300 }, { x: 400, y: 290 }, { x: 400.5, y: 40 }];
+        const marks = Array.from({ length: 5 }, (_, i) => ({
+            x: 400 + i * 0.1, y: 290 - i * 40, radius: 4.5, text: `${i + 1}s`,
+        }));
+        const placed = layoutMarkLabels(marks, { ...MARK, lines: [line], clearance: 1.5 });
+        assert.equal(placed.filter(Boolean).length, marks.length, 'every mark keeps its time');
+        assertApart(placed);
+        for (const box of placed) {
+            assert.ok(boxInside(box, PLOT));
+            assert.equal(nearCurve(box, line, 1.5), false, `${box.text} sits on the curve`);
+        }
+    });
+
+    test('a time moves to a diagonal when the curve blocks the four sides', () => {
+        const cross = [[{ x: 100, y: 200 }, { x: 300, y: 200 }], [{ x: 200, y: 60 }, { x: 200, y: 300 }]];
+        const [box] = layoutMarkLabels([{ x: 200, y: 200, radius: 4, text: '7s' }],
+            { ...MARK, lines: cross, clearance: 1 });
+        assert.ok(box, 'the mark keeps its time');
+        for (const line of cross) assert.equal(nearCurve(box, line, 1), false);
+    });
+
+    test('a time with no free place clear of the curves is omitted', () => {
+        const fence = Array.from({ length: 41 }, (_, i) => [{ x: 150 + i * 2, y: 100 }, { x: 150 + i * 2, y: 300 }]);
+        const [box] = layoutMarkLabels([{ x: 191, y: 200, radius: 4, text: '7s' }],
+            { ...MARK, lines: fence, clearance: 1 });
+        assert.equal(box, null);
+    });
+
     test('a mark with no text is an obstacle only', () => {
         const placed = layoutMarkLabels([
             { x: 200, y: 200, radius: 4, text: null },

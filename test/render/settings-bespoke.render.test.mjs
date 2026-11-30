@@ -1591,6 +1591,37 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(said.rows, 0, 'and it does not pretend to a list it does not have');
                 await page.settle();
             });
+
+            test('a refused preferred scale turns the switch back and says why', async () => {
+                const message = 'Session-only scale ID is not a durable preference. Select a discovered USB HDS or use usb-hds:any.';
+                await page.evalFn((body) => window.__settings.failRoute('POST /settings', true, { status: 400, body }), { message });
+                await show('connection', 'connection-scale');
+                const before = await page.evalFn(() => {
+                    const sw = window.__settings.bespokeEl().shadowRoot.querySelector('#devices .device .device-preferred');
+                    return sw ? sw.checked : null;
+                });
+                assert.equal(before, false);
+                await page.evalFn(async () => {
+                    window.__settings.bespokeEl().shadowRoot.querySelector('#devices .device .device-preferred').click();
+                    await new Promise((r) => setTimeout(r, 80));
+                    return true;
+                });
+                await page.settle();
+                const after = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    const sw = root.querySelector('#devices .device .device-preferred');
+                    return {
+                        checked: sw ? sw.checked : null,
+                        attribute: sw ? sw.hasAttribute('checked') : null,
+                        said: root.getElementById('devices-refusal')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+                    };
+                });
+                await page.evalFn(() => window.__settings.failRoute('POST /settings', false));
+                assert.equal(after.checked, false, 'the saved preference did not change, so the switch is off');
+                assert.equal(after.attribute, false);
+                assert.match(after.said ?? '', /could not be made the preferred one/);
+                assert.ok((after.said ?? '').includes(message), 'the server reason is shown');
+            });
         });
 
         describe('the skin tiles switch, and the order is what makes it work', () => {
@@ -3250,6 +3281,90 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'and Install is not offered again from an error frame without a fresh check');
             });
 
+            const sent = async (message) => {
+                await page.evalFn((m) => window.__settings.appUpdateMessage(m).then(() => true), message);
+                await page.settle();
+            };
+
+            const block = () => page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot;
+                const check = root.getElementById('app-check');
+                return {
+                    check: check?.textContent?.trim() ?? null,
+                    checkDisabled: check ? check.hasAttribute('disabled') : null,
+                    state: root.getElementById('app-update-state')?.textContent?.trim() ?? null,
+                    error: root.getElementById('app-update-error')?.textContent?.trim() ?? null,
+                    progress: Boolean(root.getElementById('app-update-progress')),
+                    reply: Boolean(root.getElementById('app-update-reply')),
+                };
+            });
+
+            test('a check that fails on the socket ends the busy state and shows why', async () => {
+                await show('updates', 'updates-skin-app');
+                await sent({
+                    phase: 'checking',
+                    currentVersion: '1.0.0-bengle.1',
+                    latestVersion: null,
+                    releaseUrl: 'https://example.invalid/releases',
+                    installable: false,
+                    progress: null,
+                    error: null,
+                });
+                const checking = await block();
+                assert.equal(checking.checkDisabled, true);
+                assert.match(checking.state ?? '', /Looking for a newer build/i);
+
+                await sent({
+                    phase: 'error',
+                    currentVersion: '1.0.0-bengle.1',
+                    latestVersion: null,
+                    releaseUrl: 'https://example.invalid/releases',
+                    installable: false,
+                    progress: null,
+                    error: 'Update check failed: network unreachable',
+                });
+                const failed = await block();
+                assert.equal(failed.checkDisabled, false, 'Check is offered again');
+                assert.match(failed.check ?? '', /Check for updates/);
+                assert.doesNotMatch(failed.state ?? '', /Looking for a newer build/i);
+                assert.equal(failed.error, 'Update check failed: network unreachable');
+                assert.equal(failed.reply, false, 'the text shows once, as the frame error');
+                await frame(null);
+            });
+
+            test('a download that fails on the socket ends the busy state and shows why', async () => {
+                await show('updates', 'updates-skin-app');
+                await sent({
+                    phase: 'downloading',
+                    currentVersion: '1.0.0-bengle.1',
+                    latestVersion: '9.0.0',
+                    releaseUrl: 'https://example.invalid/releases',
+                    installable: true,
+                    progress: 0.4,
+                    error: null,
+                });
+                const downloading = await block();
+                assert.equal(downloading.checkDisabled, true);
+                assert.equal(downloading.progress, true);
+
+                await sent({
+                    phase: 'error',
+                    currentVersion: '1.0.0-bengle.1',
+                    latestVersion: '9.0.0',
+                    releaseUrl: 'https://example.invalid/releases',
+                    installable: true,
+                    progress: null,
+                    error: 'Update failed: download interrupted',
+                });
+                const failed = await block();
+                assert.equal(failed.checkDisabled, false, 'Check is offered again');
+                assert.doesNotMatch(failed.state ?? '', /Installing the update/i);
+                assert.match(failed.state ?? '', /9\.0\.0/);
+                assert.equal(failed.progress, false);
+                assert.equal(failed.error, 'Update failed: download interrupted');
+                await frame(null);
+            });
+
             test('an error that names no version claims nothing at all', async () => {
                 await show('updates', 'updates-skin-app');
                 await frame({
@@ -3316,6 +3431,79 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'the server reported its own comparison, and that is what is said');
                 assert.doesNotMatch(shown.state, /newest build/i,
                     'which is a weaker claim than naming the newest version, on purpose');
+                await frame(null);
+            });
+
+            test('an install the Android device must approve says so, and keeps Install', async () => {
+                await show('updates', 'updates-skin-app');
+                await frame({
+                    phase: 'available',
+                    currentVersion: '1.0.0-bengle.1',
+                    latestVersion: '9.0.0',
+                    releaseUrl: 'https://example.invalid/releases',
+                    installable: true,
+                });
+                await page.evalFn(() => window.__settings.appUpdateReply({
+                    error: 'Installation requires approval on the Android device',
+                    reason: 'local_approval_required',
+                }));
+                await page.settle();
+                const approval = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    return {
+                        said: root.getElementById('app-install-approval')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+                        reply: root.getElementById('app-update-reply'),
+                        install: root.getElementById('app-install')?.textContent?.trim() ?? null,
+                    };
+                });
+                assert.match(approval.said ?? '', /^The Android device must approve this install\./);
+                assert.equal(approval.reply, null, 'the approval words stand in for the raw reply');
+                assert.match(approval.install ?? '', /9\.0\.0/, 'Install stays, for a second try after approval');
+
+                await page.evalFn(() => window.__settings.appUpdateSignal('open'));
+                await page.settle();
+                const reopened = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    return {
+                        approval: Boolean(root.getElementById('app-install-approval')),
+                        reply: Boolean(root.getElementById('app-update-reply')),
+                    };
+                });
+                assert.deepEqual(reopened, { approval: true, reply: false },
+                    'a reconnect after the reply keeps the approval words');
+
+                await page.evalFn(() => {
+                    window.__settings.bespokeEl().shadowRoot.getElementById('app-install').click();
+                    return true;
+                });
+                await page.settle();
+                const pressed = await page.evalFn(() => Boolean(
+                    window.__settings.bespokeEl().shadowRoot.getElementById('app-install-approval')));
+                assert.equal(pressed, false, 'a new press sets the old reply aside');
+
+                await page.evalFn(() => window.__settings.appUpdateReply({
+                    error: 'In-app install is not supported on this platform',
+                    url: 'https://example.invalid/releases',
+                }));
+                await page.settle();
+                const other = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    return {
+                        said: root.getElementById('app-update-reply')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+                        link: root.getElementById('app-update-reply-link')?.getAttribute('href') ?? null,
+                        approval: root.getElementById('app-install-approval'),
+                    };
+                });
+                assert.match(other.said ?? '', /^In-app install is not supported on this platform/);
+                assert.equal(other.link, 'https://example.invalid/releases');
+                assert.equal(other.approval, null);
+
+                await frame({ phase: 'downloading', currentVersion: '1.0.0-bengle.1', latestVersion: '9.0.0', progress: 0.1 });
+                const cleared = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    return Boolean(root.getElementById('app-update-reply') || root.getElementById('app-install-approval'));
+                });
+                assert.equal(cleared, false, 'a frame after the reply clears it');
                 await frame(null);
             });
         });
@@ -4267,6 +4455,52 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(got.sent, true);
                 assert.equal(got.issue, null, 'a link to nowhere is worse than no link');
                 assert.doesNotMatch(got.text, /#\d/);
+                await page.evalFn(() => window.__settings.feedbackResult(null));
+            });
+            test('a 503 says where a token is added, and no longer blames the build', async () => {
+                await show('help', 'help-send-feedback');
+                await page.evalFn(() => window.__settings.feedbackResult({
+                    status: 503,
+                    body: { error: 'Service unavailable', message: 'Feedback service is not configured.' },
+                }));
+                await type('the group head leaks');
+                await submit();
+                await page.settle();
+                const said = await page.evalFn(() => window.__settings.bespokeEl().shadowRoot
+                    .getElementById('feedback-unconfigured')?.textContent.replace(/\s+/g, ' ').trim() ?? null);
+                assert.match(said ?? '', /Advanced Settings/);
+                assert.doesNotMatch(said ?? '', /compiled without/);
+                await page.evalFn(() => window.__settings.feedbackResult(null));
+            });
+
+            test('a 200 whose Support link failed shows the issue and the warning', async () => {
+                await show('help', 'help-send-feedback');
+                await page.evalFn(() => window.__settings.feedbackResult({
+                    status: 200,
+                    body: {
+                        success: true,
+                        issueUrl: 'https://github.com/decentespresso/decaid/issues/124',
+                        issueNumber: 124,
+                        supportLink: 'failed',
+                        warning: 'Feedback was created, but Decent Support linking did not finish.',
+                    },
+                }));
+                await type('the group head leaks');
+                await submit();
+                await page.settle();
+                const got = await feedback();
+                const warning = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    return {
+                        said: root.getElementById('feedback-support-warning')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+                        reason: root.getElementById('feedback-support-reason')?.textContent.trim() ?? null,
+                    };
+                });
+                assert.equal(got.sent, true);
+                assert.equal(got.issue, 'https://github.com/decentespresso/decaid/issues/124');
+                assert.match(warning.said ?? '', /not linked to Decent Support/);
+                assert.equal(warning.reason, 'Feedback was created, but Decent Support linking did not finish.');
+                await page.evalFn(() => { window.__settings.stores().feedback.reset(); return true; });
                 await page.evalFn(() => window.__settings.feedbackResult(null));
             });
         });

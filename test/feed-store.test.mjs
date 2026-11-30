@@ -183,6 +183,19 @@ describe('THE DELETION RULE: a source that goes away does not erase what it said
         assert.equal(feed.get().error, null, 'a frame proves the feed works again');
     });
 
+    test('an error envelope keeps its whole body until a frame, whatever signal follows', () => {
+        const feed = createFeedStore({ label: 'update', read: identity });
+        const data = { error: 'Installation requires approval on the Android device', reason: 'local_approval_required' };
+        feed.signal({ kind: 'error', error: data.error, data });
+        feed.signal({ kind: 'close' });
+        feed.signal({ kind: 'connecting' });
+        feed.signal({ kind: 'open' });
+        assert.equal(feed.get().error, data.error);
+        assert.deepEqual(feed.get().errorData, data);
+        feed.accept({ phase: 'idle' });
+        assert.equal(feed.get().errorData, null);
+    });
+
     test('the scale status envelope is the only notice that a scale left', () => {
         const feed = createFeedStore({ label: 'scale', read: identity });
         feed.accept({ weight: 18 });

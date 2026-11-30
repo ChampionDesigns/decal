@@ -29,21 +29,24 @@ async function search(page, query) {
 test('a search result navigates to and highlights the exact row without staging changes', () => browser.withPage({ geometry: BENCH, theme: 'light' }, async (page) => {
     await settingsPage(page);
     await search(page, 'brightness');
+    const context = await page.eval(`__settings.screen().shadowRoot.querySelector('[data-id="display-screen-brightness"]').textContent`);
     await page.click('settings-screen >>> #nav [data-id="display-screen-brightness"]');
     await page.settle();
-    const result = await page.eval(`(()=>{const s=__settings.screen(),r=s.shadowRoot.getElementById('leaf').shadowRoot.querySelector('[data-row="display-screen-brightness"]');const p=s.shadowRoot.getElementById('leaf-pane').getBoundingClientRect(),b=r.getBoundingClientRect();return {leaf:s.leafId,part:r.part.contains('search-match'),outline:getComputedStyle(r).outlineStyle,visible:b.top>=p.top&&b.bottom<=p.bottom,dirty:s.changeCount,context:s.shadowRoot.querySelector('[data-id="display-screen-brightness"]').textContent}})()`);
+    const result = await page.eval(`(()=>{const s=__settings.screen(),r=s.shadowRoot.getElementById('leaf').shadowRoot.querySelector('[data-row="display-screen-brightness"]');const p=s.shadowRoot.getElementById('leaf-pane').getBoundingClientRect(),b=r.getBoundingClientRect();return {leaf:s.leafId,part:r.part.contains('search-match'),outline:getComputedStyle(r).outlineStyle,visible:b.top>=p.top&&b.bottom<=p.bottom,dirty:s.changeCount}})()`);
     assert.equal(result.leaf, 'display-screen');
     assert.equal(result.part, true);
     assert.equal(result.outline, 'solid');
     assert.equal(result.visible, true);
     assert.equal(result.dirty, 0);
-    assert.match(result.context, /Display.*Screen/s);
+    assert.match(context, /Display.*Screen/s);
     await capture(page, 'settings-search-brightness');
     await search(page, 'morning time');
     await page.click('settings-screen >>> #nav [data-target="night-morning"]');
     await page.settle(8);
     assert.equal(await page.eval("__settings.bespokeEl().shadowRoot.getElementById('night-morning').part.contains('search-match')"), true);
     await capture(page, 'settings-search-night');
+    assert.equal(await page.eval("__settings.screen().shadowRoot.getElementById('search').value"), '');
+    await search(page, 'morning');
     await search(page, '');
     assert.equal(await page.eval("__settings.bespokeEl().shadowRoot.getElementById('night-morning').part.contains('search-match')"), false);
     await page.eval("__settings.change('accessories-usb-charger-night',false)");

@@ -33,6 +33,10 @@ export class SettingsNavColumn extends UiElement {
             min-inline-size: 0;
             padding-block-end: var(--ui-seam);
         }
+
+        ::slotted(ui-empty-state) {
+            background-color: var(--ui-fascia);
+        }
     `];
 
     render() {
