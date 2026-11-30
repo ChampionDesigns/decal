@@ -64,8 +64,8 @@ export function routeFor(id, routes = ROUTES) {
 }
 
 /** The hash that selects a route. `hashFor('live')` -> `'#/live'`. */
-export function hashFor(id) {
-    return `${ROUTE_HASH_PREFIX}${id}`;
+export function hashFor(id, ...segments) {
+    return [`${ROUTE_HASH_PREFIX}${id}`, ...segments].join('/');
 }
 
 export function routeIdFromHash(hash) {

@@ -544,6 +544,23 @@ for (const geometry of GATE_A_GEOMETRIES) {
             near(read.key.x + read.key.w, read.row.x + read.row.w, 'and it ends where the row does');
         });
 
+        test('the key keeps its top value and its caption one inset inside the row', async () => {
+            await fed(700);
+            const inset = parseFloat(await page.resolveToken('--ui-space-3', 'block-size'));
+            assert.ok(inset > 0, 'the inset token resolves to a length');
+            const read = await page.evalFn(() => {
+                const key = document.querySelector('history-power-page').renderRoot.getElementById('timekey');
+                const row = key.parentElement.getBoundingClientRect();
+                const top = key.shadowRoot.querySelector('[part="value-top"]').getBoundingClientRect();
+                const caption = key.shadowRoot.querySelector('[part="caption"]').getBoundingClientRect();
+                return { rowTop: row.top, rowBottom: row.bottom, top: top.top, bottom: caption.bottom };
+            });
+            assert.ok(read.rowBottom - read.bottom >= inset - 0.6,
+                `the caption ends ${read.rowBottom - read.bottom}px above the row's foot`);
+            assert.ok(read.top - read.rowTop >= inset - 0.6,
+                `the top value starts ${read.top - read.rowTop}px below the row's head`);
+        });
+
         test('a shot the server served no derived channel for SAYS SO', async () => {
             const feed = await fed(700, 0, FEED_RAW);
             assert.equal(feed.sources.power, 'none', 'the derivation reports no source (A7)');

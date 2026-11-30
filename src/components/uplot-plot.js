@@ -21,7 +21,8 @@ function rulesPlugin(state) {
     return {
         hooks: {
             draw: (u) => {
-                const { vRules, hRules, pixelRatio } = state;
+                const { vRules, hRules } = state;
+                const pixelRatio = uPlot.pxRatio;
                 if (!vRules.length && !hRules.length) return;
                 const ctx = u.ctx;
                 ctx.save();
@@ -92,7 +93,7 @@ function stepLabelPlugin(state) {
                 state.stepLabelLayout = [];
                 if (!state.labels.length) return;
                 const ctx = u.ctx;
-                const dpr = state.pixelRatio;
+                const dpr = uPlot.pxRatio;
                 ctx.save();
                 const px = state.labelFontPx * dpr;
                 ctx.font = `${px}px ${state.fontFamily}`;
@@ -195,7 +196,7 @@ function marksPlugin(state) {
                 state.markLabelLayout = [];
                 if (!marks || !marks.length) return;
                 const ctx = u.ctx;
-                const dpr = state.pixelRatio;
+                const dpr = uPlot.pxRatio;
                 ctx.save();
                 ctx.beginPath();
                 ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
@@ -249,7 +250,7 @@ function endLabelPlugin(state) {
             draw: (u) => {
                 if (!state.endLabels || !state.endLabels.length) return;
                 const ctx = u.ctx;
-                const dpr = state.pixelRatio;
+                const dpr = uPlot.pxRatio;
                 ctx.save();
                 ctx.font = `${state.endLabelFontPx * dpr}px ${state.fontFamily}`;
                 ctx.textBaseline = 'middle';
@@ -265,7 +266,9 @@ function endLabelPlugin(state) {
                     }
                     placed.push(y);
                     ctx.fillStyle = label.color;
-                    ctx.fillText(label.text, x + 6 * dpr, y);
+                    const metrics = ctx.measureText(label.text);
+                    const width = Math.max(metrics.width, metrics.actualBoundingBoxRight || 0);
+                    ctx.fillText(label.text, Math.min(x + 6 * dpr, ctx.canvas.width - width), y);
                 }
                 ctx.restore();
             },
@@ -348,7 +351,6 @@ export function createPlot(element, spec) {
     };
 
     const colors = spec.colors;
-    const dpr = spec.pixelRatio;
     const minGap = spec.minTickGapPx;
     const tickFont = `${spec.tickFontPx}px ${spec.fontFamily}`;
     const width = Math.max(1, element.clientWidth);
@@ -392,7 +394,7 @@ export function createPlot(element, spec) {
             label: spec.xLabel,
             labelSize: spec.xLabel ? 26 : 0,
             labelFont: tickFont,
-            splits: (u, _i, min, max) => tickSplits(min, max, tickStepFor(max - min, u.bbox.width / dpr, minGap)),
+            splits: (u, _i, min, max) => tickSplits(min, max, tickStepFor(max - min, u.bbox.width / uPlot.pxRatio, minGap)),
             values: (u, splits) => splits.map((v) => String(v)),
         },
         {
