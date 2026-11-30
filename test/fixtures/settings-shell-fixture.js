@@ -78,6 +78,7 @@ const [
     { createDe1SettingsClient },
     { readScaleSnapshot },
     { FEED_STATUS },
+    { WS_CHANNELS, WS_MESSAGE, classifyMessage },
 ] = await Promise.all([
     import('../../src/lib/storage-router.js'),
     import('../../src/lib/storage-backends.js'),
@@ -108,6 +109,7 @@ const [
     import('../../src/data/rea-de1-settings.js'),
     import('../../src/data/rea-address.js'),
     import('../../src/stores/feed-store.js'),
+    import('../../src/data/rea-ws-channels.js'),
 ]);
 
 /** What the machine says its settings are. A recording, not a guess: the nine keys
@@ -1826,6 +1828,17 @@ const api = {
         publishUpdateFeed();
         await settle();
         return true;
+    },
+
+    /**
+     * Send one raw message on the update socket through the real classifier: a frame
+     * arms the frame, an error envelope arms the reply.
+     */
+    async appUpdateMessage(message) {
+        const classified = classifyMessage(message, WS_CHANNELS.update);
+        if (classified.kind === WS_MESSAGE.FRAME) return api.appUpdateFrame(classified.data);
+        if (classified.kind === WS_MESSAGE.ERROR) return api.appUpdateReply(classified.data);
+        return false;
     },
 
     /** A later signal on the update socket, such as close or open. The envelope stays. */

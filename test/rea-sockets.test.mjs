@@ -396,6 +396,32 @@ describe('the channel table', () => {
         assert.equal(classifyMessage([1, 2], WS_CHANNELS.devices).kind, WS_MESSAGE.MALFORMED);
         assert.equal(classifyMessage(null).kind, WS_MESSAGE.MALFORMED);
     });
+
+    test('on the update socket, an object with a phase is a frame, even with an error string', () => {
+        const failed = {
+            phase: 'error',
+            currentVersion: '1.0.0',
+            latestVersion: null,
+            releaseUrl: 'https://example.invalid/releases',
+            installable: false,
+            progress: null,
+            error: 'Update check failed: network unreachable',
+        };
+        const classified = classifyMessage(failed, WS_CHANNELS.update);
+        assert.equal(classified.kind, WS_MESSAGE.FRAME);
+        assert.equal(classified.data, failed);
+        assert.equal(classifyMessage(failed).kind, WS_MESSAGE.ERROR,
+            'without the channel row there is no phase rule');
+    });
+
+    test('on the update socket, an envelope with no phase is still an error', () => {
+        const approval = { error: 'Installation requires approval on the Android device', reason: 'local_approval_required' };
+        assert.equal(classifyMessage(approval, WS_CHANNELS.update).kind, WS_MESSAGE.ERROR);
+        const unsupported = { error: 'In-app install is not supported on this platform', url: 'https://example.invalid/releases' };
+        assert.equal(classifyMessage(unsupported, WS_CHANNELS.update).kind, WS_MESSAGE.ERROR);
+        assert.equal(classifyMessage({ phase: 7, error: 'x' }, WS_CHANNELS.update).kind, WS_MESSAGE.ERROR,
+            'a phase that is not a string does not make a frame');
+    });
 });
 
 describe('diagnostics', () => {

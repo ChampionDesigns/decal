@@ -118,9 +118,11 @@ export const WS_CHANNELS = Object.freeze({
         handlerSymbol: 'UpdateHandler._handleSocket',
         carries: 'UpdateState frames (check/download/install progress)',
         commands: Object.freeze(['check', 'install']),
+        stateField: 'phase',
         note: 'Also how a background install is detected, compared against APP_VERSION. '
             + '`install` on an unsupported platform replies {error, url} — an error envelope '
-            + 'carrying the fallback URL, which is a signal with a payload, not a frame.',
+            + 'carrying the fallback URL, which is a signal with a payload, not a frame. '
+            + 'A frame with phase error also carries an error string; the phase keeps it a frame.',
     }),
     sensorSnapshot: Object.freeze({
         key: null,
@@ -188,6 +190,9 @@ export function isStatusEnvelope(value) {
 export function classifyMessage(data, channel = undefined) {
     if (!isFrameObject(data)) {
         return { kind: WS_MESSAGE.MALFORMED, data };
+    }
+    if (channel && typeof channel.stateField === 'string' && typeof data[channel.stateField] === 'string') {
+        return { kind: WS_MESSAGE.FRAME, data };
     }
     if (isErrorEnvelope(data)) {
         return { kind: WS_MESSAGE.ERROR, data, error: data.error };

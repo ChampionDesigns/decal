@@ -3281,6 +3281,90 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'and Install is not offered again from an error frame without a fresh check');
             });
 
+            const sent = async (message) => {
+                await page.evalFn((m) => window.__settings.appUpdateMessage(m).then(() => true), message);
+                await page.settle();
+            };
+
+            const block = () => page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot;
+                const check = root.getElementById('app-check');
+                return {
+                    check: check?.textContent?.trim() ?? null,
+                    checkDisabled: check ? check.hasAttribute('disabled') : null,
+                    state: root.getElementById('app-update-state')?.textContent?.trim() ?? null,
+                    error: root.getElementById('app-update-error')?.textContent?.trim() ?? null,
+                    progress: Boolean(root.getElementById('app-update-progress')),
+                    reply: Boolean(root.getElementById('app-update-reply')),
+                };
+            });
+
+            test('a check that fails on the socket ends the busy state and shows why', async () => {
+                await show('updates', 'updates-skin-app');
+                await sent({
+                    phase: 'checking',
+                    currentVersion: '1.0.0-bengle.1',
+                    latestVersion: null,
+                    releaseUrl: 'https://example.invalid/releases',
+                    installable: false,
+                    progress: null,
+                    error: null,
+                });
+                const checking = await block();
+                assert.equal(checking.checkDisabled, true);
+                assert.match(checking.state ?? '', /Looking for a newer build/i);
+
+                await sent({
+                    phase: 'error',
+                    currentVersion: '1.0.0-bengle.1',
+                    latestVersion: null,
+                    releaseUrl: 'https://example.invalid/releases',
+                    installable: false,
+                    progress: null,
+                    error: 'Update check failed: network unreachable',
+                });
+                const failed = await block();
+                assert.equal(failed.checkDisabled, false, 'Check is offered again');
+                assert.match(failed.check ?? '', /Check for updates/);
+                assert.doesNotMatch(failed.state ?? '', /Looking for a newer build/i);
+                assert.equal(failed.error, 'Update check failed: network unreachable');
+                assert.equal(failed.reply, false, 'the text shows once, as the frame error');
+                await frame(null);
+            });
+
+            test('a download that fails on the socket ends the busy state and shows why', async () => {
+                await show('updates', 'updates-skin-app');
+                await sent({
+                    phase: 'downloading',
+                    currentVersion: '1.0.0-bengle.1',
+                    latestVersion: '9.0.0',
+                    releaseUrl: 'https://example.invalid/releases',
+                    installable: true,
+                    progress: 0.4,
+                    error: null,
+                });
+                const downloading = await block();
+                assert.equal(downloading.checkDisabled, true);
+                assert.equal(downloading.progress, true);
+
+                await sent({
+                    phase: 'error',
+                    currentVersion: '1.0.0-bengle.1',
+                    latestVersion: '9.0.0',
+                    releaseUrl: 'https://example.invalid/releases',
+                    installable: true,
+                    progress: null,
+                    error: 'Update failed: download interrupted',
+                });
+                const failed = await block();
+                assert.equal(failed.checkDisabled, false, 'Check is offered again');
+                assert.doesNotMatch(failed.state ?? '', /Installing the update/i);
+                assert.match(failed.state ?? '', /9\.0\.0/);
+                assert.equal(failed.progress, false);
+                assert.equal(failed.error, 'Update failed: download interrupted');
+                await frame(null);
+            });
+
             test('an error that names no version claims nothing at all', async () => {
                 await show('updates', 'updates-skin-app');
                 await frame({
