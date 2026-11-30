@@ -83,5 +83,32 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(opened.leaf, 'machine-steam');
             assert.deepEqual(page.pageErrors, []);
         }));
+
+        test('a search that finds nothing is drawn on the column surface, like the result rows', () => browser.withPage({ geometry, theme: 'light' }, async (page) => {
+            await settingsPage(page);
+            await search(page, 'steam');
+            const paint = () => page.eval(`(() => {
+                const root = __settings.screen().shadowRoot;
+                const nav = root.getElementById('nav');
+                const cell = root.querySelector('#search-empty') ?? root.querySelector('#nav ui-nav-row');
+                const surface = getComputedStyle(nav).backgroundColor;
+                const box = cell.getBoundingClientRect();
+                const list = nav.shadowRoot.getElementById('list').getBoundingClientRect();
+                return {
+                    surface, cell: getComputedStyle(cell).backgroundColor,
+                    top: Math.abs(box.top - list.top), width: Math.abs(box.width - list.width),
+                };
+            })()`);
+            const row = await paint();
+            assert.equal(row.cell, row.surface, 'a result row is painted with the column surface');
+
+            await search(page, 'zzzznotfound');
+            assert.equal(await page.exists('settings-screen >>> #search-empty'), true, 'nothing matched');
+            const empty = await paint();
+            assert.equal(empty.cell, empty.surface,
+                'the empty state is painted with the column surface, so no grey box stops under its text');
+            assert.ok(empty.top < 1 && empty.width < 1, 'and it spans the column from its top');
+            assert.deepEqual(page.pageErrors, []);
+        }));
     });
 }
