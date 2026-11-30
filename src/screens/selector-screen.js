@@ -87,6 +87,12 @@ const PLACEHOLDER_ROWS = Object.freeze([
 /** The five slots, 1-based, as a person reads them off the discs. */
 const SLOT_NUMBERS = Object.freeze([1, 2, 3, 4, 5]);
 
+function slotIndexOf(held) {
+    const index = Number(held);
+    if (held === null || held === undefined || held === '' || !Number.isInteger(index)) return null;
+    return index >= 0 && index < SLOT_NUMBERS.length ? index : null;
+}
+
 const SELECTOR_RETURN_VIEWS = new WeakMap();
 
 const SUMMARY_TILES = Object.freeze([
@@ -213,6 +219,8 @@ export class SelectorScreen extends UiElement {
         _generatorFailed: { state: true },
         /** True while the selected profile is being sent to the machine. */
         _usingProfile: { state: true },
+        /** The favourite slot this visit was opened to fill, null for none, undefined until read. */
+        _pendingSlot: { state: true },
     };
 
     static styles = [typeRoles, seams, listboxStyles, css`
@@ -537,10 +545,15 @@ export class SelectorScreen extends UiElement {
         if (!storage || typeof storage.get !== 'function') return null;
         const held = await storage.get('pendingAssignmentIndex').catch(() => null);
         this.#dropPendingAssignment();
-        const index = Number(held);
-        if (held === null || held === undefined || held === '' || !Number.isInteger(index)) return null;
-        if (index < 0 || index >= SLOT_NUMBERS.length) return null;
-        return index;
+        this._pendingSlot = null;
+        return slotIndexOf(held);
+    }
+
+    async #readPendingSlot() {
+        const storage = this.boot?.storage;
+        if (!storage || typeof storage.get !== 'function') { this._pendingSlot = null; return; }
+        const held = await Promise.resolve(storage.get('pendingAssignmentIndex')).catch(() => null);
+        this._pendingSlot = slotIndexOf(held);
     }
 
     /** Drop the pending assignment, wherever the visit ends. Never throws, never waits. */
@@ -649,6 +662,7 @@ export class SelectorScreen extends UiElement {
         this.#unwatch = this.#store.subscribe((state) => { this._state = state; });
         this.#capabilitiesWatch = this.boot.capabilities?.subscribe?.(() => this.requestUpdate()) ?? null;
         this._state = this.#store.get();
+        this.#readPendingSlot();
         this.#store.load();
     }
 
@@ -802,6 +816,7 @@ export class SelectorScreen extends UiElement {
                 data-slot=${number}
                 index=${number}
                 ?filled=${Boolean(held)}
+                ?disabled=${!selected}
                 ?selected=${Boolean(held) && held === selected}
                 label=${name
                     ? t('Favourite {n}: {name}', { n: number, name })
@@ -1610,7 +1625,8 @@ export class SelectorScreen extends UiElement {
                         id="confirm"
                         tall
                         variant="primary"
-                        ?disabled=${!state?.selectedId || this._usingProfile}
+                        ?disabled=${!state?.selectedId || this._usingProfile
+                            || (state.selectedId === loaded?.id && this._pendingSlot === null)}
                         @click=${this.#onConfirmPress}
                         >${this._usingProfile ? t('Using profile…') : t('Use profile')}</ui-button
                     >
