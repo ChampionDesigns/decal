@@ -1984,12 +1984,12 @@
       "gates": [
         {
           "kind": "absent-key-is-a-silent-no-op",
-          "meaning": ":615-640 — the POST registration (:614 is blank at the pin) — flowMultiplier == null ? null : parseDouble(...) at :633-635, then updateMachineCalibration returns before any write when it is null (de1_controller.dart:680). A body with no key, or a key that parses to null, returns 202 having written NOTHING — it is still queued as a device write, so it can still answer 503 or 500.",
+          "meaning": ":615-640 — the POST registration — flowMultiplier == null ? null : parseDouble(...) at :633-635, then updateMachineCalibration returns before any write when it is null (de1_controller.dart:680). A body with no key, or a key that parses to null, returns 202 having written NOTHING — it is still queued as a device write, so it can still answer 503 or 500.",
           "action": "never send a patch that might omit the key and read the 202 as success. writeFlow() refuses a non-finite value before it calls, and re-reads afterwards rather than assuming."
         },
         {
           "kind": "null-body-202",
-          "meaning": "jsonAccepted() (json_response.dart:26) sends `body: data != null ? jsonEncode(data) : null` with a JSON content type, so response.json() on this reply throws",
+          "meaning": "jsonAccepted() (json_response.dart:27-31) sends `body: data != null ? jsonEncode(data) : null` with a JSON content type, so response.json() on this reply throws",
           "action": "rea-transport.js reads the body as text and maps an empty one to data:null on an ok status. Nothing above it may reach for .json()."
         }
       ],
