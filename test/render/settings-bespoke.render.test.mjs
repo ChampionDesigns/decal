@@ -4352,6 +4352,52 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.doesNotMatch(got.text, /#\d/);
                 await page.evalFn(() => window.__settings.feedbackResult(null));
             });
+            test('a 503 says where a token is added, and no longer blames the build', async () => {
+                await show('help', 'help-send-feedback');
+                await page.evalFn(() => window.__settings.feedbackResult({
+                    status: 503,
+                    body: { error: 'Service unavailable', message: 'Feedback service is not configured.' },
+                }));
+                await type('the group head leaks');
+                await submit();
+                await page.settle();
+                const said = await page.evalFn(() => window.__settings.bespokeEl().shadowRoot
+                    .getElementById('feedback-unconfigured')?.textContent.replace(/\s+/g, ' ').trim() ?? null);
+                assert.match(said ?? '', /Advanced Settings/);
+                assert.doesNotMatch(said ?? '', /compiled without/);
+                await page.evalFn(() => window.__settings.feedbackResult(null));
+            });
+
+            test('a 200 whose Support link failed shows the issue and the warning', async () => {
+                await show('help', 'help-send-feedback');
+                await page.evalFn(() => window.__settings.feedbackResult({
+                    status: 200,
+                    body: {
+                        success: true,
+                        issueUrl: 'https://github.com/decentespresso/decaid/issues/124',
+                        issueNumber: 124,
+                        supportLink: 'failed',
+                        warning: 'Feedback was created, but Decent Support linking did not finish.',
+                    },
+                }));
+                await type('the group head leaks');
+                await submit();
+                await page.settle();
+                const got = await feedback();
+                const warning = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    return {
+                        said: root.getElementById('feedback-support-warning')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+                        reason: root.getElementById('feedback-support-reason')?.textContent.trim() ?? null,
+                    };
+                });
+                assert.equal(got.sent, true);
+                assert.equal(got.issue, 'https://github.com/decentespresso/decaid/issues/124');
+                assert.match(warning.said ?? '', /not linked to Decent Support/);
+                assert.equal(warning.reason, 'Feedback was created, but Decent Support linking did not finish.');
+                await page.evalFn(() => { window.__settings.stores().feedback.reset(); return true; });
+                await page.evalFn(() => window.__settings.feedbackResult(null));
+            });
         });
 
         test('nothing in the Updates and Help walk threw', () => {

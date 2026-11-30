@@ -370,6 +370,32 @@ describe('feedback: three refusals, and only one of them is worth retrying', () 
         assert.equal(store.get().message, 'no token at build time');
     });
 
+    test('a 200 whose Support link failed keeps the issue and the warning', async () => {
+        const store = createFeedbackStore({
+            transport: transportOf(() => ok({
+                success: true,
+                issueUrl: 'https://github.com/decentespresso/decaid/issues/124',
+                issueNumber: 124,
+                supportLink: 'failed',
+                warning: 'Feedback was created, but Decent Support linking did not finish.',
+            }, 200)),
+        });
+        await store.submit({ description: 'it broke' });
+        assert.equal(store.get().status, FEEDBACK_STATUS.SENT);
+        assert.equal(store.get().issueNumber, 124);
+        assert.equal(store.get().supportLink, 'failed');
+        assert.equal(store.get().warning, 'Feedback was created, but Decent Support linking did not finish.');
+    });
+
+    test('a 201 that linked to Support has no warning', async () => {
+        const store = createFeedbackStore({
+            transport: transportOf(() => ok({ success: true, issueNumber: 125, supportLink: 'linked' }, 201)),
+        });
+        await store.submit({ description: 'it broke' });
+        assert.equal(store.get().supportLink, 'linked');
+        assert.equal(store.get().warning, null);
+    });
+
     test('a refusal with no readable body leaves the message null, so the screen says its own sentence', async () => {
         const store = createFeedbackStore({ transport: transportOf(() => bad(500, 'not json at all')) });
         await store.submit({ description: 'it broke' });

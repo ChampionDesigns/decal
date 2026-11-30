@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "57888ff7fc745cbc5a9b95b45623224fc720dcfa9a87422a4ea540741a1088ba",
+  "sourceSha256": "3f92133242b74c31651fd0bb2221e9cea8e0e32c82a24df73f62190cd35630af",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -136,6 +136,7 @@
     "Decaid Lab address": "Decaid Lab address",
     "Decaid Lab can require a key for plugin changes, and this skin cannot tell if it does. So this skin only shows the values. Change them on the Plugins page of Decaid Lab.": "Decaid Lab can require a key for plugin changes, and this skin cannot tell if it does. So this skin only shows the values. Change them on the Plugins page of Decaid Lab.",
     "Decaid Lab did not allow this skin to use the Decent account. Check the account permissions in Decaid Lab.": "Decaid Lab did not allow this skin to use the Decent account. Check the account permissions in Decaid Lab.",
+    "Decaid Lab has no GitHub token for feedback. Add one in Decaid Lab under Advanced Settings, then submit again.": "Decaid Lab has no GitHub token for feedback. Add one in Decaid Lab under Advanced Settings, then submit again.",
     "Decaid Lab has not answered for its installed plugins.": "Decaid Lab has not answered for its installed plugins.",
     "Decaid Lab has not answered. The status arrives once it is reachable.": "Decaid Lab has not answered. The status arrives once it is reachable.",
     "Drag across the chart to read the values": "Drag across the chart to read the values",
@@ -533,6 +534,7 @@
     "Shot selection": "Shot selection",
     "Tap anywhere to wake": "Tap anywhere to wake",
     "The Android device must approve this install. On that device, allow Decaid Lab to install unknown apps, or start the update in Decaid Lab there.": "The Android device must approve this install. On that device, allow Decaid Lab to install unknown apps, or start the update in Decaid Lab there.",
+    "The issue was filed, but it was not linked to Decent Support.": "The issue was filed, but it was not linked to Decent Support.",
     "The machine holds a value outside the range this skin edits. The first step moves it into the range.": "The machine holds a value outside the range this skin edits. The first step moves it into the range.",
     "Reset": "Reset",
     "Reset to default": "Reset to default",
@@ -649,7 +651,6 @@
     "The location was not saved. Try again.": "The location was not saved. Try again.",
     "The saved version is still hidden, so favourites stay on the version you opened.": "The saved version is still hidden, so favourites stay on the version you opened.",
     "The wand puffs quietly, so it is easy to miss.": "The wand puffs quietly, so it is easy to miss.",
-    "This Decaid Lab build cannot send feedback — it was compiled without a feedback token. Nothing you do here will change that.": "This Decaid Lab build cannot send feedback — it was compiled without a feedback token. Nothing you do here will change that.",
     "This Decaid Lab did not store DE1 emulation.": "This Decaid Lab did not store DE1 emulation.",
     "Thunderstorm": "Thunderstorm",
     "Town or suburb, with the state and country": "Town or suburb, with the state and country",

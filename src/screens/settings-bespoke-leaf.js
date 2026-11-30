@@ -3424,6 +3424,9 @@ export class SettingsBespokeLeaf extends UiElement {
         if (state?.status === FEEDBACK_STATUS.SENT) {
             const number = Number.isInteger(state.issueNumber) ? state.issueNumber : null;
             const url = typeof state.issueUrl === 'string' && state.issueUrl !== '' ? state.issueUrl : null;
+            const warning = state.supportLink === 'failed' || state.warning
+                ? (state.warning ?? '')
+                : null;
             return html`<ui-empty-state
                 id="feedback-sent"
                 heading=${t('Feedback sent')}
@@ -3440,6 +3443,11 @@ export class SettingsBespokeLeaf extends UiElement {
                         target="_blank"
                         rel="noopener noreferrer"
                     >${t('View the issue')}</a>`}
+                ${warning === null
+                    ? nothing
+                    : html`<p id="feedback-support-warning" class="ui-caption prose" role="status"
+                        >${t('The issue was filed, but it was not linked to Decent Support.')} <span
+                            id="feedback-support-reason">${warning}</span></p>`}
                 <ui-button slot="actions" @click=${this.#onFeedbackAgain}>${t('Send another')}</ui-button>
             </ui-empty-state>`;
         }
@@ -3451,7 +3459,7 @@ export class SettingsBespokeLeaf extends UiElement {
                 <h3 class="ui-heading">${t('Send feedback')}</h3>
             ${refusal === FEEDBACK_REFUSAL.NOT_CONFIGURED
                 ? html`<p id="feedback-unconfigured" class="ui-caption prose"
-                    >${t('This Decaid Lab build cannot send feedback — it was compiled without a feedback token. Nothing you do here will change that.')}</p>`
+                    >${t('Decaid Lab has no GitHub token for feedback. Add one in Decaid Lab under Advanced Settings, then submit again.')}</p>`
                 : nothing}
             ${refusal === FEEDBACK_REFUSAL.ACCOUNT_REQUIRED
                 ? html`<p id="feedback-account" class="ui-caption prose"

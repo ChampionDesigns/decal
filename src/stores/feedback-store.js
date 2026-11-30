@@ -13,7 +13,7 @@ export const FEEDBACK_STATUS = Object.freeze({
 });
 
 export const FEEDBACK_REFUSAL = Object.freeze({
-    /** 503 — the ReaPrime build carries no GitHub token. Not retryable. */
+    /** 503 — the app has no GitHub token, built in or added in its Advanced Settings. */
     NOT_CONFIGURED: 'notConfigured',
     /** 400 — a blank description. */
     EMPTY_DESCRIPTION: 'emptyDescription',
@@ -38,6 +38,8 @@ const EMPTY_STATE = Object.freeze({
     message: null,
     issueUrl: null,
     issueNumber: null,
+    supportLink: null,
+    warning: null,
 });
 
 const ACCOUNT_REQUIRED_ERROR = 'Decent account required';
@@ -101,6 +103,8 @@ export function createFeedbackStore({ transport, logger = null } = {}) {
                     message: null,
                     issueUrl: typeof body?.issueUrl === 'string' && body.issueUrl !== '' ? body.issueUrl : null,
                     issueNumber: Number.isInteger(body?.issueNumber) ? body.issueNumber : null,
+                    supportLink: typeof body?.supportLink === 'string' ? body.supportLink : null,
+                    warning: typeof body?.warning === 'string' && body.warning.trim() !== '' ? body.warning : null,
                 });
             }
 
