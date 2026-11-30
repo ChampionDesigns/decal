@@ -23,13 +23,28 @@
       "policy": "NO STUB, NO ROW. A contract row for a route that does not exist is a fabricated endpoint, and the rowRule above forbids it. The absence is recorded here and as DATA in src/lib/editor-ranges.js R2_INTERIM, pinned by test/editor-ranges.test.mjs, and declared on the wave manifest (in the notes' ECM-041 shape: 'limits from the interim single table pending R2'). The day R2 lands, this entry becomes a rest row and editor-ranges.js does not change — the adapter does."
     },
     {
-      "wanted": "R5 — per-shot outcome scalars on the shot SUMMARY: duration, peak pressure, average flow (and average pressure, peak flow after first drop, time to first drop)",
+      "wanted": "R5 — per-shot outcome scalars on the shot SUMMARY. Duration, peak pressure and average flow are SERVED on the shots list from a7ac5e45 (servedFields); average pressure, peak flow after first drop and time to first drop are still absent (stillAbsent).",
       "wantedBy": "items hist-shot-list-derivation / hist-b5-scalars-q17. The History list wants to print '28 s' in a row cell without downloading the shot the row names.",
       "servedAt": null,
+      "servedFields": {
+        "since": "a7ac5e4525d57e23b171f7c957d79655eecbc757",
+        "route": "GET /api/v1/shots, each item a ShotListItem (rest_v1.yml)",
+        "fields": [
+          "durationSeconds",
+          "peakPressureBar",
+          "averageFlowMlPerSecond"
+        ],
+        "where": "shots_handler.dart:154 maps every row through shotListItemJson (shot_list_summary.dart:27-30), which adds shotListSummary (shot_list_summary.dart:8-25) to toJsonWithoutMeasurements"
+      },
+      "stillAbsent": [
+        "averagePressure",
+        "peakFlowAfterFirstDrop",
+        "timeToFirstDrop"
+      ],
       "checkedCommit": "a7ac5e4525d57e23b171f7c957d79655eecbc757",
-      "basis": "NOT A MISSING ROUTE — A MISSING FIELD, verified by reading both serializers at the pin rather than by sweeping paths. Neither `ShotRecord.toJson` (lib/src/models/data/shot_record.dart:66-80) nor `ShotRecord.toJsonWithoutMeasurements` (shot_record.dart:82-95) emits duration, peak pressure or average flow in any spelling; since 8fee86dd both serializers gained only de1Emulation, emitted as true and only for a shot that ran in DE1 emulation (shot_record.dart:76, :91); 42f67f69 added createdAt and updatedAt. `ShotAnnotations` (shot_annotations.dart:5-14) is unchanged too — six modelled fields plus a free `extras` map, no computed metric. The shots list maps every row through toJsonWithoutMeasurements (shots_handler.dart:153), so the gap is on the payload as well as in the model. Six paths were added since 42f67f69 (five under /grinder, and PUT /scales/<id>/tare) and one was removed (GET /machine/stopAtWeight); none of them serves a shot metric, and neither 1efd1a30 nor 2f831b54 adds or removes a path. Corroborating: the app's own history screen computes duration and peak pressure from record.measurements in-app, so the metrics live nowhere on the wire.",
-      "interim": "decided: the scalars are computed IN THE SKIN from the data layer's single walk (src/lib/shot-derivation.js `scalars`, twelve keys, each null when absent), for the shots that have actually been downloaded because they are on the chart. Every other row shows a DASH. (the previous skin's module, 16 Aug) settled the open half: the list does NOT download a ~221 KB record to fill a list cell, so `fillMissingOutcomes` and the whole fetch-per-row machinery are not built and there is no code path to them.",
-      "policy": "NO STUB, NO SENTINEL, NO FETCH. The absence is the recorded finding. The reading shape is src/lib/shot-summary.js SUMMARY_SCALAR_KEYS: each scalar names the summary field that carries it, or null for 'nothing serves this yet'. R5 lands as a STRING in that table — one field per scalar — and the dash fills in with nothing to delete, because nothing was built. Pinned by test/shot-summary.test.mjs (the dash truth table, and the per-row fetch count asserted at exactly 0) and declared on the wave manifest."
+      "basis": "A MISSING FIELD, NOT A MISSING ROUTE, verified by reading the serializers at the pin. From a7ac5e45 the shots list serves three scalars: shots_handler.dart:154 maps every row through shotListItemJson (shot_list_summary.dart:27-30), which adds durationSeconds, peakPressureBar and averageFlowMlPerSecond from shotListSummary (shot_list_summary.dart:8-25) to the record without measurements. Each value is computed from the espresso samples in preinfusion or pouring and is null when the shot has none (ShotListItem in rest_v1.yml). The other three scalars are served nowhere: shotListSummary computes only those three, and neither `ShotRecord.toJson` (lib/src/models/data/shot_record.dart:66-80) nor `ShotRecord.toJsonWithoutMeasurements` (shot_record.dart:82-95) emits average pressure, peak flow after first drop or time to first drop in any spelling. `ShotAnnotations` (shot_annotations.dart:5-14) has six modelled fields plus a free `extras` map and no computed metric. A server older than a7ac5e45 sends list items without the three served fields.",
+      "interim": "decided: when a list item carries durationSeconds, peakPressureBar and averageFlowMlPerSecond, every row shows them from the list, and a null value is a dash in that cell only (src/lib/shot-summary.js LIST_SCALAR_FIELDS). On an older server whose items lack the three fields, the skin falls back: the scalars come from the data layer's single walk (src/lib/shot-derivation.js `scalars`, each null when absent) for the shots that were downloaded for the chart, every other row shows a dash, and the list shows its hint. Average pressure, peak flow after first drop and time to first drop always come from the walk or show a dash. The list never downloads a record to fill a list cell, so there is no fetch per row.",
+      "policy": "NO STUB, NO SENTINEL, NO FETCH. The absence of the other three scalars is the recorded finding. src/lib/shot-summary.js SUMMARY_SCALAR_KEYS keeps null for each scalar that a summary does not carry on every supported server; LIST_SCALAR_FIELDS names the three list fields and is used only when an item carries all three. Pinned by test/shot-summary.test.mjs (the dash truth table, and the per-row fetch count asserted at exactly 0) and test/shot-list-scalars.test.mjs."
     }
   ],
   "constructedRouteBuilders": [

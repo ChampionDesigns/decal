@@ -22,7 +22,6 @@ export const CELL_SOURCE = Object.freeze({
 export const SUMMARY_SCALAR_KEYS = Object.freeze({
     /** R5. `shot_record.dart` emits no duration in either toJson. */
     durationSeconds: null,
-    /** R5. Nothing computes a peak server-side. */
     peakPressure: null,
     /** R5. */
     averageFlow: null,

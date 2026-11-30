@@ -19,7 +19,8 @@ const REPO = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const TABLE = JSON.parse(readFileSync(path.join(REPO, 'src/data/CONTRACTS.json'), 'utf8'));
 /* THE PIN IS READ, NEVER RESTATED. A literal here is a second authority, and a
  * re-pin then leaves it asserting the commit the tree has moved off. */
-import { PINNED_COMMIT as PIN } from '../scripts/lib/rea-source.js';
+import { PINNED_COMMIT as PIN, readReaFile } from '../scripts/lib/rea-source.js';
+import { R5_ABSENT_SCALARS } from '../src/lib/shot-summary.js';
 const PAGE = JSON.parse(readFileSync(
     path.join(REPO, 'tools/rea-fixtures/api__v1__shots~limit=20~offset=0~order=desc.json'), 'utf8'));
 const RECORD = JSON.parse(readFileSync(
@@ -522,6 +523,32 @@ describe('the R5 absence is a finding, not a stub', () => {
         assert.match(r5.basis, /shot_record\.dart:66-80/);
         assert.match(r5.policy, /NO STUB, NO SENTINEL, NO FETCH/);
         assert.match(r5.interim, /dash/i);
+    });
+
+    test('R5 records the three list fields that the pinned server serves, and only those', () => {
+        const r5 = TABLE.absentRoutes.find((e) => e.wanted.startsWith('R5'));
+        const served = ['durationSeconds', 'peakPressureBar', 'averageFlowMlPerSecond'];
+        const absent = ['averagePressure', 'peakFlowAfterFirstDrop', 'timeToFirstDrop'];
+        assert.ok(r5.servedFields, 'R5 does not record the fields that the shots list serves');
+        assert.equal(r5.servedFields.since, PIN);
+        assert.deepEqual(r5.servedFields.fields, served);
+        assert.deepEqual(r5.stillAbsent, absent);
+        for (const scalar of absent) assert.ok(R5_ABSENT_SCALARS.includes(scalar), scalar);
+        assert.match(r5.basis, /shot_list_summary\.dart:8-25/);
+        assert.match(r5.basis, /shot_list_summary\.dart:27-30/);
+        assert.match(r5.basis, /shots_handler\.dart:154/);
+        assert.match(r5.servedFields.where, /shots_handler\.dart:154/);
+        assert.doesNotMatch(r5.basis, /toJsonWithoutMeasurements \(shots_handler/);
+
+        const handler = readReaFile('lib/src/services/webserver/shots_handler.dart').text.split('\n');
+        assert.match(handler[154 - 1], /shots\.map\(shotListItemJson\)/);
+        const summary = readReaFile('lib/src/services/webserver/shot_list_summary.dart').text;
+        const lines = summary.split('\n');
+        assert.match(lines[8 - 1], /shotListSummary\(ShotRecord shot\)/);
+        assert.match(lines[27 - 1], /shotListItemJson\(ShotRecord shot\)/);
+        for (const field of served) assert.ok(summary.includes(`'${field}':`), field);
+        const emitted = [...summary.matchAll(/'([A-Za-z]+)':/g)].map((m) => m[1]);
+        assert.deepEqual([...new Set(emitted)].sort(), [...served].sort());
     });
 
     test('the yield correction is on the row, because the scoping note had it too broad', () => {
