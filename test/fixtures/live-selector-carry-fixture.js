@@ -45,6 +45,7 @@ if (typeof HTMLElement !== 'undefined') {
 const { createAppBoot } = await import('../../src/lib/app-boot.js');
 await import('../../src/screens/live-screen.js');
 await import('../../src/screens/selector-screen.js');
+await import('../../src/components/app-root.js');
 
 /* ---------------------------------------------------------------------------
  * The listing
@@ -300,6 +301,67 @@ const api = {
         await sleep(30);
         await screen.updateComplete;
         return which;
+    },
+
+    async mountShell() {
+        globalThis.location.hash = '#/live';
+        boot = createAppBoot({
+            fetch: scriptedFetch,
+            createSocket,
+            location: { hostname: '127.0.0.1', protocol: 'http:', port: '8080' },
+        });
+        const root = document.createElement('app-root');
+        root.boot = boot;
+        document.getElementById('stage').replaceChildren(root);
+        for (let i = 0; i < 400; i += 1) {
+            await sleep(20);
+            screen = root.shadowRoot?.querySelector('live-screen') ?? null;
+            if (screen && (screen.favourites || []).some(Boolean)) break;
+        }
+        if (!screen) throw new Error('the shell never mounted the Live screen');
+        await screen.updateComplete;
+        return { route: root.getAttribute('route'), favourites: api.favourites() };
+    },
+
+    async tapFavourite(i) {
+        const bank = screen.shadowRoot.querySelector('ui-favourites-bank');
+        const cell = bank.shadowRoot.querySelector('ui-bank').shadowRoot.querySelectorAll('.item')[i];
+        cell.click();
+        await screen.updateComplete;
+        await sleep(60);
+        return true;
+    },
+
+    async pressAssignDisc(i) {
+        const disc = screen.shadowRoot.querySelectorAll('.assign-row ui-favourite-slot')[i];
+        disc.dispatchEvent(new CustomEvent('click', { bubbles: true, composed: true }));
+        await screen.updateComplete;
+        await sleep(30);
+        const dialog = screen.shadowRoot.getElementById('replace-favourite');
+        return { replacing: !!dialog?.open, text: dialog?.open ? dialog.textContent.replace(/\s+/g, ' ').trim() : '' };
+    },
+
+    async confirmReplacement() {
+        screen.shadowRoot.getElementById('replacement-confirm').click();
+        for (let i = 0; i < 100; i += 1) {
+            await screen.updateComplete;
+            if (!screen.shadowRoot.getElementById('replace-favourite').open) break;
+            await sleep(10);
+        }
+        await sleep(30);
+        return !screen.shadowRoot.getElementById('replace-favourite').open;
+    },
+
+    async assignFromRowMenu(slot) {
+        const id = screen.store.get().selectedId;
+        const menu = screen.shadowRoot.getElementById(`opt-${id}`)?.querySelector('ui-menu');
+        menu.dispatchEvent(new CustomEvent('select', {
+            detail: { id: `assign:${slot}` }, bubbles: true, composed: true,
+        }));
+        await screen.updateComplete;
+        await sleep(30);
+        const dialog = screen.shadowRoot.getElementById('replace-favourite');
+        return { replacing: !!dialog?.open };
     },
 
     /** The route the shell takes when a screen asks for the library. */

@@ -923,6 +923,7 @@
     {"key":"The generator opens in a new browser tab. Decal keeps your selection here."},
     {"key":"The generator opens in the system browser. Decal stays open in this app."},
     {"key":"The generator opens in this app view and replaces Decal. Returning through the Dashboard reloads Decal."},
+    {"key":"The original profile stays in your library."},
     {"key":"The original profile stays in your library. The replacement will also be loaded on the machine."},
     {"key":"The profile could not be imported. Try again."},
     {"key":"The profile’s steps field must be a list."},

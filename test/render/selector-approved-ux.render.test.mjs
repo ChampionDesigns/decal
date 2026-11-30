@@ -110,7 +110,7 @@ test('approved selector, file and modal UX through the full app', async t => {
             await page.click(`${S} >>> #replacement-confirm`);
             assert.equal(await until(page, '!__ux.screen().shadowRoot.getElementById("replace-favourite").open'), true);
             assert.equal(await page.evalFn(() => __ux.boot.library.get().favourites.assignments[0]), mounted.selected);
-            assert.equal(await page.evalFn(() => __ux.calls.filter(c => c.method === 'POST' && c.path.endsWith('/machine/profile')).length), 1);
+            assert.equal(await page.evalFn(() => __ux.calls.filter(c => c.method === 'POST' && c.path.endsWith('/machine/profile')).length), 0);
         });
 
         await t.test('file validation names the file and missing fields in its own dialog', async () => {
