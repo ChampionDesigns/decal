@@ -198,9 +198,14 @@ const publishMachineFeed = () => {
  * `null` WHEN NOTHING HAS BEEN PUSHED, which is what a feed with no frame answers and is
  * what a tablet whose update socket has said nothing looks like. */
 const updateFeedListeners = new Set();
-const updateFeedState = () => (SERVER.updateFrame === null
-    ? null
-    : { value: readUpdateFrame(SERVER.updateFrame) });
+const updateFeedState = () => {
+    if (SERVER.updateFrame === null && SERVER.updateReply === null) return null;
+    const value = SERVER.updateFrame === null ? null : readUpdateFrame(SERVER.updateFrame);
+    if (SERVER.updateReply === null) return { value };
+    const reply = SERVER.updateReply;
+    const error = typeof reply.error === 'string' ? reply.error : String(reply.error ?? 'error');
+    return { value, error, signal: { kind: 'error', error, data: { ...reply } } };
+};
 const publishUpdateFeed = () => {
     for (const listener of [...updateFeedListeners]) {
         try { listener(updateFeedState()); } catch { /* a subscriber's own problem */ }
@@ -951,6 +956,8 @@ const SERVER = {
     updateCommands: [],
     /** What the update channel answers a command with — null is `{ok: true}`. F-035. */
     updateRefusal: null,
+    /** The last error envelope the update socket sent, raw, or null for none. */
+    updateReply: null,
     /** The answer a refused route gives in place of the device refusal, by key. */
     failAnswers: new Map(),
     /** Every plugin this skin asked the machine to DELETE. It must stay empty — see the
@@ -1800,6 +1807,18 @@ const api = {
      */
     async appUpdateFrame(frame) {
         SERVER.updateFrame = frame === null || frame === undefined ? null : { ...frame };
+        SERVER.updateReply = null;
+        publishUpdateFeed();
+        await settle();
+        return true;
+    },
+
+    /**
+     * Send one error envelope on the update socket, as the feed store keeps it: the text
+     * in error and the whole reply in signal.data. A later frame clears it, as in the app.
+     */
+    async appUpdateReply(reply) {
+        SERVER.updateReply = reply === null || reply === undefined ? null : { ...reply };
         publishUpdateFeed();
         await settle();
         return true;

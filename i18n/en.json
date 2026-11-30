@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "7f5d1857121003d0ad26902e58d2616be3d50551f340ee20c72c8d1459a9c7c2",
+  "sourceSha256": "57888ff7fc745cbc5a9b95b45623224fc720dcfa9a87422a4ea540741a1088ba",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -447,6 +447,7 @@
     "One skin was updated.": "One skin was updated.",
     "Online Help": "Online Help",
     "Open": "Open",
+    "Open the release page": "Open the release page",
     "Open the shot history": "Open the shot history",
     "Out": "Out",
     "Out of water": "Out of water",
@@ -531,6 +532,7 @@
     "Restore bundled profiles": "Restore bundled profiles",
     "Shot selection": "Shot selection",
     "Tap anywhere to wake": "Tap anywhere to wake",
+    "The Android device must approve this install. On that device, allow Decaid Lab to install unknown apps, or start the update in Decaid Lab there.": "The Android device must approve this install. On that device, allow Decaid Lab to install unknown apps, or start the update in Decaid Lab there.",
     "The machine holds a value outside the range this skin edits. The first step moves it into the range.": "The machine holds a value outside the range this skin edits. The first step moves it into the range.",
     "Reset": "Reset",
     "Reset to default": "Reset to default",

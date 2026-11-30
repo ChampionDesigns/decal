@@ -322,6 +322,8 @@ const DEVICE_WORD = Object.freeze({
     discovered: 'Available',
 });
 
+const LOCAL_APPROVAL_REQUIRED = 'local_approval_required';
+
 const DEVICE_REFUSAL = Object.freeze({
     connect: 'That device could not be reached.',
     disconnect: 'That device would not disconnect.',
@@ -1848,8 +1850,15 @@ export class SettingsBespokeLeaf extends UiElement {
     #decaid() {
         const t = this.#i18n.t;
         const info = this.deps?.appInfo?.get?.()?.info ?? null;
-        const frame = this.deps?.appUpdate?.feed?.get?.()?.value ?? null;
+        const feed = this.deps?.appUpdate?.feed?.get?.() ?? null;
+        const frame = feed?.value ?? null;
         const dash = (value) => (typeof value === 'string' && value !== '' ? value : MACHINE_INFO_DASH);
+        const reply = typeof feed?.error === 'string' && feed.error !== '' ? feed.error : null;
+        const replyData = feed?.signal?.kind === 'error' ? feed.signal.data ?? null : null;
+        const needsApproval = reply !== null && replyData?.reason === LOCAL_APPROVAL_REQUIRED;
+        const replyUrl = reply !== null && typeof replyData?.url === 'string' && replyData.url !== ''
+            ? replyData.url
+            : null;
 
         const version = info?.version ?? null;
         const build = info?.buildNumber ?? null;
@@ -1968,6 +1977,26 @@ export class SettingsBespokeLeaf extends UiElement {
             ${error
                 ? html`<p id="app-update-error" class="ui-caption prose"
                     >${error}</p
+                >`
+                : nothing}
+
+            ${needsApproval
+                ? html`<p id="app-install-approval" class="ui-caption prose" role="status"
+                    >${t('The Android device must approve this install. On that device, allow Decaid Lab to install unknown apps, or start the update in Decaid Lab there.')}</p
+                >`
+                : nothing}
+
+            ${reply !== null && !needsApproval
+                ? html`<p id="app-update-reply" class="ui-caption prose" role="status"
+                    >${reply}${replyUrl === null
+                        ? nothing
+                        : html` <a
+                            id="app-update-reply-link"
+                            class="doc-link"
+                            href=${replyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >${t('Open the release page')}</a>`}</p
                 >`
                 : nothing}
 

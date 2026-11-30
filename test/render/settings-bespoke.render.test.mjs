@@ -3349,6 +3349,58 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'which is a weaker claim than naming the newest version, on purpose');
                 await frame(null);
             });
+
+            test('an install the Android device must approve says so, and keeps Install', async () => {
+                await show('updates', 'updates-skin-app');
+                await frame({
+                    phase: 'available',
+                    currentVersion: '1.0.0-bengle.1',
+                    latestVersion: '9.0.0',
+                    releaseUrl: 'https://example.invalid/releases',
+                    installable: true,
+                });
+                await page.evalFn(() => window.__settings.appUpdateReply({
+                    error: 'Installation requires approval on the Android device',
+                    reason: 'local_approval_required',
+                }));
+                await page.settle();
+                const approval = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    return {
+                        said: root.getElementById('app-install-approval')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+                        reply: root.getElementById('app-update-reply'),
+                        install: root.getElementById('app-install')?.textContent?.trim() ?? null,
+                    };
+                });
+                assert.match(approval.said ?? '', /^The Android device must approve this install\./);
+                assert.equal(approval.reply, null, 'the approval words stand in for the raw reply');
+                assert.match(approval.install ?? '', /9\.0\.0/, 'Install stays, for a second try after approval');
+
+                await page.evalFn(() => window.__settings.appUpdateReply({
+                    error: 'In-app install is not supported on this platform',
+                    url: 'https://example.invalid/releases',
+                }));
+                await page.settle();
+                const other = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    return {
+                        said: root.getElementById('app-update-reply')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+                        link: root.getElementById('app-update-reply-link')?.getAttribute('href') ?? null,
+                        approval: root.getElementById('app-install-approval'),
+                    };
+                });
+                assert.match(other.said ?? '', /^In-app install is not supported on this platform/);
+                assert.equal(other.link, 'https://example.invalid/releases');
+                assert.equal(other.approval, null);
+
+                await frame({ phase: 'downloading', currentVersion: '1.0.0-bengle.1', latestVersion: '9.0.0', progress: 0.1 });
+                const cleared = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    return Boolean(root.getElementById('app-update-reply') || root.getElementById('app-install-approval'));
+                });
+                assert.equal(cleared, false, 'a frame after the reply clears it');
+                await frame(null);
+            });
         });
 
         describe('F-043: a time reads the same on the opener and in the dialog it opens', () => {
