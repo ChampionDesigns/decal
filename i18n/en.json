@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "6c571c446b8df28cd244879ab1d9fab8b6d3514f233b4ff1ad6293fbc29dc551",
+  "sourceSha256": "31e154908535937748449e43fe4ed0a0509295820fcc6be54ff97db5d800fda5",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -576,6 +576,7 @@
     "Select": "Select",
     "Select a category from the navigation panel to view and edit settings.": "Select a category from the navigation panel to view and edit settings.",
     "Select a firmware file to upload to the machine. The machine will restart automatically once the update is complete.": "Select a firmware file to upload to the machine. The machine will restart automatically once the update is complete.",
+    "Select a shot to see its numbers.": "Select a shot to see its numbers.",
     "Select a sub-category from the menu": "Select a sub-category from the menu",
     "Select measurement units for the application": "Select measurement units for the application",
     "Select measurement units used throughout the application": "Select measurement units used throughout the application",
@@ -928,6 +929,7 @@
     "The generator opens in a new browser tab. Decal keeps your selection here.": "The generator opens in a new browser tab. Decal keeps your selection here.",
     "The generator opens in the system browser. Decal stays open in this app.": "The generator opens in the system browser. Decal stays open in this app.",
     "The generator opens in this app view and replaces Decal. Returning through the Dashboard reloads Decal.": "The generator opens in this app view and replaces Decal. Returning through the Dashboard reloads Decal.",
+    "The original profile stays in your library.": "The original profile stays in your library.",
     "The original profile stays in your library. The replacement will also be loaded on the machine.": "The original profile stays in your library. The replacement will also be loaded on the machine.",
     "The profile could not be imported. Try again.": "The profile could not be imported. Try again.",
     "The profile’s steps field must be a list.": "The profile’s steps field must be a list.",

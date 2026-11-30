@@ -857,7 +857,7 @@ export class SelectorScreen extends UiElement {
         this.#assign(slot - 1, selected);
     };
 
-    async #assign(index, id, { load = true, confirmed = false } = {}) {
+    async #assign(index, id, { load = false, confirmed = false } = {}) {
         const store = this.#store;
         if (!store || typeof store.setFavourite !== 'function') return false;
         const t = this.#i18n.t;
@@ -1218,7 +1218,7 @@ export class SelectorScreen extends UiElement {
 
         const id = this._state?.selectedId;
         if (!id) return undefined;
-        const assigned = await this.#assign(pending, id);
+        const assigned = await this.#assign(pending, id, { load: true });
         if (!assigned) return undefined;
         this.dispatchEvent(new CustomEvent('navigate', {
             detail: { route: 'live' }, bubbles: true, composed: true,
@@ -1763,7 +1763,9 @@ export class SelectorScreen extends UiElement {
                                 <strong class="replacement-name">${replacedName}</strong>
                                 <span class="ui-caption">${t('Replace with')}</span>
                                 <strong class="replacement-name">${replacementName}</strong>
-                                <p>${t('The original profile stays in your library. The replacement will also be loaded on the machine.')}</p>
+                                <p>${replacement?.load
+                                    ? t('The original profile stays in your library. The replacement will also be loaded on the machine.')
+                                    : t('The original profile stays in your library.')}</p>
                                 ${replacement?.error ? html`<ui-alert-banner id="replacement-error" class="dialog-message"
                                     >${replacement.error}</ui-alert-banner>` : nothing}
                                 ${replacement?.pending ? html`<p role="status">${t('Saving favourite…')}</p>` : nothing}

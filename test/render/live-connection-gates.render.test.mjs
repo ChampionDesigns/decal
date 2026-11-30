@@ -988,30 +988,55 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     assert.equal(await page.exists(HANDOFF), true, 'and it comes back when the plugin does');
                 }));
 
-            test('the press opens DYE2’s bean picker in a new context, through pageUrl', () =>
+            const STUB = 'data:text/html,<p>beans</p><script>'
+                + 'addEventListener("message",()=>parent.postMessage({type:"dye2-picker-done"},"*"))'
+                + '</script>';
+
+            const sheet = (page) => page.evalFn(() => {
+                const root = window.__h.q('live-screen').shadowRoot;
+                const dialog = root.getElementById('beans-sheet');
+                const frame = root.getElementById('beans-frame');
+                const box = frame?.getBoundingClientRect() ?? null;
+                const body = dialog?.shadowRoot?.querySelector('[part~="body"], .body, #body') ?? null;
+                return {
+                    scrolls: body ? body.scrollHeight > body.clientHeight + 1 : null,
+                    open: Boolean(dialog?.open),
+                    heading: dialog?.heading ?? null,
+                    src: frame?.getAttribute('src') ?? null,
+                    box: box && { top: box.top, bottom: box.bottom, width: box.width, height: box.height },
+                    viewport: innerHeight,
+                };
+            });
+
+            const press = (page) => page.evalFn(async () => {
+                const opens = [];
+                const original = window.open;
+                window.open = (...args) => { opens.push(args); return {}; };
+                const button = window.__h.q('live-screen').shadowRoot
+                    .querySelector('ui-rating-control').shadowRoot.getElementById('handoff');
+                const label = button.textContent.trim();
+                button.click();
+                await new Promise((r) => setTimeout(r, 0));
+                await window.__h.q('live-screen').updateComplete;
+                window.open = original;
+                return { opens: opens.length, label };
+            });
+
+            test('the press shows DYE2’s bean picker on Live, through pageUrl', () =>
                 mounted(async (page) => {
                     await withListing(page);
-                    const got = await page.evalFn(async () => {
-                        const opens = [];
-                        const original = window.open;
-                        window.open = (...args) => { opens.push(args); return {}; };
-                        const button = window.__h.q('live-screen').shadowRoot
-                            .querySelector('ui-rating-control').shadowRoot.getElementById('handoff');
-                        const label = button.textContent.trim();
-                        button.click();
-                        await new Promise((r) => setTimeout(r, 0));
-                        window.open = original;
-                        return { opens, label };
-                    });
+                    const got = await press(page);
+                    await page.settle(4);
+                    assert.equal(got.opens, 0, 'no new context: a WebView shows nothing for one');
 
-                    assert.equal(got.opens.length, 1,
-                        'the press must reach a navigation, or it is the old silent no-op');
-                    const [url, target, features] = got.opens[0];
-                    assert.match(url, /\/api\/v1\/plugins\/dye2\.reaplugin\/bean-picker$/,
-                        `the handoff went to ${url}`);
-                    assert.equal(target, '_blank');
-                    assert.equal(features, 'noopener',
-                        'a same-window navigation strands a kiosk with no back control');
+                    const seen = await sheet(page);
+                    assert.equal(seen.open, true, 'the press must show something, or it is the old silent no-op');
+                    assert.match(seen.src, /\/api\/v1\/plugins\/dye2\.reaplugin\/bean-picker$/,
+                        `the picker came from ${seen.src}`);
+                    assert.equal(seen.heading, 'Beans');
+                    assert.ok(seen.box.width > 0 && seen.box.height > 0, 'the picker is drawn');
+                    assert.ok(seen.box.top >= 0 && seen.box.bottom <= seen.viewport, 'the picker is on the screen');
+                    assert.equal(seen.scrolls, false, 'the picker fits the dialog without a scroll');
 
                     assert.equal(got.label, 'Beans');
                     const notes = await page.evalFn(() => window.__h.q('live-screen').shadowRoot
@@ -1019,23 +1044,60 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         .getElementById('notes').textContent.trim());
                     assert.notEqual(got.label, notes,
                         'two buttons a hand\'s width apart must not read the same');
+
+                    await page.click('live-screen >>> #beans-close');
+                    await page.settle(4);
+                    assert.equal((await sheet(page)).open, false, 'Close returns to Live');
+                }));
+
+            test('the picker closes when DYE2 says it is done, and only then', () =>
+                mounted(async (page) => {
+                    await withListing(page);
+                    await page.evalFn((stub) => {
+                        window.__h.q('live-screen').boot.plugins.pageUrl = () => stub;
+                    }, STUB);
+                    await press(page);
+                    await page.settle(4);
+                    assert.equal((await sheet(page)).open, true);
+
+                    await page.evalFn(() => window.postMessage({ type: 'dye2-picker-done' }, '*'));
+                    await page.settle(4);
+                    assert.equal((await sheet(page)).open, true, 'a message from another window is ignored');
+
+                    await page.evalFn(() => window.__h.q('live-screen').shadowRoot
+                        .getElementById('beans-frame').contentWindow.postMessage('go', '*'));
+                    for (let i = 0; i < 50 && (await sheet(page)).open; i += 1) await page.settle(2);
+                    assert.equal((await sheet(page)).open, false, 'the picker\'s own done message closes it');
+                    assert.deepEqual(page.pageErrors, []);
+                }));
+
+            test('Live put back on the page starts with the picker closed', () =>
+                mounted(async (page) => {
+                    await withListing(page);
+                    await press(page);
+                    await page.settle(4);
+                    assert.equal((await sheet(page)).open, true);
+
+                    await page.evalFn(async () => {
+                        const screen = window.__h.q('live-screen');
+                        const parent = screen.parentNode;
+                        const next = screen.nextSibling;
+                        screen.remove();
+                        parent.insertBefore(screen, next);
+                        await screen.updateComplete;
+                    });
+                    await page.settle(4);
+                    assert.equal((await sheet(page)).open, false, 'the picker stays shut when Live returns');
+                    assert.deepEqual(page.pageErrors, []);
                 }));
 
             test('the shot id is not smuggled into the URL, and no global is installed', () =>
                 mounted(async (page) => {
                     await withListing(page);
-                    const got = await page.evalFn(async () => {
-                        const opens = [];
-                        const original = window.open;
-                        window.open = (...args) => { opens.push(args); return {}; };
-                        window.__h.q('live-screen').shadowRoot.querySelector('ui-rating-control')
-                            .shadowRoot.getElementById('handoff').click();
-                        await new Promise((r) => setTimeout(r, 0));
-                        window.open = original;
-                        return { url: opens[0]?.[0] ?? null, global: typeof window.openDye2ForShot };
-                    });
-                    assert.equal(got.url.includes('?'), false, `a query string appeared: ${got.url}`);
-                    assert.equal(got.global, 'undefined',
+                    await press(page);
+                    const seen = await sheet(page);
+                    assert.equal(seen.src.includes('?'), false, `a query string appeared: ${seen.src}`);
+                    assert.equal(await page.evalFn(() => typeof window.openDye2ForShot), 'undefined',
                         'the skin installs no window global for DYE2 and expects none');
                 }));
         });
