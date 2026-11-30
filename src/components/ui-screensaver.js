@@ -179,10 +179,17 @@ export class UiScreensaver extends UiElement {
                 position: absolute;
                 inset-block-end: var(--ui-space-6);
                 inset-inline: 0;
+                inline-size: fit-content;
+                max-inline-size: calc(100% - 2 * var(--ui-space-5));
+                margin-inline: auto;
+                padding-block: var(--ui-space-1);
+                padding-inline: var(--ui-space-3);
+                border-radius: var(--ui-radius);
+                background-color: color-mix(in oklab, var(--ui-blackout) 75%, transparent);
                 text-align: center;
                 font-family: var(--ui-font-family);
                 font-size: var(--ui-text-md);
-                color: color-mix(in oklab, var(--ui-blackout-ink) 40%, transparent);
+                color: color-mix(in oklab, var(--ui-blackout-ink) 60%, transparent);
                 pointer-events: none;
             }
 
