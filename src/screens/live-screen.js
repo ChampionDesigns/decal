@@ -655,7 +655,7 @@ export class LiveScreen extends UiElement {
         .beans-frame {
             display: block;
             inline-size: 100%;
-            block-size: min(560px, calc(0.45 * var(--ui-app-h)));
+            block-size: min(560px, calc(0.45 * var(--ui-app-h, 100dvh)));
             border: 0;
             border-radius: var(--ui-radius-sm);
             background: var(--ui-surface);

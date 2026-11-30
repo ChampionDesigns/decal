@@ -306,6 +306,7 @@ const api = {
     },
 
     async mountShell({ dye2 = false } = {}) {
+        pluginListing = [];
         if (dye2) {
             const listing = await fetch('/tools/rea-fixtures/api__v1__plugins.json');
             pluginListing = (await listing.json()).filter((entry) => entry.id === 'dye2.reaplugin');
