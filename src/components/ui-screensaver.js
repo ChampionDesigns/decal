@@ -260,12 +260,29 @@ export class UiScreensaver extends UiElement {
     /** True while THIS element is driving its own popover, so its own events are ignored. */
     #reentering = false;
 
+    /** The window whose Escape this saver holds while it is up. */
+    #escapeView = null;
+
+    /** Escape belongs to the saver while it is up, so no screen under it acts on the key. */
+    #onEscapeKey = (event) => {
+        if (event.key === 'Escape' && this.active) event.preventDefault();
+    };
+
+    #syncEscape() {
+        const view = this.active && this.isConnected ? this.ownerDocument?.defaultView ?? null : null;
+        if (view === this.#escapeView) return;
+        this.#escapeView?.removeEventListener('keydown', this.#onEscapeKey, true);
+        this.#escapeView = view;
+        view?.addEventListener('keydown', this.#onEscapeKey, true);
+    }
+
     get #viewportAnchored() {
         return this.anchor !== 'container';
     }
 
     connectedCallback() {
         super.connectedCallback();
+        this.#syncEscape();
         if (!this.active) return;
         if (this.#viewportAnchored && !claimBlank(this)) {
             this.#lower();
@@ -275,6 +292,8 @@ export class UiScreensaver extends UiElement {
     }
 
     disconnectedCallback() {
+        this.#escapeView?.removeEventListener('keydown', this.#onEscapeKey, true);
+        this.#escapeView = null;
         releaseBlank(this);
         this.#clearGrace();
         this.#stopClock();
@@ -295,6 +314,7 @@ export class UiScreensaver extends UiElement {
     }
 
     updated(changed) {
+        if (changed.has('active')) this.#syncEscape();
         if (changed.has('active') || changed.has('anchor')) this.#syncLayer();
         if (changed.has('active') || changed.has('clock')
             || changed.has('language') || changed.has('clockFormat')) this.#syncClock();

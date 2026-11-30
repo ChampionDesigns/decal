@@ -24,6 +24,34 @@ async function watchNavigate(page) {
 }
 
 const navigated = (page) => page.evalFn(() => window.__navigated.slice());
+
+async function raiseSaver(page) {
+    const state = await page.evalFn(async () => {
+        await import('/src/components/ui-screensaver.js');
+        const saver = document.createElement('ui-screensaver');
+        saver.id = 'saver';
+        saver.setAttribute('machine-state', 'sleeping');
+        saver.setAttribute('brightness-supported', '');
+        saver.setAttribute('clock', '');
+        document.body.append(saver);
+        for (let i = 0; i < 300 && !saver.active; i++) await new Promise((r) => setTimeout(r, 20));
+        await saver.updateComplete;
+        return { active: saver.active, layer: saver.matches(':popover-open') };
+    });
+    assert.deepEqual(state, { active: true, layer: true }, 'the saver covers the screen');
+}
+
+async function escapeUnderSaver(page) {
+    await page.evalFn(() => {
+        document.getElementById('saver').shadowRoot.querySelector('button').focus();
+        return true;
+    });
+    await page.press('Escape');
+    await page.settle(4);
+    await page.evalFn(() => { document.activeElement?.blur?.(); return true; });
+    await page.press('Escape');
+    await page.settle(4);
+}
 const isOpen = (page, selector) => page.evalFn((s) => window.__h.need(s).open === true, selector);
 
 async function editSomething(page) {
@@ -74,6 +102,18 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual(page.pageErrors, []);
         }));
 
+        test('under an active screensaver, Escape leaves the editor alone', () => staged(async (page) => {
+            await editSomething(page);
+            await raiseSaver(page);
+            await escapeUnderSaver(page);
+            assert.deepEqual(await navigated(page), [], 'the editor does not go back');
+            assert.equal(await isOpen(page, DISCARD), false, 'and asks nothing behind the saver');
+            assert.equal(await page.evalFn(() => document.getElementById('saver').active), true,
+                'and the saver stays up');
+            assert.deepEqual(await editorCalls(page), []);
+            assert.deepEqual(page.pageErrors, []);
+        }));
+
         test('a modified Escape does not leave', () => staged(async (page) => {
             await page.press('Escape', { modifiers: 8 });
             await page.settle(4);
@@ -100,6 +140,15 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await page.press('Escape');
             await page.settle(4);
             assert.deepEqual(await navigated(page), byCancel, 'Escape asks for the same route');
+            assert.deepEqual(page.pageErrors, []);
+        }));
+
+        test('under an active screensaver, Escape leaves Settings alone', () => staged(async (page) => {
+            await raiseSaver(page);
+            await escapeUnderSaver(page);
+            assert.deepEqual(await navigated(page), [], 'Settings does not leave');
+            assert.equal(await page.evalFn(() => document.getElementById('saver').active), true,
+                'and the saver stays up');
             assert.deepEqual(page.pageErrors, []);
         }));
 
