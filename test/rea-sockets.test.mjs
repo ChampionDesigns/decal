@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { createReaSockets, WS_STATE, WS_SIGNAL } from '../src/data/rea-sockets.js';
 import { WS_CHANNELS, WS_MESSAGE, classifyMessage, channelForPath, sensorSnapshotPath, pluginEndpointPath } from '../src/data/rea-ws-channels.js';
 import { SOCKET_CHANNELS } from '../src/data/rea-routes.js';
+import { createFeedStore } from '../src/stores/feed-store.js';
+import { readUpdateFrame } from '../src/stores/feed-readers.js';
 
 const BASE = 'ws://rea.test:8080';
 
@@ -236,6 +238,35 @@ describe('policy F — an error envelope is a signal, not a frame', () => {
         assert.equal(frames.length, 1, 'two status envelopes must not read as two empty weighings');
         assert.deepEqual(signals.filter((s) => s.kind === WS_MESSAGE.STATUS).map((s) => s.status),
             ['connected', 'disconnected']);
+    });
+
+    test('the update socket hands a phase error frame to the feed as a frame, and an envelope as an error', () => {
+        const { sockets, opened } = makeSockets();
+        const channel = sockets.channel({ key: 'update', path: '/ws/v1/update' });
+        const feed = createFeedStore({ label: 'update', read: readUpdateFrame });
+        feed.attach(channel);
+        opened[0].open();
+        const base = {
+            currentVersion: '1.0.0',
+            latestVersion: '9.0.0',
+            releaseNotes: null,
+            releaseUrl: 'https://example.invalid/releases',
+            installable: true,
+        };
+        opened[0].message({ ...base, phase: 'downloading', progress: 0.4, error: null });
+        assert.equal(feed.get().value.phase, 'downloading');
+
+        opened[0].message({ ...base, phase: 'error', progress: null, error: 'Update failed: download interrupted' });
+        assert.equal(feed.get().frames, 2);
+        assert.equal(feed.get().value.phase, 'error', 'the busy phase does not stay');
+        assert.equal(feed.get().frame.error, 'Update failed: download interrupted');
+        assert.equal(feed.get().error, null, 'a frame is not an error envelope');
+
+        opened[0].message({ error: 'Installation requires approval on the Android device', reason: 'local_approval_required' });
+        assert.equal(feed.get().frames, 2, 'an envelope is not a frame');
+        assert.equal(feed.get().error, 'Installation requires approval on the Android device');
+        assert.equal(feed.get().errorData.reason, 'local_approval_required');
+        feed.detach();
     });
 
     test('a message that is not JSON is reported, never guessed at', () => {
