@@ -144,6 +144,11 @@ export class HistoryPowerPage extends UiElement {
             flex: 1 1 auto;
         }
 
+        #timekey {
+            padding-block: var(--ui-space-3);
+            box-sizing: border-box;
+        }
+
     `];
 
     #i18n = new I18nController(this);
