@@ -20,7 +20,6 @@ import 'src/components/ui-bank.js';
 import 'src/components/ui-select.js';
 import 'src/components/ui-button.js';
 import 'src/components/ui-text-field.js';
-import 'src/components/ui-confirm-dialog.js';
 
 const INERT_VALUE = () => '\u2013';
 const FAHRENHEIT_SYMBOL = unitSymbol(TEMP_UNIT.FAHRENHEIT);
@@ -88,8 +87,6 @@ export class SettingsLeaf extends UiElement {
 
         /** Internal: the model's change beacon, so one subscription re-renders the leaf. */
         _version: { state: true },
-
-        _confirmRestore: { state: true },
     };
 
     static styles = [visuallyHidden, typeRoles, css`
@@ -188,7 +185,6 @@ export class SettingsLeaf extends UiElement {
         this.model = null;
         this.liveFeed = null;
         this._version = 0;
-        this._confirmRestore = false;
         this._snapshot = null;
     }
 
@@ -305,19 +301,6 @@ export class SettingsLeaf extends UiElement {
             ${desc ? html`<p id="leaf-desc" class="ui-body">${t(desc)}</p>` : nothing}
             ${note ? html`<p id="note" class="ui-caption">${t(note)}</p>` : nothing}
             ${rows.map((view) => this.#row(view))}
-            ${restorable > 0
-                ? html`<ui-confirm-dialog
-                    id="restore-confirm"
-                    .open=${this._confirmRestore === true}
-                    question=${t('Restore the defaults on this page?')}
-                    detail=${t('Every setting on this page goes back to its default value.')}
-                    confirm-label=${t('Restore defaults')}
-                    tone="destructive"
-                    @confirm=${this.#onRestoreConfirm}
-                    @cancel=${this.#onRestoreCancel}
-                    @open-change=${(event) => { if (event?.detail?.open === false) this._confirmRestore = false; }}
-                ></ui-confirm-dialog>`
-                : nothing}
         `;
     }
 
@@ -347,16 +330,7 @@ export class SettingsLeaf extends UiElement {
     #frame = 0;
 
     #onRestore = () => {
-        this._confirmRestore = true;
-    };
-
-    #onRestoreCancel = () => {
-        this._confirmRestore = false;
-    };
-
-    #onRestoreConfirm = () => {
-        this._confirmRestore = false;
-        Promise.resolve(this.model?.restoreDefaults?.(this.leafId)).catch(() => {});
+        this.#pageAction({ action: 'restore-defaults' });
     };
 
     #row(view) {

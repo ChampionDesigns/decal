@@ -34,7 +34,7 @@ describe('Restore defaults on a settings page asks first', () => {
         leaf.shadowRoot.getElementById('leaf-restore').click();
         await new Promise((r) => setTimeout(r, 80));
         await leaf.updateComplete;
-        const dialog = leaf.shadowRoot.getElementById('restore-confirm');
+        const dialog = screen.shadowRoot.getElementById('restore-confirm');
         const asked = {
             open: dialog?.open === true,
             tone: dialog?.getAttribute('tone') ?? null,
@@ -49,7 +49,7 @@ describe('Restore defaults on a settings page asks first', () => {
         }
         return {
             ...asked,
-            openAfter: leaf.shadowRoot.getElementById('restore-confirm')?.open === true,
+            openAfter: screen.shadowRoot.getElementById('restore-confirm')?.open === true,
             countAfter: screen.changeCount,
         };
     }, answer);
@@ -61,8 +61,8 @@ describe('Restore defaults on a settings page asks first', () => {
         assert.ok(String(said.question).length > 0, 'the confirm asks a question');
         assert.equal(said.countWhileAsked, 0, 'no default is staged before the answer');
         await page.evalFn(async () => {
-            const leaf = window.__settings.screen().shadowRoot.getElementById('leaf');
-            leaf.shadowRoot.getElementById('restore-confirm')
+            const screen = window.__settings.screen();
+            screen.shadowRoot.getElementById('restore-confirm')
                 .dispatchEvent(new CustomEvent('cancel', { bubbles: true, composed: true }));
             await new Promise((r) => setTimeout(r, 60));
             return true;
@@ -73,6 +73,27 @@ describe('Restore defaults on a settings page asks first', () => {
         const said = await press('cancel');
         assert.equal(said.openAfter, false);
         assert.equal(said.countAfter, 0);
+    });
+
+    test('a confirm left open does not come back after the page changes', async () => {
+        const drawn = await page.evalFn(async () => {
+            const api = window.__settings;
+            const screen = api.screen();
+            screen.shadowRoot.getElementById('leaf').shadowRoot.getElementById('leaf-restore').click();
+            await new Promise((r) => setTimeout(r, 80));
+            const opened = screen.shadowRoot.getElementById('restore-confirm').open === true;
+            await api.selectLeaf('machine-hot-water');
+            await api.selectLeaf('machine-steam');
+            await screen.updateComplete;
+            return {
+                opened,
+                openAgain: screen.shadowRoot.getElementById('restore-confirm').open === true,
+                count: screen.changeCount,
+            };
+        });
+        assert.equal(drawn.opened, true);
+        assert.equal(drawn.openAgain, false, 'the confirm stays closed on the way back');
+        assert.equal(drawn.count, 0, 'and nothing was staged');
     });
 
     test('Confirm stages the defaults of the page', async () => {

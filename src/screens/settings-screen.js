@@ -36,6 +36,7 @@ import 'src/components/ui-nav-row.js';
 import 'src/components/ui-subnav-row.js';
 import 'src/components/ui-button.js';
 import 'src/components/ui-empty-state.js';
+import 'src/components/ui-confirm-dialog.js';
 
 import { NAV_LEVEL } from 'src/screens/settings-master-detail.js';
 
@@ -115,6 +116,7 @@ export class SettingsScreen extends UiElement {
         _pendingPreference: { state: true },
         _readFailure: { state: true },
         _typing: { state: true },
+        _restoreLeaf: { state: true },
 
         model: { attribute: false },
 
@@ -226,6 +228,7 @@ export class SettingsScreen extends UiElement {
         this._writeRefusal = null;
         this._pendingPreference = null;
         this._readFailure = null;
+        this._restoreLeaf = null;
         this.model = null;
         this.bespoke = null;
         this.theme = null;
@@ -260,6 +263,11 @@ export class SettingsScreen extends UiElement {
         this.#unwatchNavigation = [];
         this.#navigationSource = null;
         this.#clearSearchHighlight?.();
+    }
+
+    willUpdate(changed) {
+        super.willUpdate?.(changed);
+        if (changed.has('leafId') || changed.has('categoryId')) this._restoreLeaf = null;
     }
 
     updated(changed) {
@@ -570,8 +578,35 @@ export class SettingsScreen extends UiElement {
                 </settings-leaf-pane>
             </settings-master-detail>
             ${this.#renderKeypad()}
+            ${this.#renderRestoreConfirm()}
         `;
     }
+
+    #renderRestoreConfirm() {
+        const t = this.#i18n.t;
+        return html`<ui-confirm-dialog
+            id="restore-confirm"
+            .open=${this._restoreLeaf !== null && this._restoreLeaf === this.#leaf?.id}
+            question=${t('Restore the defaults on this page?')}
+            detail=${t('Every setting on this page goes back to its default value.')}
+            confirm-label=${t('Restore defaults')}
+            tone="destructive"
+            @confirm=${this.#onRestoreConfirm}
+            @cancel=${this.#onRestoreCancel}
+            @open-change=${(event) => { if (event?.detail?.open === false) this._restoreLeaf = null; }}
+        ></ui-confirm-dialog>`;
+    }
+
+    #onRestoreCancel = () => {
+        this._restoreLeaf = null;
+    };
+
+    #onRestoreConfirm = () => {
+        const leafId = this._restoreLeaf;
+        this._restoreLeaf = null;
+        if (!leafId) return;
+        Promise.resolve(this.model?.restoreDefaults?.(leafId)).catch(() => {});
+    };
 
     #renderKeypad() {
         const t = this.#i18n.t;
@@ -730,6 +765,10 @@ export class SettingsScreen extends UiElement {
 
     #onLeafAction = (event) => {
         const action = event.detail?.action;
+        if (action === 'restore-defaults') {
+            this._restoreLeaf = event.detail?.leaf ?? null;
+            return;
+        }
         if (action === 'leave-skin') {
             leaveSkin(this.ownerDocument?.defaultView ?? null);
             return;

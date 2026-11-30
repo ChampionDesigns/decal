@@ -3088,7 +3088,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     label=${t(copy.heading)}
                     hide-label
                     ?disabled=${!canManage}
-                    placeholder=${field.secure || (shown !== undefined && shown !== null) ? '' : t('Not set')}
+                    placeholder=${field.secure || String(shown ?? '') !== '' ? '' : t('Not set')}
                     type=${field.secure ? 'password' : field.type === 'number' ? 'number' : 'text'}
                     inputmode=${field.type === 'number' && !field.secure ? 'decimal' : nothing}
                     .value=${shown === undefined || shown === null ? '' : String(shown)}

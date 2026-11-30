@@ -72,6 +72,26 @@ describe('the Visualizer page shows a value in every field it can', () => {
         });
     });
 
+    test('a text field stored empty also says it is not set', async () => {
+        await page.evalFn(async () => {
+            const id = 'visualizer.reaplugin';
+            window.__settings.servePluginSettings(id, { Username: '', Password: { isSet: true }, AutoUpload: true });
+            await window.__settings.bespokeEl().deps.plugins.loadSettings(id);
+            window.__settings.bespokeEl().requestUpdate();
+            return true;
+        });
+        await page.settle();
+        const drawn = await fields();
+        assert.equal(drawn.Username?.value, '');
+        assert.equal(drawn.Username?.placeholder, 'Not set');
+        await page.evalFn(async () => {
+            const id = 'visualizer.reaplugin';
+            window.__settings.servePluginSettings(id, { Username: 'ben', Password: { isSet: true }, AutoUpload: true });
+            await window.__settings.bespokeEl().deps.plugins.loadSettings(id);
+            return true;
+        });
+    });
+
     test('the read-only note sits above the first control of the page', async () => {
         const drawn = await page.evalFn(() => {
             const root = window.__settings.bespokeEl().shadowRoot;
