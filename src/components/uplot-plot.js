@@ -100,7 +100,9 @@ function stepLabelPlugin(state) {
                 ctx.textBaseline = 'alphabetic';
                 ctx.textAlign = 'left';
                 const placed = layoutStepLabels(
-                    state.labels.map((label) => ({ x: u.valToPos(label.x, 'x', true), text: label.text })),
+                    state.labels.map((label) => ({
+                        x: u.valToPos(label.x, 'x', true), text: label.text, short: label.short,
+                    })),
                     {
                         plot: plotBox(u),
                         measure: textMeasure(ctx),
