@@ -5,6 +5,9 @@ import { launch, BENCH } from '../harness/index.js';
 
 const MODULES = ['/test/fixtures/history-route-fixture.js'];
 
+const ENTRY = 'app-root >>> live-screen >>> #history-entry';
+const ENTRY_CONTROL = `${ENTRY} >>> button`;
+
 let browser;
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
@@ -25,6 +28,17 @@ const screenPage = (page) => page.evalFn(() => {
     const shown = mounted.filter((el) => el.getBoundingClientRect().height > 0)
         .map((el) => el.getAttribute('data-page'));
     return { page: screen?.page ?? null, tab: bar?.value ?? null, shown };
+});
+
+const backRing = (page) => page.evalFn(() => {
+    const screen = document.querySelector('app-root')?.shadowRoot?.querySelector('history-screen');
+    const control = screen?.shadowRoot?.getElementById('back')?.shadowRoot?.querySelector('button');
+    if (!control) return null;
+    return {
+        focused: control.matches(':focus'),
+        visible: control.matches(':focus-visible'),
+        outline: getComputedStyle(control).outlineStyle,
+    };
 });
 
 const waitForPage = (page, want) => page.evalFn(async (w) => {
@@ -80,4 +94,43 @@ describe('a History address that names a page opens that page', () => {
             assert.equal(after.hash, '#/history/data');
             assert.equal(after.length, before, 'Back still leaves the screen in one step');
         }));
+});
+
+describe('the Back button on entry', () => {
+    test('a pointer entry puts the caret on Back with no ring', () => booted(async (page) => {
+        await page.click(ENTRY_CONTROL);
+        await page.evalFn(() => window.__history.waitForScreen('history-screen'));
+        const ring = await backRing(page);
+        assert.equal(ring.focused, true, 'the caret is still placed on Back');
+        assert.equal(ring.visible, false, 'but no key was pressed, so no ring is drawn');
+        assert.equal(ring.outline, 'none');
+    }));
+
+    test('an entry by address puts the caret on Back with no ring', () => booted(async (page) => {
+        await page.evalFn(() => window.__history.waitForScreen('history-screen'));
+        const ring = await backRing(page);
+        assert.equal(ring.focused, true);
+        assert.equal(ring.visible, false);
+        assert.equal(ring.outline, 'none');
+    }, { hash: '#/history' }));
+
+    test('a keyboard entry keeps the ring on Back', () => booted(async (page) => {
+        await page.focusVisible(ENTRY_CONTROL);
+        await page.press('Enter');
+        await page.evalFn(() => window.__history.waitForScreen('history-screen'));
+        const ring = await backRing(page);
+        assert.equal(ring.focused, true);
+        assert.equal(ring.visible, true, 'a key moved the caret here, so the ring shows');
+        assert.notEqual(ring.outline, 'none');
+    }));
+
+    test('a Tab press after a pointer entry draws the ring', () => booted(async (page) => {
+        await page.click(ENTRY_CONTROL);
+        await page.evalFn(() => window.__history.waitForScreen('history-screen'));
+        await page.press('Tab');
+        await page.press('Tab', { modifiers: 8 });
+        const ring = await backRing(page);
+        assert.equal(ring.focused, true);
+        assert.equal(ring.visible, true);
+    }));
 });

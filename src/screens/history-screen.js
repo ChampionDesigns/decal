@@ -15,6 +15,7 @@ import {
 import { SHOTS_STATUS, createShotsStore } from 'src/stores/shots-store.js';
 import { DEFAULT_TEMP_UNIT, normaliseUnit } from 'src/lib/temperature.js';
 import { ROUTES, hashFor, routeIdFromHash } from 'src/lib/app-routes.js';
+import { focusForEntry } from 'src/lib/input-modality.js';
 
 import 'src/screens/history-header.js';
 
@@ -434,7 +435,7 @@ export class HistoryScreen extends UiElement {
         this.#focused = true;
 
         await target.updateComplete;
-        target.focus({ preventScroll: true });
+        focusForEntry(target);
     }
 
     #onBack = () => {

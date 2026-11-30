@@ -21,6 +21,7 @@ import { installFit } from 'src/lib/app-fit.js';
 import { startupFailureDetails, canOpenDashboard, openDashboard } from 'src/lib/startup-recovery.js';
 import { intentFor, INTENT_EVENTS } from 'src/lib/app-intents.js';
 import { logger as appLogger } from 'src/lib/logger.js';
+import { watchInput } from 'src/lib/input-modality.js';
 
 import 'src/components/ui-empty-state.js';
 import 'src/components/ui-alert-banner.js';
@@ -173,6 +174,7 @@ export class AppRoot extends UiElement {
 
     connectedCallback() {
         super.connectedCallback();
+        watchInput(this.ownerDocument ?? globalThis.document);
 
         this.#stopFit = installFit(globalThis);
 
