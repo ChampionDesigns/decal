@@ -169,6 +169,59 @@ function assertLinesClear(got, what) {
     assert.ok(samples > 0, `${what}: the preview draws a curve`);
 }
 
+const BENCH_FIT = 0.6675;
+
+const fitTo = (page, scale) => page.evalFn(async (k) => {
+    document.documentElement.style.setProperty('--ui-app-scale', String(k));
+    window.dispatchEvent(new CustomEvent('ui-app-fit'));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+}, scale);
+
+const drawnText = (page, cardExpr) => page.eval(`(async () => {
+  const uPlot = (await import('/vendor/uPlot.esm.js')).default;
+  const card = ${cardExpr};
+  const ctx = card.plotHandle.raw.ctx;
+  const calls = [];
+  const fill = ctx.fillText;
+  ctx.fillText = function (text, x, y, ...rest) {
+    calls.push({ text: String(text), x, y, font: this.font });
+    return fill.call(this, text, x, y, ...rest);
+  };
+  try { card.drawNow(); } finally { ctx.fillText = fill; }
+  const state = card.plotHandle.state;
+  const u = card.plotHandle.raw;
+  const px = (font) => parseFloat(/([\\d.]+)px/.exec(font)[1]);
+  const steps = (state.stepLabelLayout ?? []).filter(Boolean).map((spot) => {
+    const call = calls.find((c) => c.text === spot.text
+      && Math.abs(c.x - spot.textX) < 0.01 && Math.abs(c.y - spot.textY) < 0.01);
+    return { text: spot.text, px: call ? px(call.font) : null };
+  });
+  return {
+    vendor: uPlot.pxRatio,
+    stateRatio: state.pixelRatio,
+    canvasRatio: u.ctx.canvas.width / u.width,
+    tickPx: px(u.axes[1].font[0] ?? u.axes[1].font),
+    stepToken: parseFloat(getComputedStyle(card).getPropertyValue('--ui-chart-step-label')),
+    tickToken: parseFloat(getComputedStyle(card).getPropertyValue('--ui-chart-tick')),
+    steps,
+  };
+})()`);
+
+function assertStepNamesAtTokenSize(got, what) {
+    assert.ok(Math.abs(got.canvasRatio - got.vendor) < 0.01,
+        `${what}: the canvas backing is at the platform ratio (${got.canvasRatio})`);
+    assert.ok(got.steps.length > 0, `${what}: the plot draws step names`);
+    for (const step of got.steps) {
+        assert.notEqual(step.px, null, `${what}: "${step.text}" was drawn where its layout says`);
+        assert.ok(Math.abs(step.px - got.stepToken * got.canvasRatio) < 0.6,
+            `${what}: "${step.text}" is drawn at ${step.px}px, the token is `
+            + `${got.stepToken}px at ${got.canvasRatio} canvas px per CSS px`);
+        assert.ok(Math.abs(step.px / got.tickPx - got.stepToken / got.tickToken) < 0.03,
+            `${what}: "${step.text}" keeps the token ratio to the axis ticks `
+            + `(${step.px} against ${got.tickPx})`);
+    }
+}
+
 let browser;
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
@@ -270,6 +323,70 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 } finally {
                     await page.close();
                 }
+            }
+        });
+
+        test('in the fitted app, History step names are drawn at their token size', async () => {
+            const page = await browser.newPage({ geometry });
+            try {
+                await page.mount('', ['/test/fixtures/history-route-fixture.js']);
+                await page.evalFn(() => window.__history.mount());
+                await page.evalFn(() => window.__history.open());
+                for (const tab of ['flow', 'power']) {
+                    await page.evalFn((p) => window.__history.stagePages({ page: p }), tab);
+                    await page.settle(4);
+                    const id = tab === 'flow' ? 'plot-top' : 'plot-derived';
+                    const got = await drawnText(page, "document.querySelector('app-root').shadowRoot"
+                        + ".querySelector('history-screen')"
+                        + `.querySelector('history-${tab}-page').renderRoot.getElementById('${id}')`);
+                    assert.ok(Math.abs(got.stateRatio - got.vendor) > 0.01,
+                        'the shell fit is in force, so the card ratio is not the platform ratio');
+                    assertStepNamesAtTokenSize(got, `History ${id}`);
+                    await page.evalFn(async () => {
+                        const screen = document.querySelector('app-root').shadowRoot.querySelector('history-screen');
+                        for (const el of [...screen.querySelectorAll('[slot="page"]')]) el.remove();
+                        await screen.updateComplete;
+                    });
+                }
+                assert.deepEqual(page.pageErrors, []);
+            } finally {
+                await page.close();
+            }
+        });
+
+        test('in the fitted app, the Profiles preview names are drawn at their token size', async () => {
+            const mock = await startMock();
+            const page = await browser.newPage({ geometry });
+            try {
+                await page.mount('<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>',
+                    ['/test/fixtures/selector-loop-fixture.js']);
+                await page.evalFn((port) => window.__sel.mount({ port }), mock.port);
+                assert.ok(await page.evalFn((t) => window.__sel.selectByTitle(t), 'Default'), 'Default is listed');
+                await fitTo(page, BENCH_FIT);
+                await page.settle(8);
+                const got = await drawnText(page,
+                    "document.querySelector('selector-screen').shadowRoot.getElementById('preview')");
+                assertStepNamesAtTokenSize(got, 'Profiles preview');
+                assert.deepEqual(page.pageErrors, []);
+            } finally {
+                await page.close();
+                mock.stop();
+            }
+        });
+
+        test('in the fitted app, the editor preview names are drawn at their token size', async () => {
+            const page = await browser.newPage({ geometry });
+            try {
+                await mountEditing(page);
+                await selectPanel(page, 'review');
+                await fitTo(page, BENCH_FIT);
+                await page.settle(6);
+                const got = await drawnText(page,
+                    "window.__h.q('editor-preview').renderRoot.querySelector('ui-chart-card')");
+                assertStepNamesAtTokenSize(got, 'editor preview');
+                assert.deepEqual(page.pageErrors, []);
+            } finally {
+                await page.close();
             }
         });
 
