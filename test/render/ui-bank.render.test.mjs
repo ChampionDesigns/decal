@@ -179,7 +179,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             for (const i of [2]) {
                 /* Item 1 is the selected one in this fixture; item 2 is the plain seam. */
                 const shadow = await page.prop(item('radio', i), 'box-shadow');
-                assert.equal(shadow, `${ink} 1px 0px 0px 0px inset`,
+                assert.equal(shadow, `${ink} 1.5px 0px 0px 0px inset`,
                     'the seam is --ui-seam-ink at --ui-seam, inset, on the inline-start edge');
             }
         }));
@@ -193,7 +193,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const segments = shadowSegments(shadow);
             assert.equal(segments.length, 2,
                 `a selected middle item must carry seam AND LED, got ${shadow}`);
-            assert.equal(segments[0], `${ink} 1px 0px 0px 0px inset`,
+            assert.equal(segments[0], `${ink} 1.5px 0px 0px 0px inset`,
                 'segment 1 is the resting seam, arriving through --_ui-rest-shadow');
             assert.match(segments[1], /inset/, 'segment 2 is the dial\'s LED');
             assert.match(segments[1], /-4px/, 'and it carries the dial\'s length');
@@ -375,7 +375,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 token: '--ui-seam-ink', selector: item('radio', 2),
                 property: 'box-shadow', expectLanding: false,
             });
-            assert.equal(ink.after, `${DRILL_COLOUR} 1px 0px 0px 0px inset`);
+            assert.equal(ink.after, `${DRILL_COLOUR} 1.5px 0px 0px 0px inset`);
 
             const width = await assertTokenDrill(page, {
                 token: '--ui-seam', value: DRILL_LENGTH, selector: item('radio', 2),

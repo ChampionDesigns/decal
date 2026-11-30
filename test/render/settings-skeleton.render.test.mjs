@@ -285,7 +285,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const rows = await page.box(NAV_ROWS_BOX);
             const rects = await rowRects(page, NAV_ROWS);
             const content = (rects[rects.length - 1].y + rects[rects.length - 1].height) - rects[0].y;
-            near(rows.height, content, 'the seamed grid is exactly its rows, stretched by nothing');
+            const seam = parseFloat(await page.resolveToken('--ui-seam', 'column-gap'));
+            near(rows.height, content + seam,
+                'the seamed grid is exactly its rows and the seam under the last, stretched by nothing');
             /* The region itself paints nothing and shows the column's fascia through:
              * what it must NOT be is the seamed grid, because then the leftover would
              * be divider ink. */

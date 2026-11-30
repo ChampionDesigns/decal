@@ -1230,7 +1230,6 @@
     "test/render/seams.render.test.mjs": {
       "a decision id": [
         "T19:52c6c6257988",
-        "T19:b30c0aaedb8c",
         "T2:1905c17a47bd"
       ],
       "another skin": [
@@ -1885,8 +1884,7 @@
         "slate:e9fe4ec0d97b"
       ],
       "the work, not the code": [
-        "the oracle:77d78c15949a",
-        "the oracle:e97d294d8b07"
+        "the oracle:77d78c15949a"
       ]
     },
     "test/render/ui-dialog.render.test.mjs": {

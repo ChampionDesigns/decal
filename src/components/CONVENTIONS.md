@@ -529,7 +529,9 @@ edge case from wrong, and two neighbouring cells can each draw their own, giving
 two-pixel line of two different greys. A grid gap has neither problem: N cells give N-1
 seams with no selector at all, and the ink is one value.
 
-The width stays tokenised as `--ui-hairline` so it can become `0.5px`/dpr later.
+The width is `--ui-seam`: the wider of `1.5px` and one device pixel, which the fit
+publishes as `--_ui-device-px`. A thinner gap can fall inside one device pixel, and then
+the two cells snap to the same edge and the line is lost.
 
 **Three traps, all measured in `test/render/seams.render.test.mjs`.**
 

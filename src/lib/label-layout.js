@@ -46,8 +46,8 @@ function segmentsOf(lines) {
 
 /** The x spans where curves pass through a horizontal band, merged and sorted. */
 function blockedSpans(segments, top, bottom, clearance) {
-    const y0 = top - clearance + TOUCH;
-    const y1 = bottom + clearance - TOUCH;
+    const y0 = top - clearance - TOUCH;
+    const y1 = bottom + clearance + TOUCH;
     const spans = [];
     for (const { a, b, minY, maxY } of segments) {
         if (maxY < y0 || minY > y1) continue;
@@ -61,7 +61,7 @@ function blockedSpans(segments, top, bottom, clearance) {
         }
         const xa = a.x + (b.x - a.x) * from;
         const xb = a.x + (b.x - a.x) * to;
-        spans.push([Math.min(xa, xb) - clearance + TOUCH, Math.max(xa, xb) + clearance - TOUCH]);
+        spans.push([Math.min(xa, xb) - clearance - TOUCH, Math.max(xa, xb) + clearance + TOUCH]);
     }
     spans.sort((p, q) => p[0] - q[0]);
     const merged = [];
