@@ -51,6 +51,9 @@ export const SAVED_SHOT = Object.freeze({
 export const SAVED_SHOT_ATTEMPTS = 6;
 export const SAVED_SHOT_RETRY_MS = 500;
 
+const CAPABILITY_RETRIES = 5;
+const CAPABILITY_RETRY_FIRST_MS = 500;
+
 export const BOOT_PHASE = Object.freeze({
     /** Built, nothing opened. Nothing in this layer starts itself. */
     IDLE: 'idle',
@@ -84,6 +87,10 @@ export function createAppBoot({
     repeat = (fn, ms) => {
         const id = setInterval(fn, ms);
         return () => clearInterval(id);
+    },
+    later = (fn, ms) => {
+        const id = setTimeout(fn, ms);
+        return () => clearTimeout(id);
     },
     timeoutMs = undefined,
     backends = null,
@@ -350,11 +357,14 @@ export function createAppBoot({
     let sourceLinked = false;
     let destroyed = false;
     let latestGoto = 0;
+    let capabilityRound = 0;
+    let cancelCapabilityRetry = null;
     let pendingRoute = null;
 
     const patch = (fields) => store.set({ ...store.get(), ...fields });
 
-    function askCapabilities() {
+    function askCapabilities(retriesLeft = 0) {
+        const round = capabilityRound;
         capabilitiesRead = capabilities.load()
             .then((state) => {
                 if (!destroyed) patch({ capabilities: state && state.status ? state.status : null });
@@ -371,7 +381,26 @@ export function createAppBoot({
                 note('warn', `the sensor discovery pass threw: ${error && error.message}`);
                 return null;
             });
+        capabilitiesRead.then(() => retryCapabilities(round, retriesLeft));
         return capabilitiesRead;
+    }
+
+    function retryCapabilities(round, retriesLeft) {
+        if (destroyed || round !== capabilityRound || retriesLeft <= 0) return;
+        if (machineId === null || capabilities.state.status === 'ready') return;
+        const delay = CAPABILITY_RETRY_FIRST_MS * 2 ** (CAPABILITY_RETRIES - retriesLeft);
+        note('info', `the capability read failed with a machine connected; reading again in ${delay} ms`);
+        cancelCapabilityRetry = later(() => {
+            cancelCapabilityRetry = null;
+            if (destroyed || round !== capabilityRound || machineId === null) return;
+            askCapabilities(retriesLeft - 1);
+        }, delay);
+    }
+
+    function newCapabilityRound() {
+        capabilityRound += 1;
+        if (cancelCapabilityRetry) cancelCapabilityRetry();
+        cancelCapabilityRetry = null;
     }
 
     /** Ask for `machine/info` and hand the BODY to the capability store — one store, one
@@ -518,6 +547,7 @@ export function createAppBoot({
     const machineForgetters = new Set();
 
     function machineChanged(id) {
+        newCapabilityRound();
         capabilities.forget();
         machineInfo.forget();
         workflow.forget();
@@ -527,7 +557,7 @@ export function createAppBoot({
             try { forget(); } catch (error) { log?.error?.('a machine forgetter threw', error); }
         }
         if (id === null) return;
-        askCapabilities();
+        askCapabilities(CAPABILITY_RETRIES);
         /* The rail's targets belong to the machine that is here now. A swap re-reads them
          * for the same reason it re-reads the capabilities: the departed machine's numbers
          * are not this one's. */
@@ -542,6 +572,10 @@ export function createAppBoot({
         note('info', 'the connection came back — re-reading the machine and workflow documents');
         refreshWorkflow();
         askMachineInfo();
+        if (capabilities.state.status !== 'ready') {
+            newCapabilityRound();
+            askCapabilities(CAPABILITY_RETRIES);
+        }
         sensorsRead = sensors.invalidate()
             .catch((error) => {
                 note('warn', `the sensor re-check threw: ${error && error.message}`);
@@ -726,6 +760,7 @@ export function createAppBoot({
 
         destroy() {
             destroyed = true;
+            newCapabilityRound();
             detachNumericHistory();
             boot.stop();
             capabilities.stop();
