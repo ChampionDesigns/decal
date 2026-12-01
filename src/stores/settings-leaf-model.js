@@ -290,20 +290,47 @@ export function createSettingsLeafModel({
     }
 
     function restoreValueFor(row, field) {
+        const range = fieldRangeFor(row.leaf, field);
         const held = Number(fieldNow(field));
-        if (Number.isFinite(held) && held > 0) return held;
+        if (Number.isFinite(held) && held > 0 && allowedIn(range, held)) return held;
         const fallback = Number(machineFallbackFor(field));
-        if (Number.isFinite(fallback) && fallback > 0) return fallback;
+        if (Number.isFinite(fallback) && fallback > 0 && allowedIn(range, fallback)) return fallback;
         const floor = Number(bandFloorFor(row, field));
         return Number.isFinite(floor) && floor > 0 ? floor : 0;
     }
 
+    const UNKNOWN_RANGE = Symbol('unknown range');
+
+    function rangeOfLimit(name) {
+        if (!name) return null;
+        const limits = limitsNow();
+        return limits && hasLimit(limits, name) ? limits[name] : UNKNOWN_RANGE;
+    }
+
+    /** The range of the leaf's own control for `field`, null when it has none. */
+    function fieldRangeFor(leaf, field) {
+        const owner = rowsForLeaf(leaf).find((other) => other.field === field && other.limit);
+        return owner ? rangeOfLimit(owner.limit) : null;
+    }
+
     /** The bottom of the band the leaf's own control for `field` offers, or undefined. */
     function bandFloorFor(row, field) {
-        const owner = rowsForLeaf(row.leaf).find((other) => other.field === field && other.limit);
-        const limits = limitsNow();
-        if (!owner || !limits || !hasLimit(limits, owner.limit)) return undefined;
-        return limits[owner.limit].min;
+        const range = fieldRangeFor(row.leaf, field);
+        return range && range !== UNKNOWN_RANGE ? range.min : undefined;
+    }
+
+    function insideRange(range, value) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return false;
+        const slack = 1e-6;
+        if (n < range.min - slack || n > range.max + slack) return false;
+        return range.floor === undefined || n <= range.min + slack || n >= range.floor - slack;
+    }
+
+    function allowedIn(range, value) {
+        if (range === null) return true;
+        if (range === UNKNOWN_RANGE) return false;
+        return insideRange(range, value);
     }
 
     function derivedValueFor(row) {
@@ -353,25 +380,31 @@ export function createSettingsLeafModel({
         return Number.isFinite(number) && number > 0 ? number : undefined;
     }
 
+    function onTargetFor(row, value) {
+        const number = positiveNumber(value);
+        if (number === undefined) return undefined;
+        return allowedIn(fieldRangeFor(row.leaf, row.field), number) ? number : undefined;
+    }
+
     function restoreTargetFor(row) {
         if (stagedMemory.has(row.zeroSwitch)) {
-            const staged1 = positiveNumber(stagedMemory.get(row.zeroSwitch));
+            const staged1 = onTargetFor(row, stagedMemory.get(row.zeroSwitch));
             if (staged1 !== undefined) return staged1;
         }
         const stored = typeof settings.storedValue === 'function'
-            ? positiveNumber(settings.storedValue(row.zeroSwitch))
+            ? onTargetFor(row, settings.storedValue(row.zeroSwitch))
             : undefined;
         if (stored !== undefined) return stored;
 
         if (row.heldField) {
-            const held = positiveNumber(fieldNow(row.heldField));
+            const held = onTargetFor(row, fieldNow(row.heldField));
             if (held !== undefined) return held;
         }
 
-        const decided = positiveNumber(settings.value(row.zeroSwitch));
+        const decided = onTargetFor(row, settings.value(row.zeroSwitch));
         if (decided !== undefined) return decided;
 
-        return machineFallbackFor(row.field);
+        return onTargetFor(row, machineFallbackFor(row.field));
     }
 
     function masterFor(row) {
@@ -737,6 +770,11 @@ export function createSettingsLeafModel({
                     return Object.freeze({
                         ok: false, staged: false, key: row.field, reason: 'capability',
                     });
+                }
+                const range = rangeOfLimit(row.limit);
+                if (!allowedIn(range, value)) {
+                    const reason = range === UNKNOWN_RANGE ? 'no range' : 'out of range';
+                    return Object.freeze({ ok: false, staged: false, key: row.field, reason });
                 }
                 const moved = stageField(row.field, value, row.id);
                 bump();
