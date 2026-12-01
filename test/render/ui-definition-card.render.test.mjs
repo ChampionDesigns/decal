@@ -315,18 +315,19 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.notEqual(seam, 0);
             }, bare('')));
 
-        test('a data row is 62px and the pitch is 63px, from tokens rather than a literal',
+        test('a data row is 62px and the pitch is 62px plus one seam, from tokens rather than a literal',
             () => mounted(async (page) => {
                 const first = await page.box(row(0));
                 const second = await page.box(row(1));
+                const seam = parseFloat(await page.resolveValue('var(--ui-seam)', 'width'));
                 near(first.height, 62, 'the data row content box');
-                near(second.top - first.top, 63, 'the row pitch — 425 → 488 → 551 → 614 → 677');
+                near(second.top - first.top, 62 + seam, 'the row pitch', 0.05);
             }));
 
-        test('the whole card is 492px tall — the oracle\'s own number, reached from tokens',
+        test('the whole card is 495px tall, reached from tokens',
             () => mounted(async (page) => {
                 const host = await page.box(HOST);
-                near(host.height, 492, 'the machine-info card\'s total height');
+                near(host.height, 495, 'the machine-info card\'s total height');
             }));
 
         test('the type carries to the pixel — six term widths and six value widths',

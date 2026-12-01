@@ -8,11 +8,15 @@ import assert from 'node:assert/strict';
 import {
     NON_RENDERED_TAGS,
     deepActiveElement,
+    escapeIsFree,
     firstAutofocus,
     flatChildren,
     flatTabbables,
     isRendered,
     isTabbable,
+    isOpenOverlay,
+    otherOverlayOwns,
+    overlayKeyStep,
     trapTarget,
 } from '../src/lib/focus-trap.js';
 
@@ -264,5 +268,105 @@ describe('deepActiveElement', () => {
         assert.equal(deepActiveElement({ activeElement: plain }), plain);
         assert.equal(deepActiveElement({ activeElement: null }), null);
         assert.equal(deepActiveElement(null), null);
+    });
+});
+
+describe('overlayKeyStep: what an open overlay does with a key the document heard', () => {
+    const a = control('a');
+    const b = control('b');
+    const c = control('c');
+    const items = [a, b, c];
+    const body = el('BODY');
+    const key = (k, extra = {}) => ({ key: k, shiftKey: false, metaKey: false, ctrlKey: false,
+        altKey: false, defaultPrevented: false, ...extra });
+
+    test('Escape closes, wherever the caret is', () => {
+        assert.deepEqual(overlayKeyStep(key('Escape'), items, body), { close: true });
+        assert.deepEqual(overlayKeyStep(key('Escape'), items, b), { close: true });
+    });
+
+    test('Tab from outside the overlay goes to its first control, Shift+Tab to its last', () => {
+        assert.deepEqual(overlayKeyStep(key('Tab'), items, body), { focus: a });
+        assert.deepEqual(overlayKeyStep(key('Tab', { shiftKey: true }), items, body), { focus: c });
+    });
+
+    test('Tab wraps at the ends and leaves an interior step to the browser', () => {
+        assert.deepEqual(overlayKeyStep(key('Tab'), items, c), { focus: a });
+        assert.deepEqual(overlayKeyStep(key('Tab', { shiftKey: true }), items, a), { focus: c });
+        assert.equal(overlayKeyStep(key('Tab'), items, b), null);
+    });
+
+    test('a key another layer already took, a chord, or any other key is not the overlay\'s', () => {
+        assert.equal(overlayKeyStep(key('Escape', { defaultPrevented: true }), items, body), null);
+        assert.equal(overlayKeyStep(key('Tab', { ctrlKey: true }), items, body), null);
+        assert.equal(overlayKeyStep(key('Tab', { altKey: true }), items, body), null);
+        assert.equal(overlayKeyStep(key('Tab', { metaKey: true }), items, body), null);
+        assert.equal(overlayKeyStep(key('Enter'), items, body), null);
+        assert.equal(overlayKeyStep(null, items, body), null);
+    });
+});
+
+describe('otherOverlayOwns: whether a key belongs to an open layer above this one', () => {
+    const layer = (localName, extra = {}) => ({ nodeType: 1, localName, open: true, hide() {}, ...extra });
+    const plain = (localName) => ({ nodeType: 1, localName });
+    const through = (...path) => ({ composedPath: () => path });
+
+    test('an open custom element with hide is an overlay; a closed one or a plain element is not', () => {
+        assert.equal(isOpenOverlay(layer('ui-dialog')), true);
+        assert.equal(isOpenOverlay(layer('ui-dialog', { open: false })), false);
+        assert.equal(isOpenOverlay(layer('dialog')), false);
+        assert.equal(isOpenOverlay({ nodeType: 1, localName: 'ui-menu', open: true }), false);
+        assert.equal(isOpenOverlay(null), false);
+    });
+
+    test('an open overlay between the target and the boundary owns the key', () => {
+        const boundary = plain('live-expanded-chart');
+        const dialog = layer('ui-dialog');
+        assert.equal(otherOverlayOwns(through(plain('button'), dialog, plain('body')), boundary), true);
+    });
+
+    test('a key that reaches the boundary first, or never meets an overlay, is the boundary\'s', () => {
+        const boundary = plain('live-expanded-chart');
+        const outer = layer('ui-dialog');
+        assert.equal(otherOverlayOwns(through(plain('button'), boundary, outer), boundary), false);
+        assert.equal(otherOverlayOwns(through(plain('body'), plain('html')), boundary), false);
+        assert.equal(otherOverlayOwns({}, boundary), false);
+        assert.equal(otherOverlayOwns(null, boundary), false);
+    });
+});
+
+describe('escapeIsFree', () => {
+    const node = (tagName, props = {}) => ({ nodeType: 1, tagName, localName: tagName.toLowerCase(), ...props });
+    const press = (path, over = {}) => ({
+        key: 'Escape', defaultPrevented: false, composedPath: () => path, ...over,
+    });
+    const body = node('BODY');
+
+    test('a plain Escape on the page is free', () => {
+        assert.equal(escapeIsFree(press([node('BUTTON'), body])), true);
+    });
+
+    test('another key, a taken press or a modifier is not', () => {
+        assert.equal(escapeIsFree(press([body], { key: 'Enter' })), false);
+        assert.equal(escapeIsFree(press([body], { defaultPrevented: true })), false);
+        for (const modifier of ['metaKey', 'ctrlKey', 'altKey', 'shiftKey']) {
+            assert.equal(escapeIsFree(press([body], { [modifier]: true })), false, modifier);
+        }
+        assert.equal(escapeIsFree(null), false);
+    });
+
+    test('a text field on the path keeps the press', () => {
+        for (const field of [node('INPUT'), node('INPUT', { type: 'search' }), node('TEXTAREA'),
+            node('SELECT'), node('DIV', { isContentEditable: true })]) {
+            assert.equal(escapeIsFree(press([field, body])), false, field.tagName);
+        }
+        assert.equal(escapeIsFree(press([node('INPUT', { type: 'checkbox' }), body])), true);
+    });
+
+    test('an open dialog or overlay on the path keeps the press', () => {
+        assert.equal(escapeIsFree(press([node('BUTTON'), node('DIALOG', { open: true }), body])), false);
+        assert.equal(escapeIsFree(press([node('BUTTON'), node('DIALOG', { open: false }), body])), true);
+        const overlay = node('UI-MENU', { open: true, hide() {} });
+        assert.equal(escapeIsFree(press([node('BUTTON'), overlay, body])), false);
     });
 });

@@ -35,6 +35,15 @@ export function tickSplits(min, max, step) {
     return out;
 }
 
+export const EVEN_TICK_STEPS = Object.freeze([2, 4, 10, 20, 50, 100, 200, 500, 1000]);
+
+export function evenTickStep(span, plotHeightPx, minGapPx) {
+    if (!(span > 0) || !(plotHeightPx > 0) || !(minGapPx > 0)) return EVEN_TICK_STEPS[0];
+    const pxPerUnit = plotHeightPx / span;
+    for (const step of EVEN_TICK_STEPS) if (step * pxPerUnit >= minGapPx) return step;
+    return EVEN_TICK_STEPS[EVEN_TICK_STEPS.length - 1];
+}
+
 export const DASH_PATTERNS = Object.freeze({
     dot: Object.freeze([3, 3]),
     dash: Object.freeze([9, 9]),

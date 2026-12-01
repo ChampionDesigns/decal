@@ -6,6 +6,8 @@ import { css, html, nothing } from 'lit';
 import { UiElement } from 'src/components/base.js';
 import { typeRoles } from 'src/components/type-roles.js';
 import { I18nController } from 'src/lib/i18n.js';
+import { commitCountOf, commitWordOf } from 'src/lib/header-commit.js';
+import { escapeIsFree } from 'src/lib/focus-trap.js';
 
 import 'src/components/ui-button.js';
 
@@ -21,6 +23,10 @@ export class UiPageHeader extends UiElement {
         commit: { type: Boolean, reflect: true },
         /** Unsaved changes. A NUMBER in; the sentence is this component's. */
         changeCount: { type: Number, attribute: 'change-count' },
+        /** A press of the commit leaves the page. */
+        closes: { type: Boolean, reflect: true },
+        /** With nothing to save, a press of the commit only leaves the page. */
+        done: { type: Boolean, reflect: true },
         banner: { type: Boolean, reflect: true },
     };
 
@@ -74,9 +80,32 @@ export class UiPageHeader extends UiElement {
         this.layout = 'flanks';
         this.commit = false;
         this.changeCount = 0;
+        this.closes = false;
+        this.done = false;
         this.banner = false;
         this.i18n = new I18nController(this);
     }
+
+    connectedCallback() {
+        super.connectedCallback();
+        this.#keysFrom = this.ownerDocument ?? null;
+        this.#keysFrom?.addEventListener('keydown', this.#onDocumentKey);
+    }
+
+    disconnectedCallback() {
+        this.#keysFrom?.removeEventListener('keydown', this.#onDocumentKey);
+        this.#keysFrom = null;
+        super.disconnectedCallback();
+    }
+
+    #keysFrom = null;
+
+    /** Escape does what Cancel does, while the commit cluster is shown. */
+    #onDocumentKey = (event) => {
+        if (!this.commit || !escapeIsFree(event)) return;
+        event.preventDefault();
+        this.#onCancel();
+    };
 
     /** Normalise before paint, so layout="Centre" and layout="nope" are a documented
      *  fallback rather than a band with no tracks. */
@@ -90,14 +119,13 @@ export class UiPageHeader extends UiElement {
         }
     }
 
-    get #count() {
-        const n = Number(this.changeCount);
-        return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
-    }
+    get #count() { return commitCountOf(this.changeCount); }
 
     get #commitLabel() {
-        const n = this.#count;
-        return n > 0 ? this.i18n.t('Save ({count})', { count: n }) : this.i18n.t('Save');
+        const word = commitWordOf({
+            changeCount: this.changeCount, closes: this.closes, done: this.done,
+        });
+        return word.params ? this.i18n.t(word.key, word.params) : this.i18n.t(word.key);
     }
 
     #emit(type) {
@@ -112,8 +140,8 @@ export class UiPageHeader extends UiElement {
     #onCommit = () => this.#emit('commit');
     #onCancel = () => this.#emit('cancel');
 
-    /** The commit cluster. No slot, no label property: the wording has no per-screen
-     *  surface, and that absence is the decision. */
+    /** The commit cluster. No slot, no label property: a screen says what a press does,
+     *  and the words are this component's. */
     #renderCommit() {
         const dirty = this.#count > 0;
         return html`

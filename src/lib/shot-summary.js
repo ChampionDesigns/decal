@@ -22,7 +22,6 @@ export const CELL_SOURCE = Object.freeze({
 export const SUMMARY_SCALAR_KEYS = Object.freeze({
     /** R5. `shot_record.dart` emits no duration in either toJson. */
     durationSeconds: null,
-    /** R5. Nothing computes a peak server-side. */
     peakPressure: null,
     /** R5. */
     averageFlow: null,
@@ -39,6 +38,25 @@ export const SUMMARY_SCALAR_KEYS = Object.freeze({
     /** SERVED, but through `shotDose`'s two named rungs — see `summaryScalars`. */
     dose: 'actualDoseWeight',
 });
+
+const LIST_SCALAR_FIELDS = Object.freeze({
+    durationSeconds: 'durationSeconds',
+    peakPressure: 'peakPressureBar',
+    averageFlow: 'averageFlowMlPerSecond',
+});
+
+function servesListScalars(summary) {
+    return !!summary && typeof summary === 'object'
+        && Object.values(LIST_SCALAR_FIELDS).every((field) => Object.hasOwn(summary, field));
+}
+
+function withListScalars(scalars, summary) {
+    const merged = { ...scalars };
+    for (const [scalar, field] of Object.entries(LIST_SCALAR_FIELDS)) {
+        merged[scalar] = hasReading(summary[field]) ? summary[field] : null;
+    }
+    return Object.freeze(merged);
+}
 
 /** Scalars a summary can never answer today. Their dash is R5's shape, stated once. */
 export const R5_ABSENT_SCALARS = Object.freeze(
@@ -68,13 +86,16 @@ const joinDate = (parts) => parts.join(DATE_SEPARATOR);
 export function shotClock(timestamp) {
     const at = new Date(timestamp);
     if (Number.isNaN(at.getTime())) {
-        return Object.freeze({ ok: false, at: null, time: null, date: null, dateFull: null, dateSummary: null });
+        return Object.freeze({
+            ok: false, at: null, time: null, seconds: null, date: null, dateFull: null, dateSummary: null,
+        });
     }
     return Object.freeze({
         ok: true,
         at,
         /** HH:MM. The one a comparison legend has room for. */
         time: `${pad2(at.getHours())}:${pad2(at.getMinutes())}`,
+        seconds: `${pad2(at.getHours())}:${pad2(at.getMinutes())}:${pad2(at.getSeconds())}`,
         /** DD/MM. */
         date: joinDate([pad2(at.getDate()), pad2(at.getMonth() + 1)]),
         /** DD/MM/YY, for a list that spans more than a morning. */
@@ -89,14 +110,17 @@ export function shotShortLabel(shot, { dash = DEFAULT_DASH } = {}) {
     return clock.ok ? clock.time : dash;
 }
 
-export function shotOptionLabel(shot, { dash = DEFAULT_DASH, separator = '  ·  ' } = {}) {
+export function shotOptionLabel(shot, {
+    dash = DEFAULT_DASH, separator = '  ·  ', seconds = false, suffix = null,
+} = {}) {
     const clock = shotClock(shot && shot.timestamp);
-    const stamp = clock.ok ? `${clock.date} ${clock.time}` : dash;
+    const stamp = clock.ok ? `${clock.date} ${seconds ? clock.seconds : clock.time}` : dash;
     const title = shotName(shot);
     const grams = readAnnotation(shot, 'actualYield');
     const bits = [stamp];
     if (title) bits.push(title);
     if (hasReading(grams)) bits.push(`${round(grams, 1)} g`);
+    if (suffix !== null) bits.push(`#${suffix}`);
     return bits.join(separator);
 }
 
@@ -230,9 +254,11 @@ export function columnScalarKey(column) {
 }
 
 export function shotRow({
-    summary = null, derivation = null, dash = DEFAULT_DASH, keys = SUMMARY_SCALAR_KEYS,
+    summary = null, derivation = null, dash = DEFAULT_DASH, keys = SUMMARY_SCALAR_KEYS, label = null,
 } = {}) {
-    const scalars = shotScalars({ summary, derivation, keys });
+    const listValues = servesListScalars(summary);
+    const walkedOrStated = shotScalars({ summary, derivation, keys });
+    const scalars = listValues ? withListScalars(walkedOrStated, summary) : walkedOrStated;
     const clock = shotClock(summary && summary.timestamp);
     const title = shotName(summary);
     const cells = {};
@@ -262,20 +288,50 @@ export function shotRow({
     }
     return Object.freeze({
         id: summary && typeof summary.id === 'string' ? summary.id : null,
-        label: shotOptionLabel(summary, { dash }),
+        label: label ?? shotOptionLabel(summary, { dash }),
         shortLabel: shotShortLabel(summary, { dash }),
         title,
         clock,
         scalars,
         cells: Object.freeze(cells),
+        listValues,
         /** Whether these scalars came from the one walk. False is not a failure. */
         hasDerivation: !!(derivation && derivation.ok === true),
     });
 }
 
+function groupBy(list, keyOf) {
+    const groups = new Map();
+    list.forEach((item, index) => {
+        const key = keyOf(item, index);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(index);
+    });
+    return groups;
+}
+
+function distinctLabels(list, dash) {
+    const labels = list.map((summary) => shotOptionLabel(summary, { dash }));
+    for (const indices of groupBy(labels, (label) => label).values()) {
+        if (indices.length < 2) continue;
+        for (const i of indices) labels[i] = shotOptionLabel(list[i], { dash, seconds: true });
+    }
+    for (const indices of groupBy(labels, (label) => label).values()) {
+        if (indices.length < 2) continue;
+        const idOf = (i) => (list[i] && typeof list[i].id === 'string' ? list[i].id : '');
+        const ordered = [...indices].sort((x, y) => (idOf(x) < idOf(y) ? -1 : idOf(x) > idOf(y) ? 1 : x - y));
+        ordered.forEach((i, n) => {
+            labels[i] = shotOptionLabel(list[i], { dash, seconds: true, suffix: n + 1 });
+        });
+    }
+    return labels;
+}
+
 export function shotRows(items, { derivations = null, dash = DEFAULT_DASH, keys = SUMMARY_SCALAR_KEYS } = {}) {
     const list = Array.isArray(items) ? items : [];
-    return Object.freeze(list.map((summary) => shotRow({
+    const labels = distinctLabels(list, dash);
+    return Object.freeze(list.map((summary, index) => shotRow({
+        label: labels[index],
         summary,
         derivation: derivations && summary && typeof summary.id === 'string'
             ? derivations[summary.id] ?? null

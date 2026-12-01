@@ -119,7 +119,7 @@ export function emptyShotDerivation(reason = 'noSamples') {
             originMs: null,
             originRule: ORIGIN_RULE.NONE,
         }),
-        counts: Object.freeze({ samples: 0, inShot: 0, unplaceable: 0, beforeOrigin: 0 }),
+        counts: Object.freeze({ samples: 0, inShot: 0, unplaceable: 0, beforeOrigin: 0, steppedBack: 0 }),
         availability: Object.freeze({ scale: false, volume: false, sensors: false, weightRebased: false }),
         series: frozenEmptySeries(),
         stepMarks: Object.freeze([]),
@@ -198,6 +198,9 @@ const cumulativeAt = (ys, index) => (index < 0 ? null : lastReading(ys, 0, index
 
 /* ═══════════════════════════════════════════════════════════════════════ the one walk */
 
+const CADENCE_WINDOW = 9;
+const LEAD_IN_MINIMUM = 3;
+
 export function createShotDerivationVisitor({ record = null } = {}) {
     const stored = readStoredShot(record);
     const sensorIds = record ? storedShotSensors(record) : null;
@@ -222,6 +225,19 @@ export function createShotDerivationVisitor({ record = null } = {}) {
     let ctx = null;
     let frame = null;
     let firstPourIndex = -1;
+    let clockShift = 0;
+    const intervals = [];
+    const leadIn = [];
+    let leadInSeconds = null;
+    let pendingFrom = null;
+    const median = (xs) => {
+        const sorted = [...xs].sort((x, y) => x - y);
+        return sorted[sorted.length >> 1];
+    };
+    const cadence = () => {
+        if (intervals.length) return median(intervals);
+        return leadIn.length >= LEAD_IN_MINIMUM ? median(leadIn) : 0;
+    };
     let sawScale = false;
     let sawVolume = false;
     let sawSensors = false;
@@ -230,7 +246,7 @@ export function createShotDerivationVisitor({ record = null } = {}) {
     let volumeAccum = 0;
     let volumeAtSeconds = null;
     let volumeLastFlow = null;
-    const counts = { samples: 0, inShot: 0, unplaceable: 0, beforeOrigin: 0 };
+    const counts = { samples: 0, inShot: 0, unplaceable: 0, beforeOrigin: 0, steppedBack: 0 };
 
     return {
         start(context) {
@@ -257,6 +273,14 @@ export function createShotDerivationVisitor({ record = null } = {}) {
             if (addressed.sensorsRecorded) sawSensors = true;
             if (hasReading(addressed.volume)) sawVolume = true;
 
+            if (!t.length && position.seconds !== null) {
+                if (leadInSeconds !== null && position.seconds > leadInSeconds) {
+                    leadIn.push(position.seconds - leadInSeconds);
+                    if (leadIn.length > CADENCE_WINDOW) leadIn.shift();
+                }
+                leadInSeconds = position.seconds;
+            }
+
             const machine = addressed.machine;
             if (!isPouring(machine.state, machine.substate)) return;
             if (position.seconds === null) {
@@ -264,9 +288,28 @@ export function createShotDerivationVisitor({ record = null } = {}) {
                 counts.unplaceable += 1;
                 return;
             }
-            if (position.seconds < 0) {
+            let seconds = position.seconds + clockShift;
+            if (!t.length && seconds < 0) {
                 counts.beforeOrigin += 1;
                 return;
+            }
+            if (pendingFrom !== null) {
+                const raw = position.seconds - pendingFrom;
+                pendingFrom = position.seconds;
+                if (raw > 0) {
+                    clockShift += t[t.length - 1] + raw - seconds;
+                    seconds = t[t.length - 1] + raw;
+                    pendingFrom = null;
+                }
+            }
+            if (t.length && seconds < t[t.length - 1]) {
+                const latest = t[t.length - 1];
+                const step = cadence();
+                const resumed = latest - seconds > step ? latest + step : latest;
+                if (resumed > latest) clockShift += resumed - seconds;
+                else if (!step) pendingFrom = position.seconds;
+                seconds = resumed;
+                counts.steppedBack += 1;
             }
 
             if (heldBy === 'derivation' && anyUndecided(held)) {
@@ -277,7 +320,10 @@ export function createShotDerivationVisitor({ record = null } = {}) {
             }
 
             const index = t.length;
-            const seconds = position.seconds;
+            if (index && seconds > t[index - 1]) {
+                intervals.push(seconds - t[index - 1]);
+                if (intervals.length > CADENCE_WINDOW) intervals.shift();
+            }
             t.push(seconds);
             stampMs.push(position.stampMs);
             counts.inShot += 1;
@@ -590,6 +636,12 @@ export function deriveFromRecord(record, { visitors = [] } = {}) {
 export function shiftSeriesX(series, offset) {
     if (!offset) return series;
     return { x: series.x.map((value) => value + offset), y: series.y };
+}
+
+/** The step number a mark shows when its name has no room: its frame, else its place, from 1. */
+export function stepNumber(mark, index) {
+    const position = Number.isInteger(mark?.frame) && mark.frame >= 0 ? mark.frame : index;
+    return String(position + 1);
 }
 
 export function indexAtTime(xs, t) {

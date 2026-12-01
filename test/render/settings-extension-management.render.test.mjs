@@ -6,6 +6,8 @@ import { launch, BENCH } from '../harness/index.js';
 const MODULES = ['/test/fixtures/settings-shell-fixture.js'];
 const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>';
 const ELSEWHERE = 'Manage skins and plugins in Decaid Lab. This skin cannot change them.';
+const PLUGIN_NOTE = 'Decaid Lab can require a key for plugin changes, and this skin cannot tell if it does. '
+    + 'So this skin only shows the values. Change them on the Plugins page of Decaid Lab.';
 const UPDATE_NOTE = 'Turn this on in Decaid Lab. This skin can only turn it off.';
 
 const WRITE_ROUTES = [
@@ -117,7 +119,7 @@ describe('skin and plugin management is shown as not available', () => {
         assert.deepEqual(await managementWrites(), []);
     });
 
-    test('a plugin settings dialog reads the settings, with no Save and no field to edit', async () => {
+    test('a plugin settings dialog reads the settings, with no Save and no control', async () => {
         await show('extensions', 'extensions-plugins');
         const drawn = await page.evalFn(async () => {
             const el = window.__settings.bespokeEl();
@@ -127,12 +129,13 @@ describe('skin and plugin management is shown as not available', () => {
             await new Promise((r) => setTimeout(r, 120));
             const root = el.shadowRoot;
             const dialog = root.getElementById('plugin-settings-dialog');
-            const fields = [...root.querySelectorAll('#plugin-settings .form-row ui-text-field, #plugin-settings .form-row ui-switch')];
+            const rows = [...root.querySelectorAll('#plugin-settings .form-row')];
             const out = {
                 open: !!dialog,
                 save: !!root.getElementById('plugin-save'),
-                fields: fields.length,
-                editable: fields.filter((field) => !field.hasAttribute('disabled')).length,
+                fields: rows.length,
+                readOnly: rows.filter((row) => row.querySelector('[data-read-only]')).length,
+                controls: root.querySelectorAll('#plugin-state ui-switch, #plugin-settings ui-switch, #plugin-settings ui-text-field').length,
                 line: root.getElementById('plugin-manage-elsewhere')?.textContent.trim() ?? null,
             };
             dialog?.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }));
@@ -142,24 +145,27 @@ describe('skin and plugin management is shown as not available', () => {
         assert.equal(drawn.open, true);
         assert.equal(drawn.save, false);
         assert.ok(drawn.fields > 0, 'the settings are still read and drawn');
-        assert.equal(drawn.editable, 0);
-        assert.equal(drawn.line, ELSEWHERE);
+        assert.equal(drawn.readOnly, drawn.fields, 'every setting shows its value as read-only text');
+        assert.equal(drawn.controls, 0, 'no setting is drawn as a control');
+        assert.equal(drawn.line, PLUGIN_NOTE);
         assert.deepEqual(await managementWrites(), []);
     });
 
-    test('the Visualizer page draws its switch disabled and offers no Save', async () => {
+    test('the Visualizer page shows its on state as read-only text and offers no Save', async () => {
         await show('extensions', 'extensions-visualizer');
         const drawn = await page.evalFn(() => {
             const root = window.__settings.bespokeEl().shadowRoot;
             return {
-                enabled: root.getElementById('plugin-enabled')?.hasAttribute('disabled') ?? null,
+                enabled: root.getElementById('plugin-enabled')?.hasAttribute('data-read-only') ?? null,
+                switches: root.querySelectorAll('#plugin-state ui-switch, #plugin-settings ui-switch').length,
                 save: !!root.getElementById('plugin-save'),
                 line: root.getElementById('plugin-manage-elsewhere')?.textContent.trim() ?? null,
             };
         });
         assert.equal(drawn.enabled, true);
+        assert.equal(drawn.switches, 0);
         assert.equal(drawn.save, false);
-        assert.equal(drawn.line, ELSEWHERE);
+        assert.equal(drawn.line, PLUGIN_NOTE);
     });
 
     test('the app entry in the Extensions list shows the name Decaid Lab', async () => {

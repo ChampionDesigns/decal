@@ -19,6 +19,7 @@ import {
     isSearching,
     leavesFor,
     leafShownOn,
+    searchContextOf,
 } from 'src/lib/settings-nav.js';
 
 import 'src/screens/settings-master-detail.js';
@@ -29,11 +30,13 @@ import 'src/screens/settings-bespoke-leaf.js';
 import 'src/components/ui-numeric-keypad.js';
 
 import 'src/components/ui-page-header.js';
+import { SETTINGS_COMMIT } from 'src/lib/header-commit.js';
 import 'src/components/ui-search-field.js';
 import 'src/components/ui-nav-row.js';
 import 'src/components/ui-subnav-row.js';
 import 'src/components/ui-button.js';
 import 'src/components/ui-empty-state.js';
+import 'src/components/ui-confirm-dialog.js';
 
 import { NAV_LEVEL } from 'src/screens/settings-master-detail.js';
 
@@ -113,6 +116,7 @@ export class SettingsScreen extends UiElement {
         _pendingPreference: { state: true },
         _readFailure: { state: true },
         _typing: { state: true },
+        _restoreLeaf: { state: true },
 
         model: { attribute: false },
 
@@ -224,6 +228,7 @@ export class SettingsScreen extends UiElement {
         this._writeRefusal = null;
         this._pendingPreference = null;
         this._readFailure = null;
+        this._restoreLeaf = null;
         this.model = null;
         this.bespoke = null;
         this.theme = null;
@@ -258,6 +263,11 @@ export class SettingsScreen extends UiElement {
         this.#unwatchNavigation = [];
         this.#navigationSource = null;
         this.#clearSearchHighlight?.();
+    }
+
+    willUpdate(changed) {
+        super.willUpdate?.(changed);
+        if (changed.has('leafId') || changed.has('categoryId')) this._restoreLeaf = null;
     }
 
     updated(changed) {
@@ -484,6 +494,8 @@ export class SettingsScreen extends UiElement {
                 id="band"
                 heading=${t('Settings')}
                 commit
+                ?closes=${SETTINGS_COMMIT.closes}
+                ?done=${SETTINGS_COMMIT.done}
                 change-count=${this.changeCount + (this.#ledPending ? 1 : 0) + (this.#pluginPending ? 1 : 0)}
                 @commit=${this.#onCommit}
                 @cancel=${this.#onCancel}
@@ -515,6 +527,7 @@ export class SettingsScreen extends UiElement {
                     slot="search"
                     label=${t('Search settings')}
                     placeholder=${t('Search settings...')}
+                    clearable
                     .value=${this._query}
                     @input=${this.#onSearch}
                     @search=${this.#onSearch}
@@ -535,6 +548,7 @@ export class SettingsScreen extends UiElement {
                 >
                     ${leavesFor(category, this.#machineClass, this.#capability).map((leaf) => html`<ui-subnav-row
                         data-id=${leaf.id}
+                        wrap
                         .value=${leaf.id}
                         summary=${this.model?.navSummary?.(leaf.id) ?? ''}
                         ?current=${leaf.id === this.#leaf.id}
@@ -564,8 +578,35 @@ export class SettingsScreen extends UiElement {
                 </settings-leaf-pane>
             </settings-master-detail>
             ${this.#renderKeypad()}
+            ${this.#renderRestoreConfirm()}
         `;
     }
+
+    #renderRestoreConfirm() {
+        const t = this.#i18n.t;
+        return html`<ui-confirm-dialog
+            id="restore-confirm"
+            .open=${this._restoreLeaf !== null && this._restoreLeaf === this.#leaf?.id}
+            question=${t('Restore the defaults on this page?')}
+            detail=${t('Every setting on this page goes back to its default value.')}
+            confirm-label=${t('Restore defaults')}
+            tone="destructive"
+            @confirm=${this.#onRestoreConfirm}
+            @cancel=${this.#onRestoreCancel}
+            @open-change=${(event) => { if (event?.detail?.open === false) this._restoreLeaf = null; }}
+        ></ui-confirm-dialog>`;
+    }
+
+    #onRestoreCancel = () => {
+        this._restoreLeaf = null;
+    };
+
+    #onRestoreConfirm = () => {
+        const leafId = this._restoreLeaf;
+        this._restoreLeaf = null;
+        if (!leafId) return;
+        Promise.resolve(this.model?.restoreDefaults?.(leafId)).catch(() => {});
+    };
 
     #renderKeypad() {
         const t = this.#i18n.t;
@@ -637,7 +678,10 @@ export class SettingsScreen extends UiElement {
             ></ui-empty-state>`;
         }
 
-        return rows.map((row) => html`<ui-nav-row
+        return rows.map((row) => {
+            const context = searchContextOf(row);
+            const heading = row.kind === NAV_KIND.ROW ? row.heading : navName(row.node);
+            return html`<ui-nav-row
             data-id=${row.node.id}
             data-kind=${row.kind}
             data-category=${row.category.id}
@@ -645,10 +689,11 @@ export class SettingsScreen extends UiElement {
             data-target=${row.target ?? nothing}
             data-primitive=${row.primitive ? 'true' : nothing}
             ?current=${this.#isCurrentRow(row)}
-        >${row.kind === NAV_KIND.ROW
-            ? html`<span class="search-result"><span>${t(row.heading)}</span><span class="search-context"
-                >${t(navName(row.category))} › ${t(navName(row.leaf))}</span></span>`
-            : t(navName(row.node))}</ui-nav-row>`);
+        >${context.length > 0
+            ? html`<span class="search-result"><span>${t(heading)}</span><span class="search-context"
+                >${context.map((name) => t(name)).join(' › ')}</span></span>`
+            : t(heading)}</ui-nav-row>`;
+        });
     }
 
     /** A category row is current when it is the category; a leaf result, the leaf. */
@@ -720,6 +765,10 @@ export class SettingsScreen extends UiElement {
 
     #onLeafAction = (event) => {
         const action = event.detail?.action;
+        if (action === 'restore-defaults') {
+            this._restoreLeaf = event.detail?.leaf ?? null;
+            return;
+        }
         if (action === 'leave-skin') {
             leaveSkin(this.ownerDocument?.defaultView ?? null);
             return;
@@ -748,6 +797,7 @@ export class SettingsScreen extends UiElement {
         const categoryId = row.dataset.category ?? id;
         this.categoryId = categoryId;
         this._searchTarget = null;
+        if (isSearching(this._query)) this._query = '';
         if (row.dataset.kind === NAV_KIND.ROW) {
             this.leafId = row.dataset.leaf;
             this._searchTarget = {

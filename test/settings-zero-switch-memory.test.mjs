@@ -108,8 +108,9 @@ describe('D09 — a master switch comes back to the machine before a shipped def
 
         await rig.model.set(row(), false);          // remembers 68, stages the field at 0
         await rig.model.set(row(), true);
-        assert.equal(rig.model.pendingPatch.cupWarmerTemperature, 68,
+        assert.equal(rig.model.machineValue('cupWarmerTemperature'), 68,
             'the number the off remembered, not the one a previous session left');
+        assert.equal(rig.model.changeCount, 0, 'and back at the held value there is nothing to save');
     });
 
     test('with no memory and no held setpoint, the shipped default still answers', async () => {
@@ -239,7 +240,10 @@ describe('D09 — Restore defaults forgets what the master switch remembered', (
         });
 
     test('the machine restore still happens — forgetting is added, not substituted', async () => {
-        const rig = await opened({ kvSeed: { cupWarmerTarget: 62 } });
+        const rig = await opened({
+            document: { ...WARMER_OFF_HOLDING_70, cupWarmerTemperature: 65 },
+            kvSeed: { cupWarmerTarget: 62 },
+        });
         await rig.model.restoreDefaults(rig.leaf);
         const commit = await rig.model.commit();
 

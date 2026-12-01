@@ -8,7 +8,7 @@ import { UiElement } from 'src/components/base.js';
 import { typeRoles } from 'src/components/type-roles.js';
 import { I18nController } from 'src/lib/i18n.js';
 import { historyPhaseColumns, historyPhaseRows } from 'src/lib/live-targets.js';
-import { HISTORY_COLUMNS } from 'src/lib/shot-summary.js';
+import { CELL_SOURCE, HISTORY_COLUMNS } from 'src/lib/shot-summary.js';
 import { ALIGNMENT_SLOT } from 'src/lib/alignment-offset.js';
 import { DEFAULT_TEMP_UNIT, normaliseUnit } from 'src/lib/temperature.js';
 /* The port's reader for the port's typed failure — the same two sentences the flow
@@ -87,9 +87,15 @@ export class HistoryDataPage extends UiElement {
         #list-region {
             grid-column: 1 / -1;
             display: grid;
-            grid-template-rows: minmax(0, 1fr) auto;
+            grid-template-rows: minmax(0, 1fr);
+            grid-auto-rows: auto;
             gap: var(--ui-space-2);
             min-block-size: 0;
+            min-inline-size: 0;
+        }
+        #list-hint {
+            margin: 0;
+            color: var(--ui-text-2);
             min-inline-size: 0;
         }
         #pager {
@@ -136,6 +142,7 @@ export class HistoryDataPage extends UiElement {
         .shot {
             color: var(--ui-text-2);
             min-inline-size: 0;
+            flex: 1 1 auto;
         }
 
         #table-a,
@@ -203,6 +210,8 @@ export class HistoryDataPage extends UiElement {
                         body=${refusal?.body ?? t('Pull a shot and it will be listed here.')}
                     ></ui-empty-state>
                 </ui-data-grid>
+                ${this.#lacksNumbers(rows) ? html`<p id="list-hint" class="ui-caption"
+                    >${t('Select a shot to see its numbers.')}</p>` : nothing}
                 ${this.#renderPager(rows.length)}
             </div>
         `;
@@ -254,6 +263,7 @@ export class HistoryDataPage extends UiElement {
     }
     #renderPhaseTable(slot, letter, id, derivation, name, refusal) {
         const t = this.#i18n.t;
+        const { slot: pick, clear } = SLOTS.find((entry) => entry.letter === letter);
         const ok = Boolean(derivation && derivation.ok);
         const shot = this.#identityOf(id);
         return html`
@@ -266,6 +276,12 @@ export class HistoryDataPage extends UiElement {
                         >${letter}</ui-pick-disc
                     >
                     <span id="shot-${slot}" class="shot ui-body">${shot ?? ''}</span>
+                    ${id ? html`<ui-button
+                        id="clear-${slot}"
+                        label=${shot ? t(clear, { shot }) : nothing}
+                        @click=${() => this.#onClear(pick, id)}
+                        >${t(letter === 'A' ? 'Clear A' : 'Clear B')}</ui-button
+                    >` : nothing}
                 </div>
 
                 <ui-data-grid
@@ -304,7 +320,7 @@ export class HistoryDataPage extends UiElement {
             ink: column.ink,
         })), {
             key: 'picks',
-            label: t('Charts'),
+            label: t('Shot selection'),
             align: 'end',
             grow: 0,
             slot: true,
@@ -332,12 +348,25 @@ export class HistoryDataPage extends UiElement {
         });
     }
 
+    #onClear(slot, id) {
+        const disc = [...this.renderRoot.querySelectorAll('ui-pick-disc[data-pick]')]
+            .find((el) => el.dataset.pick === slot && el.dataset.shot === id);
+        disc?.shadowRoot?.getElementById('disc')?.focus();
+        this.#onPick(slot, '');
+    }
+
     #onPick(slot, value) {
         this.dispatchEvent(new CustomEvent('shot-change', {
             detail: { slot, value },
             bubbles: true,
             composed: true,
         }));
+    }
+
+    #lacksNumbers(rows) {
+        const filled = HISTORY_COLUMNS.filter((column) => column.source === CELL_SOURCE.DERIVATION);
+        return rows.some((row) => Boolean(row?.id) && row.listValues !== true
+            && filled.some((column) => row?.cells?.[column.key]?.present !== true));
     }
 
     #listRow(row) {

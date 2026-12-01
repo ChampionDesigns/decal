@@ -78,6 +78,7 @@ const [
     { createDe1SettingsClient },
     { readScaleSnapshot },
     { FEED_STATUS },
+    { WS_CHANNELS, WS_MESSAGE, classifyMessage },
 ] = await Promise.all([
     import('../../src/lib/storage-router.js'),
     import('../../src/lib/storage-backends.js'),
@@ -108,6 +109,7 @@ const [
     import('../../src/data/rea-de1-settings.js'),
     import('../../src/data/rea-address.js'),
     import('../../src/stores/feed-store.js'),
+    import('../../src/data/rea-ws-channels.js'),
 ]);
 
 /** What the machine says its settings are. A recording, not a guess: the nine keys
@@ -198,9 +200,15 @@ const publishMachineFeed = () => {
  * `null` WHEN NOTHING HAS BEEN PUSHED, which is what a feed with no frame answers and is
  * what a tablet whose update socket has said nothing looks like. */
 const updateFeedListeners = new Set();
-const updateFeedState = () => (SERVER.updateFrame === null
-    ? null
-    : { value: readUpdateFrame(SERVER.updateFrame) });
+const updateFeedState = () => {
+    if (SERVER.updateFrame === null && SERVER.updateReply === null) return null;
+    const value = SERVER.updateFrame === null ? null : readUpdateFrame(SERVER.updateFrame);
+    if (SERVER.updateReply === null) return { value };
+    const reply = SERVER.updateReply;
+    const error = typeof reply.error === 'string' ? reply.error : String(reply.error ?? 'error');
+    const signal = SERVER.updateSignal === 'error' ? { kind: 'error', error, data: reply } : { kind: SERVER.updateSignal };
+    return { value, error, errorData: reply, signal };
+};
 const publishUpdateFeed = () => {
     for (const listener of [...updateFeedListeners]) {
         try { listener(updateFeedState()); } catch { /* a subscriber's own problem */ }
@@ -951,6 +959,12 @@ const SERVER = {
     updateCommands: [],
     /** What the update channel answers a command with — null is `{ok: true}`. F-035. */
     updateRefusal: null,
+    /** The last error envelope the update socket sent, raw, or null for none. */
+    updateReply: null,
+    /** The kind of the last signal on the update socket after that envelope. */
+    updateSignal: 'error',
+    /** The answer a refused route gives in place of the device refusal, by key. */
+    failAnswers: new Map(),
     /** Every plugin this skin asked the machine to DELETE. It must stay empty — see the
      *  DELETE branch of the fixture transport for why. */
     pluginDeletes: [],
@@ -1032,6 +1046,8 @@ function createFixtureTransport() {
              * reader: nothing in the suite had ever produced one. The body is ReaPrime's own
              * shape for a refused device operation. */
             if (SERVER.failing.has(key)) {
+                const answer = SERVER.failAnswers.get(key);
+                if (answer) return fail(answer.status, answer.body ?? null);
                 return fail(503, { outcome: 'failed', error: 'the fixture was told to refuse this' });
             }
             switch (key) {
@@ -1624,9 +1640,11 @@ const api = {
      * could not produce one — so `writeError` was written by five operations and read by
      * one, and nothing failed. Pass `false` to clear.
      */
-    failRoute(key, on = true) {
+    failRoute(key, on = true, answer = null) {
         if (on) SERVER.failing.add(key);
         else SERVER.failing.delete(key);
+        if (on && answer) SERVER.failAnswers.set(key, { ...answer });
+        else SERVER.failAnswers.delete(key);
         return true;
     },
 
@@ -1794,6 +1812,38 @@ const api = {
      */
     async appUpdateFrame(frame) {
         SERVER.updateFrame = frame === null || frame === undefined ? null : { ...frame };
+        SERVER.updateReply = null;
+        publishUpdateFeed();
+        await settle();
+        return true;
+    },
+
+    /**
+     * Send one error envelope on the update socket, as the feed store keeps it: the text
+     * in error and the whole reply in signal.data. A later frame clears it, as in the app.
+     */
+    async appUpdateReply(reply) {
+        SERVER.updateReply = reply === null || reply === undefined ? null : Object.freeze({ ...reply });
+        SERVER.updateSignal = 'error';
+        publishUpdateFeed();
+        await settle();
+        return true;
+    },
+
+    /**
+     * Send one raw message on the update socket through the real classifier: a frame
+     * arms the frame, an error envelope arms the reply.
+     */
+    async appUpdateMessage(message) {
+        const classified = classifyMessage(message, WS_CHANNELS.update);
+        if (classified.kind === WS_MESSAGE.FRAME) return api.appUpdateFrame(classified.data);
+        if (classified.kind === WS_MESSAGE.ERROR) return api.appUpdateReply(classified.data);
+        return false;
+    },
+
+    /** A later signal on the update socket, such as close or open. The envelope stays. */
+    async appUpdateSignal(kind) {
+        SERVER.updateSignal = kind;
         publishUpdateFeed();
         await settle();
         return true;
@@ -1945,6 +1995,7 @@ const api = {
      */
     /** Make the next machine write fail, or let it succeed again. */
     refuseWrites(on = true) { SERVER.settingsRefuse = Boolean(on); },
+    servePluginSettings(id, values) { SERVER.pluginSettings[id] = { ...values }; return true; },
     refuseRemembered(on = true) { SERVER.rememberRefuse = Boolean(on); },
     refuseLocalWrites(on = true) { SERVER.localWriteRefuse = Boolean(on); },
     refuseReads(on = true) { SERVER.readRefuse = Boolean(on); },
@@ -1960,6 +2011,12 @@ const api = {
 
     async cupWarmerState(patch) {
         Object.assign(SERVER.cupWarmer, patch);
+        await model.load(screen?.getAttribute('leaf-id') ?? 'accessories-cup-warmer');
+        await settle();
+    },
+
+    async cupWarmerPreheatState(patch) {
+        Object.assign(SERVER.cupWarmerPreheat, patch);
         await model.load(screen?.getAttribute('leaf-id') ?? 'accessories-cup-warmer');
         await settle();
     },

@@ -132,8 +132,7 @@
         "R5. :478a7ac50269",
         "R5. :491010c7d394",
         "R5. :491010c7d394",
-        "R5. :491010c7d394",
-        "R5. :e292452bfec8"
+        "R5. :491010c7d394"
       ]
     },
     "src/lib/storage-routes.js": {
@@ -996,21 +995,16 @@
     },
     "test/render/history-skeleton.render.test.mjs": {
       "a decision id": [
-        "H3: :887466e4e770",
         "H6: :e1d369e40d30",
         "H9: :402ff3486b6f",
-        "L22:a616fdad0cc5",
-        "T9:2e2e376ff613"
+        "L22:a616fdad0cc5"
       ],
       "another skin": [
-        "Slate:632cf1d1dd93",
         "Slate:770b721c8954",
         "Slate:e9a76c4ff016",
-        "slate:60f408cbad14",
-        "slate:af8c3a2a1d5b"
+        "slate:60f408cbad14"
       ],
       "the work, not the code": [
-        "ORACLE:585c0871889f",
         "provenance corpus:b7f452eac174"
       ]
     },
@@ -1235,7 +1229,6 @@
     "test/render/seams.render.test.mjs": {
       "a decision id": [
         "T19:52c6c6257988",
-        "T19:b30c0aaedb8c",
         "T2:1905c17a47bd"
       ],
       "another skin": [
@@ -1890,8 +1883,7 @@
         "slate:e9fe4ec0d97b"
       ],
       "the work, not the code": [
-        "the oracle:77d78c15949a",
-        "the oracle:e97d294d8b07"
+        "the oracle:77d78c15949a"
       ]
     },
     "test/render/ui-dialog.render.test.mjs": {

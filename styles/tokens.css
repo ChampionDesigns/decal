@@ -146,9 +146,9 @@
     --ui-timekey-strip-w: 14px;
 
     --ui-rail-w: clamp(320px, 26%, 430px);
-    --ui-seam-split: var(--ui-hairline);
+    --ui-seam-split: var(--ui-seam);
 
-    --ui-seam: var(--ui-hairline);
+    --ui-seam: max(1.5px, var(--_ui-device-px, 0px));
 
     --ui-selected-weight: var(--ui-weight-medium);
 

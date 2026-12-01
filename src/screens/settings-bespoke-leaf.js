@@ -24,9 +24,7 @@ import 'src/components/ui-stepper.js';
 import 'src/components/ui-file-button.js';
 import 'src/components/ui-colour-wheel.js';
 import 'src/components/ui-dialog.js';
-import 'src/components/ui-icon-button.js';
 
-import { gearIcon } from 'src/lib/icons.js';
 import 'src/components/ui-time-picker.js';
 import 'src/components/ui-list-row.js';
 import 'src/components/ui-confirm-dialog.js';
@@ -72,6 +70,7 @@ import { clockTime, clockTimeFromMinutes, normaliseClockFormat } from 'src/lib/w
 import { parseTime24 } from 'src/lib/time-picker-core.js';
 
 import { hostEntryUrl, hostServesThisPage } from 'src/lib/host-exit.js';
+import { SAVED_IMMEDIATELY_NOTE } from 'src/lib/header-commit.js';
 
 export const BESPOKE_NUMBER_FIELDS = Object.freeze({
     'schedule-keep-awake': Object.freeze({ heading: 'Stay awake for', range: KEEP_AWAKE_RANGE }),
@@ -323,6 +322,8 @@ const DEVICE_WORD = Object.freeze({
     discovered: 'Available',
 });
 
+const LOCAL_APPROVAL_REQUIRED = 'local_approval_required';
+
 const DEVICE_REFUSAL = Object.freeze({
     connect: 'That device could not be reached.',
     disconnect: 'That device would not disconnect.',
@@ -432,8 +433,16 @@ export class SettingsBespokeLeaf extends UiElement {
             min-inline-size: 0;
         }
 
-        .group > h3 {
+        .group > h3,
+        .group-name > h3,
+        .group-name > p {
             margin: 0;
+        }
+
+        .group-name {
+            display: grid;
+            gap: var(--ui-space-1);
+            min-inline-size: 0;
         }
 
         .prose {
@@ -685,8 +694,16 @@ export class SettingsBespokeLeaf extends UiElement {
             min-inline-size: 0;
         }
 
-        .form-row[data-control="switch"] {
+        .form-row[data-control="switch"],
+        .form-row[data-control="value"] {
             grid-template-columns: minmax(0, 1fr) auto;
+        }
+
+        .read-only {
+            display: grid;
+            gap: var(--ui-space-1);
+            justify-items: end;
+            text-align: end;
         }
 
         .form-row > .sw-label {
@@ -981,6 +998,7 @@ export class SettingsBespokeLeaf extends UiElement {
     #lastStep = null;
 
     #lastUpdatePhase = null;
+    #setAsideReply = null;
 
     #loadKey = null;
     #saverImages = null;
@@ -1047,6 +1065,7 @@ export class SettingsBespokeLeaf extends UiElement {
             if (this.leafId !== 'display-screen-saver') this.#saverTiles.clear();
             this.#lastStep = null;
             this.#lastUpdatePhase = null;
+            this.#setAsideReply = null;
             this._calStarted = false;
             this._calZeroed = false;
 
@@ -1680,7 +1699,10 @@ export class SettingsBespokeLeaf extends UiElement {
         const theme = this.theme ?? null;
         if (!theme || typeof theme.set !== 'function') return nothing;
         return html`<div class="group inline">
-            <h3 class="ui-heading" id="theme-label">${t('Theme')}</h3>
+            <div class="group-name">
+                <h3 class="ui-heading" id="theme-label">${t('Theme')}</h3>
+                <p class="ui-caption" id="theme-note">${t(SAVED_IMMEDIATELY_NOTE)}</p>
+            </div>
             <ui-bank
                 id="theme-bank"
                 label=${t('Theme')}
@@ -1830,8 +1852,18 @@ export class SettingsBespokeLeaf extends UiElement {
     #decaid() {
         const t = this.#i18n.t;
         const info = this.deps?.appInfo?.get?.()?.info ?? null;
-        const frame = this.deps?.appUpdate?.feed?.get?.()?.value ?? null;
+        const feed = this.deps?.appUpdate?.feed?.get?.() ?? null;
+        const frame = feed?.value ?? null;
         const dash = (value) => (typeof value === 'string' && value !== '' ? value : MACHINE_INFO_DASH);
+        const replyData = feed?.errorData ?? null;
+        const reply = typeof feed?.error === 'string' && feed.error !== ''
+            && (replyData ?? feed.error) !== this.#setAsideReply
+            ? feed.error
+            : null;
+        const needsApproval = reply !== null && replyData?.reason === LOCAL_APPROVAL_REQUIRED;
+        const replyUrl = reply !== null && typeof replyData?.url === 'string' && replyData.url !== ''
+            ? replyData.url
+            : null;
 
         const version = info?.version ?? null;
         const build = info?.buildNumber ?? null;
@@ -1927,7 +1959,7 @@ export class SettingsBespokeLeaf extends UiElement {
                         id="app-install"
                         variant="primary"
                         ?disabled=${busy}
-                        @click=${() => { this.deps?.appUpdate?.install?.(); }}
+                        @click=${this.#onInstall}
                     >${t('Install {version}', { version: latest })}</ui-button>
                 </div>`
                 : nothing}
@@ -1953,6 +1985,26 @@ export class SettingsBespokeLeaf extends UiElement {
                 >`
                 : nothing}
 
+            ${needsApproval
+                ? html`<p id="app-install-approval" class="ui-caption prose" role="status"
+                    >${t('The Android device must approve this install. On that device, allow Decaid Lab to install unknown apps, or start the update in Decaid Lab there.')}</p
+                >`
+                : nothing}
+
+            ${reply !== null && !needsApproval
+                ? html`<p id="app-update-reply" class="ui-caption prose" role="status"
+                    >${reply}${replyUrl === null
+                        ? nothing
+                        : html` <a
+                            id="app-update-reply-link"
+                            class="doc-link"
+                            href=${replyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >${t('Open the release page')}</a>`}</p
+                >`
+                : nothing}
+
             ${this._updateRefusal
                 ? html`<p id="app-check-refusal" class="ui-caption prose"
                     >${t('The update check could not be sent: {reason}', { reason: this._updateRefusal })}</p
@@ -1972,7 +2024,19 @@ export class SettingsBespokeLeaf extends UiElement {
         if (phase === 'idle' || phase === 'available') this._updateAnswered = true;
     }
 
+    #setAsideShownReply() {
+        const feed = this.deps?.appUpdate?.feed?.get?.() ?? null;
+        this.#setAsideReply = feed?.errorData ?? feed?.error ?? null;
+        this.requestUpdate();
+    }
+
+    #onInstall = () => {
+        this.#setAsideShownReply();
+        this.deps?.appUpdate?.install?.();
+    };
+
     #onCheckUpdate = () => {
+        this.#setAsideShownReply();
         const result = this.deps?.appUpdate?.check?.();
         const reason = result && result.ok === false
             ? (typeof result.reason === 'string' && result.reason !== '' ? result.reason : 'refused')
@@ -2010,6 +2074,7 @@ export class SettingsBespokeLeaf extends UiElement {
             <div class="form-row">
                 <div class="sw-label">
                     <span class="ui-heading">${t('Display language')}</span>
+                    <span class="ui-caption" id="language-note">${t(SAVED_IMMEDIATELY_NOTE)}</span>
                 </div>
                 <ui-select
                     id="language-select"
@@ -2870,12 +2935,12 @@ export class SettingsBespokeLeaf extends UiElement {
             ></ui-switch>
             <span class="device-actions">
                 ${pluginHasSettings(plugin)
-                    ? html`<ui-icon-button
+                    ? html`<ui-button
                         class="plugin-settings"
                         data-plugin-settings=${plugin.id}
                         label=${`${t('Settings for')} ${plugin.name ?? plugin.id}`}
                         @click=${() => this.#openPluginSettings(plugin.id)}
-                    >${gearIcon()}</ui-icon-button>`
+                    >${t('Settings')}</ui-button>`
                     : nothing}
                 ${page
                     ? html`<ui-button
@@ -2980,23 +3045,24 @@ export class SettingsBespokeLeaf extends UiElement {
                 ${title ? html`<h3
                     class="ui-heading"
                 >${t(title)}</h3>` : nothing}
-                <div class="form-row" data-control="switch">
+                ${canManage
+                    ? nothing
+                    : html`<p id="plugin-manage-elsewhere" class="ui-caption prose"
+                        >${t('Decaid Lab can require a key for plugin changes, and this skin cannot tell if it does. So this skin only shows the values. Change them on the Plugins page of Decaid Lab.')}</p>`}
+                <div class="form-row" data-control=${canManage ? 'switch' : 'value'}>
                     <div class="sw-label">
                         <span class="ui-heading">${t('Enable')} ${manifest.name ?? pluginId}</span>
                         <span class="ui-caption">${manifest.description ?? ''}</span>
                     </div>
-                    <ui-switch
-                        id="plugin-enabled"
-                        aria-label=${`${t('Enable')} ${manifest.name ?? pluginId}`}
-                        ?checked=${manifest.autoLoad === true}
-                        ?disabled=${!canManage}
-                        @change=${(event) => this.#onPluginEnabled(pluginId, event)}
-                    ></ui-switch>
+                    ${canManage
+                        ? html`<ui-switch
+                            id="plugin-enabled"
+                            aria-label=${`${t('Enable')} ${manifest.name ?? pluginId}`}
+                            ?checked=${manifest.autoLoad === true}
+                            @change=${(event) => this.#onPluginEnabled(pluginId, event)}
+                        ></ui-switch>`
+                        : this.#readOnlyValue('plugin-enabled', t(manifest.autoLoad === true ? 'On' : 'Off'))}
                 </div>
-                ${canManage
-                    ? nothing
-                    : html`<p id="plugin-manage-elsewhere" class="ui-caption prose"
-                        >${t('Manage skins and plugins in Decaid Lab. This skin cannot change them.')}</p>`}
 
                 ${this._pluginRefused && !dirty
                     ? this.#refusal('plugin-enable-refusal', 'That change was not saved.',
@@ -3031,10 +3097,25 @@ export class SettingsBespokeLeaf extends UiElement {
         `;
     }
 
+    #readOnlyValue(id, text) {
+        return html`<span class="read-only" id=${id ?? nothing} data-read-only>
+            <span class="ui-body ui-numeric">${text}</span>
+            <span class="ui-caption">${this.#i18n.t('Read only')}</span>
+        </span>`;
+    }
+
+    #pluginValueText(field, shown) {
+        const t = this.#i18n.t;
+        if (field.secure) return t(field.isSet === true ? 'Hidden' : 'Not set');
+        if (field.type === 'boolean') return t(shown === true ? 'On' : 'Off');
+        return shown === undefined || shown === null || shown === '' ? t('Not set') : String(shown);
+    }
+
     #pluginField(pluginId, field, draft, canManage = true) {
         const t = this.#i18n.t;
         const staged = Object.hasOwn(draft, field.key);
-        const shown = staged ? draft[field.key] : field.value;
+        const held = staged ? draft[field.key] : field.value;
+        const shown = held === undefined && !field.secure ? field.fallback : held;
         const copy = pluginFieldCopy(pluginId, field);
         const isSwitch = field.type === 'boolean';
 
@@ -3051,7 +3132,7 @@ export class SettingsBespokeLeaf extends UiElement {
         return html`<div
             class="form-row"
             data-field=${field.key}
-            data-control=${isSwitch ? 'switch' : 'field'}
+            data-control=${!canManage ? 'value' : isSwitch ? 'switch' : 'field'}
         >
             <div class="sw-label">
                 <span class="ui-heading">${t(copy.heading)}</span>
@@ -3064,18 +3145,19 @@ export class SettingsBespokeLeaf extends UiElement {
                     >`
                     : nothing}
             </div>
-            ${isSwitch
+            ${!canManage
+                ? this.#readOnlyValue(null, this.#pluginValueText(field, shown))
+                : isSwitch
                 ? html`<ui-switch
                     aria-label=${t(copy.heading)}
-                    ?checked=${shown === undefined ? field.fallback === true : shown === true}
-                    ?disabled=${!canManage}
+                    ?checked=${shown === true}
                     @change=${(event) => this.#onPluginField(pluginId, field.key, event.detail?.checked)}
                 ></ui-switch>`
 
                 : html`<ui-text-field
                     label=${t(copy.heading)}
                     hide-label
-                    ?disabled=${!canManage}
+                    placeholder=${field.secure || String(shown ?? '') !== '' ? '' : t('Not set')}
                     type=${field.secure ? 'password' : field.type === 'number' ? 'number' : 'text'}
                     inputmode=${field.type === 'number' && !field.secure ? 'decimal' : nothing}
                     .value=${shown === undefined || shown === null ? '' : String(shown)}
@@ -3359,6 +3441,9 @@ export class SettingsBespokeLeaf extends UiElement {
         if (state?.status === FEEDBACK_STATUS.SENT) {
             const number = Number.isInteger(state.issueNumber) ? state.issueNumber : null;
             const url = typeof state.issueUrl === 'string' && state.issueUrl !== '' ? state.issueUrl : null;
+            const warning = state.supportLink === 'failed' || state.warning
+                ? (state.warning ?? '')
+                : null;
             return html`<ui-empty-state
                 id="feedback-sent"
                 heading=${t('Feedback sent')}
@@ -3375,6 +3460,11 @@ export class SettingsBespokeLeaf extends UiElement {
                         target="_blank"
                         rel="noopener noreferrer"
                     >${t('View the issue')}</a>`}
+                ${warning === null
+                    ? nothing
+                    : html`<p id="feedback-support-warning" class="ui-caption prose" role="status"
+                        >${t('The issue was filed, but it was not linked to Decent Support.')} <span
+                            id="feedback-support-reason">${warning}</span></p>`}
                 <ui-button slot="actions" @click=${this.#onFeedbackAgain}>${t('Send another')}</ui-button>
             </ui-empty-state>`;
         }
@@ -3386,7 +3476,7 @@ export class SettingsBespokeLeaf extends UiElement {
                 <h3 class="ui-heading">${t('Send feedback')}</h3>
             ${refusal === FEEDBACK_REFUSAL.NOT_CONFIGURED
                 ? html`<p id="feedback-unconfigured" class="ui-caption prose"
-                    >${t('This Decaid Lab build cannot send feedback — it was compiled without a feedback token. Nothing you do here will change that.')}</p>`
+                    >${t('Decaid Lab has no GitHub token for feedback. Add one in Decaid Lab under Advanced Settings, then submit again.')}</p>`
                 : nothing}
             ${refusal === FEEDBACK_REFUSAL.ACCOUNT_REQUIRED
                 ? html`<p id="feedback-account" class="ui-caption prose"
@@ -3652,9 +3742,14 @@ export class SettingsBespokeLeaf extends UiElement {
                 class="device-preferred"
                 aria-label=${t('Preferred device')}
                 ?checked=${device.id === preferredId}
-                @change=${(event) => {
+                @change=${async (event) => {
+                    const control = event?.currentTarget ?? null;
                     const on = event?.detail?.checked === true;
-                    void store?.setPreferred(type, on ? device.id : null);
+                    await store?.setPreferred(type, on ? device.id : null);
+                    if (!control) return;
+                    const preferred = store?.get?.()?.preferred ?? null;
+                    const held = type === DEVICE_TYPE.MACHINE ? preferred?.machine : preferred?.scale;
+                    control.checked = (held ?? null) === device.id;
                 }}
             ></ui-switch>
             <span class="device-actions">

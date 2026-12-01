@@ -34,7 +34,7 @@ test('the catalog carries the texts that send the user to the app, under the nam
         'Manage skins and plugins in Decaid Lab. This skin cannot change them.',
         'Sending feedback needs a Decent account. Sign in to your Decent account in Decaid Lab, then submit again.',
         'Decaid Lab has not answered for its installed plugins.',
-        'This Decaid Lab build cannot send feedback — it was compiled without a feedback token. Nothing you do here will change that.',
+        'Decaid Lab has no GitHub token for feedback. Add one in Decaid Lab under Advanced Settings, then submit again.',
     ]) {
         assert.equal(strings[key], key);
     }

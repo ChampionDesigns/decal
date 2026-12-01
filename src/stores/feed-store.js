@@ -58,6 +58,8 @@ export function createFeedStore({
         signal: null,
         /** The last error envelope's text, or null. A signal, kept for a screen to show. */
         error: null,
+        /** The whole body of that error envelope, or null. Cleared with the error. */
+        errorData: null,
         /** The scale channel's `{"status": …}` envelope, the only notice that a scale left. */
         deviceStatus: null,
         staleLatched: false,
@@ -109,6 +111,7 @@ export function createFeedStore({
                 sourceOpen: true,
                 // An error is cleared by a frame arriving: the feed is demonstrably working.
                 error: null,
+                errorData: null,
                 staleLatched: false,
             }));
         },
@@ -144,6 +147,7 @@ export function createFeedStore({
                         break;
                     case 'error':
                         next.error = typeof signal.error === 'string' ? signal.error : String(signal.error ?? 'error');
+                        next.errorData = signal.data && typeof signal.data === 'object' ? signal.data : null;
                         if (state.receivedAt !== null) {
                             next.status = FEED_STATUS.STALE;
                             next.staleLatched = true;

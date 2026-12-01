@@ -544,6 +544,23 @@ for (const geometry of GATE_A_GEOMETRIES) {
             near(read.key.x + read.key.w, read.row.x + read.row.w, 'and it ends where the row does');
         });
 
+        test('the key keeps its top value and its caption one inset inside the row', async () => {
+            await fed(700);
+            const inset = parseFloat(await page.resolveToken('--ui-space-3', 'block-size'));
+            assert.ok(inset > 0, 'the inset token resolves to a length');
+            const read = await page.evalFn(() => {
+                const key = document.querySelector('history-power-page').renderRoot.getElementById('timekey');
+                const row = key.parentElement.getBoundingClientRect();
+                const top = key.shadowRoot.querySelector('[part="value-top"]').getBoundingClientRect();
+                const caption = key.shadowRoot.querySelector('[part="caption"]').getBoundingClientRect();
+                return { rowTop: row.top, rowBottom: row.bottom, top: top.top, bottom: caption.bottom };
+            });
+            assert.ok(read.rowBottom - read.bottom >= inset - 0.6,
+                `the caption ends ${read.rowBottom - read.bottom}px above the row's foot`);
+            assert.ok(read.top - read.rowTop >= inset - 0.6,
+                `the top value starts ${read.top - read.rowTop}px below the row's head`);
+        });
+
         test('a shot the server served no derived channel for SAYS SO', async () => {
             const feed = await fed(700, 0, FEED_RAW);
             assert.equal(feed.sources.power, 'none', 'the derivation reports no source (A7)');
@@ -624,16 +641,18 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     floor: getComputedStyle(bank).minInlineSize,
                     expected: `${3 * hit + 2 * space}px`,
                     bankWidth: +bank.getBoundingClientRect().width.toFixed(2),
+                    cut: [...bar.shadowRoot.getElementById('tablist').shadowRoot.querySelectorAll('.label')]
+                        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+                        .map((el) => el.textContent.trim()),
                     panels: bar.panels ? bar.panels.size : 0,
                 };
             });
             assert.deepEqual(read.tabs, ['flow', 'power', 'data'],
                 'three tabs, and Power is where §4.5 draws it — between the two chart pages');
-            assert.equal(read.floor, read.expected,
-                'the tab bank\'s floor is one hit target per page plus the gaps, as its own '
-                + 'comment promised the third page would make it');
-            assert.ok(read.bankWidth >= parseFloat(read.floor) - 0.5,
-                'and the bank is on or above that floor');
+            assert.equal(read.floor, 'max-content', 'the tab bank never cuts a page name to fit');
+            assert.deepEqual(read.cut, [], 'and no tab label is cut');
+            assert.ok(read.bankWidth >= parseFloat(read.expected) - 0.5,
+                'and the bank is at least one hit target per page plus the gaps');
         });
 
         test('the compare bar is SHOWN on this page — the offset has somewhere to land', async () => {

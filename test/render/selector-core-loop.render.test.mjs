@@ -382,10 +382,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const c = need('confirm');
             assert.equal(c.dialogOpened, false, 'no second question');
             assert.equal(need('armCalls'), 1, 'confirming sends exactly one POST /machine/profile');
-            /* AND THE ASSIGNS SENT THEIR OWN, which is the other half of the same change:
-             * two assigns, two loads. A zero here would mean the press stopped loading. */
-            assert.equal(need('armsFromAssigns'), 2,
-                'each of the two favourite assignments loaded its profile as well');
+            assert.equal(need('armsFromAssigns'), 0,
+                'the two favourite assignments load nothing');
             assert.equal(c.refusal, null, 'the mock accepts it, so nothing is refused');
         });
 

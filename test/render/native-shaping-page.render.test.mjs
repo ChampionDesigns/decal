@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { launch } from '../harness/index.js';
 import { FLOOR, TABLET } from '../harness/geometry.js';
-import { CHART, TITLE, USABLE_ID, chartShotData, mountChartApp } from '../harness/chart-ux.js';
+import { CHART, PICK, USABLE_ID, chartShotData, mountChartApp } from '../harness/chart-ux.js';
 
 const E = 'app-root >>> editor-screen';
 const D = `${E} >>> #shaping-page`;
@@ -117,7 +117,7 @@ async function withApp(geometry, fn, data = chartShotData()) {
 
 async function loadUsableShot(page) {
     await page.evalFn(async () => { __ux.screen().tab = 'chart'; await __ux.settle(); });
-    await page.click(TITLE);
+    await page.click(PICK);
     await page.evalFn(() => __ux.until('__ux.chart().shadowRoot.querySelectorAll(".shot-row").length > 0'));
     await page.evalFn(async (id) => {
         __ux.chart().shadowRoot.querySelector(`.shot-row[data-id="${id}"]`).scrollIntoView({ block: 'center' });
@@ -1281,6 +1281,38 @@ test('the native shaping page with every field above 0', async (t) => {
             await closeWith(page, 'shape-cancel');
         });
 
+        await t.test('each card says in one line what its time constant does, under the card name', async () => {
+            await openWith(page, EVERY_FIELD);
+            const seen = await page.evalFn(() => {
+                const root = __ux.droot();
+                return ['ftau', 'ptau', 'ramp'].map((id) => {
+                    const head = root.querySelector(`#${id}-sec .card-head .tt`);
+                    const lead = root.getElementById(`${id}-lead`);
+                    const name = head.firstElementChild.getBoundingClientRect();
+                    const box = lead?.getBoundingClientRect() ?? null;
+                    return {
+                        text: lead?.textContent.trim() ?? null,
+                        shown: Boolean(box && box.width > 0 && box.height > 0),
+                        below: Boolean(box && box.top >= name.bottom - 0.5),
+                        inHead: Boolean(lead && head.contains(lead)),
+                        cut: lead ? lead.scrollWidth > lead.clientWidth + 0.5 : null,
+                    };
+                });
+            });
+            assert.deepEqual(seen.map((s) => s.text), [
+                'Smooths each flow step. 0 = a plain step.',
+                'Smooths each pressure step. 0 = a plain step.',
+                'The filter after the ramp of a smooth step.',
+            ]);
+            for (const lead of seen) {
+                assert.equal(lead.shown, true, lead.text);
+                assert.equal(lead.below, true, lead.text);
+                assert.equal(lead.inHead, true, lead.text);
+                assert.equal(lead.cut, false, lead.text);
+            }
+            await closeWith(page, 'shape-cancel');
+        });
+
         await t.test('the new steppers show the block values and the captions, with one tip per card', async () => {
             await openWith(page, EVERY_FIELD);
             const seen = await page.evalFn(() => {
@@ -1300,7 +1332,7 @@ test('the native shaping page with every field above 0', async (t) => {
                 captions: ['Second filter τ₂ · 0 = off', 'Pressure', 'Flow'],
                 tips: [false, false, false],
                 perCard: [['tip-ftau-btn'], ['tip-ptau-btn'], ['tip-ramp-btn']],
-                unit: ['Ramp time', 's · 0 to 5 · 0 = plain ramp'],
+                unit: ['Ramp time', 's · 0 to 5 · 0 = plain ramp', 'The filter after the ramp of a smooth step.'],
                 follows: 'Each ramp follows the mode of its kind.',
                 modeBanks: 0,
             });

@@ -20,6 +20,8 @@ class UiSelect extends UiElement {
          * native attribute below is what actually stops input.
          */
         disabled: { type: Boolean, reflect: true },
+
+        fill: { type: Boolean, reflect: true },
     };
 
     static styles = [css`
@@ -76,6 +78,15 @@ class UiSelect extends UiElement {
         .field:disabled {
             opacity: 1;
         }
+
+        :host([fill]) {
+            inline-size: auto;
+            min-inline-size: 0;
+        }
+
+        :host([fill]) .field {
+            inline-size: 100%;
+        }
     `];
 
     constructor() {
@@ -84,6 +95,7 @@ class UiSelect extends UiElement {
         this.value = '';
         this.label = '';
         this.disabled = false;
+        this.fill = false;
     }
 
     /** The control, for the value sync and for focus(). */
@@ -136,7 +148,8 @@ class UiSelect extends UiElement {
     updated() {
         const control = this.#control;
         if (!control) return;
-        if (this.value) {
+        const empty = !this.value && UiSelect.#choices(this.options).some((choice) => choice.value === '');
+        if (this.value || empty) {
             if (control.value !== this.value) control.value = this.value;
         } else if (control.value) {
             this.value = control.value;

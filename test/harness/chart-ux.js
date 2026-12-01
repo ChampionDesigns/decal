@@ -6,6 +6,8 @@ import {
 export const CHART = 'app-root >>> editor-screen >>> #chart-panel';
 export const PICKER = `${CHART} >>> #picker`;
 export const TITLE = 'app-root >>> editor-screen >>> #editor-title';
+export const PICK = 'app-root >>> editor-screen >>> #pick-shot';
+export const USE = `${CHART} >>> #use-shot-profile`;
 
 export const USABLE_ID = RECORDED_SHOT_IDS[2];
 export const DE1_ID = RECORDED_SHOT_IDS[0];
@@ -53,7 +55,8 @@ export async function mountChartApp(page, data = chartShotData(), { starts = 1, 
                 const limit = Number(u.searchParams.get('limit')) || 20;
                 const offset = Number(u.searchParams.get('offset')) || 0;
                 window.__shotReads.push({ limit, offset, order: u.searchParams.get('order') });
-                return { body: { items: items.slice(offset, offset + limit), total: items.length, limit, offset } };
+                const hold = window.__shotHolds?.[`list:${limit}`]?.promise ?? null;
+                return { body: { items: items.slice(offset, offset + limit), total: items.length, limit, offset }, hold };
             }
             const id = u.pathname.match(/^\/api\/v1\/shots\/([^/]+)$/)?.[1];
             if (!id) return null;

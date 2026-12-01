@@ -48,6 +48,7 @@ import {
 import { limitsFor, rangeHint } from '../src/lib/machine-limits.js';
 import { DE1_SETTINGS_WRITE_KEYS } from '../src/data/rea-de1-settings.js';
 import { FIELD_DOORS, DOORS } from '../src/stores/machine-fields-port.js';
+import { SAVED_IMMEDIATELY_NOTE } from '../src/lib/header-commit.js';
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8');
 
@@ -587,7 +588,9 @@ describe('a stop mode is read from the machine and written to it', () => {
         });
         const row = rowById(model, 'machine-steam', 'machine-steam-stop').row;
         await model.set(row, 'time');
-        assert.deepEqual(model.pendingPatch, { milkStopTemp: 0, steamDuration: 90 });
+        assert.deepEqual(model.pendingPatch, { milkStopTemp: 0 },
+            'the duration the machine already holds is not sent again');
+        assert.equal(rowById(model, 'machine-steam', 'machine-steam-duration').value, 90);
     });
 
     test('Milk Temp arms the probe, and with nothing remembered it takes the band floor', async () => {
@@ -744,14 +747,16 @@ describe('D11: the model supplies a number and never a sentence', () => {
         assert.equal(model.changeCount, 0, 'it is already saved; there is nothing to save');
     });
 
-    test('one press on the steam-stop bank is TWO staged fields, and Cancel undoes both', async () => {
+    test('one press on the steam-stop bank stages TWO fields and counts as one change', async () => {
         const { model } = harness();
         await model.load('machine-steam');
         const view = rowById(model, 'machine-steam', 'machine-steam-stop');
         const result = await model.set(view.row, 'off');
         assert.equal(result.staged, true);
         assert.deepEqual(model.pendingPatch, { steamDuration: 0, milkStopTemp: 0 });
-        assert.equal(model.changeCount, 2);
+        assert.equal(model.changeCount, 1);
+        assert.equal(model.discard(), 1);
+        assert.deepEqual(model.pendingPatch, {});
     });
 
     test('a machine field stages, and the count is the number of staged fields', async () => {
@@ -1297,5 +1302,37 @@ describe('the cup warmer\'s plate reading is a temperature, in whichever unit th
         const view = model.allRows(LEAF).find((row) => row.id === ROW);
         assert.equal(view.reading, '');
         assert.notEqual(view.reading, 0);
+    });
+});
+
+describe('a tablet preference says that it is saved immediately', () => {
+    test('every stored row carries the note, and a machine row does not', async () => {
+        const { model } = harness();
+        await model.load('machine-water-tank');
+        const unit = rowById(model, 'machine-water-tank', 'machine-water-tank-unit');
+        assert.equal(unit.savesAtOnce, true);
+        assert.ok(unit.notes.includes(SAVED_IMMEDIATELY_NOTE), 'the stored unit says so');
+        const temp = rowById(model, 'machine-water-tank', 'machine-water-tank-temp');
+        assert.equal(temp.savesAtOnce, false);
+        assert.ok(!temp.notes.includes(SAVED_IMMEDIATELY_NOTE), 'a staged machine field waits for Save');
+        for (const view of model.allRows('display-screen-saver')) {
+            assert.equal(view.savesAtOnce, true, view.id);
+            assert.ok(view.notes.includes(SAVED_IMMEDIATELY_NOTE), view.id);
+        }
+    });
+
+    test('the note matches what a change does: a stored row never counts, a machine row does', async () => {
+        const { model } = harness();
+        await model.load('machine-water-tank');
+        await model.set(rowById(model, 'machine-water-tank', 'machine-water-tank-unit').row, 'ml');
+        assert.equal(model.changeCount, 0);
+        await model.set(rowById(model, 'machine-water-tank', 'machine-water-tank-temp').row, 30);
+        assert.equal(model.changeCount, 1);
+        for (const leaf of allLeaves()) {
+            for (const view of model.allRows(leaf.id)) {
+                assert.equal(view.savesAtOnce, view.row.source === SOURCE.ROUTE
+                    && view.archetype !== ARCHETYPE.READING, view.id);
+            }
+        }
     });
 });

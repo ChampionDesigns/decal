@@ -85,3 +85,51 @@ export function trapTarget(items, active, { backwards = false } = {}) {
     if (!backwards && at === items.length - 1) return items[0];
     return null;
 }
+
+export const isOpenOverlay = (node) => Boolean(
+    node
+    && node.nodeType === 1 /* Node.ELEMENT_NODE */
+    && typeof node.localName === 'string'
+    && node.localName.includes('-')
+    && node.open === true
+    && typeof node.hide === 'function',
+);
+
+const KEYLESS_INPUT_TYPES = new Set([
+    'button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit',
+]);
+
+const takesEscape = (node) => {
+    if (!node || node.nodeType !== 1) return false;
+    if (isOpenOverlay(node)) return true;
+    if (node.localName === 'dialog' && node.open === true) return true;
+    if (node.isContentEditable === true) return true;
+    const tag = String(node.tagName ?? '').toUpperCase();
+    if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    return tag === 'INPUT' && !KEYLESS_INPUT_TYPES.has(String(node.type ?? 'text').toLowerCase());
+};
+
+/** A plain Escape that no text field, dialog or menu on its path has taken. */
+export function escapeIsFree(event) {
+    if (!event || event.key !== 'Escape' || event.defaultPrevented) return false;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false;
+    const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+    return !path.some(takesEscape);
+}
+
+export function otherOverlayOwns(event, boundary) {
+    const path = typeof event?.composedPath === 'function' ? event.composedPath() : [];
+    for (const node of path) {
+        if (node === boundary) return false;
+        if (isOpenOverlay(node)) return true;
+    }
+    return false;
+}
+
+export function overlayKeyStep(event, items, active) {
+    if (!event || event.defaultPrevented) return null;
+    if (event.key === 'Escape') return { close: true };
+    if (event.key !== 'Tab' || event.metaKey || event.ctrlKey || event.altKey) return null;
+    const target = trapTarget(items, active, { backwards: event.shiftKey });
+    return target ? { focus: target } : null;
+}

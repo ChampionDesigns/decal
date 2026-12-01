@@ -16,6 +16,8 @@ export const MAX_SCALE = 2;
 export const MIN_GLASS_HIT = 48;
 export const HIT_FLOOR_PROPERTY = '--_ui-hit-floor';
 
+export const DEVICE_PX_PROPERTY = '--_ui-device-px';
+
 /**
  * Fired on `window` when the scale changes, so anything holding a number DERIVED from
  * the scale can refresh it. One listener today: ui-chart-card's backing store.
@@ -63,8 +65,10 @@ export function applyFit(doc, fit) {
     root.style.setProperty('--ui-app-scale', String(fit.scale));
     root.style.setProperty('--ui-app-w', `${fit.designWidth}px`);
     root.style.setProperty('--ui-app-h', `${fit.designHeight}px`);
-    root.style.setProperty(HIT_FLOOR_PROPERTY,
-        `${MIN_GLASS_HIT / (fit.scale > 0 ? fit.scale : 1)}px`);
+    const scale = fit.scale > 0 ? fit.scale : 1;
+    const dpr = doc.defaultView?.devicePixelRatio > 0 ? doc.defaultView.devicePixelRatio : 1;
+    root.style.setProperty(HIT_FLOOR_PROPERTY, `${MIN_GLASS_HIT / scale}px`);
+    root.style.setProperty(DEVICE_PX_PROPERTY, `${1 / (scale * dpr)}px`);
     return fit;
 }
 

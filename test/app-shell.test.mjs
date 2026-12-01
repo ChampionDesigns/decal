@@ -85,6 +85,12 @@ describe('app-routes', () => {
         }
     });
 
+    test('hashFor puts each further segment after the route id, and the id still reads back', () => {
+        assert.equal(hashFor('history', 'data'), `${ROUTE_HASH_PREFIX}history/data`);
+        assert.equal(routeIdFromHash(hashFor('history', 'data')), 'history');
+        assert.equal(hashFor('history'), `${ROUTE_HASH_PREFIX}history`);
+    });
+
     test('an unknown route defaults rather than blanking the app, and says which it was', () => {
         const matched = resolveRoute('#/live');
         assert.equal(matched.match, ROUTE_MATCH.MATCHED);

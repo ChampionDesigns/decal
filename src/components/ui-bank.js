@@ -147,12 +147,24 @@ export class UiBank extends UiElement {
                 color: var(--ui-text-2);
             }
 
-            .item:where(:disabled) {
+            .item:where(:disabled, [aria-disabled="true"]) {
                 cursor: default;
             }
 
             :host([disabled]) .item:disabled {
                 opacity: 1;
+            }
+
+            .hold-cue {
+                position: absolute;
+                inset-block-end: var(--ui-space-1);
+                inset-inline-end: var(--ui-space-1);
+                inline-size: var(--ui-space-2);
+                block-size: var(--ui-space-2);
+                background-color: currentColor;
+                clip-path: polygon(100% 0, 100% 100%, 0 100%);
+                opacity: 0.7;
+                pointer-events: none;
             }
         `,
         selectionSurface,
@@ -244,7 +256,7 @@ export class UiBank extends UiElement {
                 /* A disabled cell still holds: an empty favourite slot refuses the press and is
                    exactly the slot a person holds to fill. */
                 this.dispatchEvent(new CustomEvent('item-hold', {
-                    detail: { value: item.value, index },
+                    detail: { value: item.value, index, anchor: button },
                     bubbles: true,
                     composed: true,
                 }));
@@ -285,11 +297,13 @@ export class UiBank extends UiElement {
                     aria-selected=${mode.state === 'aria-selected' ? String(on) : nothing}
                     aria-pressed=${mode.state === 'aria-pressed' ? String(on) : nothing}
                     tabindex=${index === stop ? '0' : '-1'}
-                    ?disabled=${this.disabled || item.disabled}
+                    aria-disabled=${item.disabled ? 'true' : nothing}
+                    ?disabled=${this.disabled}
                     @click=${() => this.#choose(index)}
                     @keydown=${(event) => this.#onKeydown(event, index)}
                 >
                     <span class="label"><slot name="item-${item.value}">${item.label}</slot></span>
+                    ${this.hold ? html`<span class="hold-cue" part="hold-cue" aria-hidden="true"></span>` : nothing}
                 </button>
             `;
         });

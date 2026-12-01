@@ -7,11 +7,12 @@ import { launch } from '../harness/index.js';
 import { FLOOR, TABLET } from '../harness/geometry.js';
 import { editorTab } from '../harness/editor.js';
 import {
-    CHART, PICKER, TITLE, USABLE_ID, DE1_ID, chartShotData, mountChartApp, showChartTab,
+    CHART, PICK, USE, USABLE_ID, DE1_ID, chartShotData, mountChartApp, showChartTab,
 } from '../harness/chart-ux.js';
 import {
-    convertedShot, recordedShot, RECORDED_SHOT_IDS, withMachineModel, withShotFlag,
+    convertedShot, recordedShot, RECORDED_SHOT_IDS, withMachineModel, withProfile, withShotFlag,
 } from '../fixtures/chart-shots.js';
+import { newestShotOf } from '../../src/lib/editor-chart-shots.js';
 
 const E = 'app-root >>> editor-screen';
 const tab = (i) => `app-root >>> ${editorTab(i)}`;
@@ -79,6 +80,9 @@ const state = (page) => page.evalFn(() => {
         tab: __ux.screen().tab,
         title: txt(s, 'editor-title'),
         titleLabel: s.getElementById('editor-title')?.getAttribute('aria-label') ?? null,
+        titleTag: s.getElementById('editor-title')?.localName ?? null,
+        pick: txt(s, 'pick-shot'),
+        use: txt(c, 'use-shot-profile'),
         pencil: Boolean(s.getElementById('title-pencil')),
         shotLine: txt(s, 'shot-line'),
         pickerOpen: c.getElementById('picker').open,
@@ -93,7 +97,7 @@ const state = (page) => page.evalFn(() => {
 });
 
 const openPicker = async (page) => {
-    await page.click(TITLE);
+    await page.click(PICK);
     assert.equal(await page.evalFn(() => __ux.until('__ux.chart().shadowRoot.querySelectorAll(".shot-row").length > 0')), true);
     await page.evalFn(() => new Promise((r) => setTimeout(r, 300)));
 };
@@ -108,6 +112,11 @@ const loadRow = async (page, id) => {
     await showRow(page, id);
     await page.click(row(id));
     await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen'));
+};
+
+const useShotProfile = async (page) => {
+    await page.click(USE);
+    await page.evalFn(() => __ux.until('!__ux.chart().shadowRoot.getElementById("use-shot-profile")'));
 };
 
 async function noteNode(page) {
@@ -180,29 +189,45 @@ test('the Chart tab at 1280x800', async (t) => {
             assert.equal(await page.evalFn(() => __ux.chart().getBoundingClientRect().height > 0), true);
         });
 
-        await t.test('on the Chart tab the title is a button with a left chevron and no pencil shows', async () => {
+        await t.test('on the Chart tab the name is plain text and Pick a shot is a labelled button with a down chevron', async () => {
             const s = await state(page);
             assert.equal(s.pencil, false);
             assert.equal(s.shotLine, 'No shot loaded');
             assert.equal(s.title, s.draftTitle);
-            assert.equal(s.titleLabel, `Pick a shot: ${s.draftTitle}`);
+            assert.equal(s.titleTag, 'span', 'the name is not a control, so it does not read as Back');
+            assert.equal(s.titleLabel, null);
+            assert.equal(s.pick, 'Pick a shot');
             const button = await page.evalFn(() => {
-                const b = __ux.screen().shadowRoot.getElementById('editor-title');
+                const b = __ux.screen().shadowRoot.getElementById('pick-shot');
+                const name = __ux.screen().shadowRoot.getElementById('editor-title').getBoundingClientRect();
                 const svg = b.querySelector('svg');
                 const box = b.getBoundingClientRect();
                 const icon = svg?.getBoundingClientRect();
                 const text = b.querySelector('.label').getBoundingClientRect();
-                return { tag: b.localName, role: b.role ?? null, height: box.height, svgText: svg?.textContent ?? null,
-                    svgHidden: svg?.getAttribute('aria-hidden'), iconLeft: icon ? icon.right <= text.left : false,
-                    iconSize: icon ? Math.round(icon.width) : 0, border: getComputedStyle(b).borderTopWidth };
+                const path = svg?.querySelector('path')?.getAttribute('d') ?? '';
+                return { tag: b.localName, height: box.height, svgText: svg?.textContent ?? null,
+                    svgHidden: svg?.getAttribute('aria-hidden'), iconRight: icon ? icon.left >= text.right : false,
+                    iconSize: icon ? Math.round(icon.width) : 0, border: getComputedStyle(b).borderTopWidth,
+                    down: /^M6 9l6 6 6-6$/.test(path), popup: b.getAttribute('aria-haspopup'),
+                    afterName: box.left >= name.right - 0.5, label: b.getAttribute('aria-label') };
             });
             assert.equal(button.tag, 'button');
-            assert.ok(button.height >= 47.5, `title button height ${button.height}`);
+            assert.ok(button.height >= 47.5, `Pick a shot height ${button.height}`);
             assert.equal(button.svgText, '');
             assert.equal(button.svgHidden, 'true');
-            assert.equal(button.iconLeft, true);
+            assert.equal(button.iconRight, true, 'the chevron follows the word');
+            assert.equal(button.down, true, 'the chevron points down, as a menu cue');
             assert.ok(button.iconSize >= 19, `chevron ${button.iconSize}`);
             assert.notEqual(button.border, '0px');
+            assert.equal(button.popup, 'dialog');
+            assert.equal(button.afterName, true);
+            assert.equal(button.label, null, 'the visible word is the accessible name');
+            const empty = await page.evalFn(() => ({
+                auto: __ux.chart().autoShot,
+                text: __ux.chart().shadowRoot.getElementById('no-model')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+            }));
+            assert.equal(empty.auto, 'none', 'no shot of the open profile is in the history');
+            assert.match(empty.text, /No shot of this profile was found\. Press Pick a shot above to choose one\./);
         });
 
         await t.test('on the Chart tab the profile totals of the other tabs follow Profile editor on one line', async () => {
@@ -226,11 +251,11 @@ test('the Chart tab at 1280x800', async (t) => {
             assert.equal(steps.sameLine, false, 'Steps keeps its header');
         });
 
-        await t.test('a tap on the title opens Pick a shot from the left edge, and Escape returns focus to the title', async () => {
+        await t.test('a tap on Pick a shot opens the shots from the left edge, and Escape returns focus to it', async () => {
             await openPicker(page);
             const geo = await page.evalFn(() => {
                 const p = __ux.chart().shadowRoot.getElementById('picker').dialog.getBoundingClientRect();
-                const b = __ux.screen().shadowRoot.getElementById('editor-title');
+                const b = __ux.screen().shadowRoot.getElementById('pick-shot');
                 return { left: p.left, width: p.width, height: p.height, vw: innerWidth, vh: innerHeight,
                     expanded: b.getAttribute('aria-expanded'), steel: getComputedStyle(b).borderTopColor,
                     focusInside: __ux.chart().shadowRoot.activeElement !== null };
@@ -242,8 +267,8 @@ test('the Chart tab at 1280x800', async (t) => {
             assert.equal(geo.focusInside, true);
             await page.press('Escape');
             assert.equal(await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen')), true);
-            assert.equal(await page.evalFn(() => __ux.screen().shadowRoot.activeElement?.id), 'editor-title');
-            assert.equal(await page.evalFn(() => __ux.screen().shadowRoot.getElementById('editor-title').getAttribute('aria-expanded')), 'false');
+            assert.equal(await page.evalFn(() => __ux.screen().shadowRoot.activeElement?.id), 'pick-shot');
+            assert.equal(await page.evalFn(() => __ux.screen().shadowRoot.getElementById('pick-shot').getAttribute('aria-expanded')), 'false');
         });
 
         await t.test('Close and a tap outside the panel close it', async () => {
@@ -254,7 +279,7 @@ test('the Chart tab at 1280x800', async (t) => {
             await page.mouse('mousePressed', 900, 400, { clickCount: 1 });
             await page.mouse('mouseReleased', 900, 400, { clickCount: 1 });
             assert.equal(await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen')), true);
-            assert.equal(await page.evalFn(() => __ux.screen().shadowRoot.activeElement?.id), 'editor-title');
+            assert.equal(await page.evalFn(() => __ux.screen().shadowRoot.activeElement?.id), 'pick-shot');
         });
 
         await t.test('the list is newest first with date, title, dose to yield, a dash for time and the tags', async () => {
@@ -290,15 +315,20 @@ test('the Chart tab at 1280x800', async (t) => {
             await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen'));
         });
 
-        await t.test('with no edits a row loads the shot at once and the model fits it', async () => {
-            assert.equal((await state(page)).changes, 0);
+        await t.test('a row draws the shot over the open profile, the model fits it, and the profile does not change', async () => {
+            const open = await state(page);
+            const draft = await page.evalFn(() => JSON.stringify(__ux.screen()._draft));
+            assert.equal(open.changes, 0);
+            assert.notEqual(open.draftTitle, 'Extractamundo Dos! (2)');
             await loadRow(page, USABLE_ID);
             assert.equal(await page.evalFn(() => __ux.waitFit()), true);
             const s = await state(page);
-            assert.equal(s.draftTitle, 'Extractamundo Dos! (2)');
-            assert.equal(s.title, 'Extractamundo Dos! (2)');
-            const matched = await page.evalFn((id) => __ux.records.find((r) => r.id === id)?.profile?.title ?? null, s.recordId);
-            assert.equal(matched, 'Extractamundo Dos! (2)');
+            assert.equal(s.draftTitle, open.draftTitle);
+            assert.equal(s.title, open.title);
+            assert.equal(s.recordId, open.recordId, 'the profile id does not change');
+            assert.equal(await page.evalFn(() => JSON.stringify(__ux.screen()._draft)), draft, 'the draft does not change');
+            assert.equal(await page.evalFn(() => __ux.chart().loadedShot?.id ?? null), USABLE_ID);
+            assert.equal(s.use, "Use this shot's profile", 'the shot ran another profile, so the replace is offered');
             assert.equal(s.changes, 0);
             assert.equal(s.shotLine, 'Shot 13/08/26 10:15 · 17.0 g → 1.7 g · 8.5 s');
             assert.equal(s.noModel, null);
@@ -513,10 +543,10 @@ test('the Chart tab at 1280x800', async (t) => {
             await page.click(`${CHART} >>> #steps-entry`);
             const sheet = await page.evalFn(() => {
                 const d = __ux.chart().shadowRoot.getElementById('steps-sheet');
-                return { open: d.open, blocks: d.querySelectorAll('.step-block').length };
+                return { open: d.open, blocks: d.querySelectorAll('.step-block').length, steps: __ux.screen()._draft.steps.length };
             });
             assert.equal(sheet.open, true);
-            assert.equal(sheet.blocks, 3);
+            assert.equal(sheet.blocks, sheet.steps, 'one block for each step of the open profile');
             await page.click(`${CHART} >>> #steps-close`);
             await page.evalFn(() => __ux.until('!__ux.chart().shadowRoot.getElementById("steps-sheet").open'));
         });
@@ -560,7 +590,7 @@ test('the Chart tab at 1280x800', async (t) => {
             assert.equal(await page.evalFn(() => __ux.chart().shadowRoot.querySelector('#main-chart .cursor')), null);
         });
 
-        await t.test('with unsaved edits a row asks first: Cancel keeps the edits and Load replaces them', async () => {
+        await t.test('with unsaved edits a row draws at once and keeps them; Use this shot\'s profile asks first', async () => {
             await page.evalFn(async () => {
                 __ux.screen().dispatchEvent(new CustomEvent('step-change', {
                     bubbles: true, composed: true, detail: { index: 0, field: 'seconds', value: 9 },
@@ -569,25 +599,34 @@ test('the Chart tab at 1280x800', async (t) => {
             });
             const edited = await state(page);
             assert.ok(edited.changes > 0);
-            await openPicker(page);
-            await showRow(page, DE1_ID);
-            await page.click(row(DE1_ID));
-            const asked = await page.evalFn(() => __ux.until('__ux.chart().shadowRoot.getElementById("load-confirm").open'));
-            assert.equal(asked, true);
-            await page.click(`${CHART} >>> #load-cancel`);
-            await page.evalFn(() => __ux.until('!__ux.chart().shadowRoot.getElementById("load-confirm").open'));
+            await loadRow(page, DE1_ID);
+            const drawn = await state(page);
+            assert.equal(drawn.changes, edited.changes, 'a pick keeps the edits');
+            assert.equal(drawn.recordId, edited.recordId);
+            assert.equal(drawn.draftTitle, edited.draftTitle);
+            assert.equal(await page.evalFn(() => __ux.screen()._draft.steps[0].seconds), 9);
+            assert.match(drawn.shotLine, /^Shot 13\/08\/26 10:06 · .* · DE1 emulation$/);
+            assert.equal(drawn.use, "Use this shot's profile");
+            await page.click(USE);
+            const asked = await page.evalFn(() => __ux.until('__ux.chart().shadowRoot.getElementById("use-confirm").open'));
+            assert.equal(asked, true, 'the replace asks first when the draft has edits');
+            await page.click(`${CHART} >>> #use-cancel`);
+            await page.evalFn(() => __ux.until('!__ux.chart().shadowRoot.getElementById("use-confirm").open'));
             const kept = await state(page);
             assert.equal(kept.changes, edited.changes);
-            assert.equal(kept.pickerOpen, true);
-            assert.equal(kept.shotLine, edited.shotLine);
-            await showRow(page, DE1_ID);
-            await page.click(row(DE1_ID));
-            await page.evalFn(() => __ux.until('__ux.chart().shadowRoot.getElementById("load-confirm").open'));
-            await page.click(`${CHART} >>> #load-go`);
-            await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen'));
+            assert.equal(kept.recordId, edited.recordId);
+            assert.equal(kept.shotLine, drawn.shotLine);
+            await page.click(USE);
+            await page.evalFn(() => __ux.until('__ux.chart().shadowRoot.getElementById("use-confirm").open'));
+            await page.click(`${CHART} >>> #use-go`);
+            await page.evalFn(() => __ux.until('!__ux.chart().shadowRoot.getElementById("use-confirm").open'));
+            await page.evalFn(() => __ux.settle());
             const loaded = await state(page);
             assert.equal(loaded.changes, 0);
-            assert.match(loaded.shotLine, /^Shot 13\/08\/26 10:06 · .* · DE1 emulation$/);
+            assert.equal(loaded.draftTitle, 'Extractamundo Dos! (2)');
+            assert.equal(loaded.use, null, 'the open profile is now the profile of the shot');
+            assert.equal(loaded.shotLine, drawn.shotLine, 'the shot stays drawn');
+            assert.equal(await page.evalFn(() => __ux.chart().loadedShot?.id ?? null), DE1_ID);
             await openPicker(page);
             await showRow(page, USABLE_ID);
             const earlier = await page.evalFn((id) => __ux.chart().shadowRoot
@@ -597,7 +636,8 @@ test('the Chart tab at 1280x800', async (t) => {
             await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen'));
         });
 
-        await t.test('each reason the model cannot run shows it, keeps the loaded profile and disables the legend', async () => {
+        await t.test('each reason the model cannot run shows it, keeps the open profile and disables the legend', async () => {
+            const open = await state(page);
             const cases = [
                 [DE1_ID, 'de1Emulation', /DE1 emulation/],
                 [data.noTargetId, 'noTargetWeight', /no target weight/],
@@ -612,7 +652,8 @@ test('the Chart tab at 1280x800', async (t) => {
                 assert.equal(s.reason, reason, id);
                 assert.match(s.noModel, words);
                 assert.match(s.noModel, /The model cannot run this shot/);
-                assert.equal(s.draftTitle, data.shots[id].workflow.profile.title);
+                assert.equal(s.draftTitle, open.draftTitle);
+                assert.equal(s.recordId, open.recordId);
                 assert.equal(s.changes, 0);
                 assert.deepEqual(s.legendDisabled, [true, true, true, true, true, true], id);
             }
@@ -623,7 +664,8 @@ test('the Chart tab at 1280x800', async (t) => {
             const s = await state(page);
             assert.equal(s.reason, 'de1Emulation');
             assert.match(s.noModel, /The model cannot run this shot/);
-            assert.equal(await page.evalFn(() => __ux.screen()._draft?.de1_emulation), true, 'the loaded profile has DE1 emulation on');
+            assert.equal(await page.evalFn(() => __ux.chart().loadedShot.plan.profile.de1_emulation), true, 'the shot ran with DE1 emulation on');
+            assert.notEqual(await page.evalFn(() => __ux.screen()._draft?.de1_emulation), true, 'the open profile does not take it');
             assert.equal(await page.evalFn(() => Boolean(__ux.chart().shadowRoot.getElementById('de1-notice'))), false);
         });
 
@@ -701,7 +743,7 @@ for (const geometry of [TABLET, FLOOR]) {
                     };
                     const c = __ux.chart().shadowRoot;
                     const nodes = ['toolbar', 'strip', 'chart-wrap'].flatMap((id) => [c.getElementById(id), ...deep(c.getElementById(id), [])]);
-                    nodes.push(__ux.screen().shadowRoot.getElementById('editor-title'));
+                    nodes.push(__ux.screen().shadowRoot.getElementById('pick-shot'));
                     const small = [];
                     let count = 0;
                     for (const e of nodes) {
@@ -785,9 +827,6 @@ for (const geometry of [TABLET, FLOOR]) {
     });
 }
 
-const shotReadCount = (page, id) => page.evalFn((shotId) => __ux.calls
-    .filter((c) => c.method === 'GET' && c.path === `/api/v1/shots/${shotId}`).length, id);
-
 const pickerError = (page) => page.evalFn(() => {
     const c = __ux.chart().shadowRoot;
     const note = c.getElementById('load-error');
@@ -867,15 +906,13 @@ test('the picker keeps the shared shot list, the save and newer edits', async (t
             assert.equal(await page.evalFn(() => __ux.chart().loadedShot), null);
         });
 
-        await t.test('a confirmed shot that arrives after the picker closed and opened again leaves both alone', async () => {
+        await t.test('a shot that arrives after the picker closed and opened again leaves both alone', async () => {
             const before = await state(page);
             await page.evalFn((id) => __ux.holdShot(id), DE1_ID);
             await openPicker(page);
             await showRow(page, DE1_ID);
             await page.click(row(DE1_ID));
-            await page.evalFn(() => __ux.until('__ux.chart().shadowRoot.getElementById("load-confirm").open'));
-            await page.click(`${CHART} >>> #load-go`);
-            await page.evalFn(() => __ux.until('!__ux.chart().shadowRoot.getElementById("load-confirm").open'));
+            await page.evalFn((id) => __ux.until(`__ux.calls.some((c) => c.path === "/api/v1/shots/${id}")`), DE1_ID);
             await page.press('Escape');
             assert.equal(await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen')), true);
             await openPicker(page);
@@ -889,30 +926,28 @@ test('the picker keeps the shared shot list, the save and newer edits', async (t
             await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen'));
         });
 
-        await t.test('a confirmed shot that arrives after the draft changed is dropped', async () => {
+        await t.test('a shot that arrives after an edit is drawn and keeps the edit', async () => {
             const other = data.reasons.stepNotModelled;
             await page.evalFn((id) => __ux.holdShot(id), other);
             await openPicker(page);
             await showRow(page, other);
             await page.click(row(other));
-            await page.evalFn(() => __ux.until('__ux.chart().shadowRoot.getElementById("load-confirm").open'));
-            await page.click(`${CHART} >>> #load-go`);
             await page.evalFn((id) => __ux.until(`__ux.calls.some((c) => c.path === "/api/v1/shots/${id}")`), other);
             await editSeconds(page, 10);
             const edited = await state(page);
             await page.evalFn((id) => __ux.releaseShot(id), other);
             await settleFor(page, 300);
             const after = await state(page);
-            assert.equal(after.pickerOpen, true);
+            assert.equal(after.pickerOpen, false);
             assert.equal(after.changes, edited.changes);
-            assert.equal(after.shotLine, 'No shot loaded');
+            assert.equal(after.recordId, edited.recordId);
+            assert.equal(after.reason, 'stepNotModelled');
+            assert.equal(await page.evalFn(() => __ux.chart().loadedShot?.id ?? null), other);
             assert.equal(await page.evalFn(() => __ux.screen()._draft.steps[0].seconds), 10);
             await editSeconds(page, 9);
-            await page.click(`${CHART} >>> #picker-close`);
-            await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen'));
         });
 
-        await t.test('a row tap during a save does not read the shot, and says why in the picker', async () => {
+        await t.test('a row tap during a save draws the shot, leaves the save alone, and the replace waits for the save', async () => {
             const before = await page.evalFn(() => ({
                 record: __ux.boot.profileEditor.get().record?.id ?? null,
                 favourites: JSON.stringify(__ux.kv.get('favouriteProfiles')),
@@ -922,16 +957,14 @@ test('the picker keeps the shared shot list, the save and newer edits', async (t
                 __ux.saving = __ux.boot.profileEditor.saveAsNewVersion(__ux.screen()._draft);
                 await __ux.until('__ux.boot.profileEditor.get().save === "saving"');
             });
-            const reads = await shotReadCount(page, USABLE_ID);
-            await openPicker(page);
-            await showRow(page, USABLE_ID);
-            await page.click(row(USABLE_ID));
+            await loadRow(page, USABLE_ID);
+            assert.equal(await page.evalFn(() => __ux.chart().loadedShot?.id ?? null), USABLE_ID);
+            assert.equal(await page.evalFn(() => __ux.boot.profileEditor.get().record?.id ?? null), before.record);
+            await page.click(USE);
             await settleFor(page, 200);
-            assert.equal(await page.evalFn(() => __ux.chart().shadowRoot.getElementById('load-confirm').open), false);
-            assert.equal(await shotReadCount(page, USABLE_ID), reads);
-            assert.deepEqual(await pickerError(page), { text: 'Still saving. One moment.', inPicker: true, pickerOpen: true });
-            await page.click(`${CHART} >>> #picker-close`);
-            await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen'));
+            assert.equal(await page.evalFn(() => __ux.chart().shadowRoot.getElementById('use-confirm').open), false);
+            assert.equal(await page.evalFn(() => __ux.chart().shadowRoot.getElementById('use-error')?.textContent.trim() ?? null),
+                'Still saving. One moment.');
             assert.equal(await page.evalFn(() => __ux.boot.profileEditor.get().record?.id ?? null), before.record);
             await page.evalFn(async () => {
                 __ux.control.holdProfile = false;
@@ -944,12 +977,12 @@ test('the picker keeps the shared shot list, the save and newer edits', async (t
                 favourites: __ux.kv.get('favouriteProfiles'),
             }));
             assert.equal(saved.record.profile.steps[0].seconds, 9);
-            assert.equal(await page.evalFn(() => __ux.chart().loadedShot), null);
+            assert.equal(await page.evalFn(() => __ux.chart().loadedShot?.id ?? null), USABLE_ID, 'a save keeps the drawn shot');
             assert.deepEqual(JSON.parse(before.favourites), { 0: before.record });
             assert.deepEqual(saved.favourites, { 0: saved.record.id });
         });
 
-        await t.test('a shot that arrives while the editor saves is dropped', async () => {
+        await t.test('a shot that arrives while the editor saves is drawn and the save keeps the open profile', async () => {
             const before = await state(page);
             assert.equal(before.changes, 0);
             await page.evalFn((id) => __ux.holdShot(id), data.noTargetId);
@@ -966,7 +999,7 @@ test('the picker keeps the shared shot list, the save and newer edits', async (t
             await page.evalFn((id) => __ux.releaseShot(id), data.noTargetId);
             await settleFor(page, 300);
             assert.equal(await page.evalFn(() => __ux.boot.profileEditor.get().record?.id ?? null), before.recordId);
-            assert.deepEqual(await pickerError(page), { text: 'Still saving. One moment.', inPicker: true, pickerOpen: true });
+            assert.equal(await page.evalFn(() => __ux.chart().loadedShot?.id ?? null), data.noTargetId);
             await page.evalFn(async () => {
                 __ux.control.holdProfile = false;
                 __ux.control.release();
@@ -974,8 +1007,8 @@ test('the picker keeps the shared shot list, the save and newer edits', async (t
                 await __ux.settle();
             });
             const after = await state(page);
-            assert.equal(after.shotLine, 'No shot loaded');
-            assert.equal(await page.evalFn(() => __ux.chart().loadedShot), null);
+            assert.match(after.shotLine, /no target weight$/);
+            assert.equal(after.draftTitle, before.draftTitle);
             const end = await page.evalFn(() => ({
                 record: __ux.boot.profileEditor.get().record,
                 favourites: __ux.kv.get('favouriteProfiles'),
@@ -997,6 +1030,7 @@ test('the edited run stops where the fit stopped, and Step targets use the Steps
 
         await t.test('before any edit the edited run stops at the weight the fit used', async () => {
             await loadRow(page, USABLE_ID);
+            await useShotProfile(page);
             assert.equal(await page.evalFn(() => __ux.waitFit()), true);
             const loaded = await page.evalFn(() => ({
                 fitWeight: __ux.chart().loadedShot.plan.targetWeight,
@@ -1042,4 +1076,190 @@ test('the edited run stops where the fit stopped, and Step targets use the Steps
             await page.click(`${CHART} >>> #steps-close`);
         });
     }, data);
+});
+
+const OPEN_TITLE = 'Gentle and sweet';
+
+function ownShotData() {
+    const data = shotData();
+    const own = [9, 13].map((i) => data.items[i].id);
+    for (const id of own) {
+        const at = data.items.findIndex((item) => item.id === id);
+        data.items[at] = withProfile(data.items[at], (profile) => ({ ...profile, title: OPEN_TITLE }));
+        data.shots[id] = { ...withProfile(convertedShot(USABLE_ID), (profile) => ({ ...profile, title: OPEN_TITLE })), id };
+    }
+    data.own = own;
+    data.newest = newestShotOf(data.items, OPEN_TITLE).id;
+    return data;
+}
+
+test('the Chart tab loads the newest shot of the open profile', async (t) => {
+    const data = ownShotData();
+    await withApp(TABLET, async (page) => {
+        await t.test('the history is not read for it before the Chart tab opens', async () => {
+            await settleFor(page, 200);
+            const seen = await page.evalFn(() => ({
+                reads: window.__shotReads.filter((r) => r.limit === 100).length,
+                loaded: __ux.chart().loadedShot?.id ?? null,
+                title: __ux.screen()._draft?.title ?? null,
+            }));
+            assert.deepEqual(seen, { reads: 0, loaded: null, title: OPEN_TITLE });
+        });
+
+        await t.test('on the Chart tab the newest shot made with the open profile loads and the model fits it', async () => {
+            const open = await state(page);
+            const draft = await page.evalFn(() => JSON.stringify(__ux.screen()._draft));
+            await showChartTab(page);
+            assert.equal(await page.evalFn(() => __ux.until('__ux.chart().loadedShot !== null')), true);
+            assert.equal(await page.evalFn(() => __ux.waitFit()), true);
+            const s = await state(page);
+            assert.equal(await page.evalFn(() => __ux.chart().loadedShot.id), data.newest);
+            assert.ok(data.own.includes(data.newest));
+            assert.equal(await page.evalFn(() => __ux.chart().autoShot), 'found');
+            assert.deepEqual(await page.evalFn(() => window.__shotReads.find((r) => r.limit === 100)),
+                { limit: 100, offset: 0, order: 'desc' });
+            assert.equal(s.pickerOpen, false, 'the auto-load does not open the picker');
+            assert.equal(s.recordId, open.recordId);
+            assert.equal(s.changes, 0);
+            assert.equal(await page.evalFn(() => JSON.stringify(__ux.screen()._draft)), draft);
+            assert.match(s.shotLine, /^Shot /);
+            assert.equal(s.pick, 'Pick a shot');
+            assert.equal(s.noModel, null);
+        });
+
+        await t.test('a pick of another shot stops the running fit and starts its own', async () => {
+            const other = data.own.find((id) => id !== data.newest);
+            await page.evalFn((id) => __ux.holdShot(id), other);
+            await openPicker(page);
+            await showRow(page, other);
+            await page.click(row(other));
+            await page.evalFn((id) => __ux.until(`__ux.calls.some((c) => c.path === "/api/v1/shots/${id}")`), other);
+            await page.evalFn((id) => __ux.releaseShot(id), other);
+            await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen'));
+            const started = await page.evalFn(() => ({ id: __ux.chart().loadedShot?.id, fit: __ux.chart().fitResult }));
+            assert.equal(started.id, other);
+            assert.equal(started.fit, null, 'the fit of the shot before is gone');
+            assert.equal(await page.evalFn(() => __ux.waitFit()), true);
+        });
+
+        await t.test('a change of profile drops the drawn shot and stops its fit', async () => {
+            await loadRow(page, USABLE_ID);
+            const during = await page.evalFn(async (title) => {
+                const fitting = __ux.chart()._fitting;
+                const next = __ux.records.find((r) => r.profile.title !== title
+                    && r.profile.title !== 'Extractamundo Dos! (2)' && r.visibility === 'visible');
+                __ux.boot.profileEditor.open(next);
+                await __ux.settle();
+                await new Promise((r) => setTimeout(r, 300));
+                await __ux.settle();
+                return {
+                    fitting,
+                    after: __ux.chart()._fitting,
+                    loaded: __ux.chart().loadedShot?.id ?? null,
+                    fit: __ux.chart().fitResult,
+                    auto: __ux.chart().autoShot,
+                    title: __ux.screen()._draft?.title ?? null,
+                    want: next.profile.title,
+                    shotLine: __ux.screen().shadowRoot.getElementById('shot-line')?.textContent.trim() ?? null,
+                };
+            }, OPEN_TITLE);
+            assert.equal(during.title, during.want);
+            assert.equal(during.after, false, 'no fit runs for the shot of the profile before');
+            assert.equal(during.loaded, null);
+            assert.equal(during.fit, null);
+            assert.equal(during.auto, 'none');
+            assert.equal(during.shotLine, 'No shot loaded');
+        });
+    }, data);
+});
+
+test('a pick that fails while the Chart tab still looks for the last shot ends the search', async () => {
+    await withApp(TABLET, async (page, data) => {
+        await page.evalFn(() => __ux.holdShot('list:100'));
+        await showChartTab(page);
+        assert.equal(await page.evalFn(() => __ux.until('__ux.chart().autoShot === "looking"')), true);
+        assert.match((await state(page)).noModel, /Looking for the last shot of this profile/);
+        const missing = data.items[7].id;
+        await openPicker(page);
+        await showRow(page, missing);
+        await page.click(row(missing));
+        assert.equal(await page.evalFn(() => __ux.until('Boolean(__ux.chart().shadowRoot.getElementById("load-error"))')), true);
+        await page.evalFn(() => __ux.releaseShot('list:100'));
+        await settleFor(page, 300);
+        await page.click(`${CHART} >>> #picker-close`);
+        await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen'));
+        const s = await state(page);
+        assert.equal(await page.evalFn(() => __ux.chart().autoShot), 'none');
+        assert.equal(await page.evalFn(() => __ux.chart().loadedShot), null);
+        assert.match(s.noModel, /No shot of this profile was found/);
+        assert.doesNotMatch(s.noModel, /Looking for/);
+    });
+});
+
+test('the shot picker and the load of the last shot do not cancel each other', async (t) => {
+    const holdNewest = async (page, data) => {
+        await page.evalFn((id) => __ux.holdShot(id), data.newest);
+        await showChartTab(page);
+        assert.equal(await page.evalFn((id) => __ux.until(`__ux.calls.some((c) => c.path === "/api/v1/shots/${id}")`), data.newest), true);
+        await openPicker(page);
+    };
+
+    await t.test('a close of the picker with no pick lets the last shot load', async () => {
+        const data = ownShotData();
+        await withApp(TABLET, async (page) => {
+            await holdNewest(page, data);
+            await page.click(`${CHART} >>> #picker-close`);
+            assert.equal(await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen')), true);
+            await page.evalFn((id) => __ux.releaseShot(id), data.newest);
+            assert.equal(await page.evalFn(() => __ux.until('__ux.chart().loadedShot !== null')), true);
+            const seen = await page.evalFn(() => ({
+                auto: __ux.chart().autoShot,
+                loaded: __ux.chart().loadedShot?.id ?? null,
+            }));
+            assert.deepEqual(seen, { auto: 'found', loaded: data.newest });
+            assert.equal(await page.evalFn(() => __ux.waitFit()), true);
+            assert.equal((await state(page)).noModel, null);
+        }, data);
+    });
+
+    await t.test('the last shot draws behind a picker that stays open', async () => {
+        const data = ownShotData();
+        await withApp(TABLET, async (page) => {
+            await holdNewest(page, data);
+            await page.evalFn((id) => __ux.releaseShot(id), data.newest);
+            assert.equal(await page.evalFn(() => __ux.until('__ux.chart().loadedShot !== null')), true);
+            await settleFor(page, 300);
+            const seen = await page.evalFn(() => ({
+                loaded: __ux.chart().loadedShot?.id ?? null,
+                open: __ux.chart().pickerOpen,
+                dialog: __ux.chart().shadowRoot.getElementById('picker').open,
+            }));
+            assert.deepEqual(seen, { loaded: data.newest, open: true, dialog: true });
+            assert.match((await state(page)).shotLine, /^Shot /);
+        }, data);
+    });
+
+    await t.test('a close of the picker after a pick that has not arrived looks for the last shot again', async () => {
+        const data = ownShotData();
+        await withApp(TABLET, async (page) => {
+            const other = data.own.find((id) => id !== data.newest);
+            await page.evalFn((id) => __ux.holdShot(id), other);
+            await holdNewest(page, data);
+            await showRow(page, other);
+            await page.click(row(other));
+            assert.equal(await page.evalFn((id) => __ux.until(`__ux.calls.some((c) => c.path === "/api/v1/shots/${id}")`), other), true);
+            await page.evalFn((id) => __ux.releaseShot(id), data.newest);
+            await settleFor(page, 300);
+            await page.click(`${CHART} >>> #picker-close`);
+            assert.equal(await page.evalFn(() => __ux.until('!__ux.chart().pickerOpen')), true);
+            await page.evalFn((id) => __ux.releaseShot(id), other);
+            assert.equal(await page.evalFn(() => __ux.until('__ux.chart().loadedShot !== null')), true);
+            await settleFor(page, 300);
+            const seen = await page.evalFn(() => ({
+                auto: __ux.chart().autoShot,
+                loaded: __ux.chart().loadedShot?.id ?? null,
+            }));
+            assert.deepEqual(seen, { auto: 'found', loaded: data.newest });
+        }, data);
+    });
 });

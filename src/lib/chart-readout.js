@@ -62,6 +62,12 @@ export function readoutTime(seconds) {
     return scalarText(seconds, { decimals: 1, unit: UNIT.SECONDS });
 }
 
+/** The second a time chart's cursor stands on, or null at rest and for a point cursor. */
+export function inspectionTime(detail) {
+    if (!detail || detail.active !== true || detail.point) return null;
+    return readoutTime(detail.t);
+}
+
 export function readoutValues(detail, keys, { hidden = [] } = {}) {
     const out = {};
     if (!detail || detail.active !== true) return out;

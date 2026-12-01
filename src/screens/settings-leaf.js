@@ -330,7 +330,7 @@ export class SettingsLeaf extends UiElement {
     #frame = 0;
 
     #onRestore = () => {
-        Promise.resolve(this.model?.restoreDefaults?.(this.leafId)).catch(() => {});
+        this.#pageAction({ action: 'restore-defaults' });
     };
 
     #row(view) {

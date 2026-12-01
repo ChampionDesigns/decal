@@ -25,6 +25,8 @@ export class UiStatTile extends UiElement {
         reserve: { type: String, reflect: true },
         /* The mark drawn for an absent reading. */
         dash: { type: String },
+        /* A short word painted under the reading when the whole tile is a press. */
+        cue: { type: String, reflect: true },
         _slotted: { type: Boolean, state: true },
     };
 
@@ -98,6 +100,32 @@ export class UiStatTile extends UiElement {
             text-transform: uppercase;
         }
 
+        :host([cue]) {
+            grid-template-rows:
+                var(--_ui-stat-label-h)
+                minmax(var(--_ui-stat-value-reserve), 1fr)
+                auto;
+        }
+
+        .cue {
+            grid-row: 3;
+            justify-self: start;
+            max-inline-size: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+
+            padding-inline: var(--ui-space-2);
+            border: var(--ui-border-w) solid var(--ui-line-strong);
+            border-radius: var(--ui-radius-pill);
+
+            color: var(--ui-text);
+            font-family: var(--ui-font-family);
+            font-size: max(var(--ui-text-2xs), var(--_ui-stat-glass-floor));
+            font-weight: var(--ui-weight-semibold);
+            line-height: calc(var(--_ui-stat-label-h) - 2 * var(--ui-border-w));
+            white-space: nowrap;
+        }
+
         .value {
             grid-row: 2;
             align-self: end;
@@ -160,6 +188,7 @@ export class UiStatTile extends UiElement {
         this.size = 'lg';
         this.reserve = '';
         this.dash = NO_READING_MARK;
+        this.cue = null;
         this._slotted = false;
         this.i18n = new I18nController(this);
     }
@@ -197,7 +226,9 @@ export class UiStatTile extends UiElement {
         const valueClass = !this._slotted && this.#absent ? 'value is-absent' : 'value';
 
         return html`<span id="label" class="label">${this.label}</span
-            ><div id="value" class=${valueClass}>${own}<slot
+            >${this.cue
+                ? html`<span id="cue" class="cue" aria-hidden="true">${this.cue}</span>`
+                : nothing}<div id="value" class=${valueClass}>${own}<slot
                 name="value" @slotchange=${this.#onSlotChange}></slot></div>`;
     }
 }

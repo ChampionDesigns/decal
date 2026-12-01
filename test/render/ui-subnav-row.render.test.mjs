@@ -54,6 +54,10 @@ const MARKUP = `
 <div id="narrow" style="inline-size:180px">
     <ui-subnav-row id="cramped">Default load settings and other long words</ui-subnav-row>
 </div>
+<div id="narrow-wrap" style="inline-size:180px">
+    <ui-subnav-row id="wrapped" wrap summary="1.00 x">Default load settings and other long words</ui-subnav-row>
+    <ui-subnav-row id="wrap-short" wrap>Steam</ui-subnav-row>
+</div>
 <div id="misc" style="inline-size:338px">
     <ui-subnav-row id="off" disabled>Transport Mode</ui-subnav-row>
     <ui-subnav-row id="gone" hidden>Hidden</ui-subnav-row>
@@ -397,6 +401,30 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 + 'pitch) or the container query the spec gives to the COLUMN got written here',
             );
             assert.equal(await page.prop(LABEL('cramped'), 'text-overflow'), 'ellipsis');
+        }));
+
+        test('a wrap row in a narrow container shows its whole label on more lines', () => mounted(async (page) => {
+            const h = await navRow(page);
+            const box = await page.box(HOST('wrapped'));
+            assert.ok(box.height > h + 0.5, `the label did not take a second line: ${box.height} against ${h}`);
+            assert.equal(Math.round(box.width), 180);
+
+            const label = await page.metrics(LABEL('wrapped'));
+            assert.ok(label.scrollWidth <= label.clientWidth + 0.5, 'the wrapped label is still cut');
+            assert.notEqual(await page.prop(LABEL('wrapped'), 'text-overflow'), 'ellipsis');
+
+            const summary = await page.metrics(`${HOST('wrapped')} >>> #summary`);
+            assert.ok(summary.scrollWidth <= summary.clientWidth + 0.5, 'the summary is cut');
+            const s = await page.box(`${HOST('wrapped')} >>> #summary`);
+            const l = await page.box(LABEL('wrapped'));
+            assert.ok(s.x >= l.x + l.width - 0.5, 'the summary covers the label');
+            assert.ok(s.x + s.width <= box.x + box.width + 0.5, 'the summary leaves the row');
+        }));
+
+        test('a wrap row with a short label keeps the pitch', () => mounted(async (page) => {
+            const h = await navRow(page);
+            const box = await page.box(HOST('wrap-short'));
+            assert.equal(Math.round(box.height), Math.round(h));
         }));
 
         test('the row does not overflow its own container', () => mounted(async (page) => {

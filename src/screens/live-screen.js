@@ -58,7 +58,7 @@ import 'src/components/ui-data-grid.js';
 import 'src/components/ui-rating-control.js';
 import 'src/components/ui-weather-corner.js';
 import 'src/screens/weather-modal.js';
-import { WEATHER_STATE, weatherState } from 'src/lib/weather-model.js';
+import { canSetWeatherPlace, cornerTakesFoot, weatherState } from 'src/lib/weather-model.js';
 import { WEATHER_PLUGIN_ID } from 'src/lib/weather-model.js';
 import 'src/components/ui-status-chip.js';
 import 'src/components/ui-alert-banner.js';
@@ -76,7 +76,7 @@ import {
     normaliseUnit, toDisplayTemp, fromDisplayTemp, unitSymbol, boundToDisplay,
     decimalsForStep, DEFAULT_TEMP_UNIT,
 } from 'src/lib/temperature.js';
-import { DYE2_PLUGIN_ID, DYE2_PAGE_ENDPOINT } from 'src/lib/plugin-pages.js';
+import { DYE2_PLUGIN_ID, DYE2_PAGE_ENDPOINT, DYE2_DONE_MESSAGE } from 'src/lib/plugin-pages.js';
 
 const DYE2_BUTTON = 'Beans';
 const SAVING_SHOT = 'Saving this shot…';
@@ -269,6 +269,7 @@ export class LiveScreen extends UiElement {
          * Written by `LiveWiring` from `weather-store.js` and by nothing else.
          */
         weather: { attribute: false },
+        _ratingOpen: { state: true },
         historyCount: { type: Number, attribute: 'history-count' },
 
         dye2: { type: Boolean },
@@ -290,6 +291,7 @@ export class LiveScreen extends UiElement {
         _notes: { state: true },
         /** Whether the weather detail modal is open. */
         _weatherOpen: { state: true },
+        _beansUrl: { state: true },
         _weatherPending: { state: true },
         _notesDirty: { state: true },
         _notesSaving: { state: true },
@@ -446,6 +448,7 @@ export class LiveScreen extends UiElement {
             display: flex;
             flex-direction: row;
             flex-wrap: wrap;
+            align-items: start;
             gap: var(--ui-space-3) var(--ui-space-5);
         }
 
@@ -649,6 +652,15 @@ export class LiveScreen extends UiElement {
             font-size: var(--ui-text-md);
         }
 
+        .beans-frame {
+            display: block;
+            inline-size: 100%;
+            block-size: min(560px, calc(0.45 * var(--ui-app-h, 100dvh)));
+            border: 0;
+            border-radius: var(--ui-radius-sm);
+            background: var(--ui-surface);
+        }
+
         .notes-sheet {
             display: flex;
             flex-direction: column;
@@ -770,6 +782,7 @@ export class LiveScreen extends UiElement {
         this._expanded = false;
         this._notes = false;
         this._weatherOpen = false;
+        this._beansUrl = '';
         this._weatherPending = null;
         this._notesDirty = false;
         this._notesSaving = false;
@@ -782,6 +795,7 @@ export class LiveScreen extends UiElement {
         this.milkPresent = false;
         this.readings = null;
         this.weather = null;
+        this._ratingOpen = false;
         this.warmer = null;
         this.limits = null;
         this.targets = null;
@@ -818,6 +832,7 @@ export class LiveScreen extends UiElement {
         super.connectedCallback();
         this.classList.add('seam-grid', 'seam-strong');
         this.addEventListener('stop-request', this.#onStopRequest);
+        globalThis.addEventListener?.('message', this.#onFrameMessage);
         this.#tick();
         if (this.#clockTimer === null) this.#clockTimer = setInterval(() => this.#tick(), CLOCK_TICK_MS);
     }
@@ -826,6 +841,8 @@ export class LiveScreen extends UiElement {
      *  disconnects this element, so the clock dies with the screen it is drawn on. */
     disconnectedCallback() {
         this.removeEventListener('stop-request', this.#onStopRequest);
+        globalThis.removeEventListener?.('message', this.#onFrameMessage);
+        this._beansUrl = '';
         if (this.#clockTimer !== null) {
             clearInterval(this.#clockTimer);
             this.#clockTimer = null;
@@ -844,6 +861,7 @@ export class LiveScreen extends UiElement {
     willUpdate(changed) {
         super.willUpdate?.(changed);
         if (changed.has('boot') && !this.shot) this.shot = this.boot?.live?.shot ?? null;
+        if (this.shotSaving || this.shotUnsaved || !this.shotId) this._ratingOpen = false;
         const identity = this.liveShotProfile;
         this.#chart.record = identity?.shotId === this.shot?.get?.().shotId ? identity?.record ?? null : null;
         this.#chart.watch(this.shot ?? null);
@@ -910,9 +928,25 @@ export class LiveScreen extends UiElement {
 
     /** Is the machine doing something the STOP target would abort? The enum decides
      *  (`isRunning`), not this file, and #47 is told rather than asked. */
-    get #weatherShowing() {
-        return weatherState(this.weather) !== WEATHER_STATE.HIDDEN;
+    get #canSetPlace() {
+        return canSetWeatherPlace(this.boot?.plugins);
     }
+
+    get #hasShotActions() {
+        return Boolean(this.shotSaving || this.shotUnsaved || this.shotId);
+    }
+
+    get #weatherShowing() {
+        const state = weatherState(this.weather, { canSetPlace: this.#canSetPlace });
+        return cornerTakesFoot(state, {
+            shotActions: this.#hasShotActions,
+            inUse: this._ratingOpen,
+        });
+    }
+
+    #onRatingSheet = (event) => {
+        this._ratingOpen = event.detail?.open === true;
+    };
 
     get #running() { return isRunning(this.machineState); }
 
@@ -1222,7 +1256,7 @@ export class LiveScreen extends UiElement {
         const index = event.detail?.index;
         if (!key || !Number.isInteger(index)) return;
         this._hold = { kind: 'preset', key, index, value: event.detail.value };
-        this.#openHoldMenu(event.currentTarget);
+        this.#openHoldMenu(event.detail?.anchor ?? event.currentTarget);
     }
 
     #onFavouriteHold(event) {
@@ -1230,14 +1264,15 @@ export class LiveScreen extends UiElement {
         if (!Number.isInteger(slot)) return;
         this._hold = { kind: 'favourite', slot, value: event.detail.value ?? null,
             filled: !!event.detail.filled };
-        this.#openHoldMenu(event.currentTarget);
+        this.#openHoldMenu(event.detail?.anchor ?? event.currentTarget);
     }
 
     #openHoldMenu(anchorElement) {
         const menu = this.renderRoot?.getElementById?.('hold-menu');
         if (!menu) return;
         menu.anchorElement = anchorElement;
-        menu.open = true;
+        const returnTo = anchorElement && !anchorElement.disabled ? anchorElement : null;
+        menu.show({ focus: 'first', reason: 'hold', returnTo });
     }
 
     #holdItems() {
@@ -1424,7 +1459,7 @@ export class LiveScreen extends UiElement {
             open
             .reading=${this.weather}
             .pending=${this._weatherPending}
-            ?locked=${this.boot?.plugins?.canManage === false}
+            ?locked=${!this.#canSetPlace}
             @weather-location=${this.#saveWeatherLocation}
             @open-change=${this.#onWeatherOpenChange}
         ></weather-modal>`;
@@ -1436,14 +1471,38 @@ export class LiveScreen extends UiElement {
 
     #openDye2 = () => {
         const url = this.boot?.plugins?.pageUrl?.(DYE2_PLUGIN_ID, DYE2_PAGE_ENDPOINT);
-        if (!url) return;
-        try {
-            this.ownerDocument?.defaultView?.open?.(url, '_blank', 'noopener');
-        } catch {
-            /* A WebView that refuses to open a context throws rather than returning null.
-             * There is nowhere on this corner to say so — see the paragraph above. */
-        }
+        if (url) this._beansUrl = url;
     };
+
+    #closeBeans = () => { this._beansUrl = ''; };
+
+    #onFrameMessage = (event) => {
+        if (!this._beansUrl) return;
+        const frame = this.renderRoot?.getElementById?.('beans-frame');
+        if (!frame || event?.source !== frame.contentWindow) return;
+        if (event.data?.type === DYE2_DONE_MESSAGE) this.#closeBeans();
+    };
+
+    #renderBeans() {
+        if (!this._beansUrl) return nothing;
+        const t = this.#i18n.t;
+        return html`<ui-dialog
+            id="beans-sheet"
+            heading=${t(DYE2_BUTTON)}
+            .open=${true}
+            @open-change=${(event) => { if (event?.detail?.open === false) this.#closeBeans(); }}
+        >
+            <iframe
+                slot="body"
+                id="beans-frame"
+                class="beans-frame"
+                title=${t(DYE2_BUTTON)}
+                src=${this._beansUrl}
+            ></iframe>
+            <ui-button id="beans-close" slot="actions" @click=${this.#closeBeans}
+                >${t('Close')}</ui-button>
+        </ui-dialog>`;
+    }
 
     #openExpanded = () => {
         if (this.#steaming) return;
@@ -1716,6 +1775,7 @@ export class LiveScreen extends UiElement {
                     ?activate=${!this.#steaming}
                     label=${this.#steaming ? t('Steam chart') : t('Shot chart')}
                     activate-label=${this.#steaming ? nothing : t('Open the shot charts')}
+                    activate-cue=${this.#steaming ? nothing : t('Expand')}
                     .channelKeys=${this.#steaming ? this.#steamSpecs : DEFAULT_CHANNELS}
                     y-policy="capped"
                     y-floor=${SHOT_Y_RANGE[1]}
@@ -1769,6 +1829,7 @@ export class LiveScreen extends UiElement {
                             role=${gauge.press ? 'button' : nothing}
                             tabindex=${gauge.press ? '0' : nothing}
                             aria-label=${gauge.press === 'tare' ? t('Tare the scale') : nothing}
+                            cue=${gauge.press === 'tare' ? t('Tare') : nothing}
                             @click=${gauge.press ? this.#onGaugePress : nothing}
                             @keydown=${gauge.press ? this.#onGaugeKey : nothing}
                         ></ui-stat-tile>`)}
@@ -1805,6 +1866,7 @@ export class LiveScreen extends UiElement {
                         ${this.#weatherShowing
                             ? html`<ui-weather-corner
                                 .reading=${this.weather}
+                                .canSetPlace=${this.#canSetPlace}
                                 @weather-open=${this.#openWeather}
                             ></ui-weather-corner>`
                             : this.shotSaving
@@ -1822,6 +1884,7 @@ export class LiveScreen extends UiElement {
                                 handoff-label=${t(DYE2_BUTTON)}
                                 @notes-open=${this.#openNotes}
                                 @dye-handoff=${this.#openDye2}
+                                @sheet-change=${this.#onRatingSheet}
                             ></ui-rating-control>`
                             : nothing}
                     </div>
@@ -1843,6 +1906,7 @@ export class LiveScreen extends UiElement {
             ${this.#renderHoldMenu()}
             ${this.#renderNotes()}
             ${this.#renderWeatherModal()}
+            ${this.#renderBeans()}
         `;
     }
 
@@ -1984,7 +2048,7 @@ export class LiveScreen extends UiElement {
         return Boolean(
             this._typing || this._presetTyping
             || this._hold
-            || this._notes || this._weatherOpen,
+            || this._notes || this._weatherOpen || Boolean(this._beansUrl),
         );
     }
 

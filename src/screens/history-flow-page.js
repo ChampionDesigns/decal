@@ -100,6 +100,14 @@ export class HistoryFlowPage extends UiElement {
             clip-path: inset(50%);
         }
 
+        .prompt {
+            display: block;
+            font-size: var(--ui-text-note);
+            line-height: 1.5;
+            padding-inline-start: var(--ui-chart-gutter-l);
+            color: var(--ui-muted);
+        }
+
     `];
 
     #i18n = new I18nController(this);
@@ -133,6 +141,7 @@ export class HistoryFlowPage extends UiElement {
         const hasA = Boolean(this.derivationA && this.derivationA.ok);
         const labels = this.#labels();
         const refusal = failureRefusal(this.failure, t);
+        const bAlone = !hasA && !refusal && Boolean(this.derivationB && this.derivationB.ok);
         return html`
             <div id="grid">
                 ${FLOW_PLOTS.map((plot) => {
@@ -146,6 +155,8 @@ export class HistoryFlowPage extends UiElement {
                         data-plot=${plot.id}
                         label=${t(plot.label)}
                         scrub-label=${t('{name} scrub', { name: t(plot.label) })}
+                        scrub-cue=${t('Drag across the chart to read the values')}
+                        time-label=${t('Time')}
                         y-floor=${plot.yFloor ?? nothing}
                         y-policy=${plot.yPolicy ?? nothing}
                         temp-unit=${this.#unit}
@@ -167,12 +178,13 @@ export class HistoryFlowPage extends UiElement {
                             aria-live="polite"
                             >${reading.line}</span
                         >
-                        ${hasA ? null : html`
+                        ${bAlone ? html`<span slot="foot" class="prompt">${t('Shot B alone. Choose a shot in the Shot A list to compare.')}</span>` : null}
+                        ${hasA || bAlone ? null : html`
                             <ui-empty-state
                                 slot="empty"
                                 heading=${refusal?.heading ?? t('No shot selected')}
                                 body=${refusal?.body
-                                    ?? t('Pick a shot in the band above to see how it poured.')}
+                                    ?? t('Choose a shot in the Shot A list above to see how it poured.')}
                             ></ui-empty-state>`}
                     </ui-chart-card>`;
                 })}
@@ -209,7 +221,18 @@ export class HistoryFlowPage extends UiElement {
 
     updated(changed) {
         super.updated?.(changed);
+        if (changed.has('failure')) this.#syncEmpty();
         this.#applyComparison();
+    }
+
+    #isEmpty(a, b) {
+        if (a && a.ok) return false;
+        return !(b && b.ok) || Boolean(failureRefusal(this.failure));
+    }
+
+    #syncEmpty() {
+        const empty = this.#isEmpty(this.derivationA ?? null, this.derivationB ?? null);
+        for (const card of this.renderRoot?.querySelectorAll?.('ui-chart-card') ?? []) card.empty = empty;
     }
 
     async #applyComparison() {
@@ -252,6 +275,7 @@ export class HistoryFlowPage extends UiElement {
                 treatments: CHANNEL_TREATMENTS,
             }));
             card.setRecords(records);
+            card.empty = this.#isEmpty(a, b);
 
             card.setRuleSource((tokens) => {
                 this.#legendFor(plot.id)?.reapply();
@@ -265,7 +289,7 @@ export class HistoryFlowPage extends UiElement {
                         alpha: COMPARISON_ALPHA,
                     },
                 });
-                rules.labels = rules.labels.map((label, index) => ({ ...label, text: String(index + 1), rotate: false }));
+                rules.labels = rules.labels.map((label, index) => ({ ...label, text: String(index + 1) }));
                 return rules;
             });
         }

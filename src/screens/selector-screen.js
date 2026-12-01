@@ -38,6 +38,12 @@ import {
 } from 'src/lib/profile-listbox.js';
 import { listboxStyles } from 'src/screens/selector-list.js';
 import { generatorHandoff, openProfileGenerator } from 'src/lib/profile-handoff.js';
+import {
+    canDeleteProfile,
+    favouriteMenuSlots,
+    shareCodeOf,
+    toggleHiddenView,
+} from 'src/lib/selector-actions.js';
 
 import { legendItems } from 'src/lib/history-series.js';
 import { comparisonStepRules } from 'src/lib/history-compare.js';
@@ -80,6 +86,12 @@ const PLACEHOLDER_ROWS = Object.freeze([
 
 /** The five slots, 1-based, as a person reads them off the discs. */
 const SLOT_NUMBERS = Object.freeze([1, 2, 3, 4, 5]);
+
+function slotIndexOf(held) {
+    const index = Number(held);
+    if (held === null || held === undefined || held === '' || !Number.isInteger(index)) return null;
+    return index >= 0 && index < SLOT_NUMBERS.length ? index : null;
+}
 
 const SELECTOR_RETURN_VIEWS = new WeakMap();
 
@@ -207,6 +219,8 @@ export class SelectorScreen extends UiElement {
         _generatorFailed: { state: true },
         /** True while the selected profile is being sent to the machine. */
         _usingProfile: { state: true },
+        /** The favourite slot this visit was opened to fill, null for none, undefined until read. */
+        _pendingSlot: { state: true },
     };
 
     static styles = [typeRoles, seams, listboxStyles, css`
@@ -301,6 +315,18 @@ export class SelectorScreen extends UiElement {
             gap: var(--ui-space-2);
         }
 
+        #add-open .add-glyph {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--ui-space-1);
+            padding-inline: var(--ui-space-2);
+        }
+
+        #add-open .menu-caret {
+            inline-size: 0.6em;
+            block-size: 0.6em;
+        }
+
         .toolbar,
         .title-row {
             display: flex;
@@ -347,6 +373,8 @@ export class SelectorScreen extends UiElement {
             line-height: 1;
             cursor: pointer;
         }
+
+        ui-list-row[aria-selected="true"] .row-dots { color: inherit; }
 
         .row-dots:focus-visible { ${focusRing} }
 
@@ -455,6 +483,7 @@ export class SelectorScreen extends UiElement {
     #entryGeneration = 0;
     #replacementResolve = null;
     #importFile = null;
+    #mainSelection = null;
 
     #legendCache = null;
     #previewLegendCard = null;
@@ -528,10 +557,15 @@ export class SelectorScreen extends UiElement {
         if (!storage || typeof storage.get !== 'function') return null;
         const held = await storage.get('pendingAssignmentIndex').catch(() => null);
         this.#dropPendingAssignment();
-        const index = Number(held);
-        if (held === null || held === undefined || held === '' || !Number.isInteger(index)) return null;
-        if (index < 0 || index >= SLOT_NUMBERS.length) return null;
-        return index;
+        this._pendingSlot = null;
+        return slotIndexOf(held);
+    }
+
+    async #readPendingSlot() {
+        const storage = this.boot?.storage;
+        if (!storage || typeof storage.get !== 'function') { this._pendingSlot = null; return; }
+        const held = await Promise.resolve(storage.get('pendingAssignmentIndex')).catch(() => null);
+        this._pendingSlot = slotIndexOf(held);
     }
 
     /** Drop the pending assignment, wherever the visit ends. Never throws, never waits. */
@@ -598,6 +632,7 @@ export class SelectorScreen extends UiElement {
             showHidden: this._showHidden, query: this._query,
             openFolders: [...this._openFolders], activeId: this._activeId,
             selectedId: this._state?.selectedId ?? null, editorRecordId,
+            mainSelection: this.#mainSelection,
             scrollTop: list?.scrollTop ?? 0, scrollLeft: list?.scrollLeft ?? 0,
         });
     }
@@ -634,10 +669,12 @@ export class SelectorScreen extends UiElement {
             this._showHidden = returning.showHidden;
             this._query = returning.query;
             this._openFolders = new Set(returning.openFolders);
+            this.#mainSelection = returning.mainSelection ?? null;
         }
         this.#unwatch = this.#store.subscribe((state) => { this._state = state; });
         this.#capabilitiesWatch = this.boot.capabilities?.subscribe?.(() => this.requestUpdate()) ?? null;
         this._state = this.#store.get();
+        this.#readPendingSlot();
         this.#store.load();
     }
 
@@ -765,6 +802,10 @@ export class SelectorScreen extends UiElement {
         if (storage && typeof storage.set === 'function') {
             Promise.resolve(storage.set('profileFoldersOpen', [...open])).catch(() => {});
         }
+        this.updateComplete.then(() => {
+            this.renderRoot.getElementById(optionIdFor(folderNodeId(folder)))
+                ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        });
     }
 
     #onFolderPick = (event) => {
@@ -787,6 +828,7 @@ export class SelectorScreen extends UiElement {
                 data-slot=${number}
                 index=${number}
                 ?filled=${Boolean(held)}
+                ?disabled=${!selected}
                 ?selected=${Boolean(held) && held === selected}
                 label=${name
                     ? t('Favourite {n}: {name}', { n: number, name })
@@ -815,7 +857,7 @@ export class SelectorScreen extends UiElement {
         this.#assign(slot - 1, selected);
     };
 
-    async #assign(index, id, { load = true, confirmed = false } = {}) {
+    async #assign(index, id, { load = false, confirmed = false } = {}) {
         const store = this.#store;
         if (!store || typeof store.setFavourite !== 'function') return false;
         const t = this.#i18n.t;
@@ -937,8 +979,22 @@ export class SelectorScreen extends UiElement {
     }
 
     #onToggleHidden = () => {
-        this._showHidden = !this._showHidden;
-        this.#store?.select?.(null);
+        const next = toggleHiddenView({
+            showHidden: this._showHidden,
+            selectedId: this._state?.selectedId ?? null,
+            activeId: this._activeId,
+            remembered: this.#mainSelection,
+            listable: matchProfiles(this._state?.listable ?? [], this._query),
+        });
+        this._showHidden = next.showHidden;
+        this._activeId = next.activeId;
+        this.#mainSelection = next.remembered;
+        this.#store?.select?.(next.selectedId);
+        if (!next.selectedId) return;
+        this.updateComplete.then(() => {
+            this.renderRoot.getElementById(optionIdFor(next.selectedId))
+                ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        });
     };
 
     #onHidePress = () => {
@@ -959,6 +1015,7 @@ export class SelectorScreen extends UiElement {
     #onConfirmRemove = () => {
         const id = this._state?.selectedId;
         if (!id || typeof this.#store?.purge !== 'function') return;
+        if (!canDeleteProfile(this.#store.recordFor?.(id))) return;
         this.#reportManage(
             this.#store.purge(id),
             this.#i18n.t('That profile could not be deleted. Try again.'),
@@ -990,7 +1047,7 @@ export class SelectorScreen extends UiElement {
     #onEditPress = () => { this.#openEditor(); };
 
     #onDeletePress = () => {
-        if (!this._state?.selectedId) return;
+        if (!canDeleteProfile(this.#selectedRecord)) return;
         this.renderRoot.getElementById('confirm-remove')?.show({ reason: 'actions' });
     };
 
@@ -1067,25 +1124,26 @@ export class SelectorScreen extends UiElement {
 
     #rowMenuItems(record) {
         const t = this.#i18n.t;
-        const assignments = this._state?.favourites?.assignments ?? {};
-        const items = SLOT_NUMBERS.map((number) => {
-            const held = assignments[number - 1] ?? null;
-            const holder = held ? this.#store?.recordFor?.(held) : null;
-            const name = this.#nameOf(holder?.profile);
+        const slots = favouriteMenuSlots(this._state?.favourites?.assignments, record.id);
+        const items = slots.map(({ number, holder, current, refused }) => {
+            const name = this.#nameOf(holder ? this.#store?.recordFor?.(holder)?.profile : null);
+            let label = t('Favourite {n}', { n: number });
+            if (current) label = t('Favourite {n} — this profile', { n: number });
+            else if (name) label = t('Favourite {n} — replace {name}', { n: number, name });
             return {
                 id: `${ACTION.ASSIGN}:${number}`,
-                label: name
-                    ? t('Favourite {n} — replace {name}', { n: number, name })
-                    : t('Favourite {n}', { n: number }),
-                selected: held === record.id,
+                label,
+                selected: current,
+                disabled: refused,
             };
         });
         items.push({ separator: true });
         items.push({ id: ACTION.EDIT, label: t('Edit profile') });
         items.push({ id: ACTION.VERSIONS, label: t('Previous versions') });
-        items.push({ separator: true });
-        if (!this._showHidden) items.push({ id: ACTION.HIDE, label: t('Hide'), danger: true });
-        items.push({ id: ACTION.REMOVE, label: t('Delete'), danger: true });
+        const manage = [];
+        if (!this._showHidden) manage.push({ id: ACTION.HIDE, label: t('Hide'), danger: true });
+        if (canDeleteProfile(record)) manage.push({ id: ACTION.REMOVE, label: t('Delete'), danger: true });
+        if (manage.length) items.push({ separator: true }, ...manage);
         return items;
     }
 
@@ -1108,6 +1166,7 @@ export class SelectorScreen extends UiElement {
             return;
         }
         if (chosen === ACTION.REMOVE) {
+            if (!canDeleteProfile(this.#store?.recordFor?.(id))) return;
             this.#store?.select(id);
             this.renderRoot.getElementById('confirm-remove')?.show({ reason: 'row-menu' });
             return;
@@ -1159,7 +1218,7 @@ export class SelectorScreen extends UiElement {
 
         const id = this._state?.selectedId;
         if (!id) return undefined;
-        const assigned = await this.#assign(pending, id);
+        const assigned = await this.#assign(pending, id, { load: true });
         if (!assigned) return undefined;
         this.dispatchEvent(new CustomEvent('navigate', {
             detail: { route: 'live' }, bubbles: true, composed: true,
@@ -1192,12 +1251,14 @@ export class SelectorScreen extends UiElement {
 
     #manageItems() {
         const t = this.#i18n.t;
+        const manage = [
+            ...(!this._showHidden ? [{ id: ACTION.HIDE, label: t('Hide'), danger: true }] : []),
+            ...(canDeleteProfile(this.#selectedRecord) ? [{ id: ACTION.REMOVE, label: t('Delete'), danger: true }] : []),
+        ];
         return [
             { id: ACTION.VERSIONS, label: t('Previous versions') },
             ...(this.#canReset ? [{ id: 'reset', label: t('Reset to factory') }] : []),
-            { separator: true },
-            ...(!this._showHidden ? [{ id: ACTION.HIDE, label: t('Hide'), danger: true }] : []),
-            { id: ACTION.REMOVE, label: t('Delete'), danger: true },
+            ...(manage.length ? [{ separator: true }, ...manage] : []),
         ];
     }
 
@@ -1223,7 +1284,7 @@ export class SelectorScreen extends UiElement {
                 data-index=${index}
                 ?data-active=${id === activeRecordId}
                 ?data-r1-provisional=${isLoaded && loaded.provisional === true}
-                ?selected=${id === this._state?.selectedId}
+                .selected=${id === this._state?.selectedId}
                 provenance=${isLoaded ? t('Loaded') : nothing}
                 @click=${this.#onPick}
                 >${this.#titleParts(title)}${this.#favouriteMarkFor(id)}${this.#rowMenu(record, id === activeRecordId)}</ui-list-row
@@ -1239,7 +1300,7 @@ export class SelectorScreen extends UiElement {
                 data-title=${row.title}
                 data-placeholder
                 provenance=${t(row.provenance)}
-                ?selected=${this._placeholder === row.title}
+                .selected=${this._placeholder === row.title}
                 @click=${this.#onPickPlaceholder}
                 >${row.title}</ui-list-row
             >`;
@@ -1261,6 +1322,10 @@ export class SelectorScreen extends UiElement {
         if (status === LIBRARY_STATUS.LOADING) {
             return html`<p slot="list" class="list-empty" id="list-loading" role="status"
                 >${t('Reading the profile list…')}</p>`;
+        }
+        if (this._showHidden) {
+            return html`<p slot="list" class="list-empty" id="list-empty"
+                >${this._query ? t('No hidden profiles match this filter.') : t('No profiles are hidden.')}</p>`;
         }
         return html`<p slot="list" class="list-empty" id="list-empty"
             >${t('No profiles found.')}</p>`;
@@ -1433,12 +1498,13 @@ export class SelectorScreen extends UiElement {
     }
 
     #onShareInput = (event) => {
-        this._shareCode = String(event.detail?.value ?? event.target?.value ?? '').trim();
+        this._shareCode = String(event.currentTarget?.value ?? event.target?.value ?? '');
     };
 
     #onShareImport = async () => {
-        if (!this._shareCode || !this.#store?.importShareCode) return;
-        await this.#store.importShareCode(this._shareCode);
+        const code = shareCodeOf(this._shareCode);
+        if (!code || !this.#store?.importShareCode) return;
+        await this.#store.importShareCode(code);
         if (this.#store.get?.()?.add?.status === ADD_STATUS.ADDED) {
             this._shareCode = '';
             this.renderRoot.getElementById('share-code')?.hide('imported');
@@ -1516,7 +1582,7 @@ export class SelectorScreen extends UiElement {
         this.#previewLegendCard = card;
         card.setRuleSource(tokens => {
             this.renderRoot.getElementById('key')?.reapply();
-            const rules = comparisonStepRules({
+            return comparisonStepRules({
                 a: card.derivation,
                 paint: {
                     colour: tokens?.channels?.['step-boundary'],
@@ -1524,7 +1590,6 @@ export class SelectorScreen extends UiElement {
                     width: tokens?.geometry?.strokeMinor,
                 },
             });
-            return { ...rules, labels: rules.labels.map(label => ({ ...label, rotate: true })) };
         });
     }
 
@@ -1572,7 +1637,8 @@ export class SelectorScreen extends UiElement {
                         id="confirm"
                         tall
                         variant="primary"
-                        ?disabled=${!state?.selectedId || this._usingProfile}
+                        ?disabled=${!state?.selectedId || this._usingProfile
+                            || (state.selectedId === loaded?.id && this._pendingSlot === null)}
                         @click=${this.#onConfirmPress}
                         >${this._usingProfile ? t('Using profile…') : t('Use profile')}</ui-button
                     >
@@ -1593,7 +1659,17 @@ export class SelectorScreen extends UiElement {
                                 slot="trigger"
                                 id="add-open"
                                 label=${t('Add a profile')}
-                                >&#43;</ui-icon-button
+                                ><span class="add-glyph" aria-hidden="true"
+                                    >&#43;<svg
+                                        class="menu-caret"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2.5"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    ><path d="M6 9l6 6 6-6"></path></svg></span
+                                ></ui-icon-button
                             >
                         </ui-menu>
 
@@ -1617,7 +1693,7 @@ export class SelectorScreen extends UiElement {
                             ? html`<ui-button
                                 id="restore-open"
                                 @click=${this.#onRestoreOpen}
-                                >${t('Restore')}</ui-button
+                                >${t('Restore bundled profiles')}</ui-button
                             >`
                             : nothing}
                     </div>
@@ -1625,8 +1701,8 @@ export class SelectorScreen extends UiElement {
                     <ui-search-field
                         slot="filter"
                         id="filter"
-                        label=${t('Filter profiles')}
-                        placeholder=${t('Filter profiles')}
+                        label=${this._showHidden ? t('Filter hidden profiles') : t('Filter profiles')}
+                        placeholder=${this._showHidden ? t('Filter hidden profiles') : t('Filter profiles')}
                         .value=${this._query}
                         @input=${this.#onFilterInput}
                         @search=${this.#onSearch}
@@ -1638,7 +1714,7 @@ export class SelectorScreen extends UiElement {
                         id="rows"
                         role="tree"
                         tabindex="0"
-                        aria-label=${t('Profiles')}
+                        aria-label=${this._showHidden ? t('Hidden profiles') : t('Profiles')}
                         aria-activedescendant=${this.activeDescendantId ?? nothing}
                         @keydown=${this.#onListKeyDown}
                     >
@@ -1687,7 +1763,9 @@ export class SelectorScreen extends UiElement {
                                 <strong class="replacement-name">${replacedName}</strong>
                                 <span class="ui-caption">${t('Replace with')}</span>
                                 <strong class="replacement-name">${replacementName}</strong>
-                                <p>${t('The original profile stays in your library. The replacement will also be loaded on the machine.')}</p>
+                                <p>${replacement?.load
+                                    ? t('The original profile stays in your library. The replacement will also be loaded on the machine.')
+                                    : t('The original profile stays in your library.')}</p>
                                 ${replacement?.error ? html`<ui-alert-banner id="replacement-error" class="dialog-message"
                                     >${replacement.error}</ui-alert-banner>` : nothing}
                                 ${replacement?.pending ? html`<p role="status">${t('Saving favourite…')}</p>` : nothing}
@@ -1751,6 +1829,7 @@ export class SelectorScreen extends UiElement {
                                     id="share-input"
                                     label=${t('Share code')}
                                     .value=${this._shareCode}
+                                    @input=${this.#onShareInput}
                                     @change=${this.#onShareInput}
                                 ></ui-text-field>
                                 ${this.#addMessage()}
@@ -1762,7 +1841,7 @@ export class SelectorScreen extends UiElement {
                                 id="share-import"
                                 slot="actions"
                                 variant="primary"
-                                ?disabled=${!this._shareCode || this.#adding}
+                                ?disabled=${!shareCodeOf(this._shareCode) || this.#adding}
                                 @click=${this.#onShareImport}
                                 >${t('Import')}</ui-button
                             >
@@ -1812,6 +1891,7 @@ export class SelectorScreen extends UiElement {
                         <ui-dialog
                             id="versions"
                             heading=${t('Previous versions')}
+                            close-label=${t('Close')}
                             @close-request=${this.#onVersionsClose}
                         >
                             <div slot="body">${this.#versionsBody()}</div>

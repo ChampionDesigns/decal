@@ -9,19 +9,12 @@ import { typeRoles } from 'src/components/type-roles.js';
 import { I18nController } from 'src/lib/i18n.js';
 import { FLOW_PLOTS, abChannelSpecs, legendItems } from 'src/lib/history-series.js';
 
-/** Whole even numbers only, so a shared axis reads the same on every plot. */
-const EVEN_TICKS = Object.freeze({
-    splits: (u, _i, min, max) => {
-        const from = Math.ceil(min / 2) * 2;
-        const out = [];
-        for (let v = from; v <= max; v += 2) out.push(v);
-        return out;
-    },
-});
 import { CHANNEL_TREATMENTS } from 'src/components/ui-chart-card.js';
+import { evenTickStep, tickSplits } from 'src/lib/chart-axis.js';
 import { complianceBadge, shotIdentity, summaryTerms } from 'src/lib/expanded-summary.js';
 import { backIcon } from 'src/lib/icons.js';
-import { deepActiveElement, flatTabbables, trapTarget } from 'src/lib/focus-trap.js';
+import { deepActiveElement, flatTabbables, otherOverlayOwns, overlayKeyStep } from 'src/lib/focus-trap.js';
+import { OPEN_DIALOGS } from 'src/components/ui-dialog.js';
 import { DEFAULT_TEMP_UNIT, normaliseUnit, unitSymbol } from 'src/lib/temperature.js';
 
 import 'src/components/ui-chart-card.js';
@@ -30,6 +23,28 @@ import 'src/components/ui-icon-button.js';
 import 'src/components/ui-tab-bar.js';
 import 'src/components/ui-empty-state.js';
 import 'src/screens/history-power-page.js';
+
+const LABEL_SPACING = 1.5;
+
+function tickLabelHeight(u, axisIndex, max) {
+    const ctx = u.ctx;
+    const font = u.axes[axisIndex]?.font?.[0];
+    if (!ctx || !font) return 0;
+    ctx.save();
+    ctx.font = font;
+    const m = ctx.measureText(String(Math.round(max)));
+    ctx.restore();
+    return m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+}
+
+/** Whole even numbers only, spaced so that no two labels meet. */
+export const EVEN_TICKS = Object.freeze({
+    splits: (u, axisIndex, min, max) => {
+        if (!Number.isFinite(min) || !Number.isFinite(max)) return [];
+        const gap = tickLabelHeight(u, axisIndex, max) * LABEL_SPACING;
+        return tickSplits(min, max, evenTickStep(max - min, u.bbox.height, gap));
+    },
+});
 
 const labelsFor = (unit) => Object.freeze({
     pressure: 'Pressure (bar)',
@@ -108,7 +123,7 @@ export class LiveExpandedChart extends UiElement {
             display: grid;
             grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
             align-items: center;
-            gap: var(--ui-space-4);
+            gap: var(--ui-space-2) var(--ui-space-4);
             padding: var(--ui-space-4) var(--ui-space-5);
             border-block-end: var(--ui-border-w) solid var(--ui-line);
         }
@@ -139,6 +154,7 @@ export class LiveExpandedChart extends UiElement {
         }
 
         #badges {
+            grid-column: 1 / -1;
             display: flex;
             justify-content: flex-end;
             align-items: baseline;
@@ -178,8 +194,10 @@ export class LiveExpandedChart extends UiElement {
 
         #summary {
             display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
             align-items: baseline;
-            gap: var(--ui-space-5);
+            gap: var(--ui-space-2) var(--ui-space-5);
             margin: 0;
             min-inline-size: 0;
         }
@@ -188,7 +206,6 @@ export class LiveExpandedChart extends UiElement {
             display: flex;
             flex-direction: column;
             gap: var(--ui-space-1);
-            min-inline-size: 0;
             white-space: nowrap;
         }
 
@@ -226,14 +243,15 @@ export class LiveExpandedChart extends UiElement {
 
     #returnFocusTo = null;
     #inerted = [];
+    #keysFrom = null;
 
     connectedCallback() {
         super.connectedCallback();
-        this.addEventListener('keydown', this.#onKeydown);
+        if (this.open && this.hasUpdated) this.#listen();
     }
 
     disconnectedCallback() {
-        this.removeEventListener('keydown', this.#onKeydown);
+        this.#unlisten();
         this.#releaseInert();
         this.#returnFocusTo = null;
         super.disconnectedCallback();
@@ -242,8 +260,26 @@ export class LiveExpandedChart extends UiElement {
     updated(changed) {
         super.updated?.(changed);
         if (!changed.has('open')) return;
-        if (this.open) this.#takeFocus();
-        else this.#giveFocusBack();
+        if (this.open) {
+            this.#listen();
+            this.#takeFocus();
+        } else {
+            this.#unlisten();
+            this.#giveFocusBack();
+        }
+    }
+
+    #listen() {
+        const doc = this.ownerDocument;
+        if (!doc || this.#keysFrom === doc) return;
+        this.#unlisten();
+        doc.addEventListener('keydown', this.#onKeydown);
+        this.#keysFrom = doc;
+    }
+
+    #unlisten() {
+        this.#keysFrom?.removeEventListener('keydown', this.#onKeydown);
+        this.#keysFrom = null;
     }
 
     async #takeFocus() {
@@ -268,20 +304,28 @@ export class LiveExpandedChart extends UiElement {
     }
 
     #onKeydown = (event) => {
-        if (!this.open || event.defaultPrevented) return;
-        if (event.key === 'Escape') {
-            event.preventDefault();
+        if (!this.open) return;
+        if (otherOverlayOwns(event, this) || this.#coveredByDialog()) return;
+        const step = overlayKeyStep(event, flatTabbables(this), deepActiveElement(this.ownerDocument));
+        if (!step) return;
+        event.preventDefault();
+        if (step.close) {
             event.stopPropagation();
             this.#close();
             return;
         }
-        if (event.key !== 'Tab' || event.metaKey || event.ctrlKey || event.altKey) return;
-        const items = flatTabbables(this);
-        const target = trapTarget(items, deepActiveElement(this.ownerDocument), { backwards: event.shiftKey });
-        if (!target) return;
-        event.preventDefault();
-        target.focus?.();
+        step.focus.focus?.();
     };
+
+    #coveredByDialog() {
+        return OPEN_DIALOGS.some((dialog) => {
+            if (dialog.open !== true) return false;
+            for (let at = dialog; at; at = at.parentNode ?? at.host ?? null) {
+                if (at === this) return false;
+            }
+            return true;
+        });
+    }
 
     #applyInert() {
         const marked = [];
@@ -324,7 +368,7 @@ export class LiveExpandedChart extends UiElement {
                     @change=${this.#onPage}
                 ></ui-tab-bar>
 
-                <div id="badges">${this.#summary()}</div>
+                ${this.#badges()}
             </div>
 
             <div id="page">${this.#page()}</div>
@@ -380,6 +424,14 @@ export class LiveExpandedChart extends UiElement {
                             ></ui-chart-legend>
                         </ui-chart-card>`)}
                 </div>
+        `;
+    }
+
+    #badges() {
+        const summary = this.#summary();
+        if (summary === nothing) return nothing;
+        return html`
+            <div id="badges">${summary}</div>
         `;
     }
 

@@ -438,3 +438,91 @@ describe('the Live corner, fed by the weather store', () => {
             assert.equal(saved.failure, '');
         }));
 });
+
+for (const geometry of GATE_A_GEOMETRIES) {
+    describe(`weather that arrives while the rating sheet is open @ ${geometry.name}`, () => {
+        const SHEET_STATE = () => {
+            const root = window.__h.q('live-screen').shadowRoot;
+            const controls = root.querySelector('.foot-controls');
+            const rate = root.querySelector('ui-rating-control');
+            const sheet = rate ? rate.shadowRoot.getElementById('sheet') : null;
+            const slider = sheet ? rate.shadowRoot.getElementById('slider') : null;
+            const box = slider ? slider.getBoundingClientRect() : null;
+            return {
+                children: [...controls.children].map((el) => el.tagName.toLowerCase()),
+                sheetOpen: Boolean(sheet && sheet.open),
+                sliderDrawn: Boolean(box && box.width > 0 && box.height > 0),
+            };
+        };
+
+        for (const [name, weather] of [
+            ['the place prompt', { ok: false, reason: 'no_location' }],
+            ['a fresh reading', FRESH],
+        ]) {
+            test(`${name} leaves the sheet and the shot actions mounted, then takes the corner on close`,
+                () => browser.withPage({ geometry }, async (page) => {
+                    await page.mount(STAGE, MODULE);
+                    await page.settle(6);
+                    await configure(page, { weather: null, shotId: 'shot-1', rating: 73 });
+                    await page.settle(3);
+                    await page.click('live-screen >>> ui-rating-control >>> #rate');
+                    await page.settle(3);
+                    const before = await page.evalFn(SHEET_STATE);
+                    assert.equal(before.sheetOpen, true, 'the rating sheet is open');
+
+                    await configure(page, { weather });
+                    await page.settle(4);
+                    const during = await page.evalFn(SHEET_STATE);
+                    assert.deepEqual(during.children, ['ui-rating-control'],
+                        'the shot actions keep the corner while the sheet is in use');
+                    assert.equal(during.sheetOpen, true, 'the rating sheet is still open');
+                    assert.equal(during.sliderDrawn, true, 'the rating slider can still be dragged');
+
+                    await page.click('live-screen >>> ui-rating-control >>> #sheet-done');
+                    await page.settle(4);
+                    const after = await page.evalFn(SHEET_STATE);
+                    assert.deepEqual(after.children, ['ui-weather-corner'],
+                        'the corner goes to the weather once the sheet closes');
+                    assert.deepEqual(page.pageErrors, []);
+                }));
+        }
+    });
+}
+
+describe('a skin that cannot set the place', () => {
+    const geometry = GATE_A_GEOMETRIES[0];
+    const FOOT = () => {
+        const root = window.__h.q('live-screen').shadowRoot;
+        return [...root.querySelector('.foot-controls').children].map((el) => el.tagName.toLowerCase());
+    };
+
+    for (const [name, canManage, foot] of [
+        ['without permission, the corner does not ask for a place', false, []],
+        ['with permission, the corner asks for a place', true, ['ui-weather-corner']],
+    ]) {
+        test(name, () => browser.withPage({ geometry }, async (page) => {
+            await page.mount(STAGE, MODULE);
+            await page.settle(6);
+            await page.evalFn(async (manage) => {
+                const { createWeatherStore } = await import('/src/stores/weather-store.js');
+                const { r2MachineLimits } = await import('/src/data/adapters-r.js');
+                let listener = null;
+                const sockets = {
+                    channel: () => ({ subscribe: (f) => { listener = f; return () => { listener = null; }; } }),
+                };
+                const weather = createWeatherStore({ sockets });
+                weather.attach();
+                const screen = window.__h.q('live-screen');
+                screen.limits = r2MachineLimits(['cupWarmer']).value;
+                screen.boot = { weather, plugins: { canManage: manage } };
+                await screen.updateComplete;
+                window.__send = (frame) => listener && listener(frame);
+            }, canManage);
+            await page.settle(4);
+            await page.evalFn(() => window.__send({ ok: false, reason: 'no_location' }));
+            await page.settle(4);
+            assert.deepEqual(await page.evalFn(FOOT), foot);
+            assert.deepEqual(page.pageErrors, []);
+        }));
+    }
+});

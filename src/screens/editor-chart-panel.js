@@ -6,6 +6,7 @@ import 'src/components/ui-icon-button.js';
 import 'src/components/ui-dialog.js';
 import 'src/components/ui-slider.js';
 import 'src/components/ui-stepper.js';
+import 'src/components/ui-progress-track.js';
 import { runShotModel, settingsFromNativeShaping, stepsFromProfile, NATIVE_SHAPING_KEY } from 'src/lib/shot-model.js';
 import { de1EmulationOf } from 'src/lib/de1-emulation.js';
 import { DASH_PATTERNS, SERIES_LINE_CAP } from 'src/lib/chart-axis.js';
@@ -13,9 +14,13 @@ import { parsePx } from 'src/lib/chart-tokens.js';
 import {
     CHART_NOT_USABLE, NOT_USABLE_WORDS, editorRecordForShot, shotFacts, shotPlan, shotRowFacts, shotShapingBlock,
 } from 'src/lib/chart-shot-load.js';
-import { createMultiStartFit, fitSpread, FIT_STARTS } from 'src/lib/puck-multistart.js';
+import { fitSpread, FIT_STARTS } from 'src/lib/puck-multistart.js';
+import { startFit } from 'src/lib/puck-fit-runner.js';
 import { authoringRange, modeRanges } from 'src/lib/profile-modes.js';
 import { createShotsStore } from 'src/stores/shots-store.js';
+import {
+    newestShotOf, profileTitleOf, shotDiffersFromOpen, shotMadeWith, PROFILE_SCAN_PAGE, PROFILE_SCAN_PAGES,
+} from 'src/lib/editor-chart-shots.js';
 import {
     GRIND_RANGE, MEASURED_SERIES, RUN_END, TARGET_SERIES, centredRate, chartXMax, chartYMax, grindFactor,
     isPoorFit, mainStepOf, resultChange, runResults, seriesToggle, shotResults, valueAt,
@@ -23,7 +28,15 @@ import {
 
 export const SHOT_PAGE_SIZE = 20;
 
-const FIT_SLICE_MS = 12;
+export const AUTO_SHOT = Object.freeze({
+    IDLE: 'idle',
+    LOOKING: 'looking',
+    FOUND: 'found',
+    NONE: 'none',
+});
+
+export const FIT_END = Object.freeze({ CANCELLED: 'cancelled', FAILED: 'failed' });
+
 const STILL_SAVING = 'Still saving. One moment.';
 const NOT_LOADED = 'The shot did not load.';
 const CURSOR_STEP_S = 0.5;
@@ -60,8 +73,9 @@ const TIPS = Object.freeze({
     shots: {
         heading: 'Pick a shot',
         body: [
-            'A shot loads the profile it ran (steps and native shaping), and the model fits the puck to that shot. The chart then compares the edited profile with that shot.',
-            'The model cannot run a shot in DE1 emulation, or a shot with no target weight. Such a shot loads its profile only.',
+            'A shot is drawn over the open profile, and the model fits the puck to that shot. The chart then compares the edited profile with that shot. A pick does not change the open profile.',
+            "To edit the profile the shot ran, press Use this shot's profile after the pick.",
+            'The model cannot run a shot in DE1 emulation, or a shot with no target weight. Such a shot shows its line only.',
         ],
     },
     steps: { heading: 'Step targets', body: ['Each change runs the model again.'] },
@@ -110,12 +124,18 @@ class EditorChartPanel extends UiElement {
         saving: { type: Boolean },
         shaping: { type: Boolean },
         fitStarts: { attribute: false },
+        source: { attribute: false },
+        active: { type: Boolean },
+        _auto: { state: true },
+        _useError: { state: true },
         _rows: { state: true },
         _total: { state: true },
         _listStatus: { state: true },
         _loaded: { state: true },
         _fit: { state: true },
         _fitting: { state: true },
+        _fitProgress: { state: true },
+        _fitEnd: { state: true },
         _show: { state: true },
         _runs: { state: true },
         _note: { state: true },
@@ -154,6 +174,18 @@ class EditorChartPanel extends UiElement {
 
         .notes p {
             margin: 0;
+        }
+
+        #shot-profile {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--ui-space-2) var(--ui-space-4);
+        }
+
+        #shot-profile-t {
+            flex: 1 1 16rem;
+            min-inline-size: 0;
         }
 
         #de1-notice {
@@ -388,6 +420,71 @@ class EditorChartPanel extends UiElement {
         #no-model p {
             margin: 0;
             max-inline-size: 60ch;
+        }
+
+        .fit-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            display: grid;
+            place-content: center;
+            padding: var(--ui-space-5);
+            background-color: color-mix(in srgb, var(--ui-surface) 60%, transparent);
+        }
+
+        .fit-card {
+            display: grid;
+            gap: var(--ui-space-2);
+            justify-items: center;
+            inline-size: min(28rem, 100%);
+            padding: var(--ui-space-4) var(--ui-space-5);
+            border: var(--ui-border-w) solid var(--ui-line);
+            border-radius: var(--ui-radius);
+            background-color: var(--ui-surface);
+            text-align: center;
+        }
+
+        .fit-card p {
+            margin: 0;
+        }
+
+        #fit-busy-t {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--ui-space-2);
+        }
+
+        #fit-bar {
+            justify-self: stretch;
+        }
+
+        .spin {
+            display: inline-block;
+            flex: none;
+            inline-size: 1em;
+            block-size: 1em;
+            border: 0.15em solid var(--ui-line);
+            border-block-start-color: var(--ui-steel);
+            border-radius: 50%;
+            animation: cp-spin 0.9s linear infinite;
+        }
+
+        .tag.fitting {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--ui-space-1);
+        }
+
+        @keyframes cp-spin {
+            to {
+                transform: rotate(1turn);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .spin {
+                animation: none;
+            }
         }
 
         .sr-only {
@@ -768,15 +865,20 @@ class EditorChartPanel extends UiElement {
 
     #i18n = new I18nController(this);
     #fitJob = null;
-    #fitTimer = 0;
+    #previewMemo = { key: null, saved: null, settings: '', edited: null };
     #noteTimer = 0;
     #learned = new Map();
     #loadSeq = 0;
+    #pickSeq = -1;
     #shots = null;
     #shotsBoot = null;
     #resize = null;
     #drag = false;
     #memo = { key: null, value: null };
+    #seenSource = null;
+    #autoDue = false;
+    #statusDue = false;
+    #loadsStarted = 0;
 
     constructor() {
         super();
@@ -787,12 +889,18 @@ class EditorChartPanel extends UiElement {
         this.saving = false;
         this.shaping = false;
         this.fitStarts = FIT_STARTS;
+        this.source = null;
+        this.active = false;
+        this._auto = AUTO_SHOT.IDLE;
+        this._useError = '';
         this._rows = [];
         this._total = null;
         this._listStatus = 'idle';
         this._loaded = null;
         this._fit = null;
         this._fitting = false;
+        this._fitProgress = null;
+        this._fitEnd = null;
         this._show = { P: true, Q: true, G: true, [TARGET_SERIES]: true };
         this._runs = { edited: true, shot: true };
         this._note = '';
@@ -828,6 +936,82 @@ class EditorChartPanel extends UiElement {
         if (wrap) this.#resize.observe(wrap);
     }
 
+    willUpdate(changed) {
+        if (changed.has('source') && this.source !== this.#seenSource) {
+            this.#seenSource = this.source;
+            this.#onSourceChange();
+        }
+    }
+
+    updated(changed) {
+        super.updated?.(changed);
+        if (this.#statusDue) {
+            this.#statusDue = false;
+            this.#emitStatus();
+        }
+        if (this.active && this.#autoDue) {
+            this.#autoDue = false;
+            this.#autoLoad();
+        }
+    }
+
+    get autoShot() {
+        return this._auto;
+    }
+
+    #onSourceChange() {
+        const title = profileTitleOf(this.source?.profile);
+        if (this._loaded && shotMadeWith(this._loaded.record, title)) return;
+        this.#loadSeq += 1;
+        this.#stopFit();
+        this._fitEnd = null;
+        this._loaded = null;
+        this._fit = null;
+        this._grind = 0;
+        this._cursor = null;
+        this._useError = '';
+        this._auto = AUTO_SHOT.IDLE;
+        this.#autoDue = Boolean(this.source);
+        this.#statusDue = true;
+    }
+
+    async #autoLoad() {
+        const source = this.source;
+        const title = profileTitleOf(source?.profile);
+        const shots = this.#shotStore;
+        const started = this.#loadsStarted;
+        const current = () => this.source === source && this.#loadsStarted === started && !this._loaded;
+        if (!shots || typeof shots.readPage !== 'function' || !title) {
+            this._auto = AUTO_SHOT.NONE;
+            this.#emitStatus();
+            return;
+        }
+        this._auto = AUTO_SHOT.LOOKING;
+        this.#emitStatus();
+        let found = null;
+        for (let page = 0; page < PROFILE_SCAN_PAGES && !found; page++) {
+            let state;
+            try {
+                state = await shots.readPage({ limit: PROFILE_SCAN_PAGE, offset: page * PROFILE_SCAN_PAGE, order: 'desc' });
+            } catch {
+                state = null;
+            }
+            if (!current()) return;
+            if (!state || state.status === 'failed' || !Array.isArray(state.items)) break;
+            found = newestShotOf(state.items, title);
+            const total = finite(state.total) ? state.total : state.items.length;
+            if ((page + 1) * PROFILE_SCAN_PAGE >= total) break;
+        }
+        if (!current()) return;
+        if (!found) {
+            this._auto = AUTO_SHOT.NONE;
+            this.#emitStatus();
+            return;
+        }
+        this._auto = AUTO_SHOT.FOUND;
+        this.#load(found.id);
+    }
+
     get loadedShot() {
         return this._loaded;
     }
@@ -861,12 +1045,24 @@ class EditorChartPanel extends UiElement {
 
     #onPickerOpenChange = (event) => {
         if (event.target !== event.currentTarget || event.detail?.open) return;
-        this.#loadSeq += 1;
+        if (this.#pickSeq === this.#loadSeq) {
+            this.#loadSeq += 1;
+            this.#lookAgain();
+        }
+        this.#pickSeq = -1;
         this._pickerOpen = false;
         this._pending = null;
         this._loadError = '';
         this.#emitPicker();
     };
+
+    #lookAgain() {
+        if (this._loaded || (this._auto !== AUTO_SHOT.FOUND && this._auto !== AUTO_SHOT.LOOKING)) return;
+        this._auto = AUTO_SHOT.IDLE;
+        this.#autoDue = Boolean(this.source);
+        this.#statusDue = true;
+        this.requestUpdate();
+    }
 
     #emitPicker() {
         this.dispatchEvent(new CustomEvent('chart-picker', {
@@ -922,46 +1118,75 @@ class EditorChartPanel extends UiElement {
         this._listStatus = 'ready';
     }
 
-    #refuseWhileSaving() {
-        if (!this.saving) return false;
-        this._loadError = STILL_SAVING;
-        return true;
+    #onRowPick(row) {
+        this.#load(row.id, true);
     }
 
-    #onRowPick(row) {
-        if (this.#refuseWhileSaving()) return;
+    get shotProfileDiffers() {
+        const loaded = this._loaded;
+        return Boolean(loaded) && shotDiffersFromOpen(loaded.plan.profile, this.baseline);
+    }
+
+    #openedRecord() {
+        const loaded = this._loaded;
+        if (!loaded) return null;
+        const listed = this.boot?.library?.get?.()?.records ?? [];
+        return editorRecordForShot(loaded.record, listed);
+    }
+
+    #onUseProfile = (event) => {
+        this._useError = '';
+        if (this.saving) {
+            this._useError = STILL_SAVING;
+            return;
+        }
+        if (!this.#openedRecord()) return;
         if (this.dirty) {
-            this._pending = row;
+            this._pending = this._loaded;
+            const invoker = event?.currentTarget ?? null;
             this.updateComplete.then(() => {
-                const confirm = this.renderRoot.getElementById('load-confirm');
-                confirm?.show({ invoker: this.renderRoot.querySelector(`.shot-row[data-id="${row.id}"]`) });
+                this.renderRoot.getElementById('use-confirm')?.show({ invoker });
             });
             return;
         }
-        this.#load(row.id);
+        this.#useProfile();
+    };
+
+    #useProfile() {
+        const opened = this.#openedRecord();
+        if (!opened) return;
+        this.dispatchEvent(new CustomEvent('chart-shot-load', {
+            bubbles: true, composed: true, detail: { record: opened },
+        }));
     }
 
     #onConfirmCancel = () => {
-        this.renderRoot.getElementById('load-confirm')?.hide('cancel');
+        this.renderRoot.getElementById('use-confirm')?.hide('cancel');
         this._pending = null;
     };
 
-    #onConfirmLoad = () => {
-        const row = this._pending;
-        this.renderRoot.getElementById('load-confirm')?.hide('confirm');
+    #onConfirmUse = () => {
+        const pending = this._pending;
+        this.renderRoot.getElementById('use-confirm')?.hide('confirm');
         this._pending = null;
-        if (row && !this.#refuseWhileSaving()) this.#load(row.id);
+        if (!pending || pending !== this._loaded) return;
+        if (this.saving) {
+            this._useError = STILL_SAVING;
+            return;
+        }
+        this.#useProfile();
     };
 
     #onConfirmClose = () => {
         this._pending = null;
     };
 
-    async #load(id) {
+    async #load(id, picked = false) {
         const shots = this.#shotStore;
         if (!shots) return;
         const seq = ++this.#loadSeq;
-        const draft = this.profile;
+        if (picked) this.#pickSeq = seq;
+        this.#loadsStarted += 1;
         this._loadError = '';
         let answer;
         try {
@@ -969,76 +1194,102 @@ class EditorChartPanel extends UiElement {
         } catch {
             answer = null;
         }
-        if (seq !== this.#loadSeq || this.profile !== draft) return;
-        if (this.#refuseWhileSaving()) return;
+        if (seq !== this.#loadSeq) return;
         if (!answer || !answer.ok) {
             this._loadError = NOT_LOADED;
+            if ((this._auto === AUTO_SHOT.FOUND || this._auto === AUTO_SHOT.LOOKING) && !this._loaded) {
+                this._auto = AUTO_SHOT.NONE;
+                this.#emitStatus();
+            }
             return;
         }
         const record = answer.record;
-        const listed = this.boot?.library?.get?.()?.records ?? [];
-        const opened = editorRecordForShot(record, listed);
         const plan = shotPlan(record);
         this.#stopFit();
+        this._fitEnd = null;
         this._fit = null;
         this._grind = 0;
         this._cursor = null;
+        this._useError = '';
         this._loaded = {
             id, record, plan,
             facts: shotFacts(record, plan),
             mainStep: plan.shot ? mainStepOf(plan.shot) : null,
-            openedWeight: Number((opened?.profile ?? plan.profile)?.target_weight),
+            openedWeight: Number(plan.profile?.target_weight),
         };
         this.#learned.set(id, this._loaded.facts);
-        if (opened) {
-            this.dispatchEvent(new CustomEvent('chart-shot-load', {
-                bubbles: true, composed: true, detail: { record: opened },
-            }));
-        }
         this.#emitStatus();
-        this.closePicker();
+        if (picked) {
+            this.#pickSeq = -1;
+            this.closePicker();
+        }
         if (plan.usable) this.#startFit(plan);
     }
 
     #startFit(plan) {
         this._fitting = true;
-        this.#fitJob = createMultiStartFit({
+        this._fitEnd = null;
+        let job = null;
+        job = startFit({
             shot: plan.shot,
             steps: plan.steps,
             settings: plan.settings,
             targetWeight: plan.targetWeight,
+        }, {
             starts: Array.isArray(this.fitStarts) && this.fitStarts.length ? this.fitStarts : FIT_STARTS,
+            onProgress: (p) => {
+                if (job === this.#fitJob) this._fitProgress = p;
+            },
         });
-        const job = this.#fitJob;
-        const tick = () => {
-            this.#fitTimer = 0;
-            if (job !== this.#fitJob) return;
-            const until = performance.now() + FIT_SLICE_MS;
-            let p = job.progress();
-            while (!p.done && performance.now() < until) p = job.run(2);
-            if (!p.done) {
-                this.#fitTimer = setTimeout(tick, 0);
-                return;
-            }
+        this.#fitJob = job;
+        this._fitProgress = job.progress();
+        job.done.then((result) => {
+            if (job !== this.#fitJob || !result) return;
             this.#fitJob = null;
             this._fitting = false;
-            this._fit = job.result();
+            this._fitProgress = null;
+            this._fit = result;
             this.#emitStatus();
-        };
-        this.#fitTimer = setTimeout(tick, 0);
+        }, () => {
+            if (job !== this.#fitJob) return;
+            this.#fitJob = null;
+            this._fitting = false;
+            this._fitProgress = null;
+            this._fitEnd = FIT_END.FAILED;
+        });
     }
 
     #stopFit() {
-        if (this.#fitTimer) clearTimeout(this.#fitTimer);
-        this.#fitTimer = 0;
-        this.#fitJob?.stop();
+        this.#fitJob?.cancel();
         this.#fitJob = null;
         this._fitting = false;
+        this._fitProgress = null;
     }
+
+    get fitProgress() {
+        return this._fitProgress;
+    }
+
+    get fitPath() {
+        return this.#fitJob?.path ?? null;
+    }
+
+    #onFitCancel = () => {
+        if (!this.#fitJob) return;
+        this.#stopFit();
+        this._fitEnd = FIT_END.CANCELLED;
+    };
+
+    #onFitAgain = () => {
+        const plan = this._loaded?.plan;
+        if (plan?.usable) this.#startFit(plan);
+    };
 
     #emitStatus() {
         this.dispatchEvent(new CustomEvent('chart-status', {
-            bubbles: true, composed: true, detail: { line: this.shotLine },
+            bubbles: true,
+            composed: true,
+            detail: { line: this.shotLine, loaded: Boolean(this._loaded), auto: this._auto },
         }));
     }
 
@@ -1099,9 +1350,19 @@ class EditorChartPanel extends UiElement {
             const r = runResults(run, { dose: null, mainStep: null });
             return { t: run.out.t, P: run.out.P, Q: run.out.Q, end: run.end.t, time: r.time, peakP: r.peakP };
         };
-        const saved = runShotModel(state.steps, this._loaded.plan.settings, fit.best.puck, options);
-        const edited = runShotModel(state.steps, this.#settingsOf(block), fit.best.puck, options);
-        return { saved: pack(saved), edited: pack(edited) };
+        const key = [fit, this.profile ?? this._loaded.plan.profile, this._grind, base.stopW, this._loaded];
+        let memo = this.#previewMemo;
+        if (!memo.key || !memo.key.every((v, i) => v === key[i])) {
+            memo = { key, saved: pack(runShotModel(state.steps, this._loaded.plan.settings, fit.best.puck, options)), settings: '', edited: null };
+            this.#previewMemo = memo;
+        }
+        const settings = this.#settingsOf(block);
+        const text = JSON.stringify(settings);
+        if (memo.edited === null || memo.settings !== text) {
+            memo.edited = pack(runShotModel(state.steps, settings, fit.best.puck, options));
+            memo.settings = text;
+        }
+        return { saved: memo.saved, edited: memo.edited };
     }
 
     get shotShaping() {
@@ -1400,13 +1661,49 @@ class EditorChartPanel extends UiElement {
         </div>`;
     }
 
+    #fitState(state) {
+        const t = this.#i18n.t;
+        if (state.kind !== 'ok') return nothing;
+        if (this._fitting) {
+            const p = this._fitProgress ?? { finished: 0, starts: 0, evals: 0, work: 0 };
+            const count = t('{done} of {total} fits done', { done: p.finished, total: p.starts });
+            return html`<div id="fit-busy" class="fit-layer" data-state="running">
+                <div class="fit-card">
+                    <div role="status">
+                        <p id="fit-busy-t" class="ui-heading"><span class="spin" aria-hidden="true"></span>${t('Fitting the model to this shot')}</p>
+                        <p id="fit-busy-c" class="ui-caption">${count}</p>
+                    </div>
+                    <ui-progress-track id="fit-bar" .value=${p.work} .max=${1}
+                        label=${t('Model fit')} value-text=${count}></ui-progress-track>
+                    <p id="fit-runs" class="ui-caption ui-numeric" aria-hidden="true">${t('{runs} model runs', { runs: p.evals })}</p>
+                    <button type="button" class="btn sm" id="fit-cancel" @click=${this.#onFitCancel}>${t('Cancel')}</button>
+                </div>
+            </div>`;
+        }
+        if (!this._fitEnd || this._fit) return nothing;
+        const failed = this._fitEnd === FIT_END.FAILED;
+        return html`<div id="fit-busy" class="fit-layer" data-state=${this._fitEnd}>
+            <div class="fit-card">
+                <p id="fit-busy-t" class="ui-heading" role="status">${failed
+                    ? t('The model could not fit this shot.')
+                    : t('The model fit was cancelled.')}</p>
+                <button type="button" class="btn sm" id="fit-again" @click=${this.#onFitAgain}>${t('Fit again')}</button>
+            </div>
+        </div>`;
+    }
+
     #noModel(state) {
         const t = this.#i18n.t;
         if (state.kind === 'ok') return nothing;
         if (state.kind === 'empty') {
-            return html`<div id="no-model" role="status">
-                <p id="no-model-t" class="ui-heading">${t('Pick a shot to see the model.')}</p>
-                <p id="no-model-c" class="ui-caption">${t('Tap the profile name to pick a shot.')}</p>
+            const looking = this._auto === AUTO_SHOT.LOOKING || this._auto === AUTO_SHOT.FOUND;
+            return html`<div id="no-model" role="status" data-auto=${this._auto}>
+                <p id="no-model-t" class="ui-heading">${looking
+                    ? t('Looking for the last shot of this profile.')
+                    : t('Pick a shot to see the model.')}</p>
+                <p id="no-model-c" class="ui-caption">${looking
+                    ? t('The model fits the puck to that shot.')
+                    : t('No shot of this profile was found. Press Pick a shot above to choose one.')}</p>
             </div>`;
         }
         const reason = t(NOT_USABLE_WORDS[state.reason] ?? state.reason);
@@ -1596,19 +1893,22 @@ class EditorChartPanel extends UiElement {
         const rows = this._rows.map((row) => {
             const when = row.clock.ok ? `${row.clock.dateFull} ${row.clock.time}` : '–';
             const loaded = row.id === loadedId;
+            const busy = loaded && this._fitting;
             const nums = this.#learned.get(row.id) ?? { dose: row.dose, yield: row.yield, time: null };
             return html`<li><button
                 type="button"
                 class="shot-row"
                 data-id=${row.id}
                 aria-current=${loaded ? 'true' : 'false'}
+                aria-busy=${busy ? 'true' : 'false'}
                 @click=${() => this.#onRowPick(row)}
             >
                 <span class="when ui-numeric">${when}</span>
                 <span class="nums ui-numeric">${fixed(nums.dose, 1)} g → ${fixed(nums.yield, 1)} g · ${fixed(nums.time, 1)} s</span>
                 <span class="title">${row.title || t('Untitled')}</span>
                 <span class="tags">${loaded ? html`<span
-                    class="tag loaded">${t('Loaded')}</span>` : nothing}${row.de1
+                    class="tag loaded">${t('Loaded')}</span>` : nothing}${busy ? html`<span
+                    class="tag fitting"><span class="spin" aria-hidden="true"></span>${t('Fitting')}</span>` : nothing}${row.de1
                     ? html`<span
                         class="tag de1">${t('DE1')}</span>` : nothing}${row.noTarget
                     ? html`<span
@@ -1624,11 +1924,14 @@ class EditorChartPanel extends UiElement {
 
     #pendingText() {
         const t = this.#i18n.t;
-        const row = this._pending;
-        if (!row) return '';
-        const when = row.clock.ok ? `${row.clock.dateFull} ${row.clock.time}` : '–';
+        const pending = this._pending;
+        if (!pending) return '';
+        const f = pending.facts;
+        const when = f.clock.ok ? `${f.clock.dateFull} ${f.clock.time}` : '–';
         return t('Shot {when} · {profile} · {nums}.', {
-            when, profile: row.title || t('Untitled'), nums: `${fixed(row.dose, 1)} g → ${fixed(row.yield, 1)} g`,
+            when,
+            profile: pending.plan.profile?.title || t('Untitled'),
+            nums: `${fixed(f.dose, 1)} g → ${fixed(f.yield, 1)} g`,
         });
     }
 
@@ -1642,7 +1945,6 @@ class EditorChartPanel extends UiElement {
         const changed = this.#changedSteps();
         const grindText = `x${grindFactor(this._grind).toFixed(2)}`;
         const grindWord = this._grind === 0 ? t('as loaded shot') : (this._grind < 0 ? t('finer') : t('coarser'));
-        const fitting = this._fitting && this._loaded?.plan.usable;
         const shaping = this.shaping;
 
         return html`
@@ -1650,8 +1952,15 @@ class EditorChartPanel extends UiElement {
                 ${ok && de1EmulationOf(this.profile) ? html`<p
                     id="de1-notice" role="status">${t('DE1 emulation is on. The machine then ignores the native shaping, and this model does not cover DE1 emulation. Turn DE1 emulation off in Settings to use this chart.')}</p>` : nothing}
                 ${ok && fit && isPoorFit(rms) ? html`<p id="fit-warn" role="status">${t('Model fit is poor for this shot: {rms} bar rms', { rms: rms.toFixed(2) })}</p>` : nothing}
-                ${fitting ? html`<p
-                    id="fit-caption" class="ui-caption" role="status">${t('The model is fitting to this shot.')}</p>` : nothing}
+                ${this.shotProfileDiffers ? html`<div id="shot-profile">
+                    <p id="shot-profile-t" class="ui-caption">${t('This shot ran {title}. The open profile does not change.', {
+                        title: this._loaded.plan.profile?.title || t('Untitled'),
+                    })}</p>
+                    <button type="button" class="chip action" id="use-shot-profile" aria-haspopup=${this.dirty ? 'dialog' : 'false'}
+                        @click=${this.#onUseProfile}>${t("Use this shot's profile")}</button>
+                    ${this._useError ? html`<p
+                        id="use-error" class="ui-caption" role="status">${t(this._useError)}</p>` : nothing}
+                </div>` : nothing}
             </div>
 
             <div id="toolbar">
@@ -1694,6 +2003,7 @@ class EditorChartPanel extends UiElement {
                 >${this._size.w > 0 ? svg`${this.#grid(f)}${this.#lines(f)}` : nothing}</svg>
                 ${this.#cursorLabel(f)}
                 ${this.#noModel(f.state)}
+                ${this.#fitState(f.state)}
                 <p id="readout" class="sr-only" aria-live="polite">${this.#readout(f)}</p>
                 <p id="chart-note" role="status">${this._note ? html`<span
                     >${t(this._note)}</span>` : nothing}</p>
@@ -1784,18 +2094,19 @@ class EditorChartPanel extends UiElement {
                 </div>
                 <div slot="body" class="picker-body">
                     <div class="picker-top">
-                        <p class="picker-caption ui-caption">${t('Newest first. A shot loads the profile it ran into the editor, and the model fits the puck to that shot.')}</p>
+                        <p class="picker-caption ui-caption">${t('Newest first. A shot is drawn over the open profile, and the model fits the puck to that shot.')}</p>
                         ${this._loadError ? html`<p
                             id="load-error" class="ui-caption" role="status">${t(this._loadError)}</p>` : nothing}
                     </div>
                     <ul id="shot-list" @scroll=${this.#onListScroll}>${this.#pickerRows()}</ul>
                 </div>
-                <ui-dialog id="load-confirm" heading=${t('Load this shot?')}
-                    @close-request=${this.#onConfirmClose}>
-                    <div slot="body" id="load-confirm-desc"><p>${t('Your edits are discarded.')}</p><p>${this.#pendingText()}</p></div>
-                    <button type="button" class="chip action" slot="actions" id="load-cancel" @click=${this.#onConfirmCancel}>${t('Cancel')}</button>
-                    <button type="button" class="chip action primary" slot="actions" id="load-go" @click=${this.#onConfirmLoad}>${t('Load')}</button>
-                </ui-dialog>
+            </ui-dialog>
+
+            <ui-dialog id="use-confirm" heading=${t("Use this shot's profile?")}
+                @close-request=${this.#onConfirmClose}>
+                <div slot="body" id="use-confirm-desc"><p>${t('Your edits are discarded.')}</p><p>${this.#pendingText()}</p></div>
+                <button type="button" class="chip action" slot="actions" id="use-cancel" @click=${this.#onConfirmCancel}>${t('Cancel')}</button>
+                <button type="button" class="chip action primary" slot="actions" id="use-go" @click=${this.#onConfirmUse}>${t('Use profile')}</button>
             </ui-dialog>
         `;
     }

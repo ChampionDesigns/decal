@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import {
     CHANNEL_READOUT,
     READOUT_JOIN,
+    inspectionTime,
     readoutLine,
     readoutTerms,
     readoutTime,
@@ -139,6 +140,24 @@ describe('chart-readout', () => {
 
         test('no point, no terms', () => {
             assert.deepEqual(trajectoryTerms(null), []);
+        });
+    });
+
+    describe('the time a time chart paints while it is inspected', () => {
+        test('an active cursor on a time axis names its second, with the unit', () => {
+            assert.equal(inspectionTime({ active: true, idx: 3, t: 12.34, values: {} }), '12.3 s');
+            assert.equal(inspectionTime({ active: true, idx: 0, t: 0, values: {} }), '0.0 s');
+        });
+
+        test('a resting cursor, or one with no time, names nothing', () => {
+            assert.equal(inspectionTime({ active: false, idx: null, t: null, values: {} }), null);
+            assert.equal(inspectionTime({ active: true, idx: 2, t: null, values: {} }), null);
+            assert.equal(inspectionTime(null), null);
+        });
+
+        test('a point cursor names nothing, since its own reading already carries the time', () => {
+            assert.equal(inspectionTime({ active: true, idx: 4, t: 2,
+                point: { x: 1, y: 2, t: 2 }, values: {} }), null);
         });
     });
 

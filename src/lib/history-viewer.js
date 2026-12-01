@@ -19,6 +19,33 @@ const EMPTY_ROWS = Object.freeze([]);
 
 export const HISTORY_PAGE_SIZE = 20;
 
+export const HISTORY_PAGES = Object.freeze([
+    Object.freeze({ value: 'flow', label: 'Flow' }),
+    Object.freeze({ value: 'power', label: 'Hydraulics' }),
+    Object.freeze({ value: 'data', label: 'Data' }),
+]);
+
+export const SHOT_UNCHOSEN = '\u0000unchosen';
+
+export function shotPicker({ slot, value = '', options = [], t = interpolate } = {}) {
+    const list = Array.isArray(options) ? options : [];
+    if (slot === ALIGNMENT_SLOT.MOVING) {
+        return {
+            value: value || SHOT_UNCHOSEN,
+            options: [
+                ...(value ? [] : [{ value: SHOT_UNCHOSEN, label: t('Choose a shot') }]),
+                { value: '', label: t('No comparison') },
+                ...list,
+            ],
+        };
+    }
+    if (value || !list.length) return { value, options: list };
+    return {
+        value: SHOT_UNCHOSEN,
+        options: [{ value: SHOT_UNCHOSEN, label: t('No shot selected') }, ...list],
+    };
+}
+
 export class HistoryViewer {
     constructor({ store, host = null } = {}) {
         if (!store || typeof store.subscribe !== 'function') {
@@ -123,6 +150,10 @@ export class HistoryViewer {
         this.#host.requestUpdate();
         if (!next) return null;
         return this.#store.loadShot(next);
+    }
+
+    endComparison() {
+        return this.select(ALIGNMENT_SLOT.MOVING, '');
     }
 
     setOffset(seconds) {

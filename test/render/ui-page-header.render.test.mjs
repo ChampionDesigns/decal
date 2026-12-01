@@ -477,6 +477,31 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(await textOf(page, '#settings >>> #save'), 'Save (12)');
         }));
 
+        test('a commit that leaves the page says so, and a press with nothing to save reads Done',
+            () => mounted(async (page) => {
+                const word = async (id, props) => {
+                    await page.evalFn((host, p) => {
+                        Object.assign(document.getElementById(host), p); return true;
+                    }, id, props);
+                    await page.settle(2);
+                    return textOf(page, `#${id} >>> #save`);
+                };
+                assert.equal(await word('settings', { closes: true }), 'Save and close (3)');
+                assert.equal(await word('clean', { closes: true }), 'Save and close');
+                assert.equal(await word('clean', { done: true }), 'Done');
+                assert.equal(await word('settings', { done: true }), 'Save and close (3)',
+                    'done names only the press with nothing to save');
+                assert.equal(await word('settings', { closes: false, done: false }), 'Save (3)');
+                assert.equal(await word('clean', { closes: false, done: false }), 'Save');
+                const reflected = await page.evalFn(() => {
+                    const host = document.getElementById('clean');
+                    host.done = true;
+                    return host.updateComplete.then(() => host.hasAttribute('done'));
+                });
+                assert.equal(reflected, true, 'the fact reflects, so a screen can set it as an attribute');
+                await word('clean', { done: false });
+            }));
+
         test('D11: a clean header spends no primary fill, and the count is what changes', () => mounted(async (page) => {
             assert.equal(await textOf(page, '#clean >>> #save'), 'Save',
                 'the word is Save at zero, with no count beside it');

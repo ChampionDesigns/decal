@@ -5,6 +5,7 @@
 import { css, html, nothing } from 'lit';
 
 import { UiElement } from 'src/components/base.js';
+import { I18nController } from 'src/lib/i18n.js';
 import 'src/components/ui-text-field.js';
 
 export class UiSearchField extends UiElement {
@@ -19,6 +20,8 @@ export class UiSearchField extends UiElement {
         /** Paint dims and the entry refuses input. Reflected; the base dims the host. */
         disabled: { type: Boolean, reflect: true },
         focusRing: { type: String, attribute: 'focus-ring' },
+        /** Draw a Clear press in the field while it holds text. */
+        clearable: { type: Boolean, reflect: true },
     };
 
     static styles = [
@@ -49,6 +52,25 @@ export class UiSearchField extends UiElement {
                 flex: none;
                 margin-inline-start: var(--ui-space-3);
             }
+
+            .clear {
+                display: inline-grid;
+                place-items: center;
+                box-sizing: border-box;
+                min-inline-size: var(--ui-hit-min);
+                min-block-size: var(--ui-hit-min);
+                padding: 0 var(--ui-space-3);
+                border: 0;
+                border-radius: var(--ui-radius);
+                background-color: transparent;
+                color: var(--ui-text-2);
+                font-family: inherit;
+                font-size: var(--ui-text-sm);
+                font-weight: var(--ui-weight-medium);
+                cursor: pointer;
+                -webkit-user-select: none;
+                user-select: none;
+            }
         `,
     ];
 
@@ -67,6 +89,8 @@ export class UiSearchField extends UiElement {
         this.hostLabel = null;
         this.disabled = false;
         this.focusRing = null;
+        this.clearable = false;
+        this.i18n = new I18nController(this);
     }
 
     get field() {
@@ -104,6 +128,14 @@ export class UiSearchField extends UiElement {
                         </svg>
                     </slot>
                 </span>
+                ${this.#clearShown ? html`<button
+                    id="clear"
+                    class="clear"
+                    slot="trail"
+                    type="button"
+                    aria-label=${this.i18n.t('Clear search')}
+                    @click=${this.#onClear}
+                >${this.i18n.t('Clear')}</button>` : nothing}
                 <slot name="trail" slot="trail"></slot>
             </ui-text-field>
         `;
@@ -122,6 +154,15 @@ export class UiSearchField extends UiElement {
         else if (!this.#adopting) this.#adoptedLabel = null;
         this.#adopting = false;
     }
+
+    get #clearShown() {
+        return this.clearable && !this.disabled && (this.value ?? '') !== '';
+    }
+
+    #onClear = () => {
+        this.clear();
+        this.focus();
+    };
 
     #onInput(event) {
         this.value = event.target?.value ?? '';

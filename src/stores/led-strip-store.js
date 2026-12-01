@@ -302,13 +302,14 @@ export function createLedStripStore({ transport, logger = NOOP_LOGGER } = {}) {
             return Promise.resolve(true);
         },
 
-        /** Whether any of `zones` is lit on this bank. Null when the target does not exist. */
+        /** Whether any strip in `zones` is lit on this bank. Null when the target does not exist. */
         isOn(bank, zones) {
             const strip = shown();
             const scope = Array.isArray(zones) ? zones : [zones];
             if (!strip || !LED_BANKS.includes(bank)) return null;
             if (scope.length === 0 || !scope.every((one) => LED_ZONES.includes(one))) return null;
-            return bankIsLit(strip, bank, scope);
+            const strips = scope.filter((one) => PREVIEW_ZONES.includes(one));
+            return bankIsLit(strip, bank, strips.length > 0 ? strips : scope);
         },
 
         /** Black out `zones` on this bank, or restore what each one last was. */

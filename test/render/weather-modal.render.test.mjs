@@ -103,6 +103,30 @@ describe('the weather modal', () => {
             assert.equal(button, 'Set');
         }));
 
+    test('a labelled Close shows in the dialog, and a press on it closes the detail', () => mount(READING, async (page) => {
+        await page.evalFn(() => {
+            window.__closes = [];
+            window.__h.need('#m').addEventListener('open-change', (e) => {
+                if (e.detail.open === false) window.__closes.push(e.detail.reason);
+            });
+        });
+        const CLOSE = () => {
+            const dialog = window.__h.need('#m').shadowRoot.getElementById('dialog');
+            const button = dialog.shadowRoot.getElementById('close-action');
+            const box = button ? button.getBoundingClientRect() : null;
+            return { open: dialog.open, text: button ? button.textContent.trim() : null,
+                drawn: Boolean(box && box.width > 0 && box.height >= 44) };
+        };
+        const shown = await page.evalFn(CLOSE);
+        assert.equal(shown.text, 'Close', 'the dialog says Close in words');
+        assert.equal(shown.drawn, true, 'and the Close button is on screen at the hit floor');
+
+        await page.click('#m >>> #dialog >>> #close-action');
+        await page.settle(3);
+        assert.equal((await page.evalFn(CLOSE)).open, false, 'a press on Close closes the detail');
+        assert.deepEqual(await page.eval('window.__closes'), ['close']);
+    }));
+
     test('a typed location is said once, trimmed, and the field closes', () => mount(READING, async (page) => {
         await page.evalFn(() => {
             window.__said = [];

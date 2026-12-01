@@ -162,6 +162,7 @@ describe('F-049 — a master switch commits on Save and discards on Cancel', () 
             assert.equal(result.detail, 'backendFailed', 'and the kv layer\'s own word survives under it');
             assert.equal(kv.data.size, 0, 'the memory really did not land');
             assert.equal(model.hasPendingWrites, true, 'the refused key stays staged');
+            assert.equal(model.changeCount, 1, 'and Save still counts it on the switch row');
             await model.commit();
             assert.equal(written.length, 1, 'the machine was written twice for one change');
         });

@@ -370,6 +370,32 @@ describe('feedback: three refusals, and only one of them is worth retrying', () 
         assert.equal(store.get().message, 'no token at build time');
     });
 
+    test('a 200 whose Support link failed keeps the issue and the warning', async () => {
+        const store = createFeedbackStore({
+            transport: transportOf(() => ok({
+                success: true,
+                issueUrl: 'https://github.com/decentespresso/decaid/issues/124',
+                issueNumber: 124,
+                supportLink: 'failed',
+                warning: 'Feedback was created, but Decent Support linking did not finish.',
+            }, 200)),
+        });
+        await store.submit({ description: 'it broke' });
+        assert.equal(store.get().status, FEEDBACK_STATUS.SENT);
+        assert.equal(store.get().issueNumber, 124);
+        assert.equal(store.get().supportLink, 'failed');
+        assert.equal(store.get().warning, 'Feedback was created, but Decent Support linking did not finish.');
+    });
+
+    test('a 201 that linked to Support has no warning', async () => {
+        const store = createFeedbackStore({
+            transport: transportOf(() => ok({ success: true, issueNumber: 125, supportLink: 'linked' }, 201)),
+        });
+        await store.submit({ description: 'it broke' });
+        assert.equal(store.get().supportLink, 'linked');
+        assert.equal(store.get().warning, null);
+    });
+
     test('a refusal with no readable body leaves the message null, so the screen says its own sentence', async () => {
         const store = createFeedbackStore({ transport: transportOf(() => bad(500, 'not json at all')) });
         await store.submit({ description: 'it broke' });
@@ -664,6 +690,31 @@ describe('the scan sends connect=false and never quick=true', () => {
         /* A DELETE BODY is the one place a fetch stack or an intermediary may drop what it
          * was given, and `buildQuery` checks the query spelling against the contract. */
         assert.equal(call.body, undefined);
+    });
+
+    test('a refused preferred scale keeps the server message as the reason', async () => {
+        const message = 'Session-only scale ID is not a durable preference. Select a discovered USB HDS or use usb-hds:any.';
+        const transport = transportOf(({ key }) => (
+            key === 'POST /settings' ? bad(400, { message }) : bad(500)));
+        const store = createScaleConnectStore({ transport });
+        assert.equal(await store.setPreferred('scale', 'usb-session-1'), false);
+        assert.equal(store.get().writeError.op, WRITE_OP.PREFERRED);
+        assert.equal(store.get().writeError.reason, message);
+    });
+
+    test('a good preferred save after a refusal clears the refusal', async () => {
+        let refuse = true;
+        const transport = transportOf(({ key }) => {
+            if (key === 'POST /settings') return refuse ? bad(400, { message: 'no' }) : ok(null);
+            if (key === 'GET /settings') return ok({ preferredScaleId: 'scale-1' });
+            return bad(500);
+        });
+        const store = createScaleConnectStore({ transport });
+        await store.setPreferred('scale', 'scale-1');
+        assert.notEqual(store.get().writeError, null);
+        refuse = false;
+        assert.equal(await store.setPreferred('scale', 'scale-1'), true);
+        assert.equal(store.get().writeError, null);
     });
 
     test('FORGET IS HERE NOW — this store IS the connection surface (26 Aug 2026)', async () => {

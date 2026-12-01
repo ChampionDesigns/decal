@@ -330,6 +330,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                             selected: el.getAttribute('aria-selected'),
                             checked: el.getAttribute('aria-checked'),
                             disabled: el.disabled,
+                            ariaDisabled: el.getAttribute('aria-disabled'),
                             name: el.textContent.replace(/\s+/g, ' ').trim(),
                         })),
                         groupRole: bank.getAttribute('role'),
@@ -344,8 +345,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     assert.equal(i.checked, null);
                     assert.equal(i.role, null, 'toolbar mode leaves the buttons as buttons');
                 }
-                assert.deepEqual(aria.items.map((i) => i.disabled), [false, false, false, true, true],
+                assert.deepEqual(aria.items.map((i) => i.ariaDisabled), [null, null, null, 'true', 'true'],
                     'an empty slot cannot be chosen: there is no profile there to load');
+                assert.deepEqual(aria.items.map((i) => i.disabled), [false, false, false, false, false],
+                    'an empty slot is disabled for a screen reader but can still take the caret');
                 assert.equal(aria.groupRole, 'group');
                 assert.equal(aria.groupName, 'Favourite profiles',
                     'the name is on the element that carries the role');
@@ -397,6 +400,64 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(await page.prop(BANK, 'opacity'), dim);
                 assert.equal(await page.prop(cell(1), 'opacity'), '1',
                     'the dial must be applied once — .38 × .38 renders at .14');
+            }));
+
+        test('an empty cell refuses a click, a tap, Enter and Space, and still takes the caret',
+            () => mounted(async (page) => {
+                await page.recordEvents('#favs', ['change']);
+                const value = () => page.evalFn(() => document.getElementById('favs').value);
+
+                await page.click(cell(3));
+                assert.deepEqual(await page.recordedEvents(), [], 'a click on an empty slot fired a change');
+
+                const tap = async (selector) => {
+                    const box = await page.box(selector);
+                    const point = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+                    await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+                    await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                    await page.settle(2);
+                };
+                await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+                await tap(cell(3));
+                assert.deepEqual(await page.recordedEvents(), [], 'a tap on an empty slot fired a change');
+                assert.equal(await value(), 'p1');
+
+                const focused = await page.evalFn(() => {
+                    const bank = document.getElementById('favs').shadowRoot.querySelector('#bank');
+                    const target = bank.shadowRoot.getElementById('item-3');
+                    target.focus();
+                    return bank.shadowRoot.activeElement === target;
+                });
+                assert.equal(focused, true, 'an empty slot must take the caret, so a closed menu can give it back');
+                await page.press('Enter');
+                await page.press(' ');
+                await page.settle(2);
+                assert.deepEqual(await page.recordedEvents(), [], 'Enter or Space on an empty slot fired a change');
+                assert.equal(await value(), 'p1', 'an empty slot loaded something');
+
+                await tap(cell(1));
+                await page.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+                const events = await page.recordedEvents();
+                assert.equal(events.length, 1, 'the same tap on a filled slot is heard');
+                assert.equal(await value(), 'p2');
+            }));
+
+        test('the arrows step over empty slots, and Tab from an empty slot leaves the row',
+            () => mounted(async (page) => {
+                await page.focusVisible(cell(2));
+                await page.press('ArrowRight');
+                const at = await page.evalFn(() => document.getElementById('favs').shadowRoot
+                    .querySelector('#bank').shadowRoot.activeElement?.id ?? null);
+                assert.equal(at, 'item-0', 'the caret landed on an empty slot on the arrow path');
+
+                await page.evalFn(() => {
+                    document.getElementById('favs').shadowRoot.querySelector('#bank')
+                        .shadowRoot.getElementById('item-4').focus();
+                    return true;
+                });
+                await page.press('Tab');
+                assert.equal(await page.evalFn(ACTIVE_INSIDE_FAVS), false,
+                    'an empty slot is a second tab stop in the row');
             }));
 
         test('toolbar keyboard: arrows move the tab stop without loading a profile, Space chooses',

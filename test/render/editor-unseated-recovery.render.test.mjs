@@ -64,6 +64,53 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'and it starts below the band rather than over it');
             }));
 
+        for (const tab of ['steps', 'settings', 'chart', 'review']) {
+            test(`on the ${tab} tab only the recovery block shows, with no chart and no panel under it`,
+                () => bare(async (page) => {
+                    const seen = await page.evalFn(async (name) => {
+                        const screen = document.querySelector('editor-screen');
+                        screen.tab = name;
+                        await screen.updateComplete;
+                        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                        const root = screen.shadowRoot;
+                        const block = root.getElementById('recovery').getBoundingClientRect();
+                        const body = root.getElementById('body');
+                        const chart = root.getElementById('chart-panel');
+                        const points = [[0.5, 0.5], [0.1, 0.1], [0.9, 0.9], [0.1, 0.9], [0.9, 0.1]];
+                        const hits = points.map(([fx, fy]) => {
+                            const x = block.left + block.width * fx;
+                            const y = block.top + block.height * fy;
+                            let hit = document.elementFromPoint(x, y);
+                            while (hit?.shadowRoot) {
+                                const inner = hit.shadowRoot.elementFromPoint(x, y);
+                                if (!inner || inner === hit) break;
+                                hit = inner;
+                            }
+                            let node = hit;
+                            while (node && node !== root.getElementById('recovery')) {
+                                node = node.parentNode ?? node.host ?? null;
+                            }
+                            return node ? true : `${hit?.localName}#${hit?.id}`;
+                        });
+                        const bodyBox = body.getBoundingClientRect();
+                        return {
+                            hits,
+                            bodyShown: bodyBox.width > 0 && bodyBox.height > 0,
+                            chartShown: chart ? chart.getBoundingClientRect().height > 0 : false,
+                            chartActive: chart ? chart.active === true : false,
+                            open: root.getElementById('recovery-open') !== null,
+                        };
+                    }, tab);
+                    assert.deepEqual(seen.hits, [true, true, true, true, true],
+                        'every point of the block is the block, not a panel drawn over it');
+                    assert.equal(seen.bodyShown, false, 'the panels are not drawn under the block');
+                    assert.equal(seen.chartShown, false, 'no chart shows with no profile');
+                    assert.equal(seen.chartActive, false, 'and the chart reads no shot');
+                    assert.equal(seen.open, true, 'Choose a profile is the one action');
+                    assert.deepEqual(page.pageErrors, []);
+                }));
+        }
+
         test('the action asks the shell to open the library, and nothing else',
             () => bare(async (page) => {
                 await page.recordEvents(EDITOR.screen, ['library-open', 'navigate']);

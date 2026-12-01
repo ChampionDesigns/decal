@@ -258,6 +258,88 @@ describe('the History cursor readout', () => {
             }));
     });
 
+    describe('the scrub cue and the painted time', () => {
+        const LINE = (tag, id) => `(() => {
+          const page = document.querySelector('${tag}');
+          const card = page.renderRoot.getElementById('${id}');
+          const line = card.renderRoot.getElementById('scrub-line');
+          if (!line) return null;
+          const style = getComputedStyle(line);
+          const box = line.getBoundingClientRect();
+          const own = card.getBoundingClientRect();
+          return {
+            text: line.textContent.trim(),
+            visible: style.visibility === 'visible' && style.display !== 'none'
+              && Number(style.opacity) > 0.5,
+            width: box.width,
+            height: box.height,
+            inside: box.left >= own.left - 0.5 && box.right <= own.right + 0.5
+              && box.top >= own.top - 0.5 && box.bottom <= own.bottom + 0.5,
+            clipped: line.scrollWidth > line.clientWidth + 0.5
+              || line.scrollHeight > line.clientHeight + 0.5,
+            t: card.cursor.active ? card.cursor.t : null,
+          };
+        })()`;
+
+        const seen = (r, what) => {
+            assert.ok(r, `${what}: the card paints no scrub line`);
+            assert.ok(r.visible, `${what}: the line is not painted`);
+            assert.ok(r.width > 0 && r.height > 0, `${what}: the line is ${r.width}x${r.height}`);
+            assert.ok(r.inside, `${what}: the line falls outside its card`);
+            assert.equal(r.clipped, false, `${what}: "${r.text}" is cut off`);
+        };
+
+        for (const [tag, id] of [
+            ['history-flow-page', 'plot-top'],
+            ['history-flow-page', 'plot-temp'],
+            ['history-power-page', 'plot-derived'],
+        ]) {
+            for (const h of [700, 420]) {
+                test(`${tag} ${id} at ${h} px: a cue at rest, the whole time while inspecting`,
+                    () => mounted(tag, async (page) => {
+                        const read = LINE(tag, id);
+                        const resting = await page.eval(read);
+                        seen(resting, 'at rest');
+                        assert.match(resting.text, /drag/i, 'the cue does not say how to read the chart');
+
+                        const before = resting.height;
+                        const lines = await sweep(page, `#page-under-test >>> #${id} >>> .well`, read, 3);
+                        for (const r of lines) {
+                            seen(r, 'while inspecting');
+                            assert.ok(Number.isFinite(r.t), 'the premise: the cursor is live');
+                            assert.equal(r.text, `Time ${r.t.toFixed(1)} s`);
+                            assert.equal(r.height, before, 'the line changes height under the finger');
+                        }
+
+                        const box = await page.box(`#page-under-test >>> #${id} >>> .well`);
+                        await page.mouse('mouseMoved', box.left - 40, box.top - 40);
+                        assert.equal((await page.eval(read)).text, resting.text,
+                            'the cue does not come back when the pointer leaves');
+                    }, h));
+            }
+        }
+
+        test('the time follows the pointer on the other flow chart too', () => mounted('history-flow-page',
+            async (page) => {
+                const box = await page.box('#page-under-test >>> #plot-top >>> .well');
+                await page.mouse('mouseMoved', box.left + box.width / 2, box.top + box.height / 2);
+                const top = await page.eval(LINE('history-flow-page', 'plot-top'));
+                const temp = await page.eval(LINE('history-flow-page', 'plot-temp'));
+                assert.match(top.text, /^Time \d+\.\d s$/);
+                assert.equal(temp.text, top.text, 'the two charts name different seconds');
+            }));
+
+        test('the trajectory shows the cue at rest and leaves the time to its own reading',
+            () => mounted('history-power-page', async (page) => {
+                const read = LINE('history-power-page', 'plot-pq');
+                const resting = await page.eval(read);
+                seen(resting, 'at rest');
+                assert.match(resting.text, /drag/i);
+                const lines = await sweep(page, '#page-under-test >>> #plot-pq >>> .well', read, 2);
+                for (const r of lines) assert.doesNotMatch(r.text, /^Time /);
+            }));
+    });
+
     describe('the plot wells are named (F-016 rows 3-6)', () => {
         for (const [tag, ids] of [
             ['history-flow-page', ['plot-top', 'plot-temp']],
