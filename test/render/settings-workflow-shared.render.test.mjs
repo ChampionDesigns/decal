@@ -106,7 +106,7 @@ describe('Settings and Live over one workflow document', () => {
         const said = await page.evalFn(async () => {
             await window.__wf.openLeaf('machine-flush');
             window.__wf.refuse(true);
-            await window.__wf.stage('machine-flush', 'flushTemp', 99);
+            await window.__wf.stage('machine-flush', 'flushTemp', 93);
             const commit = await window.__wf.commit();
             return {
                 commit,
