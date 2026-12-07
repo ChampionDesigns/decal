@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "cea0868508992435b21bb508ba55f2c5808c98b7ba99eedda1658b590baa554a",
+  "sourceSha256": "98ff7d254ab6690ef8f6f05b9f7e7fe4c1c599295017eca9b212080e8f1bf069",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -1064,7 +1064,6 @@
     "To edit the profile the shot ran, press Use this shot's profile after the pick.": "To edit the profile the shot ran, press Use this shot's profile after the pick.",
     "The model cannot run a shot in DE1 emulation, or a shot with no target weight. Such a shot shows its line only.": "The model cannot run a shot in DE1 emulation, or a shot with no target weight. Such a shot shows its line only.",
     "Versions": "Versions",
-    "Coffee: basket. Water: mix.": "Coffee: basket. Water: mix.",
     "Left": "Left",
     "Insert": "Insert",
     "Duplicate": "Duplicate",
@@ -1072,7 +1071,6 @@
     "Smooths each flow step. 0 = a plain step.": "Smooths each flow step. 0 = a plain step.",
     "Smooths each pressure step. 0 = a plain step.": "Smooths each pressure step. 0 = a plain step.",
     "The filter after the ramp of a smooth step.": "The filter after the ramp of a smooth step.",
-    "More steps": "More steps",
     "Pick a shot": "Pick a shot",
     "About picking a shot": "About picking a shot",
     "Your edits are discarded.": "Your edits are discarded.",
