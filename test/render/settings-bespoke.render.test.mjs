@@ -693,6 +693,17 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     assert.equal((await wizardReport(page)).current, 2,
                         'a state read again before any command does not move the walk');
                 }
+                for (const busy of [
+                    { ...IDLE, step: 'calLatch', subState: 'averaging', secondsRemaining: 9 },
+                    { ...IDLE, step: 'taring', subState: 'settling', secondsRemaining: 0 },
+                ]) {
+                    await drive(IDLE);
+                    await freshWalk();
+                    await startWalk();
+                    await drive(busy);
+                    assert.equal((await wizardReport(page)).current, 2,
+                        `a ${busy.step} this walk did not send is not the first cell step`);
+                }
                 await drive(IDLE);
             });
 

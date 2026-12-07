@@ -26,7 +26,7 @@ const reply = (payload, status = 200) => ({
     text: async () => JSON.stringify(payload),
 });
 
-function harness({ put, reads }) {
+function harness({ put, reads, hold = null }) {
     const calls = [];
     const served = [...reads];
     let last = served[0];
@@ -38,7 +38,9 @@ function harness({ put, reads }) {
             return reply(payload, status);
         }
         if (served.length > 0) last = served.shift();
-        return reply(last);
+        const answer = last;
+        if (hold) await hold.promise;
+        return reply(answer);
     };
     const transport = createReaTransport({ fetch: fetchImpl, baseUrl: BASE, timeoutMs: 0 });
 
@@ -219,6 +221,45 @@ describe('a command is followed by reads until the step changes', () => {
         await h.store.abort();
         assert.equal(h.store.get().command.seq, first + 1);
         assert.equal(h.store.get().command.name, 'abort');
+    });
+
+    test('a read sent before the command does not end the wait', async () => {
+        let release;
+        const hold = { promise: new Promise((r) => { release = r; }) };
+        const h = harness({
+            put: () => [{ status: 'rejected' }, 409],
+            reads: [state(CAL_STEP.IDLE), state(CAL_STEP.ZEROING, 15)],
+            hold,
+        });
+        const early = h.store.read();
+        await h.settle();
+        await h.store.zero();
+        await h.settle();
+        assert.equal(h.store.get().command.phase, 'waiting');
+        release();
+        await early;
+        await h.settle();
+        assert.equal(h.store.get().command.phase, 'waiting', 'the old read is not the answer');
+        assert.equal(h.pending()?.ms, 500, 'the store still reads again soon');
+        await h.tick();
+        assert.equal(h.store.state().step, CAL_STEP.ZEROING);
+        assert.equal(h.store.get().command.phase, 'started');
+    });
+
+    test('Stop on a machine in error waits until the step changes', async () => {
+        const h = harness({
+            put: () => accepted(state(CAL_STEP.ERROR)),
+            reads: [state(CAL_STEP.ERROR), state(CAL_STEP.IDLE)],
+        });
+        await h.store.read();
+        await h.store.abort();
+        await h.settle();
+        assert.equal(h.store.get().command.phase, 'waiting');
+        assert.equal(h.pending()?.ms, 500);
+        await h.tick();
+        assert.equal(h.store.state().step, CAL_STEP.IDLE);
+        assert.equal(h.store.get().command.phase, 'started');
+        assert.equal(h.pending(), null);
     });
 
     test('forget ends the wait', async () => {

@@ -180,11 +180,11 @@ export function createCalibrationStore({
 
     /** Decide from a state whether the command started, and what to read next. */
     function follow(state, op) {
-        if (waiting === null || op < waiting.op) {
+        if (waiting === null) {
             arm(state);
             return;
         }
-        if (op === waiting.op) {
+        if (op <= waiting.op) {
             confirmLater();
             return;
         }
@@ -273,7 +273,8 @@ export function createCalibrationStore({
         if (result.ok || (result.status === 409 && reason !== NOT_READY_REASON)) {
             const from = result.ok ? (before ? before.step : null) : (said ? said.step : (before ? before.step : null));
             const op = ++issued;
-            const resting = command === CAL_COMMAND.ABORT && !isCalibrationInProgress({ step: from });
+            const resting = command === CAL_COMMAND.ABORT
+                && (from === CAL_STEP.IDLE || from === CAL_STEP.COMPLETE);
             const startedNow = result.ok && said !== null && moved(from, said);
             const phase = resting
                 ? CAL_COMMAND_PHASE.SENT

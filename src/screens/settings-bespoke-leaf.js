@@ -2187,7 +2187,9 @@ export class SettingsBespokeLeaf extends UiElement {
         if (!this._calStarted) return 1;
         if (this._calDone) return 5;
         const step = state?.step ?? CAL_STEP.IDLE;
-        const latching = step === CAL_STEP.CAL_LATCH || step === CAL_STEP.TARING;
+        const command = this.deps?.calibration?.get?.()?.command ?? null;
+        const latchSent = command !== null && command.name === CAL_COMMAND.LATCH && command.seq > this._calFrom;
+        const latching = latchSent && (step === CAL_STEP.CAL_LATCH || step === CAL_STEP.TARING);
         if (!this._calZeroed && !latching) return 2;
         return this._calFirstCell === null ? 3 : 4;
     }
