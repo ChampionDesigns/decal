@@ -7,7 +7,7 @@ const MODULES = ['/test/fixtures/settings-shell-fixture.js'];
 const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>';
 const ELSEWHERE = 'Manage skins and plugins in Decaid Lab. This skin cannot change them.';
 const PLUGIN_NOTE = 'Decaid Lab requires authorization for plugin changes, so this skin only shows the values. '
-    + 'To change them here, turn off Require authorization for extension management in Decaid Lab.';
+    + 'Change them on the Plugins page of Decaid Lab.';
 const UPDATE_NOTE = 'Turn this on in Decaid Lab. This skin can only turn it off.';
 
 const WRITE_ROUTES = [

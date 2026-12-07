@@ -9,7 +9,7 @@ const PROBE_KEY = 'POST /plugins/decal-manage-probe*/disable';
 
 const NOTES = {
     refused: 'Decaid Lab requires authorization for plugin changes, so this skin only shows the values. '
-        + 'To change them here, turn off Require authorization for extension management in Decaid Lab.',
+        + 'Change them on the Plugins page of Decaid Lab.',
     origin: 'Decaid Lab does not accept plugin changes from this page address, so this skin only shows the values. '
         + 'Open this skin from Decaid Lab to change them here.',
     unreachable: 'Decaid Lab did not answer when this skin asked if it may change plugins, so this skin only shows '

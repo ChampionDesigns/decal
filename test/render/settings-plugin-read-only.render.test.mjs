@@ -10,7 +10,7 @@ import { launch, BENCH, FLOOR } from '../harness/index.js';
 const MODULES = ['/test/fixtures/settings-shell-fixture.js'];
 const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>';
 const NOTE = 'Decaid Lab requires authorization for plugin changes, so this skin only shows the values. '
-    + 'To change them here, turn off Require authorization for extension management in Decaid Lab.';
+    + 'Change them on the Plugins page of Decaid Lab.';
 const WRITES = /^(POST \/plugins\/(?!decal-manage-probe\*\/)[^/]+\/(enable|disable|settings)|DELETE \/plugins\/)/;
 
 let browser;
