@@ -42,14 +42,15 @@ export const LEVER_FIELDS = Object.freeze([
 export const LEVER_HELP_LABEL = 'Help: {field}';
 
 export const LEVER_HELP = Object.freeze({
-    p0: 'The pressure at the start of the lever stroke. The pressure then drops as the shot pours. '
-        + 'A feel preset does not change this value.',
+    p0: 'The highest pressure of the step. The machine reaches it only at the start, before water flows. '
+        + 'Spring and Give then pull the pressure down from this value, so when water flows the pressure is '
+        + 'always lower. A feel preset does not change this value.',
     spring: 'How fast the pressure drops as water goes through the coffee. The value is the drop '
         + 'in bar for each 10 mL that the machine delivers. A higher value gives a faster drop.',
     give: 'How much the pressure drops when the flow goes up. The value is the drop in bar for '
         + 'each 1 mL/s of flow. A higher value lets the flow change the pressure more.',
     preset: 'A preset sets Spring and Give together, and does not change the start pressure. Classic starts strong '
-        + 'and then eases. Gentle has more give, so it accepts less even coffee. Firm has less '
+        + 'and then eases. Gentle has more give, so it is more forgiving of an uneven puck. Firm has less '
         + 'give, so the pressure follows the curve more closely.',
 });
 

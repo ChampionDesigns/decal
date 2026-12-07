@@ -240,7 +240,18 @@ describe('a lever step: the target opens the lever dialog', () => {
                 const mod = await import('/src/screens/editor-lever-dialog.js');
                 return { ...mod.LEVER_HELP };
             });
-            assert.deepEqual(Object.keys(texts).sort(), ['give', 'p0', 'preset', 'spring']);
+            assert.deepEqual(texts, {
+                p0: 'The highest pressure of the step. The machine reaches it only at the start, before water '
+                    + 'flows. Spring and Give then pull the pressure down from this value, so when water flows '
+                    + 'the pressure is always lower. A feel preset does not change this value.',
+                spring: 'How fast the pressure drops as water goes through the coffee. The value is the drop '
+                    + 'in bar for each 10 mL that the machine delivers. A higher value gives a faster drop.',
+                give: 'How much the pressure drops when the flow goes up. The value is the drop in bar for '
+                    + 'each 1 mL/s of flow. A higher value lets the flow change the pressure more.',
+                preset: 'A preset sets Spring and Give together, and does not change the start pressure. '
+                    + 'Classic starts strong and then eases. Gentle has more give, so it is more forgiving '
+                    + 'of an uneven puck. Firm has less give, so the pressure follows the curve more closely.',
+            });
             for (const [id, text] of Object.entries(texts)) {
                 const help = `${DIALOG} >>> #help-${id}`;
                 const name = await page.evalFn(
