@@ -377,35 +377,8 @@ describe(`the steam chart advertises only what it does @ ${BENCH.name}`, () => {
         assert.equal(well.name, 'Open the shot charts');
     }));
 
-    test('the espresso chart paints an Expand cue, and a press on it opens the chart', () => mounted(async (page) => {
+    test('the espresso chart paints no Expand word', () => mounted(async (page) => {
         await page.eval(FEED);
-        const cue = `${CARD} >>> #activate-cue`;
-        assert.ok(await page.exists(cue), 'the shot chart has no Expand cue');
-        const seen = await page.evalFn((cueSel, wellSel) => {
-            const el = window.__h.q(cueSel);
-            const style = getComputedStyle(el);
-            const well = window.__h.q(wellSel).getBoundingClientRect();
-            const box = el.getBoundingClientRect();
-            return {
-                text: el.textContent.trim(),
-                visible: style.visibility === 'visible' && style.display !== 'none'
-                    && Number(style.opacity) > 0.5,
-                width: box.width,
-                height: box.height,
-                inside: box.left >= well.left - 0.5 && box.right <= well.right + 0.5
-                    && box.top >= well.top - 0.5 && box.bottom <= well.bottom + 0.5,
-                clipped: el.scrollWidth > el.clientWidth + 0.5,
-            };
-        }, cue, WELL);
-        assert.equal(seen.text, 'Expand');
-        assert.ok(seen.visible, 'the Expand cue is not painted');
-        assert.ok(seen.width > 0 && seen.height > 0, `the Expand cue is ${seen.width}x${seen.height}`);
-        assert.ok(seen.inside, 'the Expand cue falls outside the chart');
-        assert.equal(seen.clipped, false, 'the Expand cue is cut off');
-
-        await page.click(cue);
-        await page.settle(2);
-        assert.equal(await page.evalFn((s) => window.__h.need(s)._expanded === true, SCREEN), true,
-            'a press on the Expand cue does not open the expanded chart');
+        assert.doesNotMatch(await page.evalFn((s) => window.__h.need(s).shadowRoot.textContent, CARD), /expand/i);
     }));
 });
