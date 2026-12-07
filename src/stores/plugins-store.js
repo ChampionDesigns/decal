@@ -18,6 +18,24 @@ export const SETTING_TYPES = Object.freeze(['string', 'number', 'boolean']);
 /** The Visualizer plugin's id, as the manifest spells it. One leaf addresses it by name. */
 export const VISUALIZER_PLUGIN_ID = 'visualizer.reaplugin';
 
+/** What the app answered when this skin asked if it may change plugins. */
+export const MANAGE = Object.freeze({
+    UNKNOWN: 'unknown',
+    ALLOWED: 'allowed',
+    REFUSED: 'refused',
+    ORIGIN: 'origin',
+    UNREACHABLE: 'unreachable',
+});
+
+/**
+ * The plugin id of the probe. The app refuses a plugin id that holds a character Windows
+ * cannot use in a file name, so no installed plugin can have this id, and a disable for it
+ * is answered 404 with nothing changed. Without authorization the answer is 401 or 403.
+ */
+export const MANAGE_PROBE_PLUGIN_ID = 'decal-manage-probe*';
+
+const ORIGIN_REFUSAL = 'Extension management is not allowed from this browser origin';
+
 const EMPTY_STATE = Object.freeze({
     status: PLUGINS_STATUS.IDLE,
     /** The manifests as served, in the handler's order. */
@@ -29,15 +47,37 @@ const EMPTY_STATE = Object.freeze({
     dirty: false,
     error: null,
     writeError: null,
+    manage: MANAGE.UNKNOWN,
 });
 
-export function createPluginsStore({ transport, logger = null, canManage = false } = {}) {
+function manageVerdict(result) {
+    if (result && result.ok) return MANAGE.ALLOWED;
+    const status = typeof result?.status === 'number' ? result.status : null;
+    if (status === 401) return MANAGE.REFUSED;
+    if (status === 403) {
+        return result.problem && result.problem.error === ORIGIN_REFUSAL ? MANAGE.ORIGIN : MANAGE.REFUSED;
+    }
+    if (status === null || status >= 500) return MANAGE.UNREACHABLE;
+    return MANAGE.ALLOWED;
+}
+
+function refusedFor(result) {
+    const verdict = manageVerdict(result);
+    return verdict === MANAGE.REFUSED || verdict === MANAGE.ORIGIN ? verdict : null;
+}
+
+export function createPluginsStore({ transport, logger = null } = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createPluginsStore: a transport must be injected (see createReaTransport)');
     }
     const log = logger && logger.scope ? logger.scope('plugins') : logger;
     const store = createStore({ ...EMPTY_STATE }, { label: 'plugins', logger: log });
     let inFlight = null;
+    let probing = null;
+    let probingRound = 0;
+    let manageRound = 0;
+    let probesSent = 0;
+    const canManage = () => store.get().manage === MANAGE.ALLOWED;
 
     const publish = (patch) => {
         store.set({ ...store.get(), ...patch });
@@ -63,15 +103,44 @@ export function createPluginsStore({ transport, logger = null, canManage = false
         if (!result.ok || !Array.isArray(result.data)) {
             return publish({ status: PLUGINS_STATUS.UNAVAILABLE, error: result });
         }
-        return publish({
+        publish({
             status: PLUGINS_STATUS.READY,
             plugins: Object.freeze(result.data.map((plugin) => Object.freeze({ ...plugin }))),
             error: null,
         });
+        if (store.get().manage === MANAGE.UNKNOWN) await probe();
+        return store.get();
+    }
+
+    function probe() {
+        if (probing && probingRound === manageRound) return probing;
+        const round = ++manageRound;
+        probingRound = round;
+        probesSent += 1;
+        const sent = callRoute(transport, 'postPluginsByIdDisable', {
+            params: { id: MANAGE_PROBE_PLUGIN_ID },
+            body: {},
+        }).then((result) => {
+            if (round !== manageRound) return;
+            const manage = manageVerdict(result);
+            if (manage !== MANAGE.ALLOWED && log && log.warn) {
+                log.warn(`plugin changes are not allowed: ${manage} (${result.status ?? result.kind})`);
+            }
+            publish({ manage });
+        }).finally(() => { if (probing === sent) probing = null; });
+        probing = sent;
+        return sent;
+    }
+
+    function noteRefusal(result) {
+        const refused = refusedFor(result);
+        if (!refused) return;
+        manageRound += 1;
+        publish({ manage: refused });
     }
 
     return {
-        canManage,
+        get canManage() { return canManage(); },
         subscribe(listener) { return store.subscribe(listener); },
         get() { return store.get(); },
 
@@ -111,6 +180,17 @@ export function createPluginsStore({ transport, logger = null, canManage = false
             return start();
         },
 
+        /** Ask the app again if this skin may change plugins, after the link came back. */
+        async recheckManage() {
+            if (store.get().status !== PLUGINS_STATUS.READY) {
+                const sent = probesSent;
+                await this.load();
+                if (store.get().status !== PLUGINS_STATUS.READY || probesSent !== sent) return store.get();
+            }
+            await probe();
+            return store.get();
+        },
+
         async loadSettings(id) {
             if (typeof id !== 'string' || !id) return null;
             const result = await callRoute(transport, 'getPluginsByIdSettings', { params: { id } });
@@ -124,12 +204,13 @@ export function createPluginsStore({ transport, logger = null, canManage = false
         },
 
         async writeSettings(id, patch) {
-            if (!canManage) return false;
+            if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
             if (!patch || typeof patch !== 'object') return false;
             const result = await callRoute(transport, 'postPluginsByIdSettings', { params: { id }, body: patch });
             if (!result.ok) {
                 if (log && log.warn) log.warn(`plugin settings write refused for ${id}`);
+                noteRefusal(result);
                 publish({ writeError: result });
                 return false;
             }
@@ -149,7 +230,7 @@ export function createPluginsStore({ transport, logger = null, canManage = false
         /** Turn one on or off. One call — the handler does both the flag and the load. */
         /** Hold one setting against a plugin until a Save writes it. */
         stageSetting(id, key, value) {
-            if (!canManage) return false;
+            if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
             if (typeof key !== 'string' || !key) return false;
             if (value === undefined) return false;
@@ -186,7 +267,7 @@ export function createPluginsStore({ transport, logger = null, canManage = false
         },
 
         async setEnabled(id, enabled) {
-            if (!canManage) return false;
+            if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
             if (typeof enabled !== 'boolean') return false;
             const result = await callRoute(
@@ -196,6 +277,7 @@ export function createPluginsStore({ transport, logger = null, canManage = false
             );
             if (!result.ok) {
                 if (log && log.warn) log.warn(`plugin ${enabled ? 'enable' : 'disable'} refused for ${id}`);
+                noteRefusal(result);
                 publish({ writeError: result });
                 return false;
             }
@@ -228,6 +310,7 @@ export function settingFields(manifest, values) {
         return Object.freeze({
             key,
             type: spec?.type ?? null,
+            label: typeof spec?.label === 'string' && spec.label.trim() !== '' ? spec.label.trim() : null,
             description: typeof spec?.description === 'string' ? spec.description : '',
             secure,
             supported: SETTING_TYPES.includes(spec?.type),
