@@ -29,6 +29,14 @@ export const dialogRows = css`
     .note {
         margin: 0;
     }
+
+    .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--ui-space-2);
+        min-inline-size: 0;
+    }
 `;
 
 export function resolveRange(ranges, field, ctx = {}) {

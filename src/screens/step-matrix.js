@@ -46,6 +46,8 @@ export const STEP_CHANGE = 'step-change';
 
 export const STEP_EDIT = 'step-edit';
 
+export const LEVER_EDIT = 'lever-edit';
+
 export const ADD_STEP_KEY = 'Add a step';
 
 /* Dispatched when a cell's value changes. */
@@ -481,6 +483,12 @@ export class StepMatrix extends UiElement {
 
     #onCellEdit(event, row, step, index, range) {
         event.stopPropagation();
+        if (row.key === 'target' && step?.pump === 'lever') {
+            const stepper = event.currentTarget ?? event.target ?? null;
+            const invoker = stepper?.renderRoot?.querySelector?.('#value') ?? stepper;
+            this.#emit(LEVER_EDIT, { index, invoker });
+            return;
+        }
         const field = fieldFor(row, step);
         if (!field) return;
         this.#emit(STEP_EDIT, {
