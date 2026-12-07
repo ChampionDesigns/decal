@@ -6,8 +6,8 @@ import { launch, BENCH } from '../harness/index.js';
 const MODULES = ['/test/fixtures/settings-shell-fixture.js'];
 const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>';
 const ELSEWHERE = 'Manage skins and plugins in Decaid Lab. This skin cannot change them.';
-const PLUGIN_NOTE = 'Decaid Lab can require a key for plugin changes, and this skin cannot tell if it does. '
-    + 'So this skin only shows the values. Change them on the Plugins page of Decaid Lab.';
+const PLUGIN_NOTE = 'Decaid Lab requires authorization for plugin changes, so this skin only shows the values. '
+    + 'To change them here, turn off Require authorization for extension management in Decaid Lab.';
 const UPDATE_NOTE = 'Turn this on in Decaid Lab. This skin can only turn it off.';
 
 const WRITE_ROUTES = [
@@ -15,7 +15,7 @@ const WRITE_ROUTES = [
     /^POST \/webui\/server\/(start|stop)$/,
     /^POST \/webui\/skins\/update$/,
     /^DELETE \/webui\/skins\//,
-    /^POST \/plugins\/[^/]+\/(enable|disable|settings)$/,
+    /^POST \/plugins\/(?!decal-manage-probe\*\/)[^/]+\/(enable|disable|settings)$/,
     /^DELETE \/plugins\//,
 ];
 
@@ -114,7 +114,7 @@ describe('skin and plugin management is shown as not available', () => {
         assert.ok(drawn.count > 0, 'the plugins are still read and listed');
         assert.ok(drawn.disabled.every(Boolean), `every switch is disabled: ${drawn.disabled}`);
         assert.equal(drawn.refused, false, 'nothing was tried, so nothing is reported as refused');
-        assert.equal(await text('plugins-manage-elsewhere'), ELSEWHERE);
+        assert.equal(await text('plugins-manage-elsewhere'), PLUGIN_NOTE);
         assert.deepEqual(await page.evalFn(() => window.__settings.server().plugins), before);
         assert.deepEqual(await managementWrites(), []);
     });

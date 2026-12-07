@@ -2,7 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createSkinsStore } from '../src/stores/skins-store.js';
-import { createPluginsStore, VISUALIZER_PLUGIN_ID } from '../src/stores/plugins-store.js';
+import { createPluginsStore, MANAGE, MANAGE_PROBE_PLUGIN_ID, VISUALIZER_PLUGIN_ID } from '../src/stores/plugins-store.js';
 import { createAppSettingsClient } from '../src/data/rea-app-settings.js';
 import { createMachineFieldsPort } from '../src/stores/machine-fields-port.js';
 import { createStorageRouter } from '../src/lib/storage-router.js';
@@ -118,10 +118,16 @@ describe('a skin store that cannot manage skins sends no write', () => {
     });
 });
 
-describe('a plugin store that cannot manage plugins sends no write', () => {
-    test('the store says it cannot manage plugins unless it is told it can', () => {
-        assert.equal(createPluginsStore({ transport: pluginsServer() }).canManage, false);
-        assert.equal(createPluginsStore({ transport: pluginsServer(), canManage: true }).canManage, true);
+describe('a plugin store that the app refuses sends no change', () => {
+    const changes = (transport) => writes(transport).filter((call) => !call.path.includes(encodeURIComponent(MANAGE_PROBE_PLUGIN_ID)));
+    const probes = (transport) => writes(transport).filter((call) => call.path.includes(encodeURIComponent(MANAGE_PROBE_PLUGIN_ID)));
+
+    test('the store cannot manage plugins before the probe, nor after a probe answered 401', async () => {
+        const store = createPluginsStore({ transport: pluginsServer() });
+        assert.equal(store.canManage, false);
+        await store.load();
+        assert.equal(store.canManage, false);
+        assert.equal(store.get().manage, MANAGE.REFUSED);
     });
 
     test('enable and disable send no request and keep the list', async () => {
@@ -131,7 +137,8 @@ describe('a plugin store that cannot manage plugins sends no write', () => {
         const before = store.get();
         assert.equal(await store.setEnabled(VISUALIZER_PLUGIN_ID, false), false);
         assert.equal(await store.setEnabled(VISUALIZER_PLUGIN_ID, true), false);
-        assert.deepEqual(writes(transport), []);
+        assert.deepEqual(changes(transport), []);
+        assert.equal(probes(transport).length, 1);
         assert.equal(store.get(), before);
         assert.equal(store.plugin(VISUALIZER_PLUGIN_ID).autoLoad, true);
         assert.equal(store.get().writeError, null);
@@ -144,7 +151,7 @@ describe('a plugin store that cannot manage plugins sends no write', () => {
         await store.loadSettings(VISUALIZER_PLUGIN_ID);
         const before = store.get();
         assert.equal(await store.writeSettings(VISUALIZER_PLUGIN_ID, { Username: 'other' }), false);
-        assert.deepEqual(writes(transport), []);
+        assert.deepEqual(changes(transport), []);
         assert.equal(store.get(), before);
         assert.deepEqual(store.settingsFor(VISUALIZER_PLUGIN_ID), { Username: 'ben' });
     });
@@ -157,25 +164,28 @@ describe('a plugin store that cannot manage plugins sends no write', () => {
         assert.equal(store.draftFor(VISUALIZER_PLUGIN_ID), null);
         assert.equal(store.get().dirty, false);
         assert.deepEqual(await store.commitDrafts(), { ok: true });
-        assert.deepEqual(writes(transport), []);
+        assert.deepEqual(changes(transport), []);
     });
 
     test('no method of the store deletes a plugin', async () => {
         const transport = pluginsServer();
-        const store = createPluginsStore({ transport, canManage: true });
+        const store = createPluginsStore({ transport });
         await store.load();
         assert.equal(typeof store.remove, 'undefined');
         assert.equal(typeof store.delete, 'undefined');
         assert.deepEqual(transport.calls.filter((call) => call.method === 'DELETE'), []);
     });
 
-    test('the plugin list and the plugin settings are read as before', async () => {
+    test('the plugin list, the probe and the plugin settings are read as before', async () => {
         const transport = pluginsServer();
         const store = createPluginsStore({ transport });
         await store.load();
         assert.deepEqual(await store.loadSettings(VISUALIZER_PLUGIN_ID), { Username: 'ben' });
-        assert.deepEqual(transport.calls.map((call) => `${call.method} ${call.path}`),
-            ['GET /plugins', `GET /plugins/${VISUALIZER_PLUGIN_ID}/settings`]);
+        assert.deepEqual(transport.calls.map((call) => `${call.method} ${call.path}`), [
+            'GET /plugins',
+            `POST /plugins/${encodeURIComponent(MANAGE_PROBE_PLUGIN_ID)}/disable`,
+            `GET /plugins/${VISUALIZER_PLUGIN_ID}/settings`,
+        ]);
     });
 });
 

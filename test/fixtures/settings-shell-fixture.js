@@ -63,7 +63,7 @@ const [
     /* THE EIGHT STORES THE 24 AUG 2026 LEAVES READ. Same shape as the four above them:
      * imported here so the fixture builds the REAL store over its own fake server. */
     { createPresenceStore },
-    { createPluginsStore },
+    { createPluginsStore, MANAGE_PROBE_PLUGIN_ID },
     { createDecentAccountStore },
     { createDecentSupportStore },
     { createFeedbackStore },
@@ -277,6 +277,7 @@ const heldWrite = () => (SERVER.rememberHold
     : Promise.resolve());
 
 function buildModel({ canManage = false } = {}) {
+    SERVER.pluginProbe = canManage ? 404 : 401;
     const imageStorage = createMemoryBackend();
     const storage = createStorageRouter({
         backends: {
@@ -342,7 +343,7 @@ function buildModel({ canManage = false } = {}) {
      * fixture transport, exactly as the four above — a fixture that faked them would
      * prove the fixture renders rather than that the leaves read. */
     const presence = createPresenceStore({ transport });
-    const plugins = createPluginsStore({ transport, canManage });
+    const plugins = createPluginsStore({ transport });
     const account = createDecentAccountStore({ transport });
     /* THE MESSAGE BOX'S STORE, WITH A BEARER, because a fixture without one could only
      * ever exercise the "this page was not served by ReaPrime" branch. The app reads the
@@ -984,6 +985,10 @@ const SERVER = {
     /** Every plugin this skin asked the machine to DELETE. It must stay empty — see the
      *  DELETE branch of the fixture transport for why. */
     pluginDeletes: [],
+    /** The status that the plugin-management probe gets: 404 allows changes, 401 or 403 refuses them. */
+    pluginProbe: 401,
+    /** The 403 body of the probe, or null for the bearer refusal. */
+    pluginProbeBody: null,
     /** How many times the reset leaf has asked for the seven defaults. */
     resets: 0,
     /** Make the machine settings door refuse, so a commit can fail. */
@@ -1407,6 +1412,11 @@ function createFixtureTransport() {
                         SERVER.skins = SERVER.skins.filter((skin) => skin.id !== id);
                         return ok({ message: 'removed' });
                     }
+                    if (method === 'POST' && path === `/plugins/${encodeURIComponent(MANAGE_PROBE_PLUGIN_ID)}/disable`) {
+                        return SERVER.pluginProbe === 404
+                            ? fail(404, { error: `Plugin not found: ${MANAGE_PROBE_PLUGIN_ID}` })
+                            : fail(SERVER.pluginProbe, SERVER.pluginProbeBody ?? { error: 'Missing or malformed bearer token' });
+                    }
                     if (method === 'POST' && /^\/plugins\/[^/]+\/(enable|disable)$/.test(path)) {
                         const id = path.split('/')[2];
                         const plugin = SERVER.plugins.find((entry) => entry.id === id);
@@ -1672,6 +1682,20 @@ const api = {
         await settle();
         return true;
     },
+
+    pluginProbe(status, body = null) {
+        SERVER.pluginProbe = status;
+        SERVER.pluginProbeBody = body;
+        return true;
+    },
+
+    addPlugin(manifest, settings = {}) {
+        SERVER.plugins.push(JSON.parse(JSON.stringify(manifest)));
+        SERVER.pluginSettings[manifest.id] = { ...settings };
+        return true;
+    },
+
+    pluginSettings: (id) => ({ ...(SERVER.pluginSettings[id] ?? {}) }),
 
     /**
      * Make one route refuse, or stop it refusing. `METHOD /path`, as the switch spells it.

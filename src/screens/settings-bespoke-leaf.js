@@ -41,7 +41,7 @@ import {
     CAL_STEP, CAL_LOAD, CAL_REFUSAL, CAL_STATUS_NONE, CAL_COMMAND, CAL_COMMAND_PHASE, isCalibrationInProgress,
 } from 'src/stores/calibration-store.js';
 import { KEEP_AWAKE_RANGE, PRESENCE_STATUS } from 'src/stores/presence-store.js';
-import { PLUGINS_STATUS, VISUALIZER_PLUGIN_ID, pluginHasSettings, settingFields } from 'src/stores/plugins-store.js';
+import { MANAGE, PLUGINS_STATUS, VISUALIZER_PLUGIN_ID, pluginHasSettings, settingFields } from 'src/stores/plugins-store.js';
 import { ACCOUNT_STATUS } from 'src/stores/decent-account-store.js';
 import { SUPPORT_STATUS, SUPPORT_REFUSAL, SEND_STATUS } from 'src/stores/decent-support-store.js';
 import { FEEDBACK_STATUS, FEEDBACK_REFUSAL, FEEDBACK_TYPES } from 'src/stores/feedback-store.js';
@@ -285,14 +285,22 @@ function pluginVersion(value) {
     return /^v/i.test(text) ? text : `v${text}`;
 }
 
-/** The prose name and helper for one plugin field, or the manifest's own. */
+/** The heading and help text for one plugin field: the manifest label first, then this skin's copy, then the key. */
 function pluginFieldCopy(pluginId, field) {
     const found = PLUGIN_FIELD_COPY[pluginId]?.[field.key] ?? null;
     return {
-        heading: found?.heading ?? field.key,
+        heading: field.label ?? found?.heading ?? field.key,
+        ownHeading: field.label !== null && field.label !== undefined,
         caption: found?.caption ?? field.description ?? '',
     };
 }
+
+const PLUGIN_MANAGE_NOTE = Object.freeze({
+    [MANAGE.UNKNOWN]: 'Checking if Decaid Lab allows plugin changes from this skin.',
+    [MANAGE.REFUSED]: 'Decaid Lab requires authorization for plugin changes, so this skin only shows the values. To change them here, turn off Require authorization for extension management in Decaid Lab.',
+    [MANAGE.ORIGIN]: 'Decaid Lab does not accept plugin changes from this page address, so this skin only shows the values. Open this skin from Decaid Lab to change them here.',
+    [MANAGE.UNREACHABLE]: 'Decaid Lab did not answer when this skin asked if it may change plugins, so this skin only shows the values. It asks again when the connection comes back.',
+});
 
 const LED_PRESET_COLUMNS = 4;
 
@@ -2933,10 +2941,7 @@ export class SettingsBespokeLeaf extends UiElement {
         return html`
             <section class="group" id="plugin-list">
                 <h3 class="ui-heading">${t('Installed plugins')}</h3>
-                ${store?.canManage === false
-                    ? html`<p id="plugins-manage-elsewhere" class="ui-caption prose"
-                        >${t('Manage skins and plugins in Decaid Lab. This skin cannot change them.')}</p>`
-                    : nothing}
+                ${this.#pluginManageNote('plugins-manage-elsewhere')}
 
                 <div class="plugins">
                     ${state.plugins.map((plugin) => this.#pluginRow(plugin))}
@@ -3096,10 +3101,7 @@ export class SettingsBespokeLeaf extends UiElement {
                 ${title ? html`<h3
                     class="ui-heading"
                 >${t(title)}</h3>` : nothing}
-                ${canManage
-                    ? nothing
-                    : html`<p id="plugin-manage-elsewhere" class="ui-caption prose"
-                        >${t('Decaid Lab can require a key for plugin changes, and this skin cannot tell if it does. So this skin only shows the values. Change them on the Plugins page of Decaid Lab.')}</p>`}
+                ${this.#pluginManageNote('plugin-manage-elsewhere')}
                 <div class="form-row" data-control=${canManage ? 'switch' : 'value'}>
                     <div class="sw-label">
                         <span class="ui-heading">${t('Enable')} ${manifest.name ?? pluginId}</span>
@@ -3148,6 +3150,14 @@ export class SettingsBespokeLeaf extends UiElement {
         `;
     }
 
+    #pluginManageNote(id) {
+        const store = this.deps?.plugins;
+        if (!store || store.canManage) return nothing;
+        const note = PLUGIN_MANAGE_NOTE[store.get?.()?.manage] ?? PLUGIN_MANAGE_NOTE[MANAGE.UNKNOWN];
+        return html`<p id=${id} class="ui-caption prose" data-manage=${store.get?.()?.manage ?? nothing}
+            >${this.#i18n.t(note)}</p>`;
+    }
+
     #readOnlyValue(id, text) {
         return html`<span class="read-only" id=${id ?? nothing} data-read-only>
             <span class="ui-body ui-numeric">${text}</span>
@@ -3173,7 +3183,7 @@ export class SettingsBespokeLeaf extends UiElement {
         if (!field.supported) {
             return html`<div class="form-row" data-field=${field.key}>
                 <div class="sw-label">
-                    <span class="ui-heading">${t(copy.heading)}</span>
+                    <span class="ui-heading">${copy.ownHeading ? copy.heading : t(copy.heading)}</span>
                     <span class="ui-caption">${t(copy.caption)}</span>
                 </div>
                 <span class="ui-caption">${t('This plugin setting has a kind this skin cannot edit')} (${field.type ?? '?'})</span>
@@ -3186,7 +3196,7 @@ export class SettingsBespokeLeaf extends UiElement {
             data-control=${!canManage ? 'value' : isSwitch ? 'switch' : 'field'}
         >
             <div class="sw-label">
-                <span class="ui-heading">${t(copy.heading)}</span>
+                <span class="ui-heading">${copy.ownHeading ? copy.heading : t(copy.heading)}</span>
                 <span class="ui-caption">${t(copy.caption)}</span>
                 ${field.secure
                     ? html`<span class="ui-caption"
@@ -3200,13 +3210,13 @@ export class SettingsBespokeLeaf extends UiElement {
                 ? this.#readOnlyValue(null, this.#pluginValueText(field, shown))
                 : isSwitch
                 ? html`<ui-switch
-                    aria-label=${t(copy.heading)}
+                    aria-label=${copy.ownHeading ? copy.heading : t(copy.heading)}
                     ?checked=${shown === true}
                     @change=${(event) => this.#onPluginField(pluginId, field.key, event.detail?.checked)}
                 ></ui-switch>`
 
                 : html`<ui-text-field
-                    label=${t(copy.heading)}
+                    label=${copy.ownHeading ? copy.heading : t(copy.heading)}
                     hide-label
                     placeholder=${field.secure || String(shown ?? '') !== '' ? '' : t('Not set')}
                     type=${field.secure ? 'password' : field.type === 'number' ? 'number' : 'text'}

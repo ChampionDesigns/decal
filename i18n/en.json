@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "98ff7d254ab6690ef8f6f05b9f7e7fe4c1c599295017eca9b212080e8f1bf069",
+  "sourceSha256": "eff70806efba2fb804bf7c0dd65b6788732d976dd454e2738467e48517e955e6",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -86,6 +86,7 @@
     "Check for firmware updates": "Check for firmware updates",
     "Check the calibration": "Check the calibration",
     "Checked {day}": "Checked {day}",
+    "Checking if Decaid Lab allows plugin changes from this skin.": "Checking if Decaid Lab allows plugin changes from this skin.",
     "Checking…": "Checking…",
     "Choose": "Choose",
     "Choose a profile": "Choose a profile",
@@ -134,11 +135,13 @@
     "DE1 Firmware File": "DE1 Firmware File",
     "Decaid Lab": "Decaid Lab",
     "Decaid Lab address": "Decaid Lab address",
-    "Decaid Lab can require a key for plugin changes, and this skin cannot tell if it does. So this skin only shows the values. Change them on the Plugins page of Decaid Lab.": "Decaid Lab can require a key for plugin changes, and this skin cannot tell if it does. So this skin only shows the values. Change them on the Plugins page of Decaid Lab.",
     "Decaid Lab did not allow this skin to use the Decent account. Check the account permissions in Decaid Lab.": "Decaid Lab did not allow this skin to use the Decent account. Check the account permissions in Decaid Lab.",
+    "Decaid Lab did not answer when this skin asked if it may change plugins, so this skin only shows the values. It asks again when the connection comes back.": "Decaid Lab did not answer when this skin asked if it may change plugins, so this skin only shows the values. It asks again when the connection comes back.",
+    "Decaid Lab does not accept plugin changes from this page address, so this skin only shows the values. Open this skin from Decaid Lab to change them here.": "Decaid Lab does not accept plugin changes from this page address, so this skin only shows the values. Open this skin from Decaid Lab to change them here.",
     "Decaid Lab has no GitHub token for feedback. Add one in Decaid Lab under Advanced Settings, then submit again.": "Decaid Lab has no GitHub token for feedback. Add one in Decaid Lab under Advanced Settings, then submit again.",
     "Decaid Lab has not answered for its installed plugins.": "Decaid Lab has not answered for its installed plugins.",
     "Decaid Lab has not answered. The status arrives once it is reachable.": "Decaid Lab has not answered. The status arrives once it is reachable.",
+    "Decaid Lab requires authorization for plugin changes, so this skin only shows the values. To change them here, turn off Require authorization for extension management in Decaid Lab.": "Decaid Lab requires authorization for plugin changes, so this skin only shows the values. To change them here, turn off Require authorization for extension management in Decaid Lab.",
     "Drag across the chart to read the values": "Drag across the chart to read the values",
     "Drizzle": "Drizzle",
     "DYE2 is installed but has not started — open it once from Settings › Extensions": "DYE2 is installed but has not started — open it once from Settings › Extensions",

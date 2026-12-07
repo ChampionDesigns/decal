@@ -355,6 +355,7 @@ export function createAppBoot({
     let machineId = null;
     /** Whether the connection feed's own source was open on the last frame. */
     let sourceLinked = false;
+    let linkSeen = false;
     let destroyed = false;
     let latestGoto = 0;
     let capabilityRound = 0;
@@ -594,7 +595,12 @@ export function createAppBoot({
             const id = frame && frame.machine ? frame.machine.id ?? null : null;
             const linked = state ? state.sourceOpen === true : false;
             const relinked = linked && !sourceLinked;
+            const returned = relinked && linkSeen;
             sourceLinked = linked;
+            if (linked) linkSeen = true;
+            if (returned && plugins && typeof plugins.recheckManage === 'function') {
+                Promise.resolve(plugins.recheckManage()).catch(() => {});
+            }
             if (id !== machineId) {
                 machineId = id;
                 machineChanged(id);
