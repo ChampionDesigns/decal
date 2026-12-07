@@ -202,7 +202,6 @@
     {"key":"Exit condition"},
     {"key":"Exit conditions","note":"The step matrix row that holds the three exit slots: Condition, Volume and Weight."},
     {"key":"Exit on","note":"Exit condition dialog: which channel the step exits on."},
-    {"key":"Expand","note":"Live shot chart: the word in the chart corner that says a press opens the full-screen chart."},
     {"key":"Experimental"},
     {"key":"Extensions"},
     {"key":"Fahrenheit (°F)"},

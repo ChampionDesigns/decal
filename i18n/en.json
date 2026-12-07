@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "3f92133242b74c31651fd0bb2221e9cea8e0e32c82a24df73f62190cd35630af",
+  "sourceSha256": "cea0868508992435b21bb508ba55f2c5808c98b7ba99eedda1658b590baa554a",
   "strings": {
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
@@ -207,7 +207,6 @@
     "Exit condition": "Exit condition",
     "Exit conditions": "Exit conditions",
     "Exit on": "Exit on",
-    "Expand": "Expand",
     "Experimental": "Experimental",
     "Extensions": "Extensions",
     "Fahrenheit (°F)": "Fahrenheit (°F)",
