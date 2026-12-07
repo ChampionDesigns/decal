@@ -677,6 +677,8 @@ const SERVER = {
      * How the calibration PUT answers. null: 202 with the new step. 'late': 409 with the
      * old step, and the next read shows the new step, or calibrationThen when it is set.
      * 'never': 409 with the old step, which does not change. 'notReady': 409 notReady.
+     * 'ahead': 409 whose state is the new step, as when the app reads the state a second
+     * time for the body; the next read shows calibrationThen when it is set.
      */
     calibrationReply: null,
     calibrationThen: null,
@@ -1131,6 +1133,11 @@ function createFixtureTransport() {
                     }
                     if (SERVER.calibrationReply === 'never') {
                         return fail(409, { status: 'rejected', state: old });
+                    }
+                    if (SERVER.calibrationReply === 'ahead') {
+                        SERVER.calibration = next;
+                        if (SERVER.calibrationThen) SERVER.calibrationLater = { ...SERVER.calibrationThen };
+                        return fail(409, { status: 'rejected', reason: 'machine busy or shot in progress', state: { ...next } });
                     }
                     if (SERVER.calibrationReply === 'late') {
                         SERVER.calibrationLater = { ...(SERVER.calibrationThen ?? next) };

@@ -71,6 +71,12 @@ export const CAL_COMMAND_PHASE = Object.freeze({
 
 const NOT_READY_REASON = 'notReady';
 
+const LEADS_TO = Object.freeze({
+    [CAL_COMMAND.ZERO]: CAL_STEP.ZEROING,
+    [CAL_COMMAND.LATCH]: CAL_STEP.CAL_LATCH,
+    [CAL_COMMAND.ABORT]: CAL_STEP.IDLE,
+});
+
 const UNKNOWN_STATE = Object.freeze({
     step: CAL_STEP.IDLE,
     detectedCell: 'none',
@@ -271,21 +277,23 @@ export function createCalibrationStore({
         const reason = problem && typeof problem.reason === 'string' ? problem.reason : null;
 
         if (result.ok || (result.status === 409 && reason !== NOT_READY_REASON)) {
-            const from = result.ok ? (before ? before.step : null) : (said ? said.step : (before ? before.step : null));
+            const from = before ? before.step : (said ? said.step : null);
             const op = ++issued;
             const resting = command === CAL_COMMAND.ABORT
                 && (from === CAL_STEP.IDLE || from === CAL_STEP.COMPLETE);
-            const startedNow = result.ok && said !== null && moved(from, said);
+            const startedNow = said !== null && moved(from, said)
+                && (result.ok || said.step === LEADS_TO[command]);
             const phase = resting
                 ? CAL_COMMAND_PHASE.SENT
                 : (startedNow ? CAL_COMMAND_PHASE.STARTED : CAL_COMMAND_PHASE.WAITING);
-            const refusal = result.ok ? null : CAL_REFUSAL.REJECTED;
-            setPhase(phase, { refusal, reason: result.ok ? null : reason });
+            const refused = !result.ok && !startedNow;
+            const refusal = refused ? CAL_REFUSAL.REJECTED : null;
+            setPhase(phase, { refusal, reason: refused ? reason : null });
             if (phase === CAL_COMMAND_PHASE.WAITING) waiting = { name: command, from, op, reads: 0 };
             if (absorb(said, op, asOf) === null) {
                 if (waiting) confirmLater();
             }
-            return Object.freeze({ ok: result.ok, refusal, reason: result.ok ? null : reason });
+            return Object.freeze({ ok: result.ok, refusal, reason: refused ? reason : null });
         }
 
         if (result.status === 409) {

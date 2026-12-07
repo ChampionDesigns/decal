@@ -675,6 +675,54 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await reply();
             });
 
+            const refusalShown = () => page.evalFn(() => Boolean(document.querySelector('settings-screen')
+                .shadowRoot.getElementById('bespoke').shadowRoot.getElementById('cal-refusal')));
+
+            test('a 409 whose state already shows the zero walks on to the first cell when the zero ends', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                await drive(IDLE);
+                await freshWalk();
+                await startWalk();
+                await reply('ahead');
+                await press();
+                await wait(50);
+
+                const zeroing = await wizardReport(page);
+                assert.match(zeroing.heading, /zeroing/i, JSON.stringify(zeroing));
+                assert.equal(await refusalShown(), false, 'a zero that runs is not shown as refused');
+                assert.doesNotMatch(zeroing.surface, /did not start/i, zeroing.surface);
+
+                await reply();
+                await drive({ ...IDLE, step: 'complete', subState: 'done' });
+                const report = await wizardReport(page);
+                assert.equal(report.current, 3, `the walk stayed on Zero: ${JSON.stringify(report)}`);
+                assert.match(report.heading, /one cell/i);
+                assert.match(report.button, /latch/i);
+                await drive(IDLE);
+            });
+
+            test('a 409 to Stop whose state already shows idle is not shown as refused', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                await drive(IDLE);
+                await freshWalk();
+                await startWalk();
+                await press();
+                await drive({ ...IDLE, step: 'zeroing', secondsRemaining: 9 });
+                assert.match((await wizardReport(page)).button, /stop/i);
+                await reply('ahead');
+                await press();
+                await wait(50);
+
+                const report = await wizardReport(page);
+                assert.equal(await refusalShown(), false, `the stop is shown as refused: ${report.surface}`);
+                assert.doesNotMatch(report.surface, /would not do that|did not stop/i, report.surface);
+                assert.doesNotMatch(report.button, /stop/i, 'the machine stopped, so Stop is gone');
+                await reply();
+                await drive(IDLE);
+            });
+
             test('Start always opens on Zero, whatever an earlier run left behind', async () => {
                 await serve(['scaleCalibration']);
                 await show('calibration', 'calibration-load-cells');

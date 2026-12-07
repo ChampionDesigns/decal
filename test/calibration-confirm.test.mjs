@@ -262,6 +262,78 @@ describe('a command is followed by reads until the step changes', () => {
         assert.equal(h.pending(), null);
     });
 
+    test('a 409 whose state already shows the zero counts as a start', async () => {
+        const busy = 'machine busy or shot in progress';
+        const h = harness({
+            put: () => rejected(state(CAL_STEP.ZEROING, 15), busy),
+            reads: [state(CAL_STEP.IDLE), state(CAL_STEP.ZEROING, 14), state(CAL_STEP.COMPLETE)],
+        });
+        await h.store.read();
+        await h.store.zero();
+        await h.settle();
+        assert.equal(h.store.get().command.phase, 'started', 'the step in the reply moved from idle');
+        assert.equal(h.store.get().refusal, null, 'a zero that runs is not shown as refused');
+        assert.equal(h.store.get().reason, null);
+        assert.equal(h.pending()?.ms, 1000, 'the normal poll follows the zero');
+        await h.tick();
+        await h.tick();
+        assert.equal(h.store.state().step, CAL_STEP.COMPLETE);
+        assert.equal(h.store.get().command.phase, 'started', 'and the zero stays counted when it ends');
+        assert.equal(h.store.get().refusal, null);
+    });
+
+    test('a 409 whose state already shows the latch counts as a start', async () => {
+        const h = harness({
+            put: () => rejected(state(CAL_STEP.CAL_LATCH, 15), 'machine busy or shot in progress'),
+            reads: [state(CAL_STEP.COMPLETE)],
+        });
+        await h.store.read();
+        await h.store.latch(500);
+        await h.settle();
+        assert.equal(h.store.get().command.phase, 'started');
+        assert.equal(h.store.get().refusal, null);
+    });
+
+    test('a 409 to Stop whose state already shows idle is a stop', async () => {
+        const h = harness({
+            put: () => rejected(state(CAL_STEP.IDLE), 'machine busy or shot in progress'),
+            reads: [state(CAL_STEP.ZEROING, 10), state(CAL_STEP.IDLE)],
+        });
+        await h.store.read();
+        await h.store.abort();
+        await h.settle();
+        assert.equal(h.store.state().step, CAL_STEP.IDLE);
+        assert.equal(h.store.get().command.phase, 'started');
+        assert.equal(h.store.get().refusal, null, 'a machine that stopped is not shown as refused');
+        assert.equal(h.store.get().reason, null);
+        assert.equal(h.pending(), null, 'a resting machine is not polled');
+    });
+
+    test('a 409 whose state is an error is not a start, and the refusal stays', async () => {
+        const h = harness({
+            put: () => rejected(state(CAL_STEP.ERROR, 0, { status: 'noZero' }), 'machine busy or shot in progress'),
+            reads: [state(CAL_STEP.IDLE)],
+        });
+        await h.store.read();
+        await h.store.latch(500);
+        await h.settle();
+        assert.notEqual(h.store.get().command.phase, 'started');
+        assert.equal(h.store.get().refusal, CAL_REFUSAL.REJECTED);
+        assert.equal(h.store.get().reason, 'machine busy or shot in progress');
+    });
+
+    test('a 409 with a state and no earlier read is read again from that state', async () => {
+        const h = harness({
+            put: () => rejected(state(CAL_STEP.IDLE), 'machine busy or shot in progress'),
+            reads: [state(CAL_STEP.ZEROING, 15)],
+        });
+        await h.store.zero();
+        await h.settle();
+        assert.equal(h.store.get().command.phase, 'waiting');
+        await h.tick();
+        assert.equal(h.store.get().command.phase, 'started');
+    });
+
     test('forget ends the wait', async () => {
         const h = harness({
             put: () => rejected(state(CAL_STEP.IDLE)),
