@@ -37,7 +37,9 @@ import 'src/components/ui-numeric-keypad.js';
 import 'src/components/ui-badge.js';
 
 import { LED_BANKS, LED_STATUS, LED_REFUSAL } from 'src/stores/led-strip-store.js';
-import { CAL_STEP, CAL_LOAD, CAL_REFUSAL, CAL_STATUS_NONE, isCalibrationInProgress } from 'src/stores/calibration-store.js';
+import {
+    CAL_STEP, CAL_LOAD, CAL_REFUSAL, CAL_STATUS_NONE, CAL_COMMAND, CAL_COMMAND_PHASE, isCalibrationInProgress,
+} from 'src/stores/calibration-store.js';
 import { KEEP_AWAKE_RANGE, PRESENCE_STATUS } from 'src/stores/presence-store.js';
 import { PLUGINS_STATUS, VISUALIZER_PLUGIN_ID, pluginHasSettings, settingFields } from 'src/stores/plugins-store.js';
 import { ACCOUNT_STATUS } from 'src/stores/decent-account-store.js';
@@ -156,7 +158,7 @@ const CAL_SUBSTATE_TEXT = Object.freeze({
     error: 'Stopped',
 });
 
-const CAL_STEPS = Object.freeze(['Start', 'Zero', 'Left cell', 'Right cell', 'Check']);
+const CAL_STEPS = Object.freeze(['Start', 'Zero', 'First cell', 'Second cell', 'Check']);
 
 /** The default latch weight ReaPrime itself uses when a caller sends none. */
 const CAL_DEFAULT_WEIGHT = 200;
@@ -165,16 +167,21 @@ const CAL_DEFAULT_WEIGHT = 200;
 const CAL_STAGE_HEADING = Object.freeze({
     1: 'Calibrate the load cells',
     2: 'Zero the load cells',
-    3: 'Put the weight on the left cell',
-    4: 'Move the weight to the right cell',
+    3: 'Put the weight on one cell',
+    4: 'Move the weight to the other cell',
     5: 'Check the reading',
+});
+
+const CAL_SECOND_CELL_HEADING = Object.freeze({
+    a: 'Move the weight to the right cell',
+    b: 'Move the weight to the left cell',
 });
 
 const CAL_STAGE_BODY = Object.freeze({
     1: 'This teaches the machine what a known weight feels like on each load cell. You will need the drip tray off and a weight whose mass you know. Nothing is written to the machine until you press Zero.',
-    2: 'Take the cup platform and the drip tray off so the load cells are carrying nothing, then press Zero. It takes about fifteen seconds to settle and average.',
-    3: 'Leave the cup platform and the drip tray OFF — the cells have to be isolated. Put the weight directly on the LEFT load cell, set its mass below, then latch it. This takes about fifteen seconds.',
-    4: 'Still with the cup platform and the drip tray OFF, move the same weight directly onto the RIGHT load cell and latch it again. The machine works out which cell it is on.',
+    2: 'The machine must be awake and idle. Take the cup platform and the drip tray off so nothing is on the load cells, then press Zero.',
+    3: 'Leave the cup platform and the drip tray OFF, so the cells are isolated. Put the weight directly on one load cell, left or right, set its mass below, then latch it. The machine finds the cell. This takes about fifteen seconds.',
+    4: 'Still with the cup platform and the drip tray OFF, move the same weight directly onto the other load cell and latch it again.',
     5: 'Leave the weight where it is. The scale should now read what you entered. Refit the drip tray and the cup platform when you are done.',
 });
 
@@ -353,6 +360,8 @@ export class SettingsBespokeLeaf extends UiElement {
 
         _calStarted: { state: true },
         _calZeroed: { state: true },
+        _calFirstCell: { state: true },
+        _calDone: { state: true },
 
         /** Internal: what the scale reads now, for the calibration walk's check step. */
         _scaleWeight: { state: true },
@@ -994,10 +1003,10 @@ export class SettingsBespokeLeaf extends UiElement {
     /** Every store subscription this leaf holds, so `disconnectedCallback` undoes them. */
     #unwatch = [];
 
-    /** The last machine step seen, so the walk can notice a zeroing run finishing. */
-    #lastStep = null;
-
     #lastUpdatePhase = null;
+
+    #calView = null;
+    #calViewSeen = null;
     #setAsideReply = null;
 
     #loadKey = null;
@@ -1017,6 +1026,9 @@ export class SettingsBespokeLeaf extends UiElement {
         /* THE TWO BITS OF THE WALK THE MACHINE CANNOT REPORT — see `#calStage`. */
         this._calStarted = false;
         this._calZeroed = false;
+        this._calFirstCell = null;
+        this._calDone = false;
+        this._calFrom = 0;
         /* What the scale reads now, for the check step. Whole tenths of a gram. */
         this._scaleWeight = null;
         this._schedule = null;
@@ -1060,14 +1072,16 @@ export class SettingsBespokeLeaf extends UiElement {
 
     updated(changed) {
         super.updated?.(changed);
+        if (this.#calView !== this.#calViewSeen) {
+            this.#calViewSeen = this.#calView;
+            if (this.#calView !== null) this.renderRoot?.getElementById?.('cal-primary')?.scrollIntoView?.({ block: 'nearest' });
+        }
         if (changed.has('deps') || changed.has('theme')) this.#watch();
         if (changed.has('leafId') || changed.has('deps')) {
             if (this.leafId !== 'display-screen-saver') this.#saverTiles.clear();
-            this.#lastStep = null;
             this.#lastUpdatePhase = null;
             this.#setAsideReply = null;
-            this._calStarted = false;
-            this._calZeroed = false;
+            this.#calReset(false);
 
             this._schedule = null;
             this._confirm = null;
@@ -2108,9 +2122,10 @@ export class SettingsBespokeLeaf extends UiElement {
             ></ui-empty-state>`;
         }
 
-        this.#noticeStep(state);
+        this.#noticeStep(snapshot);
         const stage = this.#calStage(state);
         const button = this.#walkButton(state, stage);
+        this.#calView = `${stage}/${button.label}`;
         const limits = this.deps?.limits ?? null;
         const range = limits && limits.calibrationWeight ? limits.calibrationWeight : null;
 
@@ -2143,10 +2158,10 @@ export class SettingsBespokeLeaf extends UiElement {
 
                 ${stage === 5 ? this.#calCheck() : this.#calLive(stage)}
 
-                <p id="status" class="ui-caption" role="status">${this.#walkStatus(state)}</p>
+                <p id="status" class="ui-caption" role="status">${this.#walkStatus(snapshot)}</p>
 
-                ${snapshot?.refusal
-                    ? this.#refusal('cal-refusal', this.#calRefusal(snapshot.refusal), snapshot.reason)
+                ${snapshot?.refusal && !this.#calWaiting(snapshot)
+                    ? this.#calRefusalLine(snapshot)
                     : nothing}
 
                 <div class="actions">
@@ -2159,7 +2174,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     ${stage > 1
                         ? html`<ui-button
                             id="cal-restart"
-                            variant="ghost"
+                            variant="default"
                             @click=${() => this.#walkPress({ command: 'abort', walk: 'restart' })}
                         >${t('Start over')}</ui-button>`
                         : nothing}
@@ -2170,18 +2185,26 @@ export class SettingsBespokeLeaf extends UiElement {
 
     #calStage(state) {
         if (!this._calStarted) return 1;
+        if (this._calDone) return 5;
         const step = state?.step ?? CAL_STEP.IDLE;
-        const status = state?.status ?? CAL_STATUS_NONE;
-        if (step === CAL_STEP.ZEROING) return 2;
-        if (step === CAL_STEP.CAL_LATCH || step === CAL_STEP.TARING) {
-            return status === 'incomplete' ? 4 : 3;
-        }
-        if (status === 'noZero') return 2;
-        if (status === 'incomplete') return 4;
+        const command = this.deps?.calibration?.get?.()?.command ?? null;
+        const latchSent = command !== null && command.name === CAL_COMMAND.LATCH && command.seq > this._calFrom;
+        const latching = latchSent && (step === CAL_STEP.CAL_LATCH || step === CAL_STEP.TARING);
+        if (!this._calZeroed && !latching) return 2;
+        return this._calFirstCell === null ? 3 : 4;
+    }
 
-        if (status === 'ok') return 5;
+    #calReset(started) {
+        this._calStarted = started;
+        this._calZeroed = false;
+        this._calFirstCell = null;
+        this._calDone = false;
+        this._calFrom = this.deps?.calibration?.get?.()?.command?.seq ?? 0;
+    }
 
-        return this._calZeroed ? 3 : 2;
+    #calWaiting(snapshot) {
+        const phase = snapshot?.command?.phase;
+        return phase === CAL_COMMAND_PHASE.SENDING || phase === CAL_COMMAND_PHASE.WAITING;
     }
 
     #calLive(stage) {
@@ -2219,22 +2242,29 @@ export class SettingsBespokeLeaf extends UiElement {
             </dl>`;
     }
 
-    #noticeStep(state) {
+    #noticeStep(snapshot) {
+        const state = snapshot?.state ?? null;
         const step = state?.step ?? null;
         if (step === null) return;
-        const wasZeroing = this.#lastStep === CAL_STEP.ZEROING;
-        const status = state?.status ?? CAL_STATUS_NONE;
-        if (wasZeroing && step === CAL_STEP.COMPLETE && status === CAL_STATUS_NONE) this._calZeroed = true;
-
-        if (wasZeroing && step === CAL_STEP.IDLE) this._calZeroed = false;
-        if (step === CAL_STEP.ERROR) { this._calZeroed = false; this._calStarted = false; }
-        this.#lastStep = step;
+        if (step === CAL_STEP.ERROR) {
+            if (this._calStarted) this.#calReset(false);
+            return;
+        }
+        const command = snapshot?.command ?? null;
+        if (!this._calStarted || !command || command.seq <= this._calFrom
+            || command.phase !== CAL_COMMAND_PHASE.STARTED || step !== CAL_STEP.COMPLETE) return;
+        const status = state.status;
+        if (command.name === CAL_COMMAND.ZERO && !this._calZeroed && status !== 'noZero') this._calZeroed = true;
+        if (command.name !== CAL_COMMAND.LATCH) return;
+        if (status === 'noZero' && this._calZeroed) this._calZeroed = false;
+        if (status === 'incomplete' && this._calFirstCell !== state.detectedCell) this._calFirstCell = state.detectedCell;
+        if (status === 'ok' && !this._calDone) this._calDone = true;
     }
 
     #walkButton(state, stage) {
         const step = state?.step ?? CAL_STEP.IDLE;
         if (isCalibrationInProgress({ step }) || step === CAL_STEP.TARING) {
-            return { label: 'Stop', command: 'abort', variant: 'ghost' };
+            return { label: 'Stop', command: 'abort', variant: 'default' };
         }
         if (step === CAL_STEP.ERROR) {
             return { label: 'Try again', command: 'abort', walk: 'restart', variant: 'primary' };
@@ -2250,6 +2280,7 @@ export class SettingsBespokeLeaf extends UiElement {
         if (step === CAL_STEP.ERROR) return 'Calibration stopped';
         if (step === CAL_STEP.ZEROING) return 'Zeroing the load cells';
         if (step === CAL_STEP.CAL_LATCH || step === CAL_STEP.TARING) return 'Reading the weight';
+        if (stage === 4) return CAL_SECOND_CELL_HEADING[this._calFirstCell] ?? CAL_STAGE_HEADING[4];
         return CAL_STAGE_HEADING[stage] ?? CAL_STAGE_HEADING[1];
     }
 
@@ -2261,14 +2292,21 @@ export class SettingsBespokeLeaf extends UiElement {
         return CAL_STAGE_BODY[stage] ?? CAL_STAGE_BODY[1];
     }
 
-    #walkStatus(state) {
+    #walkStatus(snapshot) {
         const t = this.#i18n.t;
+        const state = snapshot?.state ?? null;
         if (!state) return '';
         if (isCalibrationInProgress(state)) {
+            if (snapshot.stalled) return t('No progress for 30 seconds. Press Stop, then try again.');
             const phase = t(CAL_SUBSTATE_TEXT[state.subState] ?? 'Working');
             return state.secondsRemaining > 0
                 ? `${phase} · ${state.secondsRemaining} ${t('s')}`
                 : phase;
+        }
+        if (this.#calWaiting(snapshot)) {
+            return snapshot.command.name === CAL_COMMAND.ABORT
+                ? t('Waiting for the machine to stop.')
+                : t('Waiting for the machine to start.');
         }
         if (state.status === CAL_STATUS_NONE) return '';
         const sentence = CAL_STATUS_TEXT[state.status];
@@ -2277,6 +2315,20 @@ export class SettingsBespokeLeaf extends UiElement {
             ? ` ${t('Cell')} ${state.detectedCell.toUpperCase()}.`
             : '';
         return `${t(sentence)}${cell}`;
+    }
+
+    #calRefusalLine(snapshot) {
+        const { refusal, reason, command } = snapshot;
+        if (refusal === CAL_REFUSAL.NOT_READY) {
+            return this.#refusal('cal-refusal',
+                'The machine is not ready. Wake the machine and wait until it is idle, then try again.');
+        }
+        if (refusal === CAL_REFUSAL.NOT_STARTED) {
+            return this.#refusal('cal-refusal', command?.name === CAL_COMMAND.ABORT
+                ? 'The machine did not stop. Press Stop again.'
+                : 'The machine did not start that step. Wake the machine and wait until it is idle, then try again.');
+        }
+        return this.#refusal('cal-refusal', this.#calRefusal(refusal), reason);
     }
 
     #calRefusal(refusal) {
@@ -2289,9 +2341,8 @@ export class SettingsBespokeLeaf extends UiElement {
     }
 
     #walkPress({ command = null, walk = null } = {}) {
-        if (walk === 'start') { this._calStarted = true; this._calZeroed = false; }
-        if (walk === 'finish') { this._calStarted = false; this._calZeroed = false; }
-        if (walk === 'restart') { this._calStarted = true; this._calZeroed = false; }
+        if (walk === 'start' || walk === 'restart') this.#calReset(true);
+        if (walk === 'finish') this.#calReset(false);
 
         const store = this.deps?.calibration;
         if (!store || command === null) return;

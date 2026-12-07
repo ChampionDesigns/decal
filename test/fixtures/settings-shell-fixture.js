@@ -332,7 +332,10 @@ function buildModel({ canManage = false } = {}) {
     const limitsNow = () => capabilities.machineLimits().value;
     const limits = limitsNow();
     const led = createLedStripStore({ transport });
-    const calibration = createCalibrationStore({ transport, pollMs: 20 });
+    const calibration = createCalibrationStore({
+        transport, pollMs: 20, confirmMs: 20, confirmLimitMs: 120,
+        now: () => Date.now() + SERVER.calibrationClock,
+    });
     const skins = createSkinsStore({ transport, canManage });
     const machineInfo = createMachineInfoStore({ transport });
     /* THE EIGHT THAT CAME WITH THE 24 AUG 2026 SETTINGS PASS. Real stores over the same
@@ -670,6 +673,19 @@ const SERVER = {
     machineInfo: { version: '282', model: 'Bengle', serialNumber: '888888', GHC: true },
     led: JSON.parse(JSON.stringify(LED_START)),
     calibration: { ...CAL_IDLE },
+    /**
+     * How the calibration PUT answers. null: 202 with the new step. 'late': 409 with the
+     * old step, and the next read shows the new step, or calibrationThen when it is set.
+     * 'never': 409 with the old step, which does not change. 'notReady': 409 notReady.
+     * 'ahead': 409 whose state is the new step, as when the app reads the state a second
+     * time for the body; the next read shows calibrationThen when it is set.
+     */
+    calibrationReply: null,
+    calibrationThen: null,
+    calibrationLater: null,
+    /** Added to the clock of the calibration store, in ms. */
+    calibrationClock: 0,
+    calibrationPuts: [],
     flowMultiplier: 1,
     skins: [
         { id: 'decal', name: 'Decal', version: '0.0.1', isBundled: false, reaMetadata: { lastChecked: '2026-08-19T00:00:00Z' } },
@@ -1098,13 +1114,36 @@ function createFixtureTransport() {
                     return ok(JSON.parse(JSON.stringify(SERVER.led)));
 
                 case 'GET /machine/scaleCalibration':
+                    if (SERVER.calibrationLater) {
+                        SERVER.calibration = SERVER.calibrationLater;
+                        SERVER.calibrationLater = null;
+                    }
                     return ok({ ...SERVER.calibration });
 
                 case 'PUT /machine/scaleCalibration': {
                     const command = body && body.command;
-                    if (command === 'zero') SERVER.calibration = { ...CAL_IDLE, step: 'zeroing', secondsRemaining: 15 };
-                    else if (command === 'latch') SERVER.calibration = { ...CAL_IDLE, step: 'calLatch', secondsRemaining: 15 };
-                    else SERVER.calibration = { ...CAL_IDLE };
+                    SERVER.calibrationPuts.push({ ...body });
+                    const old = { ...SERVER.calibration };
+                    let next;
+                    if (command === 'zero') next = { ...CAL_IDLE, step: 'zeroing', secondsRemaining: 15 };
+                    else if (command === 'latch') next = { ...CAL_IDLE, step: 'calLatch', secondsRemaining: 15 };
+                    else next = { ...CAL_IDLE };
+                    if (SERVER.calibrationReply === 'notReady') {
+                        return fail(409, { status: 'rejected', reason: 'notReady', state: old });
+                    }
+                    if (SERVER.calibrationReply === 'never') {
+                        return fail(409, { status: 'rejected', state: old });
+                    }
+                    if (SERVER.calibrationReply === 'ahead') {
+                        SERVER.calibration = next;
+                        if (SERVER.calibrationThen) SERVER.calibrationLater = { ...SERVER.calibrationThen };
+                        return fail(409, { status: 'rejected', reason: 'machine busy or shot in progress', state: { ...next } });
+                    }
+                    if (SERVER.calibrationReply === 'late') {
+                        SERVER.calibrationLater = { ...(SERVER.calibrationThen ?? next) };
+                        return fail(409, { status: 'rejected', state: old });
+                    }
+                    SERVER.calibration = next;
                     return reaSuccess({
                         status: 202,
                         data: { status: 'accepted', state: { ...SERVER.calibration } },
@@ -1586,6 +1625,7 @@ const api = {
         ledShown: SERVER.ledShown === null ? null : JSON.parse(JSON.stringify(SERVER.ledShown)),
         flowMultiplier: SERVER.flowMultiplier,
         calibration: { ...SERVER.calibration },
+        calibrationPuts: SERVER.calibrationPuts.map((put) => ({ ...put })),
         /* THE 24 AUG 2026 LEAVES. Each one is what a press on a new surface is supposed
          * to have changed on the server — the half a screenshot cannot show. */
         presence: JSON.parse(JSON.stringify(SERVER.presence)),
@@ -1720,8 +1760,26 @@ const api = {
         return true;
     },
 
+    /**
+     * Choose how the calibration PUT answers (see SERVER.calibrationReply), and the
+     * state a late reply leads to. Call with no argument to go back to a plain 202.
+     */
+    calibrationReply(mode = null, then = null) {
+        SERVER.calibrationReply = mode;
+        SERVER.calibrationThen = then ? { ...CAL_IDLE, ...then } : null;
+        SERVER.calibrationLater = null;
+        return true;
+    },
+
+    /** Move the clock of the calibration store forward, in ms. 0 puts it back. */
+    calibrationClock(ms) {
+        SERVER.calibrationClock = ms;
+        return true;
+    },
+
     /** Put the machine in one calibration state and let the leaf read it. */
     async calibrationState(patch) {
+        SERVER.calibrationLater = null;
         Object.assign(SERVER.calibration, patch);
         await bespoke.calibration.read();
         await settle();

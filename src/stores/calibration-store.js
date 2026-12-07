@@ -55,6 +55,26 @@ export const CAL_REFUSAL = Object.freeze({
     BAD_REQUEST: 'badRequest',
     UNSUPPORTED: 'unsupported',
     FAILED: 'failed',
+    NOT_READY: 'notReady',
+    NOT_STARTED: 'notStarted',
+});
+
+/** Where the last command is. Only a step change read after the command counts as a start. */
+export const CAL_COMMAND_PHASE = Object.freeze({
+    SENDING: 'sending',
+    WAITING: 'waiting',
+    STARTED: 'started',
+    NOT_STARTED: 'notStarted',
+    SENT: 'sent',
+    REFUSED: 'refused',
+});
+
+const NOT_READY_REASON = 'notReady';
+
+const LEADS_TO = Object.freeze({
+    [CAL_COMMAND.ZERO]: CAL_STEP.ZEROING,
+    [CAL_COMMAND.LATCH]: CAL_STEP.CAL_LATCH,
+    [CAL_COMMAND.ABORT]: CAL_STEP.IDLE,
 });
 
 const UNKNOWN_STATE = Object.freeze({
@@ -72,6 +92,10 @@ const EMPTY = Object.freeze({
     /** The last refusal, with the machine's `reason` where it gave one. */
     refusal: null,
     reason: null,
+    /** The last command: its name, its number and its phase. */
+    command: null,
+    /** True when a working step has shown the same countdown for the stall time. */
+    stalled: false,
     /** The flow-calibration factor, or null. A separate route, a separate absence. */
     flowMultiplier: null,
     flowLoaded: false,
@@ -102,6 +126,10 @@ export function createCalibrationStore({
     transport,
     logger = NOOP_LOGGER,
     pollMs = 1000,
+    confirmMs = 500,
+    confirmLimitMs = 3000,
+    stallMs = 30000,
+    now = () => Date.now(),
     setTimer = (fn, ms) => setTimeout(fn, ms),
     clearTimer = (id) => clearTimeout(id),
 } = {}) {
@@ -113,6 +141,12 @@ export function createCalibrationStore({
 
     let ticket = null;
     let stopped = false;
+
+    let sent = 0;
+    let waiting = null;
+    const confirmReads = Math.max(1, Math.floor(confirmLimitMs / confirmMs));
+    let progressKey = null;
+    let progressSince = 0;
 
     /* A generation for the machine, a number for every read and command, and one queue,
      * so an answer a newer one has replaced is discarded rather than published. */
@@ -141,6 +175,65 @@ export function createCalibrationStore({
         ticket = setTimer(() => { ticket = null; void api.read(); }, pollMs);
     }
 
+    function setPhase(phase, patch = {}) {
+        const { command } = store.get();
+        if (!command) return;
+        publish({ command: Object.freeze({ ...command, phase }), ...patch });
+    }
+
+    const moved = (from, state) => state.step !== from
+        && (from !== null || isCalibrationInProgress(state));
+
+    /** Decide from a state whether the command started, and what to read next. */
+    function follow(state, op) {
+        if (waiting === null) {
+            arm(state);
+            return;
+        }
+        if (op <= waiting.op) {
+            confirmLater();
+            return;
+        }
+        if (moved(waiting.from, state)) {
+            waiting = null;
+            setPhase(CAL_COMMAND_PHASE.STARTED, { refusal: null, reason: null });
+            arm(state);
+            return;
+        }
+        if (waiting.reads >= confirmReads) {
+            const { name } = waiting;
+            waiting = null;
+            log.warn(`scaleCalibration ${name}: the step did not change`);
+            setPhase(CAL_COMMAND_PHASE.NOT_STARTED, { refusal: CAL_REFUSAL.NOT_STARTED });
+            arm(state);
+            return;
+        }
+        confirmLater();
+    }
+
+    function confirmLater() {
+        disarm();
+        if (stopped || waiting === null) return;
+        ticket = setTimer(() => {
+            ticket = null;
+            if (waiting) waiting.reads += 1;
+            void api.read();
+        }, confirmMs);
+    }
+
+    function stallOf(state) {
+        if (!isCalibrationInProgress(state)) {
+            progressKey = null;
+            return false;
+        }
+        if (progressKey === null || progressKey.step !== state.step
+            || progressKey.seconds !== state.secondsRemaining) {
+            progressKey = { step: state.step, seconds: state.secondsRemaining };
+            progressSince = now();
+        }
+        return now() - progressSince >= stallMs;
+    }
+
     /** Take a state from any reply that carries one, and re-arm from what it says. */
     function absorb(body, op, asOf, patch = {}) {
         const state = readCalibrationState(body);
@@ -154,8 +247,8 @@ export function createCalibrationStore({
             return STALE;
         }
         newestAnswer = op;
-        publish({ load: CAL_LOAD.READY, state, ...patch });
-        arm(state);
+        publish({ load: CAL_LOAD.READY, state, stalled: stallOf(state), ...patch });
+        follow(state, op);
         return state;
     }
 
@@ -167,33 +260,60 @@ export function createCalibrationStore({
         const body = command === CAL_COMMAND.LATCH
             ? { command, weightGrams }
             : { command };
+        const before = store.get().state;
+        waiting = null;
+        sent += 1;
+        publish({ command: Object.freeze({ name: command, seq: sent, phase: CAL_COMMAND_PHASE.SENDING }) });
         const result = await callRoute(transport, 'putMachineScaleCalibration', { body });
         if (asOf !== epoch) {
             log.info(`discarding a calibration ${command} answer for a machine that is gone`);
             return Object.freeze({ ok: false, refusal: null, reason: null });
         }
 
-        if (result.ok) {
-            absorb(result.data && result.data.state, ++issued, asOf, { refusal: null, reason: null });
-            return Object.freeze({ ok: true, refusal: null, reason: null });
+        const problem = result.problem && typeof result.problem === 'object' ? result.problem : null;
+        const said = result.ok
+            ? readCalibrationState(result.data && result.data.state)
+            : readCalibrationState(problem && problem.state);
+        const reason = problem && typeof problem.reason === 'string' ? problem.reason : null;
+
+        if (result.ok || (result.status === 409 && reason !== NOT_READY_REASON)) {
+            const from = before ? before.step : (said ? said.step : null);
+            const op = ++issued;
+            const resting = command === CAL_COMMAND.ABORT
+                && (from === CAL_STEP.IDLE || from === CAL_STEP.COMPLETE);
+            const startedNow = said !== null && moved(from, said)
+                && (result.ok || said.step === LEADS_TO[command]);
+            const phase = resting
+                ? CAL_COMMAND_PHASE.SENT
+                : (startedNow ? CAL_COMMAND_PHASE.STARTED : CAL_COMMAND_PHASE.WAITING);
+            const refused = !result.ok && !startedNow;
+            const refusal = refused ? CAL_REFUSAL.REJECTED : null;
+            const outcome = { refusal, reason: refused ? reason : null };
+            if (phase === CAL_COMMAND_PHASE.WAITING) waiting = { name: command, from, op, reads: 0 };
+            const taken = absorb(said, op, asOf, {
+                command: Object.freeze({ ...store.get().command, phase }),
+                ...outcome,
+            });
+            if (taken === null || taken === STALE) setPhase(phase, outcome);
+            if (taken === null && waiting) confirmLater();
+            return Object.freeze({ ok: result.ok, refusal, reason: refused ? reason : null });
         }
 
-        const problem = result.problem && typeof result.problem === 'object' ? result.problem : null;
         if (result.status === 409) {
-            absorb(problem && problem.state, ++issued, asOf);
-            const reason = problem && typeof problem.reason === 'string' ? problem.reason : null;
-            publish({ refusal: CAL_REFUSAL.REJECTED, reason });
-            return Object.freeze({ ok: false, refusal: CAL_REFUSAL.REJECTED, reason });
+            absorb(said, ++issued, asOf);
+            setPhase(CAL_COMMAND_PHASE.REFUSED, { refusal: CAL_REFUSAL.NOT_READY, reason });
+            return Object.freeze({ ok: false, refusal: CAL_REFUSAL.NOT_READY, reason });
         }
+        setPhase(CAL_COMMAND_PHASE.REFUSED);
         disarm();
         const refusal = result.status === 404
             ? CAL_REFUSAL.UNSUPPORTED
             : (result.status === 400 ? CAL_REFUSAL.BAD_REQUEST : CAL_REFUSAL.FAILED);
         if (refusal === CAL_REFUSAL.UNSUPPORTED) publish({ load: CAL_LOAD.UNSUPPORTED, state: null });
-        const reason = problem && typeof problem.error === 'string' ? problem.error : null;
-        publish({ refusal, reason });
+        const error = problem && typeof problem.error === 'string' ? problem.error : null;
+        publish({ refusal, reason: error });
         log.warn(`scaleCalibration ${command} refused: ${result.status ?? 'no status'}`);
-        return Object.freeze({ ok: false, refusal, reason });
+        return Object.freeze({ ok: false, refusal, reason: error });
     }
 
     const api = {
@@ -228,6 +348,10 @@ export function createCalibrationStore({
                 if (outranked()) return store.get();
                 newestAnswer = op;
                 disarm();
+                if (waiting) {
+                    waiting = null;
+                    setPhase(CAL_COMMAND_PHASE.NOT_STARTED);
+                }
                 const load = result.status === 404 ? CAL_LOAD.UNSUPPORTED : CAL_LOAD.UNAVAILABLE;
                 log.info(`scaleCalibration read: ${load} (${result.status ?? 'no status'})`);
                 return publish({ load, state: null });
@@ -301,12 +425,15 @@ export function createCalibrationStore({
         /** The machine went away. */
         forget() {
             epoch += 1;
+            waiting = null;
+            progressKey = null;
             disarm();
             store.set({ ...EMPTY });
         },
 
         stop() {
             stopped = true;
+            waiting = null;
             epoch += 1;
             disarm();
             store.destroy();
