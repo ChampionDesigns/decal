@@ -56,7 +56,6 @@ export const STEP_MATRIX_ROWS = Object.freeze([
     Object.freeze({
         key: 'probe',
         label: 'Probe',
-        note: 'Coffee: basket. Water: mix.',
         kind: 'bank',
         field: 'sensor',
         rangeField: null,
