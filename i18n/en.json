@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "4f67bc3562a603e783642cc77d7be10c0a7f327cc3e153b378fde422ff38c4c6",
+  "sourceSha256": "93ceef5a01dbfda9cea18e56ec6b0e6c93fd7e1ea68428c774ac1eb4fa0b1ffa",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -146,7 +146,7 @@
     "Decaid Lab has no GitHub token for feedback. Add one in Decaid Lab under Advanced Settings, then submit again.": "Decaid Lab has no GitHub token for feedback. Add one in Decaid Lab under Advanced Settings, then submit again.",
     "Decaid Lab has not answered for its installed plugins.": "Decaid Lab has not answered for its installed plugins.",
     "Decaid Lab has not answered. The status arrives once it is reachable.": "Decaid Lab has not answered. The status arrives once it is reachable.",
-    "Decaid Lab requires authorization for plugin changes, so this skin only shows the values. To change them here, turn off Require authorization for extension management in Decaid Lab.": "Decaid Lab requires authorization for plugin changes, so this skin only shows the values. To change them here, turn off Require authorization for extension management in Decaid Lab.",
+    "Decaid Lab requires authorization for plugin changes, so this skin only shows the values. Change them on the Plugins page of Decaid Lab.": "Decaid Lab requires authorization for plugin changes, so this skin only shows the values. Change them on the Plugins page of Decaid Lab.",
     "Drag across the chart to read the values": "Drag across the chart to read the values",
     "Drizzle": "Drizzle",
     "DYE2 is installed but has not started — open it once from Settings › Extensions": "DYE2 is installed but has not started — open it once from Settings › Extensions",

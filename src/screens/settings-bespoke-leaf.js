@@ -297,7 +297,7 @@ function pluginFieldCopy(pluginId, field) {
 
 const PLUGIN_MANAGE_NOTE = Object.freeze({
     [MANAGE.UNKNOWN]: 'Checking if Decaid Lab allows plugin changes from this skin.',
-    [MANAGE.REFUSED]: 'Decaid Lab requires authorization for plugin changes, so this skin only shows the values. To change them here, turn off Require authorization for extension management in Decaid Lab.',
+    [MANAGE.REFUSED]: 'Decaid Lab requires authorization for plugin changes, so this skin only shows the values. Change them on the Plugins page of Decaid Lab.',
     [MANAGE.ORIGIN]: 'Decaid Lab does not accept plugin changes from this page address, so this skin only shows the values. Open this skin from Decaid Lab to change them here.',
     [MANAGE.UNREACHABLE]: 'Decaid Lab did not answer when this skin asked if it may change plugins, so this skin only shows the values. It asks again when the connection comes back.',
 });
