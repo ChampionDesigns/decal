@@ -305,6 +305,30 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
             const IDLE = { step: 'idle', status: 'none', secondsRemaining: 0, subState: 'settling', detectedCell: 'none' };
 
+            const press = async (id = 'cal-primary') => {
+                await page.evalFn((which) => {
+                    document.querySelector('settings-screen').shadowRoot
+                        .getElementById('bespoke').shadowRoot.getElementById(which).click();
+                    return true;
+                }, id);
+                await page.settle();
+            };
+
+            /** Press Zero in an open walk, and let the zero finish. */
+            const zeroWalk = async () => {
+                await press();
+                await drive({ ...IDLE, step: 'complete', subState: 'done' });
+            };
+
+            const reply = (mode = null, then = null) => page.evalFn(
+                (m, t) => window.__settings.calibrationReply(m, t), mode, then,
+            );
+
+            const wait = async (ms) => {
+                await page.evalFn((m) => new Promise((resolve) => { setTimeout(() => resolve(true), m); }), ms);
+                await page.settle();
+            };
+
             test('step one writes nothing, and says what is about to happen', async () => {
                 await serve(['scaleCalibration']);
                 await show('calibration', 'calibration-load-cells');
@@ -384,21 +408,22 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await startWalk();
                 assert.equal((await wizardReport(page)).stepperCount, 0, 'the zero asks for no weight');
 
-                await drive({ ...IDLE, step: 'zeroing', secondsRemaining: 5 });
-                await drive({ ...IDLE, step: 'complete', subState: 'done', secondsRemaining: 0 });
+                await zeroWalk();
                 const left = await wizardReport(page);
                 assert.equal(left.current, 3);
-                assert.match(left.heading, /left/i);
+                assert.match(left.heading, /one cell/i);
                 assert.equal(left.stepperCount, 1, 'and now it asks');
                 assert.ok(left.stepperHeight > 0, 'laid out, not merely present');
 
-                await drive({ ...IDLE, status: 'incomplete', detectedCell: 'a' });
+                await press();
+                await drive({ ...IDLE, step: 'complete', status: 'incomplete', detectedCell: 'a' });
                 const right = await wizardReport(page);
                 assert.equal(right.current, 4);
                 assert.match(right.heading, /right/i);
                 assert.equal(right.stepperCount, 1);
 
-                await drive({ ...IDLE, status: 'ok', detectedCell: 'b' });
+                await press();
+                await drive({ ...IDLE, step: 'complete', status: 'ok', detectedCell: 'b' });
                 const check = await wizardReport(page);
                 assert.equal(check.current, 5);
                 assert.match(check.button, /finish/i);
@@ -448,6 +473,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await drive(IDLE);
                 await freshWalk();
                 await startWalk();
+                await zeroWalk();
+                await press();
                 await drive({
                     step: 'complete', subState: 'done', secondsRemaining: 0,
                     status: 'incomplete', detectedCell: 'a',
@@ -509,8 +536,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.doesNotMatch(gone.live, /0\.4/, 'the last frame is not held on screen');
 
                 await scale(201.3);
-                await drive({ ...IDLE, step: 'zeroing', secondsRemaining: 5 });
-                await drive({ ...IDLE, step: 'complete', subState: 'done', secondsRemaining: 0 });
+                await zeroWalk();
                 const left = await wizardReport(page);
                 assert.equal(left.current, 3, 'the first weight step');
                 assert.match(left.surface, /201\.3 g/, 'and it says what the cell is carrying');
@@ -537,6 +563,234 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'the walk went on printing a weight nobody is measuring');
 
                 await scale(null);
+            });
+            test('Stop and Start over are drawn with an edge, at the full control height', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                await drive(IDLE);
+                await freshWalk();
+                await startWalk();
+                await press();
+
+                const looks = await page.evalFn(() => {
+                    const root = document.querySelector('settings-screen').shadowRoot
+                        .getElementById('bespoke').shadowRoot;
+                    const look = (id) => {
+                        const host = root.getElementById(id);
+                        const inner = host.shadowRoot.querySelector('button');
+                        const style = getComputedStyle(inner);
+                        const colour = style.borderTopColor;
+                        const alpha = /rgba\([^)]*,\s*([\d.]+)\)/.exec(colour);
+                        return {
+                            label: host.textContent.trim(),
+                            variant: host.getAttribute('variant'),
+                            edge: parseFloat(style.borderTopWidth),
+                            seen: style.borderTopStyle !== 'none' && (alpha ? Number(alpha[1]) > 0 : colour !== 'transparent'),
+                            height: inner.getBoundingClientRect().height,
+                        };
+                    };
+                    return { stop: look('cal-primary'), restart: look('cal-restart') };
+                });
+                assert.match(looks.stop.label, /stop/i, 'the machine is zeroing, so the one button is Stop');
+                for (const [name, got] of Object.entries(looks)) {
+                    assert.notEqual(got.variant, 'ghost', `${name} is a button, not a line of text`);
+                    assert.ok(got.edge > 0 && got.seen, `${name} has a visible edge: ${JSON.stringify(got)}`);
+                    assert.ok(got.height >= 64, `${name} keeps the 64 px target: ${got.height}`);
+                }
+                await drive(IDLE);
+            });
+
+            test('a 409 with the old state is read again, and the zero that started is shown', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                await drive(IDLE);
+                await freshWalk();
+                await startWalk();
+                await reply('late');
+                await press();
+                await wait(100);
+
+                const report = await wizardReport(page);
+                assert.match(report.heading, /zeroing/i, `the wizard stayed on Zero: ${JSON.stringify(report)}`);
+                assert.match(report.button, /stop/i);
+                const refusal = await page.evalFn(() => Boolean(document.querySelector('settings-screen')
+                    .shadowRoot.getElementById('bespoke').shadowRoot.getElementById('cal-refusal')));
+                assert.equal(refusal, false, 'a refusal the machine took back is not on screen');
+                await reply();
+                await drive(IDLE);
+            });
+
+            test('a step that never starts stops the reads and says the machine did not start', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                await drive(IDLE);
+                await freshWalk();
+                await startWalk();
+                await reply('never');
+                await press();
+                await wait(300);
+
+                const report = await wizardReport(page);
+                assert.match(report.surface, /did not start/i, report.surface);
+                assert.match(report.button, /zero/i, 'the same step is offered again');
+                const gets = await page.evalFn(async () => {
+                    const before = window.__settings.server().calibrationPuts.length;
+                    await new Promise((resolve) => { setTimeout(resolve, 200); });
+                    return { before, after: window.__settings.server().calibrationPuts.length };
+                });
+                assert.equal(gets.after, gets.before, 'nothing is sent again by itself');
+                await reply();
+            });
+
+            test('a 409 notReady tells the user to wake the machine and wait until it is idle', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                await drive(IDLE);
+                await freshWalk();
+                await startWalk();
+                await reply('notReady');
+                await press();
+                await wait(50);
+
+                const report = await wizardReport(page);
+                assert.match(report.surface, /wake the machine/i, report.surface);
+                assert.match(report.surface, /idle/i);
+                assert.doesNotMatch(report.surface, /notReady/, 'the code is not shown');
+                await reply();
+            });
+
+            test('a Zero that ended before any read saw it still counts as done', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                await drive(IDLE);
+                await freshWalk();
+                await startWalk();
+                await reply('late', { step: 'complete', subState: 'done' });
+                await press();
+                await wait(100);
+
+                const report = await wizardReport(page);
+                assert.equal(report.current, 3, `the walk stayed on Zero: ${JSON.stringify(report)}`);
+                assert.match(report.button, /latch/i);
+                await reply();
+            });
+
+            test('Start always opens on Zero, whatever an earlier run left behind', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                for (const left of [
+                    { ...IDLE, step: 'complete', subState: 'done', status: 'ok', detectedCell: 'b' },
+                    { ...IDLE, step: 'complete', subState: 'done', status: 'incomplete', detectedCell: 'a' },
+                    { ...IDLE, step: 'complete', subState: 'done' },
+                ]) {
+                    await drive(left);
+                    await freshWalk();
+                    await startWalk();
+                    const report = await wizardReport(page);
+                    assert.equal(report.current, 2, `${left.status}: ${JSON.stringify(report)}`);
+                    assert.match(report.button, /zero/i);
+                    await drive(left);
+                    assert.equal((await wizardReport(page)).current, 2,
+                        'a state read again before any command does not move the walk');
+                }
+                await drive(IDLE);
+            });
+
+            test('the Zero step says the machine must be awake and idle, with nothing on it', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                await drive(IDLE);
+                await freshWalk();
+                await startWalk();
+                const report = await wizardReport(page);
+                assert.equal(report.current, 2);
+                assert.match(report.surface, /awake/i);
+                assert.match(report.surface, /idle/i);
+                assert.match(report.surface, /nothing/i);
+            });
+
+            test('a step with no progress for 30 s says so beside Stop, and nothing is aborted', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                await drive({ ...IDLE, step: 'calLatch', subState: 'averaging', secondsRemaining: 6 });
+                const early = await wizardReport(page);
+                assert.doesNotMatch(early.status.text, /no progress/i);
+
+                await page.evalFn(() => window.__settings.calibrationClock(31000));
+                await wait(100);
+                const late = await wizardReport(page);
+                assert.match(late.status.text, /no progress/i, JSON.stringify(late.status));
+                assert.match(late.button, /stop/i);
+                const server = await page.evalFn(() => window.__settings.server());
+                assert.equal(server.calibration.step, 'calLatch', 'the store did not stop the step');
+
+                await page.evalFn(() => window.__settings.calibrationClock(0));
+                await drive(IDLE);
+            });
+
+            test('after one cell the text names the other cell, from the cell the machine reports', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                const seen = {};
+                for (const cell of ['a', 'b', 'none']) {
+                    await drive(IDLE);
+                    await freshWalk();
+                    await startWalk();
+                    await zeroWalk();
+                    const first = await wizardReport(page);
+                    assert.doesNotMatch(`${first.heading} ${first.surface}`, /\bleft\b(?! or)/i,
+                        'the first latch takes either cell');
+                    await press();
+                    await drive({ ...IDLE, step: 'complete', subState: 'done', status: 'incomplete', detectedCell: cell });
+                    const report = await wizardReport(page);
+                    assert.equal(report.current, 4);
+                    seen[cell] = report.heading;
+                }
+                assert.match(seen.a, /right/i, 'cell A is the left cell, so the weight goes right');
+                assert.match(seen.b, /left/i, 'cell B is the right cell, so the weight goes left');
+                assert.match(seen.none, /other cell/i);
+                await drive(IDLE);
+            });
+
+            test('the button of every step is in view, and the first one at the bench size', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                await drive(IDLE);
+                await freshWalk();
+
+                const inView = () => page.evalFn(() => {
+                    const root = document.querySelector('settings-screen').shadowRoot;
+                    const pane = root.getElementById('leaf-pane');
+                    const button = root.getElementById('bespoke').shadowRoot.getElementById('cal-primary');
+                    const p = pane.getBoundingClientRect();
+                    const b = button.getBoundingClientRect();
+                    return {
+                        label: button.textContent.trim(),
+                        top: b.top, bottom: b.bottom,
+                        paneTop: p.top, paneBottom: Math.min(p.bottom, window.innerHeight),
+                    };
+                });
+                const check = async (what) => {
+                    const got = await inView();
+                    assert.ok(got.top >= got.paneTop - 1 && got.bottom <= got.paneBottom + 1,
+                        `${what}: the button is out of view ${JSON.stringify(got)}`);
+                };
+
+                if (geometry.name === 'bench') await check('start');
+                await startWalk();
+                await check('zero');
+                await press();
+                await check('zeroing');
+                await drive({ ...IDLE, step: 'complete', subState: 'done' });
+                await check('first cell');
+                await press();
+                await check('latching');
+                await drive({ ...IDLE, step: 'complete', subState: 'done', status: 'incomplete', detectedCell: 'a' });
+                await check('second cell');
+                await press();
+                await drive({ ...IDLE, step: 'complete', subState: 'done', status: 'ok', detectedCell: 'b' });
+                await check('check');
+                await drive(IDLE);
             });
         });
 
@@ -2168,13 +2422,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 await page.evalFn(() => window.__settings.pressWizard());
                 await page.settle();
-                for (const state of [
-                    { step: 'zeroing', status: 'none', secondsRemaining: 5, subState: 'settling', detectedCell: 'none' },
-                    { step: 'complete', status: 'none', secondsRemaining: 0, subState: 'done', detectedCell: 'none' },
-                ]) {
-                    await page.evalFn((s) => window.__settings.calibrationState(s).then(() => true), state);
-                    await page.settle();
-                }
+                await page.evalFn(() => window.__settings.pressWizard());
+                await page.settle();
+                await page.evalFn(() => window.__settings.calibrationState({
+                    step: 'complete', status: 'none', secondsRemaining: 0, subState: 'done', detectedCell: 'none',
+                }).then(() => true));
+                await page.settle();
                 const stage = await page.evalFn(() => {
                     const root = document.querySelector('settings-screen').shadowRoot
                         .getElementById('bespoke').shadowRoot;
