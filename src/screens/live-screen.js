@@ -448,7 +448,6 @@ export class LiveScreen extends UiElement {
             display: flex;
             flex-direction: row;
             flex-wrap: wrap;
-            align-items: start;
             gap: var(--ui-space-3) var(--ui-space-5);
         }
 
@@ -1829,7 +1828,6 @@ export class LiveScreen extends UiElement {
                             role=${gauge.press ? 'button' : nothing}
                             tabindex=${gauge.press ? '0' : nothing}
                             aria-label=${gauge.press === 'tare' ? t('Tare the scale') : nothing}
-                            cue=${gauge.press === 'tare' ? t('Tare') : nothing}
                             @click=${gauge.press ? this.#onGaugePress : nothing}
                             @keydown=${gauge.press ? this.#onGaugeKey : nothing}
                         ></ui-stat-tile>`)}
