@@ -309,18 +309,44 @@ describe('a command is followed by reads until the step changes', () => {
         assert.equal(h.pending(), null, 'a resting machine is not polled');
     });
 
-    test('a 409 whose state is an error is not a start, and the refusal stays', async () => {
+    test('a 409 whose state is an error is a refusal until a read shows the error again', async () => {
+        const failed = state(CAL_STEP.ERROR, 0, { status: 'noZero' });
         const h = harness({
-            put: () => rejected(state(CAL_STEP.ERROR, 0, { status: 'noZero' }), 'machine busy or shot in progress'),
-            reads: [state(CAL_STEP.IDLE)],
+            put: () => rejected(failed, 'machine busy or shot in progress'),
+            reads: [state(CAL_STEP.IDLE), failed, failed],
         });
         await h.store.read();
         await h.store.latch(500);
         await h.settle();
-        assert.notEqual(h.store.get().command.phase, 'started');
+        assert.equal(h.store.get().command.phase, 'waiting', 'the reply alone is not a start');
         assert.equal(h.store.get().refusal, CAL_REFUSAL.REJECTED);
         assert.equal(h.store.get().reason, 'machine busy or shot in progress');
+        await h.tick();
+        assert.equal(h.store.state().step, CAL_STEP.ERROR);
+        assert.equal(h.store.get().command.phase, 'started', 'a read after the command shows the machine acted');
+        assert.equal(h.store.get().refusal, null);
     });
+
+    for (const [name, put] of [
+        ['a 202', () => accepted(state(CAL_STEP.ZEROING, 15))],
+        ['a 409', () => rejected(state(CAL_STEP.ZEROING, 15), 'machine busy or shot in progress')],
+    ]) {
+        test(`${name} that starts the step never shows the start beside the state before it`, async () => {
+            const h = harness({
+                put,
+                reads: [state(CAL_STEP.COMPLETE, 0, { status: 'ok', detectedCell: 'b' })],
+            });
+            await h.store.read();
+            const seen = [];
+            h.store.subscribe((snapshot) => {
+                seen.push(`${snapshot.command?.phase}/${snapshot.state?.step}`);
+            });
+            await h.store.zero();
+            await h.settle();
+            assert.equal(h.store.get().command.phase, 'started');
+            assert.ok(!seen.includes('started/complete'), seen.join(' '));
+        });
+    }
 
     test('a 409 with a state and no earlier read is read again from that state', async () => {
         const h = harness({

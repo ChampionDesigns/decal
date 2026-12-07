@@ -723,6 +723,22 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await drive(IDLE);
             });
 
+            test('a Zero stopped before it ends is not counted, after an earlier run that finished', async () => {
+                await serve(['scaleCalibration']);
+                await show('calibration', 'calibration-load-cells');
+                await drive({ ...IDLE, step: 'complete', subState: 'done', status: 'ok', detectedCell: 'b' });
+                await freshWalk();
+                await startWalk();
+                await press();
+                assert.match((await wizardReport(page)).button, /stop/i);
+                await press();
+                await drive(IDLE);
+
+                const report = await wizardReport(page);
+                assert.equal(report.current, 2, `a zero that was stopped moved the walk: ${JSON.stringify(report)}`);
+                assert.match(report.button, /zero/i);
+            });
+
             test('Start always opens on Zero, whatever an earlier run left behind', async () => {
                 await serve(['scaleCalibration']);
                 await show('calibration', 'calibration-load-cells');

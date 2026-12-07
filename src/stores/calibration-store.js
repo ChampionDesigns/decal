@@ -288,11 +288,14 @@ export function createCalibrationStore({
                 : (startedNow ? CAL_COMMAND_PHASE.STARTED : CAL_COMMAND_PHASE.WAITING);
             const refused = !result.ok && !startedNow;
             const refusal = refused ? CAL_REFUSAL.REJECTED : null;
-            setPhase(phase, { refusal, reason: refused ? reason : null });
+            const outcome = { refusal, reason: refused ? reason : null };
             if (phase === CAL_COMMAND_PHASE.WAITING) waiting = { name: command, from, op, reads: 0 };
-            if (absorb(said, op, asOf) === null) {
-                if (waiting) confirmLater();
-            }
+            const taken = absorb(said, op, asOf, {
+                command: Object.freeze({ ...store.get().command, phase }),
+                ...outcome,
+            });
+            if (taken === null || taken === STALE) setPhase(phase, outcome);
+            if (taken === null && waiting) confirmLater();
             return Object.freeze({ ok: result.ok, refusal, reason: refused ? reason : null });
         }
 
