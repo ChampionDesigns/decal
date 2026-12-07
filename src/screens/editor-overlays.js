@@ -90,8 +90,8 @@ export class EditorOverlays extends UiElement {
     #onFieldEdit = (event) => this.#routeFieldEdit(event);
 
     /**
-     * `lever-edit` — a lever value in the review sentence was pressed. The step comes
-     * from `steps`, so the dialog seeds from the draft rather than from the sentence.
+     * `lever-edit` — a lever target in the matrix, or a lever value in the review sentence,
+     * was pressed. The step comes from `steps`, so the dialog seeds from the draft.
      */
     #onLeverEdit = (event) => {
         const index = event.detail?.index;
@@ -159,6 +159,7 @@ export class EditorOverlays extends UiElement {
             <editor-lever-dialog
                 id="lever"
                 .ranges=${this.ranges}
+                @lever-field-edit=${this.#onLeverFieldEdit}
             ></editor-lever-dialog>
         `;
     }
@@ -202,6 +203,52 @@ export class EditorOverlays extends UiElement {
             invoker,
         });
     };
+
+    /**
+     * A number in the lever dialog asked for the keypad. As with the exit dialog, the
+     * keypad replaces the dialog, and the dialog comes back with its draft after it.
+     */
+    #onLeverFieldEdit = (event) => {
+        event.stopPropagation();
+        const detail = event.detail ?? {};
+        const index = Number.isInteger(detail.index) ? detail.index : 0;
+        const { range, refusal } = resolveRange(this.ranges, detail.rangeField, { pump: 'lever' });
+        if (!range) {
+            this.#refuse(refusal ?? 'the lever value has no range, so its keypad has no bound', {
+                index, field: detail.key ?? null,
+            });
+            return;
+        }
+        this.#leverResume = { index, draft: detail.draft ?? null };
+        this.openNumpad({
+            origin: 'lever-dialog',
+            field: detail.key ?? null,
+            limitKey: detail.key ?? null,
+            range,
+            value: detail.value,
+            index,
+            row: detail.key ?? null,
+            heading: detail.label ?? '',
+            invoker: invokerOf(event),
+        });
+    };
+
+    /** Where a `lever-dialog` keypad returns to, or null. */
+    #leverResume = null;
+
+    /** What the lever dialog returns focus to, held across a keypad trip. */
+    #leverInvoker = null;
+
+    /** Reopen the lever dialog after its keypad, with `value` folded into the draft. */
+    #returnToLeverDialog(key, value) {
+        const resume = this.#leverResume;
+        this.#leverResume = null;
+        if (!resume || !resume.draft) return false;
+        const draft = Number.isFinite(value) && typeof key === 'string'
+            ? { ...resume.draft, [key]: value }
+            : resume.draft;
+        return this.openLever({ index: resume.index, draft });
+    }
 
     /** Where an `exit-dialog` keypad returns to, or null. */
     #resume = null;
@@ -407,13 +454,14 @@ export class EditorOverlays extends UiElement {
     }
 
     /** Open the lever dialog on one step. Any other overlay closes first. */
-    openLever({ index = 0, step = null, invoker = null } = {}) {
+    openLever({ index = 0, step = null, invoker = null, draft = null } = {}) {
         const dialog = this.leverDialog;
         if (!dialog) return false;
         dialog.index = index;
         dialog.step = step ?? this.#stepAt(index);
+        if (draft === null) this.#leverInvoker = invoker;
         /* Open first, then close what it replaces — see openNumpad. */
-        dialog.show({ invoker, reason: 'press' });
+        dialog.show({ invoker: this.#leverInvoker ?? invoker, reason: 'press', draft });
         this.#closeOthers(dialog);
         return true;
     }
@@ -432,6 +480,10 @@ export class EditorOverlays extends UiElement {
             this.#returnToExitDialog(Number(event.detail?.value));
             return;
         }
+        if (context.origin === 'lever-dialog') {
+            this.#returnToLeverDialog(context.field, Number(event.detail?.value));
+            return;
+        }
 
         this.dispatchEvent(new CustomEvent(VALUE_COMMIT, {
             detail: {
@@ -444,11 +496,12 @@ export class EditorOverlays extends UiElement {
         }));
     }
 
-    /** #53 dismissed. A keypad the exit dialog opened reopens it, with the draft it had. */
+    /** #53 dismissed. A keypad a dialog opened reopens that dialog, with the draft it had. */
     #onCancel() {
         const context = this.#context ?? {};
         this.#context = null;
         if (context.origin === 'exit-dialog') this.#returnToExitDialog(null);
+        if (context.origin === 'lever-dialog') this.#returnToLeverDialog(null, null);
     }
 
     /** A refusal is REPORTED. The door's own sentence, never a substituted band. */

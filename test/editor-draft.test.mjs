@@ -98,12 +98,32 @@ describe('the two dialogs', () => {
         assert.deepEqual(after.steps[1].exit, { type: 'pressure', condition: 'over', value: 4 });
     });
 
-    test('the lever dialog writes its two parameters and nothing else', () => {
+    test('a lever change with no P0 writes the two feel values and leaves P0 as it was', () => {
         const before = draft([step({ pump: 'lever', pressure: 8 })]);
         const { draft: after } = applyLeverChange(before, { index: 0, leverSpring: 0.6, leverGive: 1.2 });
         assert.equal(after.steps[0].leverSpring, 0.6);
         assert.equal(after.steps[0].leverGive, 1.2);
-        assert.equal(after.steps[0].pressure, 8, 'P0 has its own cell and is not the dialog\'s');
+        assert.equal(after.steps[0].pressure, 8);
+    });
+
+    test('a lever change with P0 writes P0 into pressure with the two feel values', () => {
+        const before = draft([step({ pump: 'lever', pressure: 8 })]);
+        const { draft: after, applied } = applyLeverChange(before, {
+            index: 0, pressure: 6.5, leverSpring: 0.6, leverGive: 1.2,
+        });
+        assert.equal(applied, true);
+        assert.equal(after.steps[0].pressure, 6.5);
+        assert.equal(after.steps[0].leverSpring, 0.6);
+        assert.equal(after.steps[0].leverGive, 1.2);
+        assert.equal('p0' in after.steps[0], false);
+    });
+
+    test('a lever change with a P0 that is not a number leaves P0 as it was', () => {
+        const before = draft([step({ pump: 'lever', pressure: 8 })]);
+        const { draft: after } = applyLeverChange(before, {
+            index: 0, pressure: Number.NaN, leverSpring: 0.6, leverGive: 1.2,
+        });
+        assert.equal(after.steps[0].pressure, 8);
     });
 });
 

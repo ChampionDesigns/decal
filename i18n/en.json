@@ -4,8 +4,13 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "eff70806efba2fb804bf7c0dd65b6788732d976dd454e2738467e48517e955e6",
+  "sourceSha256": "4f67bc3562a603e783642cc77d7be10c0a7f327cc3e153b378fde422ff38c4c6",
   "strings": {
+    "Help: {field}": "Help: {field}",
+    "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
+    "How fast the pressure drops as water goes through the coffee. The value is the drop in bar for each 10 mL that the machine delivers. A higher value gives a faster drop.": "How fast the pressure drops as water goes through the coffee. The value is the drop in bar for each 10 mL that the machine delivers. A higher value gives a faster drop.",
+    "How much the pressure drops when the flow goes up. The value is the drop in bar for each 1 mL/s of flow. A higher value lets the flow change the pressure more.": "How much the pressure drops when the flow goes up. The value is the drop in bar for each 1 mL/s of flow. A higher value lets the flow change the pressure more.",
+    "A preset sets Spring and Give together, and does not change the start pressure. Classic starts strong and then eases. Gentle has more give, so it is more forgiving of an uneven puck. Firm has less give, so the pressure follows the curve more closely.": "A preset sets Spring and Give together, and does not change the start pressure. Classic starts strong and then eases. Gentle has more give, so it is more forgiving of an uneven puck. Firm has less give, so the pressure follows the curve more closely.",
     "A feel preset changes Spring and Give only. P0 stays as you set it.": "A feel preset changes Spring and Give only. P0 stays as you set it.",
     "A newer image is available": "A newer image is available",
     "A profile needs a name.": "A profile needs a name.",
@@ -867,7 +872,6 @@
     "{count} step": "{count} step",
     "{count} steps": "{count} steps",
     "{label}, step {n}": "{label}, step {n}",
-    "{label}, {value}": "{label}, {value}",
     "{name} by phase": "{name} by phase",
     "{name} by phase, {shot}": "{name} by phase, {shot}",
     "{name} scrub": "{name} scrub",
