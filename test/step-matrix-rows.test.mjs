@@ -337,16 +337,13 @@ describe('the step keys and the Probe row carry visible words', () => {
         }
     });
 
-    test('the Probe row has a note that names both probes and what each reads', () => {
-        const probe = matrixRow('probe');
-        assert.equal(probe.note, 'Coffee: basket. Water: mix.');
-        for (const option of PROBE_OPTIONS) assert.ok(probe.note.includes(option.label), option.label);
-        assert.deepEqual(STEP_MATRIX_ROWS.filter((row) => row.note).map((row) => row.key), ['probe']);
+    test('no row has a note under its label', () => {
+        assert.deepEqual(STEP_MATRIX_ROWS.filter((row) => 'note' in row).map((row) => row.key), []);
     });
 
-    test('the words and the note are in the catalogue', () => {
+    test('the words are in the catalogue', () => {
         const keys = catalog();
-        for (const word of [...Object.values(STEP_ACTION_CAPTIONS), matrixRow('probe').note]) {
+        for (const word of Object.values(STEP_ACTION_CAPTIONS)) {
             assert.ok(keys.has(word.toLowerCase()), `${word} is not authored`);
         }
     });

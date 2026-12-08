@@ -74,9 +74,6 @@ export class UiChartCard extends PlotSurfaceElement {
         /** The activation control's accessible name. Already translated. */
         activateLabel: { type: String, attribute: 'activate-label' },
 
-        /** A short word painted in the well's corner while it is an activator. Already translated. */
-        activateCue: { type: String, attribute: 'activate-cue' },
-
         /** Reflected so a screen can style the refusal. Set from the derivation. */
         empty: { type: Boolean, reflect: true },
 
@@ -188,24 +185,6 @@ export class UiChartCard extends PlotSurfaceElement {
                     var(--_ui-chart-cursor-x, 0px) - var(--_ui-chart-cursor-dot) / 2));
             }
 
-            .activate-cue {
-                position: absolute;
-                inset-block-start: 0;
-                inset-inline-end: 0;
-
-                padding-inline: var(--ui-space-2);
-                border: var(--ui-border-w) solid var(--ui-line-strong);
-                border-radius: var(--ui-radius-pill);
-
-                background-color: var(--ui-chart-well, var(--ui-key));
-                color: var(--ui-text);
-                font-family: var(--ui-font-family);
-                font-size: var(--ui-text-2xs);
-                font-weight: var(--ui-weight-semibold);
-                line-height: 1.5;
-                white-space: nowrap;
-            }
-
             /* THE REFUSAL. Centred over the well; the words are the consumer's. */
             .empty {
                 position: absolute;
@@ -281,7 +260,6 @@ export class UiChartCard extends PlotSurfaceElement {
         this.scrubLabel = '';
         this.scrubCue = null;
         this.timeLabel = '';
-        this.activateCue = '';
         this.empty = true;
         this.y2 = null;
         this.yRange = null;
@@ -342,10 +320,6 @@ export class UiChartCard extends PlotSurfaceElement {
                     aria-label=${this.label || nothing}
                 ></div>
                 <div class="cursor" part="cursor" aria-hidden="true" hidden></div>
-                ${this.activate && this.activateCue
-                    ? html`<span id="activate-cue" class="activate-cue" part="activate-cue"
-                        aria-hidden="true">${this.activateCue}</span>`
-                    : nothing}
                 ${this.empty
                     ? html`<div class="empty" part="empty"><slot name="empty"></slot></div>`
                     : nothing}

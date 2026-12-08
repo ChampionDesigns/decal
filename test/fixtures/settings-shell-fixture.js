@@ -63,7 +63,7 @@ const [
     /* THE EIGHT STORES THE 24 AUG 2026 LEAVES READ. Same shape as the four above them:
      * imported here so the fixture builds the REAL store over its own fake server. */
     { createPresenceStore },
-    { createPluginsStore },
+    { createPluginsStore, MANAGE_PROBE_PLUGIN_ID },
     { createDecentAccountStore },
     { createDecentSupportStore },
     { createFeedbackStore },
@@ -277,6 +277,7 @@ const heldWrite = () => (SERVER.rememberHold
     : Promise.resolve());
 
 function buildModel({ canManage = false } = {}) {
+    SERVER.pluginProbe = canManage ? 404 : 401;
     const imageStorage = createMemoryBackend();
     const storage = createStorageRouter({
         backends: {
@@ -332,14 +333,17 @@ function buildModel({ canManage = false } = {}) {
     const limitsNow = () => capabilities.machineLimits().value;
     const limits = limitsNow();
     const led = createLedStripStore({ transport });
-    const calibration = createCalibrationStore({ transport, pollMs: 20 });
+    const calibration = createCalibrationStore({
+        transport, pollMs: 20, confirmMs: 20, confirmLimitMs: 120,
+        now: () => Date.now() + SERVER.calibrationClock,
+    });
     const skins = createSkinsStore({ transport, canManage });
     const machineInfo = createMachineInfoStore({ transport });
     /* THE EIGHT THAT CAME WITH THE 24 AUG 2026 SETTINGS PASS. Real stores over the same
      * fixture transport, exactly as the four above — a fixture that faked them would
      * prove the fixture renders rather than that the leaves read. */
     const presence = createPresenceStore({ transport });
-    const plugins = createPluginsStore({ transport, canManage });
+    const plugins = createPluginsStore({ transport });
     const account = createDecentAccountStore({ transport });
     /* THE MESSAGE BOX'S STORE, WITH A BEARER, because a fixture without one could only
      * ever exercise the "this page was not served by ReaPrime" branch. The app reads the
@@ -670,6 +674,19 @@ const SERVER = {
     machineInfo: { version: '282', model: 'Bengle', serialNumber: '888888', GHC: true },
     led: JSON.parse(JSON.stringify(LED_START)),
     calibration: { ...CAL_IDLE },
+    /**
+     * How the calibration PUT answers. null: 202 with the new step. 'late': 409 with the
+     * old step, and the next read shows the new step, or calibrationThen when it is set.
+     * 'never': 409 with the old step, which does not change. 'notReady': 409 notReady.
+     * 'ahead': 409 whose state is the new step, as when the app reads the state a second
+     * time for the body; the next read shows calibrationThen when it is set.
+     */
+    calibrationReply: null,
+    calibrationThen: null,
+    calibrationLater: null,
+    /** Added to the clock of the calibration store, in ms. */
+    calibrationClock: 0,
+    calibrationPuts: [],
     flowMultiplier: 1,
     skins: [
         { id: 'decal', name: 'Decal', version: '0.0.1', isBundled: false, reaMetadata: { lastChecked: '2026-08-19T00:00:00Z' } },
@@ -968,6 +985,10 @@ const SERVER = {
     /** Every plugin this skin asked the machine to DELETE. It must stay empty — see the
      *  DELETE branch of the fixture transport for why. */
     pluginDeletes: [],
+    /** The status that the plugin-management probe gets: 404 allows changes, 401 or 403 refuses them. */
+    pluginProbe: 401,
+    /** The 403 body of the probe, or null for the bearer refusal. */
+    pluginProbeBody: null,
     /** How many times the reset leaf has asked for the seven defaults. */
     resets: 0,
     /** Make the machine settings door refuse, so a commit can fail. */
@@ -1098,13 +1119,36 @@ function createFixtureTransport() {
                     return ok(JSON.parse(JSON.stringify(SERVER.led)));
 
                 case 'GET /machine/scaleCalibration':
+                    if (SERVER.calibrationLater) {
+                        SERVER.calibration = SERVER.calibrationLater;
+                        SERVER.calibrationLater = null;
+                    }
                     return ok({ ...SERVER.calibration });
 
                 case 'PUT /machine/scaleCalibration': {
                     const command = body && body.command;
-                    if (command === 'zero') SERVER.calibration = { ...CAL_IDLE, step: 'zeroing', secondsRemaining: 15 };
-                    else if (command === 'latch') SERVER.calibration = { ...CAL_IDLE, step: 'calLatch', secondsRemaining: 15 };
-                    else SERVER.calibration = { ...CAL_IDLE };
+                    SERVER.calibrationPuts.push({ ...body });
+                    const old = { ...SERVER.calibration };
+                    let next;
+                    if (command === 'zero') next = { ...CAL_IDLE, step: 'zeroing', secondsRemaining: 15 };
+                    else if (command === 'latch') next = { ...CAL_IDLE, step: 'calLatch', secondsRemaining: 15 };
+                    else next = { ...CAL_IDLE };
+                    if (SERVER.calibrationReply === 'notReady') {
+                        return fail(409, { status: 'rejected', reason: 'notReady', state: old });
+                    }
+                    if (SERVER.calibrationReply === 'never') {
+                        return fail(409, { status: 'rejected', state: old });
+                    }
+                    if (SERVER.calibrationReply === 'ahead') {
+                        SERVER.calibration = next;
+                        if (SERVER.calibrationThen) SERVER.calibrationLater = { ...SERVER.calibrationThen };
+                        return fail(409, { status: 'rejected', reason: 'machine busy or shot in progress', state: { ...next } });
+                    }
+                    if (SERVER.calibrationReply === 'late') {
+                        SERVER.calibrationLater = { ...(SERVER.calibrationThen ?? next) };
+                        return fail(409, { status: 'rejected', state: old });
+                    }
+                    SERVER.calibration = next;
                     return reaSuccess({
                         status: 202,
                         data: { status: 'accepted', state: { ...SERVER.calibration } },
@@ -1368,6 +1412,11 @@ function createFixtureTransport() {
                         SERVER.skins = SERVER.skins.filter((skin) => skin.id !== id);
                         return ok({ message: 'removed' });
                     }
+                    if (method === 'POST' && path === `/plugins/${encodeURIComponent(MANAGE_PROBE_PLUGIN_ID)}/disable`) {
+                        return SERVER.pluginProbe === 404
+                            ? fail(404, { error: `Plugin not found: ${MANAGE_PROBE_PLUGIN_ID}` })
+                            : fail(SERVER.pluginProbe, SERVER.pluginProbeBody ?? { error: 'Missing or malformed bearer token' });
+                    }
                     if (method === 'POST' && /^\/plugins\/[^/]+\/(enable|disable)$/.test(path)) {
                         const id = path.split('/')[2];
                         const plugin = SERVER.plugins.find((entry) => entry.id === id);
@@ -1586,6 +1635,7 @@ const api = {
         ledShown: SERVER.ledShown === null ? null : JSON.parse(JSON.stringify(SERVER.ledShown)),
         flowMultiplier: SERVER.flowMultiplier,
         calibration: { ...SERVER.calibration },
+        calibrationPuts: SERVER.calibrationPuts.map((put) => ({ ...put })),
         /* THE 24 AUG 2026 LEAVES. Each one is what a press on a new surface is supposed
          * to have changed on the server — the half a screenshot cannot show. */
         presence: JSON.parse(JSON.stringify(SERVER.presence)),
@@ -1632,6 +1682,20 @@ const api = {
         await settle();
         return true;
     },
+
+    pluginProbe(status, body = null) {
+        SERVER.pluginProbe = status;
+        SERVER.pluginProbeBody = body;
+        return true;
+    },
+
+    addPlugin(manifest, settings = {}) {
+        SERVER.plugins.push(JSON.parse(JSON.stringify(manifest)));
+        SERVER.pluginSettings[manifest.id] = { ...settings };
+        return true;
+    },
+
+    pluginSettings: (id) => ({ ...(SERVER.pluginSettings[id] ?? {}) }),
 
     /**
      * Make one route refuse, or stop it refusing. `METHOD /path`, as the switch spells it.
@@ -1720,8 +1784,26 @@ const api = {
         return true;
     },
 
+    /**
+     * Choose how the calibration PUT answers (see SERVER.calibrationReply), and the
+     * state a late reply leads to. Call with no argument to go back to a plain 202.
+     */
+    calibrationReply(mode = null, then = null) {
+        SERVER.calibrationReply = mode;
+        SERVER.calibrationThen = then ? { ...CAL_IDLE, ...then } : null;
+        SERVER.calibrationLater = null;
+        return true;
+    },
+
+    /** Move the clock of the calibration store forward, in ms. 0 puts it back. */
+    calibrationClock(ms) {
+        SERVER.calibrationClock = ms;
+        return true;
+    },
+
     /** Put the machine in one calibration state and let the leaf read it. */
     async calibrationState(patch) {
+        SERVER.calibrationLater = null;
         Object.assign(SERVER.calibration, patch);
         await bespoke.calibration.read();
         await settle();

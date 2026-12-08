@@ -448,7 +448,6 @@ export class LiveScreen extends UiElement {
             display: flex;
             flex-direction: row;
             flex-wrap: wrap;
-            align-items: start;
             gap: var(--ui-space-3) var(--ui-space-5);
         }
 
@@ -1775,7 +1774,6 @@ export class LiveScreen extends UiElement {
                     ?activate=${!this.#steaming}
                     label=${this.#steaming ? t('Steam chart') : t('Shot chart')}
                     activate-label=${this.#steaming ? nothing : t('Open the shot charts')}
-                    activate-cue=${this.#steaming ? nothing : t('Expand')}
                     .channelKeys=${this.#steaming ? this.#steamSpecs : DEFAULT_CHANNELS}
                     y-policy="capped"
                     y-floor=${SHOT_Y_RANGE[1]}
@@ -1829,7 +1827,6 @@ export class LiveScreen extends UiElement {
                             role=${gauge.press ? 'button' : nothing}
                             tabindex=${gauge.press ? '0' : nothing}
                             aria-label=${gauge.press === 'tare' ? t('Tare the scale') : nothing}
-                            cue=${gauge.press === 'tare' ? t('Tare') : nothing}
                             @click=${gauge.press ? this.#onGaugePress : nothing}
                             @keydown=${gauge.press ? this.#onGaugeKey : nothing}
                         ></ui-stat-tile>`)}

@@ -90,8 +90,10 @@ export function applyExitRemove(draft, { index, slot } = {}) {
     return withStep(draft, index, (step) => ({ ...step, [record.field]: 0 }));
 }
 
-export function applyLeverChange(draft, { index, leverSpring, leverGive } = {}) {
-    return withStep(draft, index, (step) => ({ ...step, leverSpring, leverGive }));
+export function applyLeverChange(draft, { index, pressure, leverSpring, leverGive } = {}) {
+    return withStep(draft, index, (step) => (Number.isFinite(pressure)
+        ? { ...step, pressure, leverSpring, leverGive }
+        : { ...step, leverSpring, leverGive }));
 }
 
 /**

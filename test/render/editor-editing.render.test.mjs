@@ -396,7 +396,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             test('THE PRESET INVARIANT — every lever preset moves spring and give, and P0 not at all',
                 () => mounted(async (page) => {
                     await openLever(page);
-                    const p0Before = await page.evalFn((sel) => window.__h.need(sel).textContent.trim(), EDITOR.leverP0);
+                    const p0Before = await page.evalFn((sel) => window.__h.need(sel).value, EDITOR.leverP0);
                     const seen = [];
                     for (const index of [0, 1, 2]) {
                         await page.click(`${EDITOR.leverPresetBank} >>> #item-${index}`);
@@ -404,14 +404,15 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         seen.push({
                             draft: await page.evalFn((sel) => window.__h.need(sel).draft, EDITOR.leverDialog),
                             preset: await page.evalFn((sel) => window.__h.need(sel).preset, EDITOR.leverDialog),
-                            p0: await page.evalFn((sel) => window.__h.need(sel).textContent.trim(), EDITOR.leverP0),
+                            p0: await page.evalFn((sel) => window.__h.need(sel).value, EDITOR.leverP0),
                             step: await page.evalFn(() => window.__editor.draft.steps[0].pressure),
                         });
                     }
 
                     for (const row of seen) {
-                        assert.deepEqual(Object.keys(row.draft).sort(), ['leverGive', 'leverSpring'],
-                            `a preset wrote something other than the two feel legs: ${JSON.stringify(row.draft)}`);
+                        assert.deepEqual(Object.keys(row.draft).sort(), ['leverGive', 'leverSpring', 'pressure'],
+                            `the lever draft holds other keys: ${JSON.stringify(row.draft)}`);
+                        assert.equal(row.draft.pressure, p0Before, 'a preset moved the P0 in the draft');
                         assert.equal(row.p0, p0Before,
                             'P0 moved when a feel preset was picked — "P0 is the barista\'s recipe"');
                         assert.equal(row.step, 8, 'the draft\'s own P0 moved');
@@ -427,21 +428,24 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     const change = events.filter((e) => e.event === 'lever-change').pop();
                     assert.ok(change, 'confirming the lever dialog must report the change');
                     assert.deepEqual(Object.keys(change).sort(),
-                        ['event', 'index', 'leverGive', 'leverSpring'],
-                        `the lever event carries more than the feel: ${JSON.stringify(change)}`);
+                        ['event', 'index', 'leverGive', 'leverSpring', 'pressure'],
+                        `the lever event carries other keys: ${JSON.stringify(change)}`);
+                    assert.equal(change.pressure, p0Before, 'the lever event changed P0 after presets only');
                 }, { steps: [{ ...LEVER_STEP }] }));
 
             test('the P0 reading reaches the accessibility tree, not just the screen',
                 () => mounted(async (page) => {
                     await openLever(page);
-                    const shown = await page.evalFn(
-                        (sel) => window.__h.need(sel).textContent.trim(), EDITOR.leverP0,
+                    const glyphs = await page.evalFn(
+                        (sel) => window.__h.need(sel).renderRoot.querySelector('#value').textContent.trim(),
+                        EDITOR.leverP0,
                     );
+                    const shown = glyphs.match(/\d+(?:\.\d+)?/)?.[0] ?? '';
                     assert.match(shown, /\d/,
-                        `the P0 box is showing no reading at all: "${shown}"`);
+                        `the P0 control is showing no reading at all: "${glyphs}"`);
 
                     const spoken = await accessibleText(page);
-                    assert.ok(spoken.some((text) => text.includes(shown)),
+                    assert.ok(spoken.some((text) => text.includes('Lever P0') && text.includes(shown)),
                         `the P0 reading "${shown}" appears in NO accessible name or value: the box's `
                         + 'glyphs are aria-hidden and its label carries a caption instead of the '
                         + `reading, so the value is announced to nobody. Tree: ${JSON.stringify(spoken)}`);

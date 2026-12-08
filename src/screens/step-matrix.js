@@ -46,9 +46,9 @@ export const STEP_CHANGE = 'step-change';
 
 export const STEP_EDIT = 'step-edit';
 
-export const ADD_STEP_KEY = 'Add a step';
+export const LEVER_EDIT = 'lever-edit';
 
-export const MATRIX_OVERFLOW = 'matrix-overflow';
+export const ADD_STEP_KEY = 'Add a step';
 
 /* Dispatched when a cell's value changes. */
 export const MATRIX_DENSITIES = Object.freeze(['regular', 'compact']);
@@ -235,22 +235,6 @@ export class StepMatrix extends UiElement {
             white-space: nowrap;
         }
 
-        .cell.rail.noted {
-            flex-direction: column;
-            align-items: flex-start;
-            justify-content: center;
-            gap: 0;
-        }
-
-        .rail-note {
-            max-inline-size: 100%;
-            margin: 0;
-            color: var(--ui-muted);
-            font-size: var(--ui-text-note);
-            line-height: 1.2;
-            overflow-wrap: anywhere;
-        }
-
         .cell.head {
             flex-direction: column;
             align-items: stretch;
@@ -413,32 +397,6 @@ export class StepMatrix extends UiElement {
     connectedCallback() {
         super.connectedCallback();
         this.classList.add('seam-grid', 'seam-cols', 'seam-line');
-        this.addEventListener('scroll', this.#onScroll, { passive: true });
-        this.#resize ??= typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.#measureOverflow()) : null;
-        this.#resize?.observe(this);
-    }
-
-    disconnectedCallback() {
-        this.removeEventListener('scroll', this.#onScroll);
-        this.#resize?.disconnect();
-        super.disconnectedCallback();
-    }
-
-    #resize = null;
-    #overflowEnd = false;
-
-    get overflowEnd() {
-        return this.#overflowEnd;
-    }
-
-    #onScroll = () => this.#measureOverflow();
-
-    #measureOverflow() {
-        const end = this.scrollWidth - this.clientWidth - this.scrollLeft > 1;
-        if (end === this.#overflowEnd) return;
-        this.#overflowEnd = end;
-        this.toggleAttribute('overflow-end', end);
-        this.#emit(MATRIX_OVERFLOW, { end });
     }
 
     get #list() {
@@ -483,7 +441,7 @@ export class StepMatrix extends UiElement {
             this.style.setProperty('--_ui-rows-after-exits',
                 String(STEP_MATRIX_ROW_KEYS.length - exitsAt - 1));
         }
-        this.#measureOverflow();
+
     }
 
     #rangeFor(field, ctx) {
@@ -525,6 +483,12 @@ export class StepMatrix extends UiElement {
 
     #onCellEdit(event, row, step, index, range) {
         event.stopPropagation();
+        if (row.key === 'target' && step?.pump === 'lever') {
+            const stepper = event.currentTarget ?? event.target ?? null;
+            const invoker = stepper?.renderRoot?.querySelector?.('#value') ?? stepper;
+            this.#emit(LEVER_EDIT, { index, invoker });
+            return;
+        }
         const field = fieldFor(row, step);
         if (!field) return;
         this.#emit(STEP_EDIT, {
@@ -580,13 +544,12 @@ export class StepMatrix extends UiElement {
         return html`
             <div class="row${group}" role="row" data-row=${row.key}>
                 <div
-                    class="cell rail seam-cell${group}${row.note ? ' noted' : ''}"
+                    class="cell rail seam-cell${group}"
                     role=${head ? 'columnheader' : 'rowheader'}
                     data-rail=${row.key}
                 ><span
                     class=${row.railHidden ? 'rail-label ui-microcap a11y' : 'rail-label ui-microcap'}
-                >${t(row.label)}</span>${row.note ? html`<span
-                    class="rail-note">${t(row.note)}</span>` : nothing}</div>
+                >${t(row.label)}</span></div>
                 ${steps.map((step, index) => html`
                     <div
                         class="cell seam-cell ${row.key}${group}"

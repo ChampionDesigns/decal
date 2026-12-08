@@ -21,84 +21,49 @@ async function withSeated(count, fn, { versions = false } = {}) {
     }
 }
 
-const cue = (page) => page.evalFn(async () => {
+const look = (page) => page.evalFn(async () => {
     const screen = document.querySelector('editor-screen');
     await screen.updateComplete;
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     await screen.updateComplete;
     const root = screen.shadowRoot;
     const matrix = root.getElementById('matrix');
-    const button = root.getElementById('more-steps');
+    const heads = [...matrix.shadowRoot.querySelectorAll('[data-cell^="head-"]')];
+    const last = heads.at(-1)?.getBoundingClientRect() ?? null;
     const m = matrix.getBoundingClientRect();
-    const b = button?.getBoundingClientRect() ?? null;
-    let top = null;
-    if (b) {
-        const hit = root.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        top = hit === button || button.contains(hit);
-    }
     return {
-        shown: Boolean(b && b.width > 0 && b.height > 0),
-        text: button?.textContent.replace(/\s+/g, ' ').trim() ?? null,
-        box: b ? { w: b.width, h: b.height, right: b.right, left: b.left } : null,
-        matrix: { right: m.right, left: m.left },
-        top,
+        button: root.querySelector('#steps button') !== null,
         flag: matrix.hasAttribute('overflow-end'),
         scrollLeft: matrix.scrollLeft,
         room: matrix.scrollWidth - matrix.clientWidth,
+        lastInside: Boolean(last && last.right <= m.right + 0.5 && last.left >= m.left - 0.5),
     };
 });
 
-test('at 1280x800 the step matrix shows a cue while steps are cut off at the right', async (t) => {
+test('at 1280x800 the step matrix scrolls sideways with no button over its right edge', async (t) => {
     await withSeated(4, async (page) => {
-        await t.test('four steps overflow and the More steps button shows over the right edge', async () => {
-            const seen = await cue(page);
-            assert.ok(seen.room > 0, `the matrix is cut off by ${seen.room} px`);
-            assert.equal(seen.flag, true);
-            assert.equal(seen.shown, true, 'the cue shows');
-            assert.equal(seen.text, 'More steps');
-            assert.ok(seen.box.h >= 47.5 && seen.box.w >= 47.5, `cue ${seen.box.w}x${seen.box.h}`);
-            assert.ok(seen.box.right <= seen.matrix.right + 0.5 && seen.box.right >= seen.matrix.right - 24,
-                'the cue is at the right edge of the matrix');
-            assert.equal(seen.top, true, 'nothing paints over the cue');
+        await t.test('four steps overflow and no button shows over the matrix', async () => {
+            const before = await look(page);
+            assert.ok(before.room > 0, `the matrix is cut off by ${before.room} px`);
+            assert.equal(before.button, false);
+            assert.equal(before.flag, false);
         });
 
-        await t.test('a press scrolls the matrix to the right', async () => {
-            const before = await cue(page);
-            await page.click('editor-screen >>> #more-steps');
-            await page.evalFn(() => new Promise((r) => setTimeout(r, 700)));
-            const after = await cue(page);
-            assert.ok(after.scrollLeft > before.scrollLeft + 100, `scrollLeft ${before.scrollLeft} -> ${after.scrollLeft}`);
-        });
-
-        await t.test('the cue stays while steps are cut off, hides at the end and comes back', async () => {
-            const scroll = (left) => page.evalFn(async (x) => {
+        await t.test('the matrix scrolls to the last step', async () => {
+            await page.evalFn(async () => {
                 const m = document.querySelector('editor-screen').shadowRoot.getElementById('matrix');
-                m.scrollLeft = x;
-                m.dispatchEvent(new Event('scroll'));
+                m.scrollLeft = 100000;
                 await new Promise((r) => setTimeout(r, 100));
-            }, left);
-            await scroll(1);
-            assert.equal((await cue(page)).shown, true);
-            await scroll(100000);
-            const end = await cue(page);
-            assert.equal(end.flag, false);
-            assert.equal(end.shown, false, 'no cue when the last step shows');
-            await scroll(0);
-            assert.equal((await cue(page)).shown, true, 'the cue is persistent, not a one-time hint');
+            });
+            const end = await look(page);
+            assert.ok(Math.abs(end.scrollLeft - end.room) <= 1, `scrollLeft ${end.scrollLeft} of ${end.room}`);
+            assert.equal(end.lastInside, true, 'the last step shows in full');
+            assert.equal(end.button, false);
         });
     });
 });
 
-test('at 1280x800 one step fits and no cue shows', async () => {
-    await withSeated(1, async (page) => {
-        const seen = await cue(page);
-        assert.ok(seen.room <= 1);
-        assert.equal(seen.flag, false);
-        assert.equal(seen.shown, false);
-    });
-});
-
-test('the step keys and the Probe row carry visible words', async (t) => {
+test('the step keys carry visible words and the Probe row has no note', async (t) => {
     await withSeated(2, async (page) => {
         const read = () => page.evalFn(() => {
             const matrix = document.querySelector('editor-screen').shadowRoot.getElementById('matrix');
@@ -119,13 +84,10 @@ test('the step keys and the Probe row carry visible words', async (t) => {
                 };
             });
             const probe = matrix.shadowRoot.querySelector('[data-rail="probe"]');
-            const note = probe.querySelector('.rail-note');
-            const noteBox = note?.getBoundingClientRect() ?? null;
-            const probeBox = probe.getBoundingClientRect();
+            const extra = [...probe.children].filter((child) => !child.classList.contains('rail-label'));
             return {
                 keys,
-                note: note?.textContent.trim() ?? null,
-                noteShown: noteBox ? noteBox.height > 0 && noteBox.bottom <= probeBox.bottom + 0.5 : false,
+                note: extra.length ? extra.map((child) => child.textContent.trim()).join(' ') : null,
                 label: probe.querySelector('.rail-label').textContent.trim(),
             };
         });
@@ -144,10 +106,9 @@ test('the step keys and the Probe row carry visible words', async (t) => {
                 ['Move step left', 'Delete step', 'Insert step after', 'Duplicate step', 'Move step right']);
         });
 
-        await t.test('the Probe row says which temperature each probe reads', async () => {
+        await t.test('the Probe row shows its label only', async () => {
             assert.equal(seen.label, 'Probe');
-            assert.equal(seen.note, 'Coffee: basket. Water: mix.');
-            assert.equal(seen.noteShown, true);
+            assert.equal(seen.note, null);
         });
     });
 });

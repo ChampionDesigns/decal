@@ -451,7 +451,15 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 '/ws/v1/update',
             ]);
 
-            const calls = await page.evalFn(() => window.__shell.calls());
+            const sent = await page.evalFn(() => window.__shell.calls());
+            const probe = '/api/v1/plugins/decal-manage-probe*/disable';
+            assert.deepEqual(sent.filter((call) => call.path === probe), [{ path: probe, method: 'POST' }]);
+            assert.ok(
+                sent.findIndex((call) => call.path === probe)
+                    > sent.findIndex((call) => call.path === '/api/v1/plugins'),
+                'the probe follows the plugin list',
+            );
+            const calls = sent.filter((call) => call.path !== probe);
 
             const RACING = 7;
             const ordered = calls.slice(0, calls.length - RACING);

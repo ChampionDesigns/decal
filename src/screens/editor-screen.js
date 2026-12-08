@@ -98,19 +98,6 @@ export const DEFAULT_EDITOR_TAB = 'steps';
 
 const CHART_TAB = 'chart';
 
-function chevronRightIcon() {
-    return html`<svg
-        class="chevron"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-    ><path d="M9 6l6 6-6 6"></path></svg>`;
-}
-
 function chevronDownIcon() {
     return html`<svg
         class="chevron"
@@ -153,7 +140,6 @@ export class EditorScreen extends UiElement {
 
         _shotLine: { state: true },
         _opened: { state: true },
-        _moreSteps: { state: true },
 
         _pickerOpen: { state: true },
     };
@@ -274,41 +260,6 @@ export class EditorScreen extends UiElement {
 
         #steps[hidden] {
             display: none;
-        }
-
-        #steps > slot::slotted(*),
-        #matrix {
-            grid-row: 1;
-            grid-column: 1;
-        }
-
-        #more-steps {
-            grid-row: 1;
-            grid-column: 1;
-            z-index: 2;
-            align-self: center;
-            justify-self: end;
-            display: inline-flex;
-            align-items: center;
-            gap: var(--ui-space-1);
-            min-block-size: max(var(--ui-hit-min), var(--_ui-hit-floor, 0px));
-            margin-inline-end: var(--ui-space-2);
-            padding-inline: var(--ui-space-4) var(--ui-space-2);
-            border: var(--ui-border-w) solid var(--ui-steel);
-            border-radius: var(--ui-radius);
-            background-color: var(--ui-bar);
-            box-shadow: 0 0 0 var(--ui-space-2) color-mix(in srgb, var(--ui-fascia) 70%, transparent);
-            color: var(--ui-text);
-            font: inherit;
-            font-size: var(--ui-text-note);
-            white-space: nowrap;
-            cursor: pointer;
-        }
-
-        #more-steps .chevron {
-            flex: 0 0 auto;
-            inline-size: max(20px, calc(20px / var(--ui-app-scale, 1)));
-            block-size: max(20px, calc(20px / var(--ui-app-scale, 1)));
         }
 
         #steps > slot,
@@ -505,7 +456,6 @@ export class EditorScreen extends UiElement {
         this._renameRefusal = null;
         this._shotLine = '';
         this._opened = null;
-        this._moreSteps = false;
         this._pickerOpen = false;
     }
 
@@ -807,14 +757,8 @@ export class EditorScreen extends UiElement {
                             ?power-exit-offered=${this.#modes.powerExit}
                             .ranges=${this.#ranges}
                             .steps=${steps}
-                            @matrix-overflow=${this.#onMatrixOverflow}
                         ></step-matrix>` : nothing}
                     </slot>
-                    ${this._moreSteps && this.#owns('steps') ? html`<button
-                        id="more-steps"
-                        type="button"
-                        @click=${this.#onMoreSteps}
-                    ><span class="label">${t('More steps')}</span>${chevronRightIcon()}</button>` : nothing}
                 </div>
 
                 <editor-settings-panel id="settings-panel" slot="settings">
@@ -987,18 +931,6 @@ export class EditorScreen extends UiElement {
         this.#panels = map;
         bar.panels = map;
     }
-
-    #onMatrixOverflow = (event) => {
-        this._moreSteps = event.detail?.end === true;
-    };
-
-    #onMoreSteps = () => {
-        const matrix = this.renderRoot.getElementById('matrix');
-        if (!matrix) return;
-        const head = matrix.renderRoot?.querySelector?.('[data-cell="head-0"]') ?? null;
-        const by = head ? head.getBoundingClientRect().width : matrix.clientWidth / 2;
-        matrix.scrollBy({ left: by, behavior: 'smooth' });
-    };
 
     #discardText(t) {
         const line = discardLine(this.#count);
