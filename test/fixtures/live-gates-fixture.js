@@ -360,12 +360,12 @@ const api = {
      * built, and it is the field that decides whether the screen thinks a shot is
      * running. Everything else on the frame came off a machine.
      */
-    async pushRestingMachine() {
+    async pushRestingMachine(state = { state: 'idle', substate: 'idle' }) {
         const record = await recorded(`api__v1__shots__${newestShotId ?? ''}.json`);
         const first = record && Array.isArray(record.measurements) && record.measurements.length
             ? record.measurements[0].machine : null;
         if (!first) return false;
-        return api.pushMachineFrame({ ...first, state: { state: 'idle', substate: 'idle' } });
+        return api.pushMachineFrame({ ...first, state });
     },
 
     /**

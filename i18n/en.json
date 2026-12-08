@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "ba78b30d3bcb36e4201434e61553dc5b011a180cbf29c2e16edd6a59ea2dce52",
+  "sourceSha256": "5e298669447cb1069f2fd4794d51ae53216c9e64447aac74a5eb9669407203fb",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -904,6 +904,10 @@
     "Loaded on the machine": "Loaded on the machine",
     "Loaded profile": "Loaded profile",
     "Machine idle": "Machine idle",
+    "Front switch is off": "Front switch is off",
+    "Press the switch on the front of the machine. The machine cannot heat or pour until it is on.": "Press the switch on the front of the machine. The machine cannot heat or pour until it is on.",
+    "Front switch off": "Front switch off",
+    "Fill the water tank. The machine cannot heat or pour until it has water.": "Fill the water tank. The machine cannot heat or pour until it has water.",
     "Machine state": "Machine state",
     "Machines": "Machines",
     "Manage": "Manage",

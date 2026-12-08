@@ -7,6 +7,8 @@ import { UiElement } from 'src/components/base.js';
 
 export class UiAlertBanner extends UiElement {
     static properties = {
+        tone: { type: String, reflect: true },
+
         /* Whether anything is slotted into each part. Internal reactive state, not an
          * API: the consumer says what it has by slotting it, never by setting a flag. */
         _hasHeadline: { state: true },
@@ -41,6 +43,10 @@ export class UiAlertBanner extends UiElement {
             overflow-wrap: anywhere;
         }
 
+        :host([tone="water"]) .headline {
+            color: var(--ui-tint-flow);
+        }
+
         .remedy {
             display: block;
             min-inline-size: 0;
@@ -73,6 +79,7 @@ export class UiAlertBanner extends UiElement {
 
     constructor() {
         super();
+        this.tone = null;
         this._hasHeadline = false;
         this._hasRemedy = false;
         this._hasActions = false;
