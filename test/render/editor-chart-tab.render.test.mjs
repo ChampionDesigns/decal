@@ -28,7 +28,10 @@ function shotData() {
         de1Machine: ids[6],
         de1Profile: ids[8],
     };
-    data.shots[reasons.stepNotModelled] = { ...convertedShot(RECORDED_SHOT_IDS[1]), id: reasons.stepNotModelled };
+    const holdStep = withProfile(convertedShot(RECORDED_SHOT_IDS[1]), (profile) => ({
+        ...profile, steps: profile.steps.map((step, i) => (i === 1 ? { ...step, transition: 'hold' } : step)),
+    }));
+    data.shots[reasons.stepNotModelled] = { ...holdStep, id: reasons.stepNotModelled };
     data.shots[reasons.noWeight] = { ...recordedShot(USABLE_ID), id: reasons.noWeight };
     data.shots[reasons.noSamples] = { ...convertedShot(USABLE_ID), id: reasons.noSamples, measurements: [] };
     data.shots[reasons.de1Machine] = { ...withMachineModel(convertedShot(USABLE_ID), 'DE1'), id: reasons.de1Machine };

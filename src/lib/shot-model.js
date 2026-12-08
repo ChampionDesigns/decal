@@ -9,6 +9,16 @@ const SUB_STEP = DT / 4;
 const LIMIT_LAG = 1 - Math.exp(-DT / 0.1);
 const PUMP_LAG = 1 - Math.exp(-DT / TAU_PUMP);
 const SHAPING_MODES = Object.freeze(['both', 'rise', 'fall']);
+const SHAPER_ALPHA = DT / (0.4 + DT);
+const SHAPER_SLEW = 3 / MODEL_HZ;
+const SHAPER_FLOW_FLOOR = 0.3;
+const SHAPER_MAX_P = 12;
+const SHAPER_MAX_W = 10;
+const SHAPER_MAX_KV = 25.5;
+const SHAPER_MAX_RS = 20;
+const SHAPER_SEED_MAX_W = 25.5;
+const SHAPER_MIRROR_STEP = 0.05;
+const LEVER_RAMP_SPEED = 2 / MODEL_HZ;
 
 export const NATIVE_SHAPING_KEY = 'native_shaping';
 
@@ -182,6 +192,24 @@ function settle(pk, u, q, qp, h) {
     return next < 0 ? 0 : next > 1 ? 1 : next;
 }
 
+function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(v, hi));
+}
+
+function isShaped(pump) {
+    return pump === 'power' || pump === 'lever';
+}
+
+function shaperTick(sh, fr, pumpFlow, fVol, p0) {
+    sh.fEma += SHAPER_ALPHA * (pumpFlow - sh.fEma);
+    const raw = fr.pump === 'power'
+        ? 10 * sh.w / Math.max(sh.fEma, SHAPER_FLOW_FLOOR)
+        : p0 - clamp(fr.kV, 0, SHAPER_MAX_KV) * (Math.max(fVol, 0) / 10) - clamp(fr.Rs, 0, SHAPER_MAX_RS) * sh.fEma;
+    sh.psp += clamp(raw - sh.psp, -SHAPER_SLEW, SHAPER_SLEW);
+    sh.psp = clamp(sh.psp, 0, clamp(fr.maxP, 0, SHAPER_MAX_P));
+    return sh.psp;
+}
+
 function stepLimits(step) {
     return step.L > 0 && step.R > 0 ? [step.L, step.R] : [12, 12];
 }
@@ -235,6 +263,7 @@ export function runShotModel(steps, settings, puck, options) {
     let start = 0;
     let goal = null;
     const lim = { seeded: false, f: 0, pf: null };
+    const sh = { fEma: 0, psp: 0, w: 0, seedW: 0, p0: 0, mirror: 0 };
     const out = { t: [], P: [], Q: [], W: [], tQ: [], tP: [], k: [] };
     const frames = [];
     let end = null;
@@ -258,6 +287,7 @@ export function runShotModel(steps, settings, puck, options) {
     }
 
     function enter(next) {
+        const first = k < 0;
         const prev = k >= 0 ? steps[k].pump : prevPump;
         k = next;
         fr = steps[k];
@@ -277,6 +307,15 @@ export function runShotModel(steps, settings, puck, options) {
             tau2: pFilt,
         });
         if (fr.pump === 'pressure') lim.seeded = false;
+        if (isShaped(fr.pump)) {
+            lim.seeded = false;
+            if (first || prev !== fr.pump) {
+                sh.fEma = Qp;
+                sh.psp = sh.mirror > 0 ? sh.mirror : P;
+            }
+            sh.seedW = clamp(0.1 * P * Qp, 0, SHAPER_SEED_MAX_W);
+            sh.p0 = P;
+        }
         frames.push({ k, name: fr.name, t0: t, t1: null, exit: '' });
     }
 
@@ -326,6 +365,13 @@ export function runShotModel(steps, settings, puck, options) {
         } else {
             lastReq = 0;
             tp = x;
+            if (fr.pump === 'power') {
+                sh.w = clamp(fr.smooth ? sh.seedW + (b - sh.seedW) * frac : b, 0, SHAPER_MAX_W);
+                tp = shaperTick(sh, fr, Qp, fVol, 0);
+            } else if (fr.pump === 'lever') {
+                sh.p0 = fr.smooth ? sh.p0 * (1 - LEVER_RAMP_SPEED) + LEVER_RAMP_SPEED * (start + (b - start) * frac) : b;
+                tp = shaperTick(sh, fr, Qp, fVol, clamp(sh.p0, 0, SHAPER_MAX_P));
+            }
             cmd = softKnee(flowThrough(Re, P) + compliance(P) * (tp - P) / TAU_CTL, Lr[0], Lr[1]);
             if (tp > 0.1) {
                 const pm = lim.pf === null ? P : lim.pf;
@@ -338,6 +384,8 @@ export function runShotModel(steps, settings, puck, options) {
             if (cv < cmd) cmd = cv;
         }
         lim.pf = lim.pf === null ? P : lim.pf + (P - lim.pf) * LIMIT_LAG;
+        if (fr.pump === 'flow') sh.mirror = 0;
+        else if (!isShaped(fr.pump) || Math.abs(tp - sh.mirror) > SHAPER_MIRROR_STEP) sh.mirror = tp;
         cmd = pressureCeiling(cmd, P);
         Qp += (cmd - Qp) * PUMP_LAG;
         for (let i = 0; i < 4; i++) {
@@ -355,7 +403,7 @@ export function runShotModel(steps, settings, puck, options) {
         let why = null;
         if (n % RECORD_EVERY === 0) record();
         if (fr.exit) {
-            const mv = fr.exit.type === 'pressure' ? P : Qp;
+            const mv = fr.exit.type === 'pressure' ? P : fr.exit.type === 'power' ? 0.1 * P * Qp : Qp;
             if (fr.exit.cond === 'over' ? mv > fr.exit.v : mv < fr.exit.v) why = 'exit';
         }
         if (!why && fr.wt > 0 && w >= fr.wt) why = 'weight';
@@ -439,21 +487,23 @@ function rampFromFactor(factor, tau) {
     return factor * tau;
 }
 
-const MODELLED_PUMPS = Object.freeze(['flow', 'pressure']);
+const MODELLED_PUMPS = Object.freeze(['flow', 'pressure', 'power', 'lever']);
+const MODELLED_EXITS = Object.freeze(['pressure', 'flow', 'power']);
+const TARGET_KEYS = Object.freeze({ flow: 'flow', pressure: 'pressure', power: 'power', lever: 'pressure' });
 const MODELLED_TRANSITIONS = Object.freeze(['fast', 'smooth']);
 
 function modelStep(step) {
     if (!step || typeof step !== 'object') return null;
     if (!MODELLED_PUMPS.includes(step.pump)) return null;
     if (!MODELLED_TRANSITIONS.includes(step.transition ?? 'fast')) return null;
-    const target = step.pump === 'flow' ? step.flow : step.pressure;
+    const target = step[TARGET_KEYS[step.pump]];
     if (!Number.isFinite(target)) return null;
     const exit = step.exit && typeof step.exit === 'object'
-        && Number.isFinite(step.exit.value) && (step.exit.type === 'pressure' || step.exit.type === 'flow')
+        && Number.isFinite(step.exit.value) && MODELLED_EXITS.includes(step.exit.type)
         ? { type: step.exit.type, cond: step.exit.condition === 'under' ? 'under' : 'over', v: step.exit.value }
         : null;
     const limiter = step.limiter && typeof step.limiter === 'object' ? step.limiter : null;
-    return {
+    const base = {
         name: typeof step.name === 'string' ? step.name : '',
         pump: step.pump,
         v: target,
@@ -465,6 +515,22 @@ function modelStep(step) {
         L: finiteOr(limiter?.value, 0),
         R: finiteOr(limiter?.range, 0),
     };
+    if (step.pump === 'power') return powerStep(base, limiter);
+    if (step.pump === 'lever') return leverStep(base, step);
+    return base;
+}
+
+function powerStep(base, limiter) {
+    const maxP = finiteOr(limiter?.value, 0);
+    if (!(maxP > 0)) return null;
+    if (base.v === 0 && !base.smooth) return { ...base, pump: 'pressure', L: 0, R: 0 };
+    return { ...base, L: 0, R: 0, maxP };
+}
+
+function leverStep(base, step) {
+    if (!Number.isFinite(step.leverSpring) || !Number.isFinite(step.leverGive)) return null;
+    if (!(base.v > 0)) return { ...base, pump: 'pressure' };
+    return { ...base, maxP: base.v, kV: step.leverSpring, Rs: step.leverGive };
 }
 
 export function stepsFromProfile(profile) {
