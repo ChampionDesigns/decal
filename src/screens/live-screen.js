@@ -43,6 +43,9 @@ import 'src/screens/live-foot.js';
 import { bannerRoleFor } from 'src/screens/live-connection.js';
 import { connectionSurface } from 'src/lib/connection-surface.js';
 import 'src/screens/live-refusal.js';
+import {
+    NOTICE, MACHINE_NOTICE_WORDS, isFrontSwitchOff, isOutOfWater, noticeFor,
+} from 'src/screens/live-notices.js';
 import { DEFAULT_CHANNELS } from 'src/components/ui-chart-card.js';
 import 'src/components/ui-stat-tile.js';
 import 'src/components/ui-bank.js';
@@ -205,6 +208,8 @@ export class LiveScreen extends UiElement {
 
         /** ReaPrime's own state name, e.g. `espresso` / `steam` / `idle`. */
         machineState: { type: String, attribute: 'machine-state', reflect: true },
+
+        machineSubstate: { type: String, attribute: false },
 
         chartMode: { type: String, attribute: 'chart-mode', reflect: true },
 
@@ -548,6 +553,11 @@ export class LiveScreen extends UiElement {
             flex: 1 0 auto;
         }
 
+        .machine-notice {
+            flex: 1 0 auto;
+            --ui-space-4: var(--ui-space-1);
+        }
+
         .command-note {
             margin: 0;
             color: var(--ui-muted);
@@ -777,6 +787,7 @@ export class LiveScreen extends UiElement {
          * preset and no limits table. A screen that defaulted a number would be
          * showing a setting the machine never sent. */
         this.machineState = '';
+        this.machineSubstate = '';
         this.chartMode = CHART_MODE.ESPRESSO;
         this._expanded = false;
         this._notes = false;
@@ -951,6 +962,8 @@ export class LiveScreen extends UiElement {
 
     /** The words the status chip shows for the machine's current state. */
     get #machineStatus() {
+        const notice = this.#machineNotice;
+        if (notice) return MACHINE_NOTICE_WORDS[notice].status;
         switch (this.machineState) {
             case 'idle': return 'Machine idle';
             case 'steam': return 'Steaming';
@@ -962,7 +975,20 @@ export class LiveScreen extends UiElement {
     /** The chip's tone, or `nothing` — a stale feed has no state to colour. */
     get #machineTone() {
         if (this.#machineStale) return nothing;
+        const notice = this.#machineNotice;
+        if (notice) return MACHINE_NOTICE_WORDS[notice].chipTone;
         return machineTone(this.machineState) ?? nothing;
+    }
+
+    get #machineNotice() {
+        const reading = {
+            state: this.machineState || null,
+            substate: this.machineSubstate || null,
+            stale: this.#machineStale,
+        };
+        if (isFrontSwitchOff(reading)) return NOTICE.FRONT_SWITCH;
+        if (isOutOfWater(reading)) return NOTICE.OUT_OF_WATER;
+        return null;
     }
 
     get #steaming() { return this.chartMode === CHART_MODE.STEAM; }
@@ -1637,20 +1663,30 @@ export class LiveScreen extends UiElement {
         const surface = connectionSurface(this.#wiring.bannerConnectionFrame, {
             feedStatus: this.#wiring.bannerConnectionFeedStatus ?? null,
         });
-        const speaking = !surface.quiet;
-        if (speaking && bannerRoleFor(surface.id) === 'alert') return 'connection';
         const refusal = this.#wiring.refusal;
-        if (refusal && typeof refusal === 'object' && typeof refusal.kind === 'string') {
-            return 'refusal';
-        }
-        const command = this.#wiring.machineCommand;
-        const tare = this.#wiring.tareOutcome;
-        if (command && command.alert) return 'command';
-        if (tare && tare.alert) return 'tare';
-        if (speaking) return 'connection';
-        if (command) return 'command';
-        if (tare) return 'tare';
-        return null;
+        return noticeFor({
+            connection: surface.quiet ? null : bannerRoleFor(surface.id),
+            machine: this.#machineNotice,
+            refusal: Boolean(refusal) && typeof refusal === 'object'
+                && typeof refusal.kind === 'string',
+            command: this.#wiring.machineCommand,
+            tare: this.#wiring.tareOutcome,
+        });
+    }
+
+    #renderMachineNotice(showing) {
+        const notice = this.#machineNotice;
+        if (!notice) return nothing;
+        const t = this.#i18n.t;
+        const words = MACHINE_NOTICE_WORDS[notice];
+        return html`<ui-alert-banner id="machine-notice"
+            class="machine-notice ${showing === notice ? '' : 'hushed'}"
+            role="alert"
+            data-notice=${notice}
+            tone=${words.bannerTone ?? nothing}
+            >${t(words.headline)}<span slot="remedy" class="remedy"
+                ><span id="machine-remedy">${t(words.remedy)}</span></span
+            ></ui-alert-banner>`;
     }
 
     #renderCommand() {
@@ -1802,16 +1838,17 @@ export class LiveScreen extends UiElement {
                 ${this.boot ? html`<div class="notice-layer" data-showing=${showing ?? nothing}>
                     <live-connection
                         id="connection"
-                        class="connection-notice ${showing === 'connection' ? '' : 'hushed'}"
+                        class="connection-notice ${showing === NOTICE.CONNECTION ? '' : 'hushed'}"
                         .frame=${this.#wiring.bannerConnectionFrame}
                         feed-status=${this.#wiring.bannerConnectionFeedStatus ?? nothing}
                     ></live-connection>
+                    ${this.#renderMachineNotice(showing)}
                     <div class="notices">
                         <live-refusal id="refusal"
-                            class=${showing === 'refusal' ? '' : 'hushed'}
+                            class=${showing === NOTICE.REFUSAL ? '' : 'hushed'}
                             .refusal=${this.#wiring.refusal}></live-refusal>
-                        <div class=${showing === 'command' ? '' : 'hushed'}>${this.#renderCommand()}</div>
-                        <div class=${showing === 'tare' ? '' : 'hushed'}>${this.#renderTare()}</div>
+                        <div class=${showing === NOTICE.COMMAND ? '' : 'hushed'}>${this.#renderCommand()}</div>
+                        <div class=${showing === NOTICE.TARE ? '' : 'hushed'}>${this.#renderTare()}</div>
                     </div>
                 </div>` : nothing}
                 <div class="gauges">
