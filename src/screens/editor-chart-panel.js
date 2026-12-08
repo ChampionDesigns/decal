@@ -16,7 +16,7 @@ import {
 } from 'src/lib/chart-shot-load.js';
 import { fitSpread, FIT_STARTS } from 'src/lib/puck-multistart.js';
 import { startFit } from 'src/lib/puck-fit-runner.js';
-import { authoringRange, modeRanges } from 'src/lib/profile-modes.js';
+import { MODE_TABLE, authoringRange, modeRanges } from 'src/lib/profile-modes.js';
 import { createShotsStore } from 'src/stores/shots-store.js';
 import {
     newestShotOf, profileTitleOf, shotDiffersFromOpen, shotMadeWith, PROFILE_SCAN_PAGE, PROFILE_SCAN_PAGES,
@@ -49,6 +49,14 @@ const STEP_NUMBER_EM = 0.6;
 const SERIES_KEYS = Object.freeze(['P', 'Q', 'G']);
 const SERIES_NAMES = Object.freeze({ P: 'Pressure', Q: 'Flow', G: 'GFlow', targets: 'Target' });
 const SERIES_UNITS = Object.freeze({ P: 'bar', Q: 'mL/s', G: 'g/s' });
+const TARGET_UNITS = Object.freeze({ flow: 'mL/s', pressure: 'bar', power: 'W', lever: 'bar' });
+const TARGET_LABELS = Object.freeze({
+    flow: 'Step {n} target, mL/s',
+    pressure: 'Step {n} target, bar',
+    power: 'Step {n} target, W',
+    lever: 'Step {n} target, bar',
+});
+const EXIT_UNITS = Object.freeze({ pressure: 'bar', flow: 'mL/s', power: 'W' });
 const RUN_END_WORDS = Object.freeze({
     [RUN_END.STOP]: 'at target weight',
     [RUN_END.END]: 'profile end',
@@ -110,9 +118,13 @@ function pathOf(t, values, x, y) {
     return d;
 }
 
+function targetKey(step) {
+    return MODE_TABLE[step?.pump]?.targetKey ?? null;
+}
+
 function stepTarget(step) {
-    if (!step) return null;
-    return step.pump === 'flow' ? step.flow : step.pressure;
+    const key = targetKey(step);
+    return key ? step[key] : null;
 }
 
 class EditorChartPanel extends UiElement {
@@ -1734,7 +1746,7 @@ class EditorChartPanel extends UiElement {
             <p>${t('Pick a shot to see the model.')}</p>`;
         const step = Array.isArray(this.profile?.steps) ? this.profile.steps[r.mainStep] : null;
         const target = stepTarget(step);
-        const targetText = finite(target) ? `${target} ${step.pump === 'flow' ? 'mL/s' : 'bar'}` : '–';
+        const targetText = finite(target) ? `${target} ${TARGET_UNITS[step.pump]}` : '–';
         const rows = [
             ['time', t('Shot time, s'), 'time', 1, (v) => fixed(v, 1)],
             ['peak', t('Peak pressure, bar'), 'peakP', 2, (v) => fixed(v, 2)],
@@ -1771,8 +1783,7 @@ class EditorChartPanel extends UiElement {
         const steps = Array.isArray(this.profile?.steps) ? this.profile.steps : [];
         const list = steps.map((step) => {
             const v = stepTarget(step);
-            const unit = step?.pump === 'flow' ? SERIES_UNITS.Q : SERIES_UNITS.P;
-            return finite(v) ? `${Number(v.toFixed(1))} ${unit}` : '–';
+            return finite(v) ? `${Number(v.toFixed(1))} ${TARGET_UNITS[step.pump]}` : '–';
         }).join(' · ');
         if (!changed) return list;
         return html`<em>${this.#i18n.t('{n} changed', { n: changed })}</em> · ${list}`;
@@ -1803,8 +1814,8 @@ class EditorChartPanel extends UiElement {
         const was = Array.isArray(this.baseline?.steps) ? this.baseline.steps : [];
         now.forEach((s, i) => {
             const b = was[i];
-            if (!b || b.pump !== s.pump) return;
-            const field = s.pump === 'flow' ? 'flow' : 'pressure';
+            const field = targetKey(s);
+            if (!b || b.pump !== s.pump || !field) return;
             for (const [key, value] of [[field, b[field]], ['seconds', b.seconds]]) {
                 if (finite(value) && s[key] !== value) {
                     this.dispatchEvent(new CustomEvent('step-change', {
@@ -1818,12 +1829,14 @@ class EditorChartPanel extends UiElement {
     #exitText(exit) {
         const t = this.#i18n.t;
         if (!exit || !finite(exit.value)) return t('none');
-        const unit = exit.type === 'flow' ? 'mL/s' : 'bar';
+        const unit = EXIT_UNITS[exit.type];
         const words = {
             'pressure-over': 'pressure over {v} {unit}',
             'pressure-under': 'pressure under {v} {unit}',
             'flow-over': 'flow over {v} {unit}',
             'flow-under': 'flow under {v} {unit}',
+            'power-over': 'power over {v} {unit}',
+            'power-under': 'power under {v} {unit}',
         };
         const key = words[`${exit.type}-${exit.condition === 'under' ? 'under' : 'over'}`];
         return key ? t(key, { v: exit.value, unit }) : t('none');
@@ -1837,18 +1850,16 @@ class EditorChartPanel extends UiElement {
         const machineClass = this.boot?.capabilities?.machineClass?.() ?? null;
         const seconds = authoringRange('seconds', machineClass);
         return steps.map((s, i) => {
-            const flow = s.pump === 'flow';
-            const field = flow ? 'flow' : 'pressure';
+            const field = targetKey(s);
             const name = typeof s.name === 'string' && s.name ? s.name : t('Step {n}', { n: i + 1 });
-            const modelled = s.pump === 'flow' || s.pump === 'pressure';
-            const target = modelled ? modeRanges(s.pump, machineClass).target : null;
+            const target = field ? modeRanges(s.pump, machineClass).target : null;
             return html`<div class="step-block" data-step=${i}>
                 <p class="ui-heading">${i + 1}. ${name}</p>
                 <div class="step-grid">
-                    ${modelled ? html`<ui-stepper
+                    ${field ? html`<ui-stepper
                         class="step-target"
-                        label=${flow ? t('Step {n} target, mL/s', { n: i + 1 }) : t('Step {n} target, bar', { n: i + 1 })}
-                        unit=${flow ? 'mL/s' : 'bar'}
+                        label=${t(TARGET_LABELS[s.pump], { n: i + 1 })}
+                        unit=${TARGET_UNITS[s.pump]}
                         .value=${Number(s[field]) || 0}
                         .min=${target.min}
                         .max=${target.max}

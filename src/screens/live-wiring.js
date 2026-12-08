@@ -247,6 +247,7 @@ export class LiveWiring {
         this.host.ghc = this.ghcGate().render;
         this.host.dim = liveDim(this.dimState);
         this.host.machineState = this.machineState ?? '';
+        this.host.machineSubstate = this.machineSubstate ?? '';
         const now = this.now();
         this.#foldCommand(now);
         this.#foldTare(now);
@@ -669,6 +670,12 @@ export class LiveWiring {
         const snapshot = this.machine ? valueOf(this.machine) : null;
         if (!snapshot || isNoReading(snapshot.state)) return null;
         return snapshot.state;
+    }
+
+    get machineSubstate() {
+        const snapshot = this.machine ? valueOf(this.machine) : null;
+        if (!snapshot || isNoReading(snapshot.state) || isNoReading(snapshot.substate)) return null;
+        return typeof snapshot.substate === 'string' ? snapshot.substate : null;
     }
 
     get #offers() {

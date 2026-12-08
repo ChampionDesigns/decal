@@ -11,6 +11,10 @@ import {
 } from './fixtures/chart-shots.js';
 
 const SHOT = convertedShot(RECORDED_SHOT_IDS[2]);
+const LEVER_SHOT = convertedShot(RECORDED_SHOT_IDS[1]);
+const withHoldStep = (record) => withProfile(record, (p) => ({
+    ...p, steps: p.steps.map((s, i) => (i === 1 ? { ...s, transition: 'hold' } : s)),
+}));
 
 test('a shot whose recipe is a listed record opens that record', () => {
     const stored = { id: 'stored-1', profile: structuredClone(SHOT.workflow.profile) };
@@ -47,7 +51,7 @@ test('every reason the model cannot run a shot keeps the profile of the shot', (
         [recordedShot(RECORDED_SHOT_IDS[2]), SHOT_NOT_USABLE.NO_WEIGHT, SHOT.workflow.profile],
         [withoutTarget(SHOT), SHOT_NOT_USABLE.NO_TARGET_WEIGHT, SHOT.workflow.profile],
         [withMachineModel(SHOT, 'DE1XL'), CHART_NOT_USABLE.DE1_MACHINE, SHOT.workflow.profile],
-        [convertedShot(RECORDED_SHOT_IDS[1]), CHART_NOT_USABLE.STEP_NOT_MODELLED, null],
+        [withHoldStep(LEVER_SHOT), CHART_NOT_USABLE.STEP_NOT_MODELLED, null],
     ];
     for (const [record, reason, profile] of cases) {
         const plan = shotPlan(record);
@@ -58,6 +62,14 @@ test('every reason the model cannot run a shot keeps the profile of the shot', (
         if (record) assert.ok(plan.profile, `${reason} keeps a profile`);
     }
     assert.equal(Object.keys(NOT_USABLE_WORDS).length, 7);
+});
+
+test('a shot of a profile with a lever step gives the model steps', () => {
+    const plan = shotPlan(LEVER_SHOT);
+    assert.equal(plan.usable, true);
+    assert.equal(plan.reason, null);
+    assert.deepEqual(plan.steps.map((s) => s.pump), ['flow', 'lever']);
+    assert.deepEqual([plan.steps[1].v, plan.steps[1].maxP, plan.steps[1].kV, plan.steps[1].Rs], [9, 9, 0.9, 1.5]);
 });
 
 test('a Bengle model name or an absent one keeps the shot usable', () => {

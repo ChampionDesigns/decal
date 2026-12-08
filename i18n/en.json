@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "93ceef5a01dbfda9cea18e56ec6b0e6c93fd7e1ea68428c774ac1eb4fa0b1ffa",
+  "sourceSha256": "5e298669447cb1069f2fd4794d51ae53216c9e64447aac74a5eb9669407203fb",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -904,6 +904,10 @@
     "Loaded on the machine": "Loaded on the machine",
     "Loaded profile": "Loaded profile",
     "Machine idle": "Machine idle",
+    "Front switch is off": "Front switch is off",
+    "Press the switch on the front of the machine. The machine cannot heat or pour until it is on.": "Press the switch on the front of the machine. The machine cannot heat or pour until it is on.",
+    "Front switch off": "Front switch off",
+    "Fill the water tank. The machine cannot heat or pour until it has water.": "Fill the water tank. The machine cannot heat or pour until it has water.",
     "Machine state": "Machine state",
     "Machines": "Machines",
     "Manage": "Manage",
@@ -1021,6 +1025,7 @@
     "Run ended": "Run ended",
     "Step {n} target, mL/s": "Step {n} target, mL/s",
     "Step {n} target, bar": "Step {n} target, bar",
+    "Step {n} target, W": "Step {n} target, W",
     "Step {n} time limit, s": "Step {n} time limit, s",
     "Exit": "Exit",
     "Shot: the loaded shot, as recorded. Edited: the model run. The model stops the run at {weight} g in the cup. Change: edited minus shot. Ratio: weight out against {dose} g in.": "Shot: the loaded shot, as recorded. Edited: the model run. The model stops the run at {weight} g in the cup. Change: edited minus shot. Ratio: weight out against {dose} g in.",
@@ -1096,6 +1101,8 @@
     "pressure under {v} {unit}": "pressure under {v} {unit}",
     "flow over {v} {unit}": "flow over {v} {unit}",
     "flow under {v} {unit}": "flow under {v} {unit}",
+    "power over {v} {unit}": "power over {v} {unit}",
+    "power under {v} {unit}": "power under {v} {unit}",
     "no shot record": "no shot record",
     "no recorded samples": "no recorded samples",
     "no cup weight": "no cup weight",
