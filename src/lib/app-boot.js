@@ -23,6 +23,7 @@ import { FOLLOW_RESULT, createProfileLibraryStore } from '../stores/profile-libr
 import { PROFILE_VISIBILITY, profileVisibilityOf } from '../data/rea-profile.js';
 import { createScaleTareStore } from '../stores/scale-tare-store.js';
 import { SHOTS_STATUS, SHOT_ORDER, createShotsStore } from '../stores/shots-store.js';
+import { visibilityResume } from './page-resume.js';
 import { PLUGINS_STATUS, createPluginsStore } from '../stores/plugins-store.js';
 import { createSettingsStore } from '../stores/settings-store.js';
 import { createCupWarmerStore } from '../stores/cup-warmer.js';
@@ -851,18 +852,6 @@ export function bootFromWindow({ window: win = globalThis, createSocket, ...rest
         onResume: visibilityResume(win),
         ...others,
     });
-}
-
-export function visibilityResume(win) {
-    const doc = win && win.document;
-    if (!doc || typeof doc.addEventListener !== 'function') return null;
-    return (resume) => {
-        const onChange = () => {
-            if (doc.visibilityState === 'visible') resume();
-        };
-        doc.addEventListener('visibilitychange', onChange);
-        return () => doc.removeEventListener('visibilitychange', onChange);
-    };
 }
 
 function browserBackends(win, logger) {

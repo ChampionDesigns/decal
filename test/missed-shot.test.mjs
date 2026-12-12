@@ -1,7 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MISSED_SHOT_INTERVAL_MS, createAppBoot, visibilityResume } from '../src/lib/app-boot.js';
+import { MISSED_SHOT_INTERVAL_MS, createAppBoot } from '../src/lib/app-boot.js';
+import { visibilityResume } from '../src/lib/page-resume.js';
 import { WS_CHANNELS } from '../src/data/rea-ws-channels.js';
 
 const LOCATION = { hostname: '127.0.0.1', protocol: 'http:' };
