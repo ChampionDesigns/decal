@@ -281,7 +281,8 @@ function stepOf(dict, index) {
     }
     const transition = String(read.text('transition') ?? '').trim().toLowerCase();
     const limit = read.number('max_flow_or_pressure', 0);
-    return {
+    const limitRange = read.number('max_flow_or_pressure_range', 0);
+    const step = {
         name: String(read.text('name') ?? ''),
         pump,
         transition: transition === 'smooth' || transition === 'hold' ? transition : 'fast',
@@ -292,13 +293,16 @@ function stepOf(dict, index) {
         temperature: read.need('temperature'),
         sensor: String(read.text('sensor') ?? '').trim().toLowerCase() === 'water' ? 'water' : 'coffee',
         [pump]: read.need(pump),
-        limiter: limit > 0 ? { value: limit, range: read.number('max_flow_or_pressure_range', 0) } : null,
+        limiter: limit > 0 ? { value: limit, range: limitRange } : null,
     };
+    return limit > 0 ? step : { ...step, ownLimitRange: limitRange };
 }
 
-function withDefaultFlowLimit(step, range) {
-    if (step.pump !== 'pressure' || step.limiter) return step;
-    return { ...step, limiter: { value: DEFAULT_PRESSURE_FLOW_LIMIT, range } };
+function withDefaultFlowLimit(step, range, apply) {
+    const { ownLimitRange, ...rest } = step;
+    if (!apply || rest.pump !== 'pressure' || rest.limiter) return rest;
+    const ownRange = ownLimitRange > 0 ? ownLimitRange : range;
+    return { ...rest, limiter: { value: DEFAULT_PRESSURE_FLOW_LIMIT, range: ownRange } };
 }
 
 function profileTypeOf(raw, hasSteps) {
@@ -347,10 +351,8 @@ export function profileFromTcl(text, { defaultFlowLimit = true } = {}) {
 
         const limitRange = read.number('maximum_flow_range_default', 0) > 0
             ? read.number('maximum_flow_range_default', 1.0) : 1.0;
-        const steps = frames.map((frame, index) => {
-            const step = stepOf(frame, index);
-            return defaultFlowLimit && !simple ? withDefaultFlowLimit(step, limitRange) : step;
-        });
+        const steps = frames.map((frame, index) =>
+            withDefaultFlowLimit(stepOf(frame, index), limitRange, defaultFlowLimit && !simple));
 
         const weight = read.number('final_desired_shot_weight', 0);
         const volume = read.number('final_desired_shot_volume', weight);

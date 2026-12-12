@@ -322,6 +322,30 @@ describe('an advanced profile keeps its own frames', () => {
         ]);
     });
 
+    test('a pressure step without a limit keeps its own limit range with the default limit', () => {
+        const text = tclFile({
+            profile_title: 't', settings_profile_type: 'settings_2c', maximum_flow_range_default: '1.0',
+            advanced_shot: '{name a pump pressure pressure 9 temperature 90 max_flow_or_pressure 0 max_flow_or_pressure_range 0.6} '
+                + '{name b pump pressure pressure 9 temperature 90 max_flow_or_pressure 0 max_flow_or_pressure_range 0}',
+        });
+        const steps = profileFromTcl(text).profile.steps;
+        assert.deepEqual(steps.map((step) => step.limiter), [
+            { value: DEFAULT_PRESSURE_FLOW_LIMIT, range: 0.6 }, { value: DEFAULT_PRESSURE_FLOW_LIMIT, range: 1 },
+        ]);
+        assert.ok(steps.every((step) => !('ownLimitRange' in step)));
+        const off = profileFromTcl(text, { defaultFlowLimit: false }).profile.steps;
+        assert.deepEqual(off.map((step) => step.limiter), [null, null]);
+        assert.ok(off.every((step) => !('ownLimitRange' in step)));
+    });
+
+    test('the A-Flow pressure steps keep their own limit range with the default limit', () => {
+        const steps = read('a-flow-default-medium').steps;
+        assert.deepEqual(steps.slice(2, 4).map((step) => [step.name, step.limiter]), [
+            ['Pressure Up', { value: DEFAULT_PRESSURE_FLOW_LIMIT, range: 0.6 }],
+            ['Pressure Decline', { value: DEFAULT_PRESSURE_FLOW_LIMIT, range: 0.6 }],
+        ]);
+    });
+
     test('a step names only its own target, and keeps its smooth or hold transition', () => {
         const text = tclFile({
             profile_title: 't', settings_profile_type: 'settings_2c',
