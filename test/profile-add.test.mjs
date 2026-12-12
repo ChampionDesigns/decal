@@ -134,7 +134,7 @@ describe('upload — a file becomes a record', () => {
         const { store, transport } = build();
         await store.load();
         const before = transport.calls.length;
-        await store.createFromFile('this is not json');
+        await store.createFromFile('this is not json', { name: 'notes.json' });
         assert.equal(transport.calls.length, before);
         assert.deepEqual(
             { status: store.get().add.status, reason: store.get().add.reason },
@@ -149,6 +149,63 @@ describe('upload — a file becomes a record', () => {
         await store.createFromFile(JSON.stringify({ title: 'nearly' }));
         assert.equal(transport.calls.length, before);
         assert.equal(store.get().add.reason, 'missing-fields');
+    });
+});
+
+describe('upload — a de1app .tcl file', () => {
+    const TCL = readFileSync(join(REPO, 'test/fixtures/de1app-profiles/default.tcl'), 'utf8');
+
+    test('is converted and POSTed to /profiles like a JSON file, with no parentId', async () => {
+        const { store, transport } = build({ 'POST /profiles': ok({ id: 'profile:tcl' }, 201) });
+        await store.load();
+        await store.createFromFile(TCL, { name: 'default.tcl' });
+        const posts = transport.calls.filter((c) => c.method === 'POST');
+        assert.deepEqual(posts.map((c) => c.path), ['/profiles']);
+        const { profile, parentId } = posts[0].body;
+        assert.equal(parentId, undefined);
+        assert.equal(profile.title, 'Default');
+        assert.equal(profile.version, '2');
+        assert.ok(profile.steps.length > 0);
+        assert.equal(store.get().add.status, ADD_STATUS.ADDED);
+    });
+
+    test('is known by its keys when the name has no extension', async () => {
+        const { store, transport } = build({ 'POST /profiles': ok({ id: 'profile:tcl' }, 201) });
+        await store.load();
+        await store.createFromFile(TCL, { name: 'default' });
+        assert.ok(transport.calls.some((c) => c.method === 'POST' && c.path === '/profiles'));
+        assert.equal(store.get().add.status, ADD_STATUS.ADDED);
+    });
+
+    test('a broken .tcl file never reaches the wire and says why', async () => {
+        const { store, transport } = build();
+        await store.load();
+        const before = transport.calls.length;
+        await store.createFromFile('profile_title {Broken\nadvanced_shot {', { name: 'broken.tcl' });
+        assert.equal(transport.calls.length, before);
+        const { status, reason, tcl } = store.get().add;
+        assert.deepEqual({ status, reason, tcl: tcl.reason }, {
+            status: ADD_STATUS.REFUSED, reason: 'tcl-refused', tcl: 'syntax',
+        });
+    });
+
+    test('a .tcl file without a needed value names the field', async () => {
+        const { store, transport } = build();
+        await store.load();
+        const before = transport.calls.length;
+        await store.createFromFile(TCL.replace(/^preinfusion_stop_pressure .*$/m, ''), { name: 'default.tcl' });
+        assert.equal(transport.calls.length, before);
+        assert.equal(store.get().add.reason, 'tcl-refused');
+        assert.equal(store.get().add.tcl.field, 'preinfusion_stop_pressure');
+    });
+
+    test('a file that is neither JSON nor a de1app profile is refused before parse', async () => {
+        const { store, transport } = build();
+        await store.load();
+        const before = transport.calls.length;
+        await store.createFromFile('a shopping list', { name: 'list.txt' });
+        assert.equal(transport.calls.length, before);
+        assert.equal(store.get().add.reason, 'not-a-profile-file');
     });
 });
 

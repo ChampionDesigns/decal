@@ -129,6 +129,24 @@ test('approved selector, file and modal UX through the full app', async t => {
             await page.click(`${S} >>> #file-cancel`);
         });
 
+        await t.test('the file chooser takes .json and .tcl, and a bad .tcl file is refused with its reason', async () => {
+            const accept = await page.evalFn(() => __ux.screen().shadowRoot.getElementById('upload').getAttribute('accept'));
+            assert.deepEqual(accept.split(','), ['.json', '.tcl', 'application/json']);
+            const posts = () => page.evalFn(() => __ux.calls.filter(c => c.method === 'POST' && c.path.endsWith('/profiles')).length);
+            const before = await posts();
+            await page.evalFn(() => {
+                __ux.screen().shadowRoot.getElementById('upload').dispatchEvent(new CustomEvent('file-pick', {
+                    detail: { file: new File(['profile_title Lever\nsettings_profile_type settings_2a\n'], 'lever.tcl') },
+                    bubbles: true, composed: true,
+                }));
+            });
+            assert.equal(await until(page, '__ux.boot.library.get().add.reason === "tcl-refused"'), true);
+            const message = await read(page, 'file-import');
+            assert.match(message, /lever\.tcl/); assert.match(message, /has no valid/);
+            assert.equal(await posts(), before);
+            await page.click(`${S} >>> #file-cancel`);
+        });
+
         await t.test('a failed file import can retry the selected file and cannot dismiss while pending', async () => {
             await page.evalFn(() => {
                 __ux.control.failProfile = true;

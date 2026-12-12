@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "35c5691e10dcea1a57ffaa1fc7f68e3f254bcd9f2ffddfacd7842b0d0ca5bca7",
+  "sourceSha256": "26ae541eb517381c6d614d566f4f864015cb3c31260b1a7e44179098baea42c3",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -953,6 +953,14 @@
     "This file could not be read. Try again or choose another file.": "This file could not be read. Try again or choose another file.",
     "This file does not contain a profile.": "This file does not contain a profile.",
     "This file is not valid JSON.": "This file is not valid JSON.",
+    "This file is not a profile. Decal imports .json and .tcl profile files.": "This file is not a profile. Decal imports .json and .tcl profile files.",
+    "This .tcl file could not be read: a brace or a quote is not closed.": "This .tcl file could not be read: a brace or a quote is not closed.",
+    "This .tcl profile has no title.": "This .tcl profile has no title.",
+    "This .tcl profile has no steps.": "This .tcl profile has no steps.",
+    "Step {n} of this .tcl profile uses the {pump} pump. Decal cannot import that pump.": "Step {n} of this .tcl profile uses the {pump} pump. Decal cannot import that pump.",
+    "Step {n} of this .tcl profile has no valid {field}.": "Step {n} of this .tcl profile has no valid {field}.",
+    "This .tcl profile has no valid {field}.": "This .tcl profile has no valid {field}.",
+    "Upload a profile file (.json or .tcl)": "Upload a profile file (.json or .tcl)",
     "This profile could not be used. Try again.": "This profile could not be used. Try again.",
     "Unavailable profile": "Unavailable profile",
     "Use profile": "Use profile",

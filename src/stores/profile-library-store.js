@@ -9,6 +9,7 @@ import {
 } from '../data/rea-profile.js';
 import { r1LoadedProfileId, R1_SOURCE } from '../data/adapters-r.js';
 import { DE1_EMULATION_KEY, de1EmulationOf } from '../lib/de1-emulation.js';
+import { profileFileFormat, profileFromTcl } from '../lib/tcl-profile.js';
 import {
     readProfileListing,
     restorableProfiles,
@@ -565,13 +566,24 @@ export function createProfileLibraryStore({
             return ended(MANAGE_RESULT.DONE);
         },
 
-        async createFromFile(text) {
-            let parsed;
-            try {
-                parsed = JSON.parse(String(text));
-            } catch {
-                patch({ add: { status: ADD_STATUS.REFUSED, reason: 'not-json', error: null } });
+        async createFromFile(text, { name = '' } = {}) {
+            const refuse = (add) => {
+                patch({ add: { status: ADD_STATUS.REFUSED, error: null, ...add } });
                 return store.get();
+            };
+            const format = profileFileFormat(name, text);
+            let parsed;
+            if (format === null) return refuse({ reason: 'not-a-profile-file' });
+            if (format === 'tcl') {
+                const tcl = profileFromTcl(String(text));
+                if (!tcl.ok) return refuse({ reason: 'tcl-refused', tcl: { reason: tcl.reason, ...tcl.detail } });
+                parsed = tcl.profile;
+            } else {
+                try {
+                    parsed = JSON.parse(String(text));
+                } catch {
+                    return refuse({ reason: 'not-json' });
+                }
             }
             const read = readProfileFile(parsed);
             if (!read.ok) {
