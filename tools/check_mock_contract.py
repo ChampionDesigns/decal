@@ -851,15 +851,29 @@ def check_live(ledger: dict, fixtures_dir: pathlib.Path) -> list[dict]:
 
 
 MANAGE_AUTH_SOURCE = "lib/src/services/webserver/extension_management_auth.dart"
+MANAGE_READS = (
+    ("GET", "/api/v1/plugins"),
+    ("GET", "/api/v1/webui/skins"),
+    ("GET", "/api/v1/webui/skins/default"),
+)
+
+
+def _app_routes(text: str, name: str) -> set[tuple[str, str]]:
+    """The (verb, path) pairs of one route list in the app source, or none when it is absent."""
+    found = re.search(name + r"\s*=\s*<ExtensionManagementRoute>\[(.*?)\];", text, re.S)
+    if not found:
+        return set()
+    return set(re.findall(r"ExtensionManagementRoute\(\s*'([A-Z]+)',\s*'([^']+)',?\s*\)",
+                          found.group(1)))
 
 
 def check_protected(rea_root: pathlib.Path, source: bool = True) -> list[dict]:
-    """ASK THE SERVER as a protected app: each plugin write answers as the app does.
+    """ASK THE SERVER as a protected app: each plugin and skin change answers as the app does.
 
-    The mock's denial texts are checked against the app source at the pin, then the
-    mock is started in its protected mode and a plugin write is sent with no token, an
-    unknown token, a token without the scope and the right token. A read and a write to
-    an unprotected mock must not be refused.
+    The mock's denial texts and its route list are checked against the app source at the
+    pin, then the mock is started in its protected mode and each change is sent with no
+    token, an unknown token, a token without the scope and the right token. The reads must
+    not be refused, and an unprotected mock must refuse nothing.
     """
     out: list[dict] = []
     if source and rea_root.exists():
@@ -873,8 +887,20 @@ def check_protected(rea_root: pathlib.Path, source: bool = True) -> list[dict]:
             scope = mock_rea.MANAGE_SCOPE
             wanted = [f"'{text}'".replace(scope, "${ProxyTokenService.scopeExtensionsManage}")
                       for _, text in mock_rea.MANAGE_DENIALS.values()]
-            wanted += ["'/api/v1/plugins/<id>/settings'", "'/api/v1/plugins/<id>/enable'",
-                       "'/api/v1/plugins/<id>/disable'", "jsonEncode({'error': error})"]
+            wanted += ["jsonEncode({'error': error})"]
+            guarded = _app_routes(text, "extensionManagementRoutes")
+            reads = _app_routes(text, "extensionManagementReadRoutes")
+            for verb, route in mock_rea.MANAGE_ROUTES:
+                if (verb, route) not in guarded:
+                    out.append(finding("protected-app", f"{verb} {route}",
+                                       "the mock refuses this route but the app does not "
+                                       "guard it at the pin",
+                                       "read the app's route list and change the mock's."))
+            for verb, route in MANAGE_READS:
+                if (verb, route) not in reads:
+                    out.append(finding("protected-app", f"{verb} {route}",
+                                       "the app does not list this route as a read at the pin",
+                                       "read the app's route list and change the check's."))
             scope_file = rea_root / "lib/src/services/account/proxy_token_service.dart"
             if f"scopeExtensionsManage = '{scope}'" not in (
                     scope_file.read_text() if scope_file.exists() else ""):
@@ -889,7 +915,7 @@ def check_protected(rea_root: pathlib.Path, source: bool = True) -> list[dict]:
                                        "says; read the app and change the mock."))
 
     token, unscoped = "decal-check-manage-token", "decal-check-other-token"
-    path = "/api/v1/plugins/visualizer.reaplugin/enable"
+    changes = [(verb, route.replace("<id>", "decal-check-id")) for verb, route in mock_rea.MANAGE_ROUTES]
     cases = [
         ("no token", None, 401, mock_rea.MANAGE_DENIALS["missing"][1]),
         ("an unknown token", "Bearer not-a-token", 401, mock_rea.MANAGE_DENIALS["invalid"][1]),
@@ -911,7 +937,7 @@ def check_protected(rea_root: pathlib.Path, source: bool = True) -> list[dict]:
         except urllib.error.HTTPError as e:
             return e.code, e.read()
 
-    passed = {}
+    passed: dict = {}
     for protect, label in ((None, "open"), ({"token": token, "unscoped": unscoped}, "protected")):
         try:
             httpd = mock_rea.start(port=0, protect=protect)
@@ -922,35 +948,39 @@ def check_protected(rea_root: pathlib.Path, source: bool = True) -> list[dict]:
         port = httpd.server_address[1]
         try:
             if label == "open":
-                passed["open"] = call(port, "POST", path, None)
-                if passed["open"][0] in (401, 403):
-                    out.append(finding("protected-app", f"POST {path}",
-                                       f"an open mock answered {passed['open'][0]} with no token",
-                                       "only the protected mode may refuse a plugin write."))
+                for verb, path in changes:
+                    passed[(verb, path)] = call(port, verb, path, None)
+                    if passed[(verb, path)][0] in (401, 403):
+                        out.append(finding("protected-app", f"{verb} {path}",
+                                           f"an open mock answered {passed[(verb, path)][0]} "
+                                           "with no token",
+                                           "only the protected mode may refuse a change."))
                 continue
-            for name, authorization, want, error in cases:
-                status, body = call(port, "POST", path, authorization)
-                if want is None:
-                    if (status, body) != passed.get("open"):
-                        out.append(finding("protected-app", f"POST {path}",
-                                           f"{name} answered {status}, not the answer of an "
-                                           f"open app ({passed.get('open', (None,))[0]})",
-                                           "the right token must pass the check unchanged."))
-                    continue
-                try:
-                    said = json.loads(body.decode() or "null")
-                except ValueError:
-                    said = None
-                if status != want or not isinstance(said, dict) or said.get("error") != error:
-                    out.append(finding("protected-app", f"POST {path}",
-                                       f"{name} answered {status} {body[:120]!r}; the app "
-                                       f"answers {want} {{\"error\": \"{error}\"}}",
-                                       "serve the app's answer for each refusal."))
-            status, _ = call(port, "GET", "/api/v1/plugins", None)
-            if status in (401, 403):
-                out.append(finding("protected-app", "GET /api/v1/plugins",
-                                   f"a protected mock answered {status} to a read",
-                                   "the app protects plugin changes, not the plugin list."))
+            for verb, path in changes:
+                for name, authorization, want, error in cases:
+                    status, body = call(port, verb, path, authorization)
+                    if want is None:
+                        if (status, body) != passed.get((verb, path)):
+                            out.append(finding("protected-app", f"{verb} {path}",
+                                               f"{name} answered {status}, not the answer of "
+                                               "an open app",
+                                               "the right token must pass the check unchanged."))
+                        continue
+                    try:
+                        said = json.loads(body.decode() or "null")
+                    except ValueError:
+                        said = None
+                    if status != want or not isinstance(said, dict) or said.get("error") != error:
+                        out.append(finding("protected-app", f"{verb} {path}",
+                                           f"{name} answered {status} {body[:120]!r}; the app "
+                                           f"answers {want} {{\"error\": \"{error}\"}}",
+                                           "serve the app's answer for each refusal."))
+            for verb, path in MANAGE_READS:
+                status, _ = call(port, verb, path, None)
+                if status in (401, 403):
+                    out.append(finding("protected-app", f"{verb} {path}",
+                                       f"a protected mock answered {status} to a read",
+                                       "the app protects changes, not reads."))
         finally:
             httpd.shutdown()
             httpd.server_close()

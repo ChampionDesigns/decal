@@ -3,7 +3,11 @@
  */
 
 import { callRoute } from '../data/rea-routes.js';
+import { MANAGE, writeRefusal } from './manage-access.js';
+import { PLUGINS_STATUS } from './plugins-store.js';
 import { createStore } from './store.js';
+
+const CLEAR_ERRORS = Object.freeze({ switchError: null, updateError: null, removeError: null, refusal: null });
 
 const NOOP_LOGGER = Object.freeze({ debug() {}, info() {}, warn() {}, error() {} });
 
@@ -30,6 +34,9 @@ const EMPTY = Object.freeze({
     updateError: null,
     updateRan: false,
     updated: Object.freeze([]),
+    removeError: null,
+    /** The reason the app gave for the last refused change, or null. */
+    refusal: null,
     version: 0,
 });
 
@@ -62,9 +69,10 @@ export function readSkins(body) {
  * @param {object} deps
  * @param {object} deps.transport  `createReaTransport(...)`
  * @param {object} [deps.logger]
- * @param {boolean} [deps.canManage]
+ * @param {boolean} [deps.canManage]  used when there is no `access`
+ * @param {object} [deps.access]  the plugins store: its verdict and its token apply here too
  */
-export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = false } = {}) {
+export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = false, access = null } = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createSkinsStore: a transport must be injected (see createReaTransport)');
     }
@@ -73,9 +81,35 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
     let inFlight = null;
 
     const publish = (patch) => store.set({ ...store.get(), ...patch, version: store.get().version + 1 });
+    const allowed = () => (access ? access.canManage === true : canManage === true);
+    const token = access?.manageToken ?? null;
+
+    async function change(id, options) {
+        const { result, sent } = token
+            ? await token.call(transport, id, options)
+            : { result: await callRoute(transport, id, options), sent: false };
+        const refusal = writeRefusal(result, sent);
+        if (refusal) {
+            log.warn(`skin change refused: ${refusal} (${result.status})`);
+            access?.reportRefusal?.(result, sent);
+        }
+        return { result, refusal };
+    }
 
     return {
-        canManage,
+        get canManage() { return allowed(); },
+
+        /**
+         * Why this skin may not change skins: a reason, the origin, a refusal, no answer,
+         * not asked yet; ALLOWED; or null when no app was asked.
+         */
+        manage() {
+            if (!access) return store.get().refusal ?? (allowed() ? MANAGE.ALLOWED : null);
+            const state = access.get();
+            if (state.manage === MANAGE.REFUSED) return state.manageReason ?? MANAGE.REFUSED;
+            if (state.manage === MANAGE.UNKNOWN && state.status === PLUGINS_STATUS.UNAVAILABLE) return null;
+            return state.manage;
+        },
         subscribe: (listener) => store.subscribe(listener),
         get: () => store.get(),
 
@@ -120,21 +154,21 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
         },
 
         async switchTo(skinId) {
-            if (!canManage) return false;
+            if (!allowed()) return false;
             if (typeof skinId !== 'string' || skinId === '') return false;
-            publish({ switching: skinId, switchError: null });
-            const set = await callRoute(transport, 'putWebuiSkinsDefault', { body: { skinId } });
+            publish({ ...CLEAR_ERRORS, switching: skinId });
+            const { result: set, refusal } = await change('putWebuiSkinsDefault', { body: { skinId } });
             if (!set.ok) {
-                publish({ switching: null, switchError: set });
+                publish({ switching: null, switchError: set, refusal });
                 return false;
             }
             /* A STOP THAT FAILS IS NOT FATAL — the server may already be down, and
              * `start` answers "Already serving" rather than an error when it is up. The
              * START is the call whose failure matters. */
-            await callRoute(transport, 'postWebuiServerStop').catch(() => null);
-            const started = await callRoute(transport, 'postWebuiServerStart');
+            await change('postWebuiServerStop').catch(() => null);
+            const { result: started, refusal: startRefusal } = await change('postWebuiServerStart');
             if (!started.ok) {
-                publish({ switching: null, switchError: started });
+                publish({ switching: null, switchError: started, refusal: startRefusal });
                 return false;
             }
             publish({ switching: null, switchError: null, switched: skinId });
@@ -143,12 +177,12 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
         },
 
         async updateAll() {
-            if (!canManage) return false;
+            if (!allowed()) return false;
             const before = new Map(store.get().skins.map((skin) => [skin.id, skin.version]));
-            publish({ updating: true, updateError: null, updateRan: false, updated: EMPTY.updated });
-            const result = await callRoute(transport, 'postWebuiSkinsUpdate');
+            publish({ ...CLEAR_ERRORS, updating: true, updateRan: false, updated: EMPTY.updated });
+            const { result, refusal } = await change('postWebuiSkinsUpdate');
             if (!result.ok) {
-                publish({ updating: false, updateError: result });
+                publish({ updating: false, updateError: result, refusal });
                 return false;
             }
             publish({ updating: false, updateError: null });
@@ -163,12 +197,13 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
         },
 
         async remove(skinId) {
-            if (!canManage) return false;
+            if (!allowed()) return false;
             if (typeof skinId !== 'string' || skinId === '') return false;
             if (skinId === store.get().defaultId) return false;
-            const result = await callRoute(transport, 'deleteWebuiSkinsById', { params: { id: skinId } });
+            publish(CLEAR_ERRORS);
+            const { result, refusal } = await change('deleteWebuiSkinsById', { params: { id: skinId } });
             if (!result.ok) {
-                publish({ switchError: result });
+                publish({ removeError: result, refusal });
                 return false;
             }
             await this.refresh();

@@ -70,3 +70,36 @@ for (const geometry of [BENCH, FLOOR]) {
         });
     });
 }
+
+describe('a refused plugin change line shows no server text', () => {
+    for (const [name, answer] of [
+        ['a server error', { status: 500, body: { error: 'plugin host crashed at /data/plugins/visualizer' } }],
+        ['an authorization refusal', { status: 401, body: { error: 'Invalid token' } }],
+    ]) {
+        test(name, async () => {
+            const page = await browser.newPage({ geometry: BENCH });
+            try {
+                await page.mount(STAGE, MODULES);
+                const line = await page.evalFn(async (plugin, said) => {
+                    await window.__settings.mount({ canManage: true });
+                    await window.__settings.selectCategory('extensions');
+                    await window.__settings.selectLeaf('extensions-plugins');
+                    const key = `POST /plugins/${plugin}/disable`;
+                    window.__settings.failRoute(key, true, said);
+                    const el = window.__settings.bespokeEl();
+                    el.shadowRoot.querySelector(`.plugin[data-plugin="${plugin}"] ui-switch`).click();
+                    await new Promise((r) => { setTimeout(r, 150); });
+                    await el.updateComplete;
+                    window.__settings.failRoute(key, false);
+                    return el.shadowRoot.getElementById('plugins-refusal')?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+                }, VISUALIZER, answer);
+                assert.deepEqual(page.pageErrors, []);
+                assert.ok(line, 'the refused change line is shown');
+                assert.ok(!line.includes(answer.body.error), `the line holds the server text: ${line}`);
+                assert.equal(line, `That change was not saved. Decaid Lab answered ${answer.status}.`);
+            } finally {
+                await page.close();
+            }
+        });
+    }
+});

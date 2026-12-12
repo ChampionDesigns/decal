@@ -89,7 +89,6 @@ function bundleFor(boot) {
     const led = transport ? createLedStripStore({ transport, logger }) : null;
     const calibration = transport ? createCalibrationStore({ transport, logger }) : null;
     boot?.onMachineForget?.(() => calibration?.forget());
-    const skins = transport ? createSkinsStore({ transport, logger }) : null;
     const firmware = transport ? createFirmwareStore({ transport, logger }) : null;
     const appInfo = transport ? createAppInfoStore({ transport, logger }) : null;
     const app = boot.appSettings ?? (transport ? createAppSettingsStore({ transport, logger }) : null);
@@ -97,6 +96,7 @@ function bundleFor(boot) {
     const presence = transport ? createPresenceStore({ transport, logger }) : null;
     const plugins = boot.plugins
         ?? (transport ? createPluginsStore({ transport, logger, tokenStore: boot.storage ?? null }) : null);
+    const skins = transport ? createSkinsStore({ transport, logger, access: plugins }) : null;
     const account = transport ? createDecentAccountStore({ transport, logger }) : null;
     const support = transport
         ? createDecentSupportStore({ transport, token: boot.proxyToken ?? null, logger })

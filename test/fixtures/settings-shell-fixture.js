@@ -287,7 +287,14 @@ function pluginDenial(headers) {
     return { status: 401, error: 'Invalid token' };
 }
 
-function buildModel({ canManage = false } = {}) {
+const SKIN_CHANGES = [
+    /^PUT \/webui\/skins\/default$/,
+    /^POST \/webui\/skins\/update$/,
+    /^DELETE \/webui\/skins\/[^/]+$/,
+    /^POST \/webui\/server\/(start|stop)$/,
+];
+
+function buildModel({ canManage = false, skinAccess = false } = {}) {
     SERVER.pluginProbe = canManage ? 404 : 401;
     const imageStorage = createMemoryBackend();
     const storage = createStorageRouter({
@@ -348,13 +355,15 @@ function buildModel({ canManage = false } = {}) {
         transport, pollMs: 20, confirmMs: 20, confirmLimitMs: 120,
         now: () => Date.now() + SERVER.calibrationClock,
     });
-    const skins = createSkinsStore({ transport, canManage });
     const machineInfo = createMachineInfoStore({ transport });
     /* THE EIGHT THAT CAME WITH THE 24 AUG 2026 SETTINGS PASS. Real stores over the same
      * fixture transport, exactly as the four above — a fixture that faked them would
      * prove the fixture renders rather than that the leaves read. */
     const presence = createPresenceStore({ transport });
     const plugins = createPluginsStore({ transport, tokenStore: storage });
+    const skins = skinAccess
+        ? createSkinsStore({ transport, access: plugins })
+        : createSkinsStore({ transport, canManage });
     const account = createDecentAccountStore({ transport });
     /* THE MESSAGE BOX'S STORE, WITH A BEARER, because a fixture without one could only
      * ever exercise the "this page was not served by ReaPrime" branch. The app reads the
@@ -1080,6 +1089,10 @@ function createFixtureTransport() {
             if (method !== 'GET') {
                 for (const listener of writeListeners) listener({ method, path });
             }
+            if (SERVER.pluginTokens && SKIN_CHANGES.some((route) => route.test(key))) {
+                const denial = pluginDenial(headers);
+                if (denial) return fail(denial.status, { error: denial.error });
+            }
             /* A ROUTE THE CASE ASKED THE SERVER TO REFUSE. Before this the fixture answered
              * ok for everything, which is why a refusal path could go four months without a
              * reader: nothing in the suite had ever produced one. The body is ReaPrime's own
@@ -1514,10 +1527,10 @@ const settle = async () => {
 
 const api = {
     /** Create the screen inside `#stage`. Idempotent: a second call reuses the first. */
-    async mount({ canManage = false } = {}) {
+    async mount({ canManage = false, skinAccess = false } = {}) {
         const host = stage();
         if (!screen) {
-            model = buildModel({ canManage });
+            model = buildModel({ canManage, skinAccess });
             screen = document.createElement('settings-screen');
             screen.boot = Object.freeze({ settings: settingsStore });
             screen.model = model;
