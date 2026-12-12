@@ -1169,6 +1169,17 @@
     {"key":"dotted: first filter only","note":"Native shaping dialog: note over the small pressure chart when the second filter is on."},
     {"key":"Pressure target: a step up at 0 s and a step down at 2.5 s. Dashed: the step. Dotted: the first filter only. Solid: the shaped target.","note":"Native shaping dialog: accessible name of the small pressure chart."},
     {"key":"Smooth steps: pressure 2 to 9 bar and flow 6 to 2 mL/s in 4 s. Dashed: the ramps. Solid: the shaped targets.","note":"Native shaping dialog: accessible name of the small ramp time chart."},
-    {"key":"{curve} · flow τ {f} · pressure τ {p} · τ₂ {q} s · ramp pressure {rp} s, flow {rf} s","note":"Editor Settings, Native shaping row: the caption. {curve} is the curve part; {f} and {p} are time constants with their direction; {q} is the second filter time constant; {rp} and {rf} are the pressure and flow ramp times, in seconds."}
+    {"key":"{curve} · flow τ {f} · pressure τ {p} · τ₂ {q} s · ramp pressure {rp} s, flow {rf} s","note":"Editor Settings, Native shaping row: the caption. {curve} is the curve part; {f} and {p} are time constants with their direction; {q} is the second filter time constant; {rp} and {rf} are the pressure and flow ramp times, in seconds."},
+    {"key":"This plugin has no settings.","note":"Plugin Settings dialog: shown in place of the settings group when the plugin declares no settings."},
+    {"key":"Saving reloads the plugin.","note":"Plugin Settings dialog: caption beside the Save button. The app restarts the plugin when its settings change."},
+    {"key":"From {min} to {max}.","note":"Plugin Settings dialog: limits of a number setting, under its label. {min} and {max} are numbers, each with its unit when the plugin gives one."},
+    {"key":"{min} or more.","note":"Plugin Settings dialog: lower limit of a number setting that has no upper limit. {min} is a number, with its unit when the plugin gives one."},
+    {"key":"{max} or less.","note":"Plugin Settings dialog: upper limit of a number setting that has no lower limit. {max} is a number, with its unit when the plugin gives one."},
+    {"key":"Enter a value from {min} to {max}.","note":"Plugin Settings dialog: error under a number setting when the value is outside its limits. Nothing is saved."},
+    {"key":"Enter {min} or more.","note":"Plugin Settings dialog: error under a number setting when the value is below its lower limit."},
+    {"key":"Enter {max} or less.","note":"Plugin Settings dialog: error under a number setting when the value is above its upper limit."},
+    {"key":"Enter a number.","note":"Plugin Settings dialog: error under a number setting when the text is not a number."},
+    {"key":"Decaid Lab did not answer.","note":"Plugins: a change to a plugin failed because the app did not answer."},
+    {"key":"Decaid Lab answered {status}.","note":"Plugins: a change to a plugin failed. {status} is the HTTP status number of the answer, for example 500."}
   ]
 }

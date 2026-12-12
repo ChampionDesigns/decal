@@ -376,3 +376,35 @@ describe('a setting changed while a save is on the wire is kept', () => {
         assert.equal(store.get().dirty, false);
     });
 });
+
+describe('one plugin draft can be dropped alone', () => {
+    test('discardDraft drops the named plugin draft and keeps the others', async () => {
+        const store = createPluginsStore({ transport: server() });
+        await store.load();
+        store.stageSetting(WEATHER_ID, 'Location', 'Perth');
+        store.stageSetting('other.reaplugin', 'A', 1);
+        store.discardDraft(WEATHER_ID);
+        assert.equal(store.draftFor(WEATHER_ID), null);
+        assert.deepEqual(store.draftFor('other.reaplugin'), { A: 1 });
+        assert.equal(store.get().dirty, true);
+        store.discardDraft('other.reaplugin');
+        assert.equal(store.get().dirty, false);
+    });
+});
+
+describe('a number field carries its limits and unit', () => {
+    test('min, max and unit come from the schema of a number field', () => {
+        const fields = settingFields({ settings: {
+            Every: { type: 'number', min: 60, max: 3600, unit: ' s ' },
+            Plain: { type: 'number' },
+            Text: { type: 'string', min: 1, max: 2, unit: 'x' },
+            Odd: { type: 'number', min: '5', max: Number.NaN, unit: 4 },
+        } }, null);
+        assert.deepEqual(fields.map((field) => [field.key, field.min, field.max, field.unit]), [
+            ['Every', 60, 3600, 's'],
+            ['Plain', null, null, ''],
+            ['Text', null, null, ''],
+            ['Odd', null, null, ''],
+        ]);
+    });
+});

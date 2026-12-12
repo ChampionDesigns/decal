@@ -269,6 +269,14 @@ export function createPluginsStore({ transport, logger = null } = {}) {
             publishDrafts({});
         },
 
+        discardDraft(id) {
+            const drafts = store.get().drafts;
+            if (!Object.hasOwn(drafts, id)) return;
+            const rest = { ...drafts };
+            delete rest[id];
+            publishDrafts(rest);
+        },
+
         async setEnabled(id, enabled) {
             if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
@@ -321,6 +329,9 @@ export function settingFields(manifest, values) {
             isSet: state,
             /** The manifest's own default, for a field the server has never been given. */
             fallback: spec?.default,
+            min: spec?.type === 'number' && Number.isFinite(spec?.min) ? spec.min : null,
+            max: spec?.type === 'number' && Number.isFinite(spec?.max) ? spec.max : null,
+            unit: spec?.type === 'number' && typeof spec?.unit === 'string' ? spec.unit.trim() : '',
         });
     }));
 }
