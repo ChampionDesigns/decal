@@ -14,6 +14,7 @@ import {
     leafReadsMachineDoc,
 } from '../lib/settings-leaves.js';
 import { hasLimit, step as stepLimit, clamp, padBand } from '../lib/machine-limits.js';
+import { unitLabel } from '../lib/i18n.js';
 import { rowShownOn } from '../lib/settings-nav.js';
 import { hostOffers } from '../lib/host-exit.js';
 import { SAVED_IMMEDIATELY_NOTE } from '../lib/header-commit.js';
@@ -172,8 +173,8 @@ export function createSettingsLeafModel({
         const limits = limitsNow();
         if (!row.limit || !limits || !hasLimit(limits, row.limit)) return '';
         return displayRangeHint(limits[row.limit], displayUnitFor(row), variant?.unit
-            ? { unit: variant.unit, zeroMeans: variant.zeroMeans }
-            : undefined);
+            ? { unit: variant.unit, zeroMeans: variant.zeroMeans, label: unitLabel }
+            : { label: unitLabel });
     }
 
     /** min / max / step / unit for a stepper. Absent limit -> unbounded, and it says so. */
@@ -630,7 +631,7 @@ export function createSettingsLeafModel({
                 if (!Number.isFinite(Number(value))) return null;
                 const shown = view.bounds?.format ? view.bounds.format(value) : String(value);
                 const unit = view.bounds?.unit ?? '';
-                return unit ? `${shown} ${unit}` : String(shown);
+                return unit ? `${shown} ${unitLabel(unit)}` : String(shown);
             }
             return null;
         },

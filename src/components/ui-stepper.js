@@ -6,6 +6,7 @@ import { css, html, nothing, svg } from 'lit';
 
 import { UiElement, visuallyHidden } from 'src/components/base.js';
 import { typeRoles } from 'src/components/type-roles.js';
+import { I18nController } from 'src/lib/i18n.js';
 
 const MINUS_GLYPH = svg`<svg class="glyph" viewBox="0 0 50 50" aria-hidden="true"
     fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"
@@ -294,6 +295,7 @@ class UiStepper extends UiElement {
         this.max = null;
         this.step = 1;
         this.unit = '';
+        this.i18n = new I18nController(this);
         this.label = '';
         this.labelHidden = false;
         this.labelPosition = 'none';
@@ -394,7 +396,7 @@ class UiStepper extends UiElement {
         if (told) return told;
         const lo = this.#lo;
         const hi = this.#hi;
-        const unit = this.unit ? ` ${this.unit}` : '';
+        const unit = this.unit ? ` ${this.i18n.unit(this.unit)}` : '';
         if (lo !== null && hi !== null) return `Range ${lo} to ${hi}${unit}`;
         if (lo !== null) return `Minimum ${lo}${unit}`;
         if (hi !== null) return `Maximum ${hi}${unit}`;
@@ -471,7 +473,7 @@ class UiStepper extends UiElement {
     render() {
         const display = this.#display;
         const hint = this.#rangeHint;
-        const spoken = [this.label, `${display}${this.unit ? ` ${this.unit}` : ''}`]
+        const spoken = [this.label, `${display}${this.unit ? ` ${this.i18n.unit(this.unit)}` : ''}`]
             .filter(Boolean).join(', ');
 
         const named = this.labelPosition === 'start' && Boolean(this.label);
@@ -480,7 +482,7 @@ class UiStepper extends UiElement {
                 id="number"
                 class="num ui-numeric"
             >${display}</span>${this.unit && !this.off
-                ? html`<small id="unit" class="unit">${this.unit}</small>`
+                ? html`<small id="unit" class="unit">${this.i18n.unit(this.unit)}</small>`
                 : nothing}`;
         const cell = this.note
             ? html`<span class="stack"><span class="line">${line}</span

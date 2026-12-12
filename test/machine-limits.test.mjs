@@ -388,3 +388,10 @@ describe('B2 — exactly one table in the skin', () => {
         }
     });
 });
+
+test('the range sentence writes its unit through the label it is given', () => {
+    const range = { min: 10, max: 120, step: 1, unit: 's' };
+    assert.equal(bandHint(range), '10–120 s');
+    assert.equal(bandHint(range, { label: (word) => (word === 's' ? '초' : word) }), '10–120 초');
+    assert.equal(bandHint({ ...range, unit: 'g' }, { label: (word) => (word === 's' ? '초' : word) }), '10–120 g');
+});

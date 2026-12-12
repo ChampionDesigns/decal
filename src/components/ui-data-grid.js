@@ -6,6 +6,7 @@ import { css, html, nothing } from 'lit';
 import { UiElement } from 'src/components/base.js';
 import { typeRoles } from 'src/components/type-roles.js';
 import { isNoReading } from 'src/data/reading.js';
+import { I18nController } from 'src/lib/i18n.js';
 
 export const DATA_GRID_ALIGNMENTS = Object.freeze(['start', 'end']);
 export const DEFAULT_DATA_GRID_ALIGNMENT = 'start';
@@ -161,6 +162,7 @@ export class UiDataGrid extends UiElement {
 
     constructor() {
         super();
+        this.i18n = new I18nController(this);
         this.columns = [];
         this.stackedUnits = false;
         this.rows = [];
@@ -229,7 +231,7 @@ export class UiDataGrid extends UiElement {
                         <span class="col-label">${column.label}</span>
                         ${column.unit
                             ? html`<span id="unit-${column.key}" class="unit"
-                                >${this.stackedUnits ? column.unit : `(${column.unit})`}</span>`
+                                >${this.stackedUnits ? this.i18n.unit(column.unit) : `(${this.i18n.unit(column.unit)})`}</span>`
                             : nothing}
                     </div>`)}
             </div>`;
