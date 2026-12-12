@@ -14,6 +14,9 @@ import { createStorageRouter } from '../src/lib/storage-router.js';
 import { createMemoryBackend } from '../src/lib/storage-backends.js';
 import { LAYERS, STORAGE_PREFIX } from '../src/lib/storage-routes.js';
 import { reaSuccess, reaFailure } from '../src/data/rea-errors.js';
+import { routeById } from '../src/data/rea-routes.js';
+import { readReaFile } from '../scripts/lib/rea-source.js';
+import { readFileSync } from 'node:fs';
 
 const TOKEN = 'rea_51ab7c3d9e0f2a4b6c8d0e1f3a5b7c9d';
 const UNSCOPED = 'rea_8e6c4a2f0d1b3e5c7a9f1d3b5e7c9a0f';
@@ -199,6 +202,53 @@ describe('an app without protected mode behaves as before', () => {
     });
 });
 
+describe('a plugin list that does not load', () => {
+    test('leaves the skins with the note they had before, and sends no skin change', async () => {
+        const transport = protectedApp({ protect: false });
+        const request = transport.request;
+        transport.request = async (path, options) => (path === '/plugins'
+            ? refused(500, 'Internal error') : request(path, options));
+        const plugins = createPluginsStore({ transport, tokenStore: tokenStorage() });
+        const skins = createSkinsStore({ transport, access: plugins });
+        await plugins.load();
+        await skins.load();
+        assert.equal(plugins.get().manage, MANAGE.UNKNOWN);
+        assert.equal(skins.manage(), null);
+        assert.equal(skins.canManage, false);
+        assert.equal(await skins.switchTo('other'), false);
+        assert.equal(transport.calls.filter(isSkinChange).length, 0);
+    });
+});
+
+describe('the guarded route list is the same in the skin, the mock and the app', () => {
+    const asApp = (id) => {
+        const route = routeById(id);
+        return `${route.method} /api/v1${route.route}`;
+    };
+    const mock = new Set([...readFileSync(new URL('../tools/mock_rea.py', import.meta.url), 'utf8')
+        .split('MANAGE_ROUTES = (')[1].split('\n)')[0]
+        .matchAll(/\("([A-Z]+)", "([^"]+)"\)/g)].map(([, verb, path]) => `${verb} ${path}`));
+    const auth = readReaFile('lib/src/services/webserver/extension_management_auth.dart').text;
+    const guarded = new Set([...auth
+        .split('const extensionManagementRoutes')[1].split('];')[0]
+        .matchAll(/ExtensionManagementRoute\(\s*'([A-Z]+)',\s*'([^']+)',?\s*\)/g)]
+        .map(([, verb, path]) => `${verb} ${path}`));
+
+    test('each change the skin sends with the token is guarded in the mock and in the app', () => {
+        assert.ok(mock.size >= MANAGE_ROUTE_IDS.length);
+        assert.ok(guarded.size >= MANAGE_ROUTE_IDS.length);
+        for (const id of MANAGE_ROUTE_IDS) {
+            assert.ok(mock.has(asApp(id)), `${asApp(id)} is not guarded in the mock`);
+            assert.ok(guarded.has(asApp(id)), `${asApp(id)} is not guarded in the app`);
+        }
+    });
+
+    test('each route the mock guards is one the skin sends with the token', () => {
+        const sent = new Set(MANAGE_ROUTE_IDS.map(asApp));
+        for (const route of mock) assert.ok(sent.has(route), `${route} is guarded in the mock only`);
+    });
+});
+
 describe('a refused skin change keeps the reason the app gave', () => {
     test('no token: the probe refuses, and no skin change is sent', async () => {
         const { transport, skins } = await stores({ seed: null });
@@ -252,6 +302,22 @@ describe('a refused skin change keeps the reason the app gave', () => {
         assert.equal(skins.get().refusal, null);
         assert.equal(skins.get().updateError.status, 500);
         assert.equal(skins.canManage, true);
+    });
+
+    test('a new skin change clears the notes of the last one', async () => {
+        const { transport, skins } = await stores({ protect: false });
+        const request = transport.request;
+        transport.request = async (path, options) => (options?.method === 'PUT'
+            ? refused(500, 'Internal error') : request(path, options));
+        assert.equal(await skins.switchTo('other'), false);
+        assert.equal(skins.get().switchError.status, 500);
+        transport.app.protect = true;
+        transport.app.token = 'rea_rotated_token_00000000000000';
+        transport.request = request;
+        assert.equal(await skins.remove('other'), false);
+        assert.equal(skins.get().switchError, null);
+        assert.equal(skins.get().updateError, null);
+        assert.notEqual(skins.get().removeError, null);
     });
 
     test('a refused remove is kept apart from a refused switch', async () => {

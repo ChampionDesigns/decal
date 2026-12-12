@@ -4,7 +4,10 @@
 
 import { callRoute } from '../data/rea-routes.js';
 import { MANAGE, writeRefusal } from './manage-access.js';
+import { PLUGINS_STATUS } from './plugins-store.js';
 import { createStore } from './store.js';
+
+const CLEAR_ERRORS = Object.freeze({ switchError: null, updateError: null, removeError: null, refusal: null });
 
 const NOOP_LOGGER = Object.freeze({ debug() {}, info() {}, warn() {}, error() {} });
 
@@ -104,6 +107,7 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
             if (!access) return store.get().refusal ?? (allowed() ? MANAGE.ALLOWED : null);
             const state = access.get();
             if (state.manage === MANAGE.REFUSED) return state.manageReason ?? MANAGE.REFUSED;
+            if (state.manage === MANAGE.UNKNOWN && state.status === PLUGINS_STATUS.UNAVAILABLE) return null;
             return state.manage;
         },
         subscribe: (listener) => store.subscribe(listener),
@@ -152,7 +156,7 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
         async switchTo(skinId) {
             if (!allowed()) return false;
             if (typeof skinId !== 'string' || skinId === '') return false;
-            publish({ switching: skinId, switchError: null, refusal: null });
+            publish({ ...CLEAR_ERRORS, switching: skinId });
             const { result: set, refusal } = await change('putWebuiSkinsDefault', { body: { skinId } });
             if (!set.ok) {
                 publish({ switching: null, switchError: set, refusal });
@@ -175,7 +179,7 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
         async updateAll() {
             if (!allowed()) return false;
             const before = new Map(store.get().skins.map((skin) => [skin.id, skin.version]));
-            publish({ updating: true, updateError: null, updateRan: false, updated: EMPTY.updated, refusal: null });
+            publish({ ...CLEAR_ERRORS, updating: true, updateRan: false, updated: EMPTY.updated });
             const { result, refusal } = await change('postWebuiSkinsUpdate');
             if (!result.ok) {
                 publish({ updating: false, updateError: result, refusal });
@@ -196,7 +200,7 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
             if (!allowed()) return false;
             if (typeof skinId !== 'string' || skinId === '') return false;
             if (skinId === store.get().defaultId) return false;
-            publish({ removeError: null, refusal: null });
+            publish(CLEAR_ERRORS);
             const { result, refusal } = await change('deleteWebuiSkinsById', { params: { id: skinId } });
             if (!result.ok) {
                 publish({ removeError: result, refusal });
