@@ -113,7 +113,19 @@ FIXTURES = TOOLS / "rea-fixtures"
 HASHES = TOOLS / "FIXTURES.sha256"
 LEDGER = TOOLS / "mock-fixture-ledger.json"
 SAFE_METHODS = {"GET", "HEAD"}
-MANAGE_WRITES = re.compile(r"^/api/v1/plugins/[^/]+/(enable|disable|settings)$")
+MANAGE_ROUTES = (
+    ("POST", "/api/v1/plugins/<id>/settings"),
+    ("POST", "/api/v1/plugins/<id>/enable"),
+    ("POST", "/api/v1/plugins/<id>/disable"),
+    ("PUT", "/api/v1/webui/skins/default"),
+    ("POST", "/api/v1/webui/skins/update"),
+    ("DELETE", "/api/v1/webui/skins/<id>"),
+    ("POST", "/api/v1/webui/server/start"),
+    ("POST", "/api/v1/webui/server/stop"),
+)
+MANAGE_MATCH = tuple(
+    (verb, re.compile("^" + re.escape(path).replace(re.escape("<id>"), "[^/]+") + "$"))
+    for verb, path in MANAGE_ROUTES)
 MANAGE_SCOPE = "extensions:manage"
 MANAGE_DENIALS = {
     "missing": (401, "Missing or malformed bearer token"),
@@ -394,14 +406,15 @@ def uncontracted_matcher():
 
 def manage_denial(verb: str, path: str, authorization: str | None,
                   protect: dict | None) -> tuple[int, bytes] | None:
-    """The answer of a protected app to a plugin write, or None when the write may run.
+    """The answer of a protected app to a plugin or skin change, or None when it may run.
 
     `protect` holds the token that carries the extensions:manage scope and, optionally,
     a token without it. The texts are the app's own, and the contract check holds them
     to the app source at the pin.
     """
     bare = path.split("?")[0]
-    if not protect or verb.upper() != "POST" or not MANAGE_WRITES.match(bare):
+    if not protect or not any(verb.upper() == method and pattern.match(bare)
+                              for method, pattern in MANAGE_MATCH):
         return None
     found = re.fullmatch(r"Bearer\s+(\S+)", (authorization or "").strip())
     if not found:
@@ -695,7 +708,8 @@ if __name__ == "__main__":
               "\n  --check-contract     the the contract check contract check only"
               "\n  --rehash             re-write tools/FIXTURES.sha256"
               "\n  --protect TOKEN      act as an app that requires authorization for plugin"
-              "\n                       changes; TOKEN carries the extensions:manage scope"
+              "\n                       and skin changes; TOKEN carries the extensions:manage"
+              "\n                       scope"
               "\n  --protect-unscoped T a second token that the app knows, without that scope"
               "\n\nThe WebSocket half (tools/ws_frames.py, tools/WS_FRAMES.md):"
               "\n  --ws-rate HZ         machine/scale cadence, default 10 (the real one);"
