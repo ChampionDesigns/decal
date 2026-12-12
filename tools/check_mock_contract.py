@@ -850,6 +850,113 @@ def check_live(ledger: dict, fixtures_dir: pathlib.Path) -> list[dict]:
     return out
 
 
+MANAGE_AUTH_SOURCE = "lib/src/services/webserver/extension_management_auth.dart"
+
+
+def check_protected(rea_root: pathlib.Path, source: bool = True) -> list[dict]:
+    """ASK THE SERVER as a protected app: each plugin write answers as the app does.
+
+    The mock's denial texts are checked against the app source at the pin, then the
+    mock is started in its protected mode and a plugin write is sent with no token, an
+    unknown token, a token without the scope and the right token. A read and a write to
+    an unprotected mock must not be refused.
+    """
+    out: list[dict] = []
+    if source and rea_root.exists():
+        auth = rea_root / MANAGE_AUTH_SOURCE
+        text = auth.read_text() if auth.exists() else None
+        if text is None:
+            out.append(finding("protected-app", MANAGE_AUTH_SOURCE,
+                               "the app's extension management check is not at the pin",
+                               "re-anchor the protected mode on the file that holds it."))
+        else:
+            scope = mock_rea.MANAGE_SCOPE
+            wanted = [f"'{text}'".replace(scope, "${ProxyTokenService.scopeExtensionsManage}")
+                      for _, text in mock_rea.MANAGE_DENIALS.values()]
+            wanted += ["'/api/v1/plugins/<id>/settings'", "'/api/v1/plugins/<id>/enable'",
+                       "'/api/v1/plugins/<id>/disable'", "jsonEncode({'error': error})"]
+            scope_file = rea_root / "lib/src/services/account/proxy_token_service.dart"
+            if f"scopeExtensionsManage = '{scope}'" not in (
+                    scope_file.read_text() if scope_file.exists() else ""):
+                out.append(finding("protected-app", scope_file.name,
+                                   f"the app does not name its scope '{scope}' at the pin",
+                                   "read the app and change the mock's scope."))
+            for piece in wanted:
+                if piece not in text:
+                    out.append(finding("protected-app", MANAGE_AUTH_SOURCE,
+                                       f"{piece} is not in the app source at the pin",
+                                       "the mock's protected mode no longer says what the app "
+                                       "says; read the app and change the mock."))
+
+    token, unscoped = "decal-check-manage-token", "decal-check-other-token"
+    path = "/api/v1/plugins/visualizer.reaplugin/enable"
+    cases = [
+        ("no token", None, 401, mock_rea.MANAGE_DENIALS["missing"][1]),
+        ("an unknown token", "Bearer not-a-token", 401, mock_rea.MANAGE_DENIALS["invalid"][1]),
+        ("a token without the scope", f"Bearer {unscoped}", 403,
+         mock_rea.MANAGE_DENIALS["scope"][1]),
+        ("the right token", f"Bearer {token}", None, None),
+    ]
+
+    def call(port: int, verb: str, route: str, authorization: str | None):
+        data = b"{}" if verb != "GET" else None
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{route}", data=data, method=verb)
+        if data is not None:
+            req.add_header("Content-Type", "application/json")
+        if authorization:
+            req.add_header("Authorization", authorization)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
+    passed = {}
+    for protect, label in ((None, "open"), ({"token": token, "unscoped": unscoped}, "protected")):
+        try:
+            httpd = mock_rea.start(port=0, protect=protect)
+        except OSError as exc:                                      # noqa: BLE001
+            return out + [finding("protected-app", "mock_rea",
+                                  f"the mock could not be started ({exc})",
+                                  "the protected mode is unverified.")]
+        port = httpd.server_address[1]
+        try:
+            if label == "open":
+                passed["open"] = call(port, "POST", path, None)
+                if passed["open"][0] in (401, 403):
+                    out.append(finding("protected-app", f"POST {path}",
+                                       f"an open mock answered {passed['open'][0]} with no token",
+                                       "only the protected mode may refuse a plugin write."))
+                continue
+            for name, authorization, want, error in cases:
+                status, body = call(port, "POST", path, authorization)
+                if want is None:
+                    if (status, body) != passed.get("open"):
+                        out.append(finding("protected-app", f"POST {path}",
+                                           f"{name} answered {status}, not the answer of an "
+                                           f"open app ({passed.get('open', (None,))[0]})",
+                                           "the right token must pass the check unchanged."))
+                    continue
+                try:
+                    said = json.loads(body.decode() or "null")
+                except ValueError:
+                    said = None
+                if status != want or not isinstance(said, dict) or said.get("error") != error:
+                    out.append(finding("protected-app", f"POST {path}",
+                                       f"{name} answered {status} {body[:120]!r}; the app "
+                                       f"answers {want} {{\"error\": \"{error}\"}}",
+                                       "serve the app's answer for each refusal."))
+            status, _ = call(port, "GET", "/api/v1/plugins", None)
+            if status in (401, 403):
+                out.append(finding("protected-app", "GET /api/v1/plugins",
+                                   f"a protected mock answered {status} to a read",
+                                   "the app protects plugin changes, not the plugin list."))
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+    return out
+
+
 def check_query_isolation() -> list[dict]:
     """ASK THE SERVER for a page it has no recording of.
 
@@ -1330,6 +1437,7 @@ def run(fixtures_dir: pathlib.Path, table_path: pathlib.Path, ledger_path: pathl
     findings += fixture_findings
     findings += check_ledger(table, ledger, pin, rea_root, source=source)
     findings += check_live(ledger, fixtures_dir)
+    findings += check_protected(rea_root, source=source)
     findings += check_query_isolation()
     write_findings, writes = check_write_frames(table)
     findings += write_findings

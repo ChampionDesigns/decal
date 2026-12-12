@@ -113,6 +113,13 @@ FIXTURES = TOOLS / "rea-fixtures"
 HASHES = TOOLS / "FIXTURES.sha256"
 LEDGER = TOOLS / "mock-fixture-ledger.json"
 SAFE_METHODS = {"GET", "HEAD"}
+MANAGE_WRITES = re.compile(r"^/api/v1/plugins/[^/]+/(enable|disable|settings)$")
+MANAGE_SCOPE = "extensions:manage"
+MANAGE_DENIALS = {
+    "missing": (401, "Missing or malformed bearer token"),
+    "invalid": (401, "Invalid token"),
+    "scope": (403, f"Token is not scoped for {MANAGE_SCOPE}"),
+}
 
 
 def _key(path: str) -> str:
@@ -385,6 +392,30 @@ def uncontracted_matcher():
     return is_contracted
 
 
+def manage_denial(verb: str, path: str, authorization: str | None,
+                  protect: dict | None) -> tuple[int, bytes] | None:
+    """The answer of a protected app to a plugin write, or None when the write may run.
+
+    `protect` holds the token that carries the extensions:manage scope and, optionally,
+    a token without it. The texts are the app's own, and the contract check holds them
+    to the app source at the pin.
+    """
+    bare = path.split("?")[0]
+    if not protect or verb.upper() != "POST" or not MANAGE_WRITES.match(bare):
+        return None
+    found = re.fullmatch(r"Bearer\s+(\S+)", (authorization or "").strip())
+    if not found:
+        key = "missing"
+    elif found.group(1) == protect.get("token"):
+        return None
+    elif protect.get("unscoped") and found.group(1) == protect.get("unscoped"):
+        key = "scope"
+    else:
+        key = "invalid"
+    status, error = MANAGE_DENIALS[key]
+    return status, json.dumps({"error": error}).encode()
+
+
 def write_response(path: str, verb: str) -> tuple[int, bytes, str]:
     """The answer to a mutating verb, derived from its contract row.
 
@@ -431,6 +462,7 @@ class MockRea(http.server.BaseHTTPRequestHandler):
     refused_paths: set[str] = set()
     is_contracted = None
     refused: set[str] = set()
+    protect: dict | None = None
     #: measurements the shot route's serve-time upgrade wrote derived channels onto
     shots_upgraded: int = 0
     #: the WebSocket half — created by `start`, loaded on the first upgrade
@@ -583,6 +615,11 @@ class MockRea(http.server.BaseHTTPRequestHandler):
         bare = self.path.split("?")[0]
         if MockRea.is_contracted and not MockRea.is_contracted(bare):
             MockRea.uncontracted.add(f"{self.command} {bare}")
+        denial = manage_denial(self.command, self.path, self.headers.get("Authorization"),
+                               MockRea.protect)
+        if denial:
+            self._send(denial[0], denial[1])
+            return
         status, body, ctype = write_response(self.path, self.command)
         self._send(status, body, ctype)
 
@@ -594,13 +631,14 @@ class Server(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
 
-def start(port=8080, record_host=None, script=None):
+def start(port=8080, record_host=None, script=None, protect=None):
     """Start the server. `script` is a `ws_frames.Script` — cadence, phase order, and the
     values no recording carries. Passing none leaves the socket half on its defaults, and
     the defaults are the honest ones: silent where nothing is recorded."""
     MockRea.record_host = record_host
     MockRea.is_contracted = uncontracted_matcher()
     MockRea.refused = refused_fixtures()
+    MockRea.protect = dict(protect) if protect else None
     if script is not None:
         MockRea.ws_session = ws_frames.Session(script)
         MockRea.ws_replay = ws_frames.ShotReplay()
@@ -656,6 +694,9 @@ if __name__ == "__main__":
               "\n  --check-fixtures     fixture parity only"
               "\n  --check-contract     the the contract check contract check only"
               "\n  --rehash             re-write tools/FIXTURES.sha256"
+              "\n  --protect TOKEN      act as an app that requires authorization for plugin"
+              "\n                       changes; TOKEN carries the extensions:manage scope"
+              "\n  --protect-unscoped T a second token that the app knows, without that scope"
               "\n\nThe WebSocket half (tools/ws_frames.py, tools/WS_FRAMES.md):"
               "\n  --ws-rate HZ         machine/scale cadence, default 10 (the real one);"
               "\n                       the 15 Hz loop proof runs this at 15"
@@ -701,7 +742,9 @@ if __name__ == "__main__":
     )
     check_fixtures()
     port = int(_arg(argv, "--port", 8080))
-    httpd = start(port=port, record_host=host, script=script)
+    protect = ({"token": _arg(argv, "--protect"), "unscoped": _arg(argv, "--protect-unscoped")}
+               if "--protect" in argv else None)
+    httpd = start(port=port, record_host=host, script=script, protect=protect)
     port = httpd.server_address[1]
     silent = [row for row, contract in ws_frames.SPECS.items() if contract["source"] == "unsourced"]
     print(f"mock ReaPrime on 127.0.0.1:{port} — ctrl-c to stop")
