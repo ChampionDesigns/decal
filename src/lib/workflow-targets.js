@@ -3,6 +3,7 @@
  */
 
 import { de1EmulationOf, withDe1Emulation } from './de1-emulation.js';
+import { limitsFor } from './machine-limits.js';
 
 /** A number, or undefined. Anything else the document holds is not a target. */
 function numberOrUndefined(value) {
@@ -47,6 +48,19 @@ export function brewTempOf(workflow) {
     return numberOrUndefined(steps[0].temperature);
 }
 
+function shiftedTemperatures(steps, first) {
+    const origin = numberOrUndefined(steps[0].temperature);
+    if (origin === undefined) return steps.map(() => first);
+    const shift = first - origin;
+    const { min, max } = limitsFor(null).brewTemp;
+    return steps.map((step, index) => {
+        const own = numberOrUndefined(step.temperature);
+        if (index === 0 || own === undefined) return first;
+        const moved = Math.round((own + shift) * 100) / 100;
+        return Math.min(Math.max(moved, Math.min(min, own)), Math.max(max, own));
+    });
+}
+
 export function targetsFrom(workflow) {
     if (!workflow || typeof workflow !== 'object') return Object.freeze({});
     const out = {};
@@ -67,10 +81,11 @@ export function patchFor(workflow, key, value) {
         const steps = workflow && workflow.profile && Array.isArray(workflow.profile.steps)
             ? workflow.profile.steps : null;
         if (!steps || steps.length === 0) return null;
+        const temperatures = shiftedTemperatures(steps, value);
         return {
             profile: withDe1Emulation({
                 ...workflow.profile,
-                steps: steps.map((step) => ({ ...step, temperature: value })),
+                steps: steps.map((step, index) => ({ ...step, temperature: temperatures[index] })),
             }, de1EmulationOf(workflow.profile)),
         };
     }
