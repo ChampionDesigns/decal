@@ -89,7 +89,7 @@ const shotStateFrame = (state, shotId) => JSON.stringify({
     decision: null,
 });
 
-async function harness(shots) {
+async function harness(shots, { wait = async () => {} } = {}) {
     const fetchImpl = serverHolding(shots);
     const createSocket = socketFactory();
     let now = 1_000_000;
@@ -99,7 +99,7 @@ async function harness(shots) {
         createSocket,
         location: LOCATION,
         importModule: async () => ({}),
-        wait: async () => {},
+        wait,
         clock: () => now,
         onResume: (fn) => { resume = fn; return () => { resume = null; }; },
     });
@@ -128,6 +128,9 @@ async function harness(shots) {
             const socket = createSocket.latest(WS_CHANNELS.shotState.path);
             socket.emit('open');
             socket.emit('message', { data: shotStateFrame(state, id) });
+        },
+        shotStateLost() {
+            createSocket.latest(WS_CHANNELS.shotState.path).emit('close');
         },
         hasResumeWatch: () => resume !== null,
     };
@@ -174,6 +177,44 @@ describe('a shot that finished while the skin was away reaches the list', () => 
         const before = h.server.pageReads;
         await h.resume();
         assert.equal(h.server.pageReads, before);
+        h.boot.destroy();
+    });
+
+    test('a pour seen before the link dropped does not hold back the probe after it', async () => {
+        const h = await harness([OLD]);
+        h.shotState('pouring', 'shot-missed');
+        h.shotStateLost();
+        h.server.shots = [MISSED, OLD];
+        await h.relink();
+        assert.deepEqual(h.held(), ['shot-missed', 'shot-old'], 'a stale pour value skipped the probe');
+        h.boot.destroy();
+    });
+
+    test('a probe that got no answer does not hold back the next one', async () => {
+        const h = await harness([OLD]);
+        h.server.down = true;
+        await h.resume();
+        h.later(1000);
+        h.server.down = false;
+        h.server.shots = [MISSED, OLD];
+        await h.resume();
+        assert.deepEqual(h.held(), ['shot-missed', 'shot-old'], 'the failed probe spent the interval');
+        h.boot.destroy();
+    });
+
+    test('while a finished shot is being collected, the probe leaves the list to that read', async () => {
+        let release = null;
+        const gate = new Promise((done) => { release = done; });
+        const h = await harness([OLD], { wait: () => gate });
+        h.shotState('finished', 'shot-missed');
+        await settle();
+        const before = h.server.pageReads;
+        h.server.shots = [MISSED, OLD];
+        await h.resume();
+        assert.equal(h.server.pageReads, before, 'the probe read the list beside the collector');
+        release();
+        await settle();
+        assert.deepEqual(h.held(), ['shot-missed', 'shot-old']);
         h.boot.destroy();
     });
 

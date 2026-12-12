@@ -10,6 +10,7 @@ import { createDevicesLink } from '../data/rea-devices.js';
 import { createSensorDiscovery } from '../data/rea-sensors.js';
 import { createShotSourceSelector } from '../stores/shot-source-selector.js';
 import { createLiveStores, FEED } from '../stores/live-stores.js';
+import { FEED_STATUS } from '../stores/feed-store.js';
 import { SHOT_STATE, isShotRunning } from '../stores/feed-readers.js';
 import { createWeatherStore } from '../stores/weather-store.js';
 import { createCapabilitiesStore } from '../stores/capabilities-store.js';
@@ -477,12 +478,14 @@ export function createAppBoot({
 
     function shotRunning() {
         const state = live.feed(FEED.SHOT_STATE).get();
-        return isShotRunning(state ? state.value : null);
+        if (!state || state.sourceOpen !== true || state.status !== FEED_STATUS.LIVE) return false;
+        return isShotRunning(state.value);
     }
 
     function probeMissedShot() {
         if (destroyed) return Promise.resolve(null);
         if (missedShotProbe) return missedShotProbe;
+        if (savedShot.get().status === SAVED_SHOT.WAITING) return Promise.resolve(null);
         const now = clock();
         if (missedShotProbedAt !== null && now - missedShotProbedAt < MISSED_SHOT_INTERVAL_MS) {
             return Promise.resolve(null);
@@ -490,9 +493,17 @@ export function createAppBoot({
         missedShotProbedAt = now;
         missedShotProbe = (async () => {
             const latest = await shots.readLatest();
-            if (destroyed || !latest.ok || latest.id === null || shotRunning()) return null;
+            if (destroyed) return null;
+            if (!latest.ok) {
+                missedShotProbedAt = null;
+                return null;
+            }
+            if (latest.id === null || shotRunning() || savedShot.get().status === SAVED_SHOT.WAITING) return null;
             const held = shots.get();
-            if (held.status !== SHOTS_STATUS.READY && held.status !== SHOTS_STATUS.FAILED) return null;
+            if (held.status !== SHOTS_STATUS.READY && held.status !== SHOTS_STATUS.FAILED) {
+                missedShotProbedAt = null;
+                return null;
+            }
             if (held.offset !== 0 || held.order !== SHOT_ORDER.NEWEST_FIRST) return null;
             const newest = held.items.length && held.items[0] ? held.items[0].id : null;
             if (held.status === SHOTS_STATUS.READY && newest === latest.id) return null;
