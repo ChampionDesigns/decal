@@ -60,6 +60,29 @@ export function buildIndex(table) {
     };
 }
 
+function skipQuoted(code, start) {
+    const quote = code[start];
+    for (let j = start + 1; j < code.length; j += 1) {
+        const ch = code[j];
+        if (ch === '\\') { j += 1; continue; }
+        if (quote === '`' && ch === '$' && code[j + 1] === '{') { j = skipInterpolation(code, j + 2); continue; }
+        if (ch === quote) return j;
+        if (quote !== '`' && ch === '\n') return j;
+    }
+    return code.length;
+}
+
+function skipInterpolation(code, start) {
+    let depth = 0;
+    for (let j = start; j < code.length; j += 1) {
+        const ch = code[j];
+        if (ch === "'" || ch === '"' || ch === '`') { j = skipQuoted(code, j); continue; }
+        if (ch === '{') { depth += 1; continue; }
+        if (ch === '}') { if (depth === 0) return j; depth -= 1; }
+    }
+    return code.length;
+}
+
 export function extractStringLiterals(source) {
     const code = stripComments(source);
     const out = [];
@@ -71,12 +94,10 @@ export function extractStringLiterals(source) {
         let value = '';
         let interpolated = false;
         let j = i + 1;
-        let depth = 0;
         for (; j < code.length; j += 1) {
             const ch = code[j];
             if (ch === '\\') { value += code[j + 1] ?? ''; j += 1; continue; }
-            if (quote === '`' && ch === '$' && code[j + 1] === '{') { interpolated = true; depth += 1; j += 1; continue; }
-            if (depth > 0) { if (ch === '}') depth -= 1; continue; }
+            if (quote === '`' && ch === '$' && code[j + 1] === '{') { interpolated = true; j = skipInterpolation(code, j + 2); continue; }
             if (ch === quote) break;
             if (quote !== '`' && ch === '\n') break;
             value += ch;
@@ -117,7 +138,8 @@ export function collectRouteIds(source) {
 }
 
 export function collectConstructedPaths(source) {
-    const pathShaped = (v) => v.includes('/') && !/[\n;{]/.test(v) && v.length < 200;
+    const withoutTags = (v) => v.replace(/<\/?[A-Za-z][\w-]*(?:\s[^<>/]*)?\/?>/g, '');
+    const pathShaped = (v) => withoutTags(v).includes('/') && !/[\n;{]/.test(v) && v.length < 200;
     return extractStringLiterals(source)
         .filter((s) => s.quote === '`' && s.interpolated && pathShaped(s.value))
         .map((s) => s.value);

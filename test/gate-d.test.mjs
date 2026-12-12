@@ -14,6 +14,7 @@ import {
     collectRouteStrings,
     collectRouteIds,
     collectConstructedPaths,
+    extractStringLiterals,
     checkCoverage,
     checkStaleness,
     checkSource,
@@ -127,6 +128,31 @@ describe('Gate D control — prose is not code', () => {
         assert.deepEqual(collectRouteStrings(control.source), ['/shots']);
         assert.deepEqual(collectRouteIds(control.source).sort(), ['getShots', 'getShotsLatest']);
         assert.deepEqual(collectConstructedPaths(control.source), []);
+    });
+
+    test('a translated text with a named value inside an interpolation is not a constructed path', () => {
+        const source = [
+            'const view = html`<section>',
+            '    ${skin ? html`<p>${t(\'{name} is the default.\', { name: skin.name })}</p>` : nothing}',
+            '    ${skins.map((s) => html`<span class="ui-microcap"></span>`)}</section>`;',
+            'const route = \'/shots\';',
+        ].join('\n');
+        assert.deepEqual(collectConstructedPaths(source), []);
+        assert.deepEqual(collectRouteStrings(source), ['/shots']);
+    });
+
+    test('a template inside an interpolation does not end the outer template', () => {
+        const source = 'const a = html`<i>${ok ? html`<b>${t(\'{n}\', { n })}</b>` : \'}\'}</i>`; const b = \'/shots\';';
+        assert.deepEqual(extractStringLiterals(source).map((s) => s.value), ['<i></i>', '/shots']);
+        assert.deepEqual(collectRouteStrings(source), ['/shots']);
+    });
+
+    test('a closing tag is not a path, but a path in an attribute or in the text still is', () => {
+        assert.deepEqual(collectConstructedPaths('const a = html`<li class="list-note">${t(\'No shots.\')}</li>`;'), []);
+        assert.deepEqual(collectConstructedPaths('const a = html`<em>${n}</em> · ${list}<br/>`;'), []);
+        assert.equal(collectConstructedPaths('const a = html`<a href="/api/v1/shots/${id}">${n}</a>`;').length, 1);
+        assert.equal(collectConstructedPaths('const a = html`<code>/shots/${id}</code>`;').length, 1);
+        assert.equal(collectConstructedPaths('const a = `/shots/${id}`;').length, 1);
     });
 
     test('a css tagged template is not a constructed path', () => {

@@ -2238,7 +2238,7 @@ export class SettingsBespokeLeaf extends UiElement {
         this.#noticeStep(snapshot);
         const stage = this.#calStage(state);
         const button = this.#walkButton(state, stage);
-        this.#calView = `${stage}/${button.label}`;
+        this.#calView = `${stage}:${button.label}`;
         const limits = this.deps?.limits ?? null;
         const range = limits && limits.calibrationWeight ? limits.calibrationWeight : null;
 
