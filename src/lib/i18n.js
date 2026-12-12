@@ -108,7 +108,10 @@ export class Translations {
     this.#language = language;
     this.#isolateFallback = textDirection(language) === 'rtl';
     this.#strings = new Map(Object.entries(strings));
-    this.#index = new Map([...this.#strings.keys()].map((key) => [key.toLowerCase(), key]));
+    const unitKeys = new Set(Object.values(WORD_UNITS));
+    this.#index = new Map([...this.#strings.keys()]
+      .filter((key) => !unitKeys.has(key))
+      .map((key) => [key.toLowerCase(), key]));
     for (const listener of [...this.#listeners]) listener(this);
   }
 
@@ -214,7 +217,13 @@ export async function followLanguageSetting({
   } catch (error) {
     globalThis.console?.warn?.(`i18n: the saved language could not be read — ${error.message}`);
   }
-  const unsubscribe = settings.subscribe(key, (saved) => { void show(saved); });
+  let unsubscribe = null;
+  try {
+    unsubscribe = settings.subscribe(key, (saved) => { void show(saved); });
+  } catch (error) {
+    globalThis.console?.warn?.(`i18n: the language setting cannot be followed — ${error.message}`);
+    await show(undefined);
+  }
   return () => {
     stopped = true;
     unsubscribe?.();

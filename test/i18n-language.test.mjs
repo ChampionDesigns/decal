@@ -203,6 +203,36 @@ test('word units follow the language, and unit symbols do not', () => {
   assert.deepEqual(['s', 'sec', 'min', 'hr'].map(target.unit), ['s', 'sec', 'min', 'hr']);
 });
 
+test('a store that cannot be followed still shows the device language, and stop does not throw', async () => {
+  const settings = { load: async () => {}, subscribe: () => { throw new Error('no listeners'); } };
+  const files = fakeFiles({ de: { Steam: 'Dampf' } });
+  const target = new Translations();
+  const root = { lang: '', dir: '' };
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const stop = await followLanguageSetting({
+      settings, root, target, browserLanguages: ['de-DE'], fetch: files.fetch,
+    });
+    assert.equal(target.language, 'de');
+    assert.equal(target.t('Steam'), 'Dampf');
+    assert.equal(root.lang, 'de');
+    assert.doesNotThrow(stop);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test('a label that differs from a word unit only in case does not take the unit word', () => {
+  const target = new Translations();
+  target.set('ko', { min: '분', s: '초', hr: '시', Steam: '스팀' });
+  assert.equal(target.t('Min'), 'Min');
+  assert.equal(target.t('S'), 'S');
+  assert.equal(target.t('Hr'), 'Hr');
+  assert.equal(target.t('min'), '분');
+  assert.equal(target.t('steam'), '스팀');
+});
+
 test('each language sets the document language and its direction: Arabic and Hebrew read right to left', async () => {
   const settings = fakeSettings(null);
   const files = fakeFiles(Object.fromEntries(LANGUAGE_CODES.map((code) => [code, { Steam: code }])));
