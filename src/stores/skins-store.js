@@ -8,7 +8,7 @@ import { MANAGE, writeRefusal } from './manage-access.js';
 import { PLUGINS_STATUS } from './plugins-store.js';
 import { createStore } from './store.js';
 
-const CLEAR_ERRORS = Object.freeze({ switchError: null, updateError: null, removeError: null, refusal: null, hostStalled: null });
+const CLEAR_ERRORS = Object.freeze({ switchError: null, updateError: null, removeError: null, refusal: null });
 
 /** How long a page waits for the app to replace it after the app took a switch. */
 export const HOST_SWITCH_WAIT_MS = 15000;
@@ -37,6 +37,8 @@ const EMPTY = Object.freeze({
     pending: null,
     /** The skin the app said it would open, while this page is still here after the wait. */
     hostStalled: null,
+    /** True once the app refused a switch, so this page uses the saved default path. */
+    hostDeclined: false,
     updating: false,
     updateError: null,
     updateRan: false,
@@ -117,7 +119,7 @@ export function createSkinsStore({
         get canManage() { return allowed(); },
 
         /** True when the app that shows this page can switch skins itself. */
-        get hostSwitch() { return hostOffers(hostNow(), 'switchSkin'); },
+        get hostSwitch() { return !store.get().hostDeclined && hostOffers(hostNow(), 'switchSkin'); },
 
         /**
          * Why this skin may not change skins: a reason, the origin, a refusal, no answer,
@@ -175,9 +177,10 @@ export function createSkinsStore({
 
         async switchTo(skinId) {
             if (typeof skinId !== 'string' || skinId === '') return false;
-            if (switchSkinInHost(hostNow(), skinId)) {
+            const win = hostNow();
+            if (!store.get().hostDeclined && switchSkinInHost(win, skinId)) {
                 dropHostWait();
-                publish({ ...CLEAR_ERRORS, switching: skinId, pending: null });
+                publish({ ...CLEAR_ERRORS, hostStalled: null, switching: skinId, pending: null });
                 hostWait = setTimer(() => {
                     hostWait = null;
                     if (store.get().switching !== skinId) return;
@@ -186,8 +189,12 @@ export function createSkinsStore({
                 }, HOST_SWITCH_WAIT_MS);
                 return true;
             }
+            if (!store.get().hostDeclined && hostOffers(win, 'switchSkin')) {
+                log.warn('the app refused a skin switch; using the saved default');
+                publish({ hostDeclined: true, hostStalled: null });
+            }
             if (!allowed()) return false;
-            publish({ ...CLEAR_ERRORS, switching: skinId });
+            publish({ ...CLEAR_ERRORS, hostStalled: null, switching: skinId });
             const { result: set, refusal } = await change('putWebuiSkinsDefault', { body: { skinId } });
             if (!set.ok) {
                 publish({ switching: null, switchError: set, refusal });

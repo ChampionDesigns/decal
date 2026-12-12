@@ -17,6 +17,10 @@ const SKIN_CHANGES = [
     /^DELETE \/webui\/skins\/[^/]+$/,
     /^POST \/webui\/server\/(start|stop)$/,
 ];
+const OTHER = 'rea_6e8a0c2e4b6d8f0a2c4e6b8d0f1a3c5e';
+const HINT = 'A plugin management token can be added in Settings › Plugins.';
+const BAD_TOKEN = 'Decaid Lab did not accept the plugin management token, so you cannot change skins here. '
+    + 'The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.';
 const HOST_LINE = 'Tap a skin to open it. Decaid Lab switches to it at once.';
 const NO_TOKEN = 'Decaid Lab requires authorization for skin changes, so you cannot change skins here. '
     + 'Change them in Decaid Lab.';
@@ -39,6 +43,7 @@ const readSkinLeaf = () => {
         hostBox: box(root.getElementById('skins-host')),
         page: box(root.host),
         refused: text(root.getElementById('skins-refused')),
+        hint: text(root.getElementById('skins-refused-token')),
         pending: text(root.getElementById('skin-pending')),
         stalled: text(root.getElementById('skin-host-stalled')),
         stalledBox: box(root.getElementById('skin-host-stalled')),
@@ -139,17 +144,6 @@ for (const geometry of [TABLET, FLOOR]) {
             assert.equal(leaf.closeName, 'Close');
         });
 
-        test('a host that refuses: nothing is sent and nothing is promised', async () => {
-            await host(false);
-            await show();
-            const before_ = (await skinChanges()).length;
-            const leaf = await press('root.querySelector(".skin-press").click();');
-            assert.equal((await page.evalFn(() => window.__asked)).length, 1);
-            assert.equal((await skinChanges()).length, before_, 'no token, so no PUT either');
-            assert.equal(leaf.pending, null);
-            assert.equal(leaf.switching, 0);
-        });
-
         test('a host that takes it: one call with the id, no PUT, no restart note', async () => {
             await host(true);
             await show();
@@ -183,6 +177,36 @@ for (const geometry of [TABLET, FLOOR]) {
             assert.equal(await page.evalFn(() => window.location.href), before_);
             await host(null);
             assert.equal((await show()).close, false, 'the row goes when the hook goes');
+        });
+
+        test('a host that refuses: no PUT without a token, and the token note and hint come back', async () => {
+            await host(false);
+            await show();
+            const before_ = (await skinChanges()).length;
+            const leaf = await press('root.querySelector(".skin-press").click();');
+            assert.equal((await page.evalFn(() => window.__asked)).length, 1);
+            assert.equal((await skinChanges()).length, before_, 'no token, so no PUT either');
+            assert.equal(leaf.pending, null);
+            assert.equal(leaf.switching, 0);
+            assert.equal(leaf.hostLine, null, 'the page no longer says the switch is at once');
+            assert.equal(leaf.refused, NO_TOKEN);
+            assert.equal(leaf.hint, HINT);
+            assert.equal(leaf.presses, 0, 'the tiles are inert again, as without the app');
+        });
+
+        test('after a refusal, a token and a refused PUT show the refusal note', async () => {
+            await page.evalFn(async (token) => {
+                await window.__settings.stores().plugins.saveToken(token);
+                return true;
+            }, TOKEN);
+            const ready = await show();
+            assert.ok(ready.presses > 0, 'with the token the tiles can be pressed');
+            assert.equal(ready.hostLine, null);
+            await page.evalFn((other) => { window.__asked = []; window.__settings.protectPlugins({ token: other }); return true; }, OTHER);
+            const leaf = await press('root.querySelector(".skin-press").click();');
+            assert.equal((await page.evalFn(() => window.__asked)).length, 0, 'the host is not asked again');
+            assert.equal(leaf.refused, BAD_TOKEN);
+            assert.equal(leaf.pending, null);
         });
     });
 }

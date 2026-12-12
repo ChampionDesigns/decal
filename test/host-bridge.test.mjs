@@ -146,6 +146,26 @@ describe('a skin switch asks the host first', () => {
         assert.deepEqual(win.asked, ['other']);
         assert.deepEqual(transport.calls, []);
         assert.equal(store.get().switching, null);
+        assert.equal(store.hostSwitch, false, 'the page goes back to the token path and its notes');
+        assert.equal(store.get().hostDeclined, true);
+        await store.switchTo('other');
+        assert.deepEqual(win.asked, ['other'], 'a host that refused is not asked again');
+    });
+
+    test('a throw counts as a refusal too', async () => {
+        const win = hostWindow('throws');
+        const { store } = await storeWith(win, { canManage: false });
+        assert.equal(await store.switchTo('other'), false);
+        assert.equal(store.hostSwitch, false);
+    });
+
+    test('the stalled note stays through an update of the skins', async () => {
+        const win = hostWindow(true);
+        const { store, timers } = await storeWith(win);
+        await store.switchTo('other');
+        timers.fire();
+        await store.updateAll();
+        assert.equal(store.get().hostStalled, 'other');
     });
 
     test('a hook outside the app is not offered as a switch', async () => {
