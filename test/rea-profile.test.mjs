@@ -228,7 +228,32 @@ describe('workflowApplyBody — what a profile load puts on the workflow', () =>
         assert.equal(body.context.targetYield, 0);
     });
 
-    test('grinderSetting is NULL and not absent, so the last profile\'s grind is cleared', () => {
+    test('a record that remembers no dose or grind takes the ones the workflow holds', () => {
+        const held = { targetDoseWeight: 16.5, grinderSetting: '7.25', targetYield: 50 };
+        assert.deepEqual(workflowApplyBody(record(null), held).context, {
+            targetDoseWeight: 16.5, targetYield: 36, grinderSetting: '7.25',
+        });
+    });
+
+    test('a record that remembers its own dose and grind keeps them over the held ones', () => {
+        const held = { targetDoseWeight: 16.5, grinderSetting: '7.25' };
+        assert.deepEqual(workflowApplyBody(record({ targetDoseWeight: 20, grinderSetting: '9' }), held).context, {
+            targetDoseWeight: 20, targetYield: 36, grinderSetting: '9',
+        });
+    });
+
+    test('a held dose that is not a usable weight falls to 18 g', () => {
+        for (const targetDoseWeight of [0, -2, null, 'x', undefined]) {
+            assert.equal(workflowApplyBody(record(null), { targetDoseWeight }).context.targetDoseWeight,
+                DEFAULT_DOSE_G, String(targetDoseWeight));
+        }
+    });
+
+    test('a held grind that is blank is not carried', () => {
+        assert.equal(workflowApplyBody(record(null), { grinderSetting: '  ' }).context.grinderSetting, null);
+    });
+
+    test('grinderSetting is NULL and not absent when nothing is held, so the last profile\'s grind is cleared', () => {
         /* `deepMergeJson` only overwrites keys the body carries. An absent key would leave
          * the previous profile's grind standing against this one. */
         assert.equal('grinderSetting' in workflowApplyBody(record(null)).context, true);

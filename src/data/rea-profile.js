@@ -145,16 +145,17 @@ export function profileUpdateBody({ profile = null, metadata = null } = {}) {
     return body;
 }
 
-export function workflowApplyBody(record) {
+export function workflowApplyBody(record, held = null) {
     const profile = isRecord(record) && isRecord(record.profile) ? record.profile : null;
     if (!profile) return null;
     const meta = profileMetadataOf(record) ?? {};
+    const carried = isRecord(held) ? held : {};
 
-    const dose = finiteNumber(meta.targetDoseWeight) ?? DEFAULT_DOSE_G;
+    const dose = finiteNumber(meta.targetDoseWeight) ?? positiveNumber(carried.targetDoseWeight) ?? DEFAULT_DOSE_G;
     const target = finiteNumber(meta.targetYield) ?? finiteNumber(profile.target_weight);
     const yielded = target ?? 0;
     const grinderSetting = meta.grinderSetting === undefined || meta.grinderSetting === null
-        ? null : String(meta.grinderSetting);
+        ? grindText(carried.grinderSetting) : String(meta.grinderSetting);
 
     const sent = yielded > 0 ? { ...profile, target_weight: yielded } : profile;
     return {
@@ -165,6 +166,17 @@ export function workflowApplyBody(record) {
 
 /** The dose a record that remembers none is loaded with. The old app's own floor. */
 export const DEFAULT_DOSE_G = 18;
+
+function positiveNumber(value) {
+    const n = finiteNumber(value);
+    return n !== undefined && n > 0 ? n : undefined;
+}
+
+function grindText(value) {
+    if (value === undefined || value === null) return null;
+    const text = String(value).trim();
+    return text === '' ? null : text;
+}
 
 /** A finite number, or undefined — `target_weight` can arrive as a numeric string. */
 function finiteNumber(value) {
