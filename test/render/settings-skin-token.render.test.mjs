@@ -55,6 +55,7 @@ const readLeaf = (prefix) => {
         updateFailed: !!root.getElementById('updates-failed'),
         removeFailed: !!root.getElementById('skin-remove-failed'),
         switched: !!root.getElementById('skin-switched'),
+        pending: root.getElementById('skin-pending')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
         noteBox: box(note),
         page: box(root.host),
         text: root.textContent,
@@ -148,12 +149,14 @@ for (const geometry of [TABLET, FLOOR]) {
             assert.ok(ready.presses > 0, 'the cards can be pressed');
             await act('root.querySelector(".skin-press").click();');
             const after_ = await read('skins');
-            assert.equal(after_.switched, true);
+            assert.equal(after_.switched, false, 'nothing says the skin changed');
+            assert.match(after_.pending ?? '', /is now the default skin\. Decaid Lab opens it when it starts its skin server again/);
             const sent = (await page.evalFn(() => window.__settings.bearers()))
                 .filter((entry) => SKIN_CHANGES.some((route) => route.test(entry.key)));
-            assert.deepEqual(sent.map((entry) => entry.key), [
-                'PUT /webui/skins/default', 'POST /webui/server/stop', 'POST /webui/server/start',
-            ]);
+            assert.deepEqual(sent.map((entry) => entry.key), ['PUT /webui/skins/default']);
+            const server = await page.evalFn(() => window.__settings.server());
+            assert.equal(server.skinServing, 'decal', 'the app still serves this skin');
+            assert.equal(server.pageTrusted, true, 'and still trusts this page');
             for (const entry of sent) assert.equal(entry.auth, `Bearer ${TOKEN}`, entry.key);
             const reads = (await page.evalFn(() => window.__settings.bearers()))
                 .filter((entry) => entry.key.startsWith('GET /webui/'));

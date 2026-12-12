@@ -29,7 +29,8 @@ const EMPTY = Object.freeze({
     defaultLoaded: false,
     switching: null,
     switchError: null,
-    switched: null,
+    /** The skin saved as the default, which the app opens when it starts its skin server again. */
+    pending: null,
     updating: false,
     updateError: null,
     updateRan: false,
@@ -85,13 +86,13 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
     const token = access?.manageToken ?? null;
 
     async function change(id, options) {
-        const { result, sent } = token
+        const { result, sent, ticket } = token
             ? await token.call(transport, id, options)
-            : { result: await callRoute(transport, id, options), sent: false };
+            : { result: await callRoute(transport, id, options), sent: false, ticket: null };
         const refusal = writeRefusal(result, sent);
         if (refusal) {
             log.warn(`skin change refused: ${refusal} (${result.status})`);
-            access?.reportRefusal?.(result, sent);
+            access?.reportRefusal?.(result, sent, ticket);
         }
         return { result, refusal };
     }
@@ -162,16 +163,7 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
                 publish({ switching: null, switchError: set, refusal });
                 return false;
             }
-            /* A STOP THAT FAILS IS NOT FATAL — the server may already be down, and
-             * `start` answers "Already serving" rather than an error when it is up. The
-             * START is the call whose failure matters. */
-            await change('postWebuiServerStop').catch(() => null);
-            const { result: started, refusal: startRefusal } = await change('postWebuiServerStart');
-            if (!started.ok) {
-                publish({ switching: null, switchError: started, refusal: startRefusal });
-                return false;
-            }
-            publish({ switching: null, switchError: null, switched: skinId });
+            publish({ switching: null, switchError: null, pending: skinId });
             await this.refresh();
             return true;
         },

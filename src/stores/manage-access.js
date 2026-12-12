@@ -30,8 +30,6 @@ export const MANAGE_ROUTE_IDS = Object.freeze([
     'putWebuiSkinsDefault',
     'postWebuiSkinsUpdate',
     'deleteWebuiSkinsById',
-    'postWebuiServerStart',
-    'postWebuiServerStop',
 ]);
 
 const ORIGIN_REFUSAL = 'Extension management is not allowed from this browser origin';
@@ -75,11 +73,16 @@ function tokenState(token) {
 
 /**
  * The plugin management token, read from and written to `tokenStore`, and the one place
- * that puts it on a request. A route that is not a change is refused, not sent.
+ * that puts it on a request. A route that is not a change is refused, not sent. The token
+ * goes out only after the app asked for one: an app that allows changes without it never
+ * receives it.
  */
 export function createManageToken({ tokenStore = null } = {}) {
     let token = null;
+    let asked = false;
+    let issue = Object.freeze({});
     const listeners = new Set();
+    const reissue = () => { issue = Object.freeze({}); };
     const tell = () => {
         for (const listener of [...listeners]) {
             try { listener(); } catch {  }
@@ -96,6 +99,7 @@ export function createManageToken({ tokenStore = null } = {}) {
         }
         if (token === null && typeof stored === 'string' && stored.trim()) {
             token = stored.trim();
+            reissue();
             tell();
         }
     })();
@@ -109,15 +113,29 @@ export function createManageToken({ tokenStore = null } = {}) {
             return () => listeners.delete(listener);
         },
 
-        async call(transport, id, options = {}) {
+        /** True once the app refused a change sent without a token. */
+        get asked() { return asked; },
+
+        /** Send the token on changes, or stop. A change of this resets `current`. */
+        require(need) {
+            if (asked === (need === true)) return;
+            asked = need === true;
+            reissue();
+        },
+
+        /** True when nothing that decides what a change carries moved since `ticket`. */
+        current(ticket) { return ticket === issue; },
+
+        async call(transport, id, options = {}, { bare = false } = {}) {
             if (!MANAGE_ROUTE_IDS.includes(id)) {
                 throw new Error(`createManageToken: ${id} is not a change, so it carries no token`);
             }
             await ready;
-            const sent = token;
+            const ticket = issue;
+            const sent = !bare && asked ? token : null;
             const headers = sent ? { Authorization: `Bearer ${sent}` } : null;
             const result = await callRoute(transport, id, headers ? { ...options, headers } : options);
-            return { result, sent: Boolean(sent) };
+            return { result, sent: Boolean(sent), ticket: bare ? null : ticket };
         },
 
         async save(text) {
@@ -134,6 +152,7 @@ export function createManageToken({ tokenStore = null } = {}) {
                 if (!stored) return false;
             }
             token = next;
+            reissue();
             tell();
             return true;
         },
@@ -150,6 +169,7 @@ export function createManageToken({ tokenStore = null } = {}) {
                 if (!removed) return false;
             }
             token = null;
+            reissue();
             tell();
             return true;
         },

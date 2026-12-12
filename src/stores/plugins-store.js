@@ -58,7 +58,7 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
     const manager = manageToken ?? createManageToken({ tokenStore });
     const canManage = () => store.get().manage === MANAGE.ALLOWED;
 
-    const manageCall = (id, options) => manager.call(transport, id, options);
+    const manageCall = (id, options, how) => manager.call(transport, id, options, how);
 
     const publish = (patch) => {
         store.set({ ...store.get(), ...patch });
@@ -96,29 +96,50 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
         return store.get();
     }
 
+    const probeOnce = (bare) => manageCall('postPluginsByIdDisable', {
+        params: { id: MANAGE_PROBE_PLUGIN_ID },
+        body: {},
+    }, { bare });
+
+    async function askApp(round) {
+        const knownToAsk = manager.asked && manager.saved;
+        let answer = await probeOnce(!knownToAsk);
+        if (round !== manageRound) return;
+        const first = manageVerdict(answer.result);
+        if (!knownToAsk && first === MANAGE.ALLOWED) manager.require(false);
+        if (!knownToAsk && first === MANAGE.REFUSED) {
+            manager.require(true);
+            if (manager.saved) {
+                answer = await probeOnce(false);
+                if (round !== manageRound) return;
+            }
+        }
+        const { result, sent: withToken } = answer;
+        const manage = manageVerdict(result);
+        if (manage !== MANAGE.ALLOWED && log && log.warn) {
+            log.warn(`plugin changes are not allowed: ${manage} (${result.status ?? result.kind})`);
+        }
+        publish({ manage, manageReason: refusalReason(result, withToken) });
+    }
+
     function probe() {
         if (probing && probingRound === manageRound) return probing;
         const round = ++manageRound;
         probingRound = round;
         probesSent += 1;
-        const sent = manageCall('postPluginsByIdDisable', {
-            params: { id: MANAGE_PROBE_PLUGIN_ID },
-            body: {},
-        }).then(({ result, sent: withToken }) => {
-            if (round !== manageRound) return;
-            const manage = manageVerdict(result);
-            if (manage !== MANAGE.ALLOWED && log && log.warn) {
-                log.warn(`plugin changes are not allowed: ${manage} (${result.status ?? result.kind})`);
-            }
-            publish({ manage, manageReason: refusalReason(result, withToken) });
-        }).finally(() => { if (probing === sent) probing = null; });
+        const sent = askApp(round).finally(() => { if (probing === sent) probing = null; });
         probing = sent;
         return sent;
     }
 
-    function noteRefusal(result, withToken) {
+    function noteRefusal(result, withToken, ticket) {
         const refused = refusedFor(result);
         if (!refused) return;
+        if (!manager.current(ticket)) return;
+        if (refused === MANAGE.REFUSED && !withToken && manager.saved) {
+            void probeAgain();
+            return;
+        }
         manageRound += 1;
         publish({ manage: refused, manageReason: refusalReason(result, withToken) });
     }
@@ -197,10 +218,10 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
             if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
             if (!patch || typeof patch !== 'object') return false;
-            const { result, sent } = await manageCall('postPluginsByIdSettings', { params: { id }, body: patch });
+            const { result, sent, ticket } = await manageCall('postPluginsByIdSettings', { params: { id }, body: patch });
             if (!result.ok) {
                 if (log && log.warn) log.warn(`plugin settings write refused for ${id}`);
-                noteRefusal(result, sent);
+                noteRefusal(result, sent, ticket);
                 publish({ writeError: result });
                 return false;
             }
@@ -271,13 +292,13 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
             if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
             if (typeof enabled !== 'boolean') return false;
-            const { result, sent } = await manageCall(
+            const { result, sent, ticket } = await manageCall(
                 enabled ? 'postPluginsByIdEnable' : 'postPluginsByIdDisable',
                 { params: { id }, body: {} },
             );
             if (!result.ok) {
                 if (log && log.warn) log.warn(`plugin ${enabled ? 'enable' : 'disable'} refused for ${id}`);
-                noteRefusal(result, sent);
+                noteRefusal(result, sent, ticket);
                 publish({ writeError: result });
                 return false;
             }
@@ -292,7 +313,7 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
         get manageToken() { return manager; },
 
         /** A change refused by the app, sent by another store with the same token. */
-        reportRefusal(result, withToken) { noteRefusal(result, withToken); },
+        reportRefusal(result, withToken, ticket) { noteRefusal(result, withToken, ticket); },
 
         async saveToken(text) {
             if (!(await manager.save(text))) return false;

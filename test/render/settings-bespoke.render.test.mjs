@@ -1953,8 +1953,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             });
         });
 
-        describe('the skin tiles switch, and the order is what makes it work', () => {
-            test('pressing a tile sets the default AND restarts the server', async () => {
+        describe('the skin tiles set the default skin', () => {
+            test('pressing a tile sets the default and leaves the server running', async () => {
                 await show('display', 'display-skin');
                 const before = await page.evalFn(() => ({
                     def: window.__settings.server().skinDefault,
@@ -1977,13 +1977,20 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     serving: window.__settings.server().skinServing,
                 }));
                 assert.notEqual(after.def, before.def, 'the default moved');
-                assert.equal(after.serving, after.def,
-                    'and the server is serving it — setting the default alone would have '
-                    + 'changed nothing a reload would show');
+                assert.equal(after.serving, before.serving,
+                    'and the server still serves this skin: a stop from this page makes the app refuse the start');
+                assert.equal(await page.evalFn(() => window.__settings.server().pageTrusted), true);
 
-                const prompt = await page.evalFn(() => Boolean(
-                    window.__settings.bespokeEl().shadowRoot.getElementById('skin-switched')));
-                assert.equal(prompt, true, 'and the page offers the reload rather than taking it');
+                const shown = await page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    return {
+                        switched: Boolean(root.getElementById('skin-switched')),
+                        pending: root.getElementById('skin-pending')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+                    };
+                });
+                assert.equal(shown.switched, false, 'nothing says the skin changed');
+                assert.match(shown.pending ?? '', /is now the default skin\. Decaid Lab opens it when it starts its skin server again/,
+                    'the page says when the new skin opens');
             });
         });
 

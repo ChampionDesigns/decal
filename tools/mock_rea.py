@@ -101,6 +101,7 @@ import socketserver
 import sys
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 
 TOOLS = pathlib.Path(__file__).resolve().parent
@@ -132,6 +133,8 @@ MANAGE_DENIALS = {
     "invalid": (401, "Invalid token"),
     "scope": (403, f"Token is not scoped for {MANAGE_SCOPE}"),
 }
+UNTRUSTED_ORIGIN = "Extension management is not allowed from this browser origin"
+SERVER_STOP = ("POST", "/api/v1/webui/server/stop")
 
 
 def _key(path: str) -> str:
@@ -429,6 +432,31 @@ def manage_denial(verb: str, path: str, authorization: str | None,
     return status, json.dumps({"error": error}).encode()
 
 
+def origin_denial(verb: str, path: str, origin: str | None, protect: dict | None,
+                  own_port: int) -> tuple[int, bytes] | None:
+    """The answer of a protected app to a change from a page it no longer serves.
+
+    The app trusts a browser origin on its own port, and on the port of the skin it
+    serves. Once its skin server stops, a page from the port it served is refused before
+    the token is read, until the mock starts again: the mock cannot start a skin server.
+    A request without an Origin header is not a browser page, so it passes on to the
+    token check.
+    """
+    bare = path.split("?")[0]
+    if not protect or origin is None or protect.get("serving", True):
+        return None
+    if not any(verb.upper() == method and pattern.match(bare)
+               for method, pattern in MANAGE_MATCH):
+        return None
+    try:
+        port = urllib.parse.urlsplit(origin).port or 80
+    except ValueError:
+        port = None
+    if port == own_port:
+        return None
+    return 403, json.dumps({"error": UNTRUSTED_ORIGIN}).encode()
+
+
 def write_response(path: str, verb: str) -> tuple[int, bytes, str]:
     """The answer to a mutating verb, derived from its contract row.
 
@@ -628,12 +656,17 @@ class MockRea(http.server.BaseHTTPRequestHandler):
         bare = self.path.split("?")[0]
         if MockRea.is_contracted and not MockRea.is_contracted(bare):
             MockRea.uncontracted.add(f"{self.command} {bare}")
-        denial = manage_denial(self.command, self.path, self.headers.get("Authorization"),
-                               MockRea.protect)
+        denial = (origin_denial(self.command, self.path, self.headers.get("Origin"),
+                                MockRea.protect, self.server.server_address[1])
+                  or manage_denial(self.command, self.path, self.headers.get("Authorization"),
+                                   MockRea.protect))
         if denial:
             self._send(denial[0], denial[1])
             return
         status, body, ctype = write_response(self.path, self.command)
+        if (MockRea.protect is not None and 200 <= status < 300
+                and (self.command.upper(), bare) == SERVER_STOP):
+            MockRea.protect["serving"] = False
         self._send(status, body, ctype)
 
     do_POST = do_PUT = do_PATCH = do_DELETE = _write
@@ -651,7 +684,7 @@ def start(port=8080, record_host=None, script=None, protect=None):
     MockRea.record_host = record_host
     MockRea.is_contracted = uncontracted_matcher()
     MockRea.refused = refused_fixtures()
-    MockRea.protect = dict(protect) if protect else None
+    MockRea.protect = {**protect, "serving": True} if protect else None
     if script is not None:
         MockRea.ws_session = ws_frames.Session(script)
         MockRea.ws_replay = ws_frames.ShotReplay()
@@ -711,6 +744,9 @@ if __name__ == "__main__":
               "\n                       and skin changes; TOKEN carries the extensions:manage"
               "\n                       scope"
               "\n  --protect-unscoped T a second token that the app knows, without that scope"
+              "\n                       (a protected app also refuses a change from a page"
+              "\n                       origin after its skin server stops, until the mock"
+              "\n                       starts again)"
               "\n\nThe WebSocket half (tools/ws_frames.py, tools/WS_FRAMES.md):"
               "\n  --ws-rate HZ         machine/scale cadence, default 10 (the real one);"
               "\n                       the 15 Hz loop proof runs this at 15"

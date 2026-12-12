@@ -45,6 +45,8 @@ function serverFor(token) {
     const app = {
         token,
         chosen: 'decal',
+        serving: 'decal',
+        trusted: true,
         skins: [
             { id: 'decal', name: 'Decal', version: '0.1.0', isBundled: false },
             { id: 'other', name: 'Other', version: '1.0.0', isBundled: false },
@@ -61,6 +63,7 @@ function serverFor(token) {
         if (key === 'GET /api/v1/webui/skins') return answer(200, app.skins);
         if (key === 'GET /api/v1/webui/skins/default') return answer(200, { id: app.chosen });
         if (GUARDED.some((route) => route.test(key))) {
+            if (!app.trusted) return answer(403, { error: 'Extension management is not allowed from this browser origin' });
             const found = typeof auth === 'string' ? /^Bearer\s+(\S+)$/.exec(auth) : null;
             if (!found) return answer(401, { error: 'Missing or malformed bearer token' });
             if (found[1] !== app.token) return answer(401, { error: 'Invalid token' });
@@ -69,6 +72,11 @@ function serverFor(token) {
                 app.chosen = JSON.parse(options.body).skinId;
                 return answer(200, { success: true, skinId: app.chosen });
             }
+            if (key === 'POST /api/v1/webui/server/stop') {
+                app.serving = null;
+                app.trusted = false;
+            }
+            if (key === 'POST /api/v1/webui/server/start') app.serving = app.chosen;
             return answer(200, { message: 'ok' });
         }
         return answer(503, { error: 'not part of this case' });
@@ -102,7 +110,8 @@ globalThis.__sw = {
 
     async switchTo(id) {
         const done = await current.bespoke.skins.switchTo(id);
-        return { done, chosen: current.server.app.chosen };
+        const { app } = current.server;
+        return { done, chosen: app.chosen, serving: app.serving, trusted: app.trusted, pending: current.bespoke.skins.get().pending };
     },
 
     calls: () => current.server.calls.map((call) => ({ ...call })),
