@@ -171,6 +171,7 @@ test('a translation that adds a digit or a unit mark its key does not have is re
 test('a digit or a unit the key already has is not refused, and a unit inside a word is not a unit', () => {
   assert.equal(addsMark('Target Weight (g)', 'Peso Alvo (g)'), false);
   assert.equal(addsMark('Tank Temperature (°C)', 'Température (ºc)'), false);
+  assert.equal(addsMark('Tank Temperature (°c)', '水箱温度（℃）'), false);
   assert.equal(addsMark('Step 1', 'الخطوة ١'), false);
   assert.equal(addsMark('Grind', 'Mahlgrad'), false);
   assert.equal(addsMark('Pressure', 'Pression bar'), true);
@@ -205,4 +206,18 @@ test('a written overlay drops an earlier value that a refusal now covers', () =>
   writeOverlays({ ko: {}, fr: {} }, { sourceDir, keys });
   assert.deepEqual(JSON.parse(readFileSync(join(sourceDir, 'ko.json'), 'utf8')), { Steam: '스팀' });
   assert.deepEqual(JSON.parse(readFileSync(join(sourceDir, 'fr.json'), 'utf8')), { Remove: 'Supprimer' });
+});
+
+test('an empty cell in the row with the exact casing gives no translation, even when a row in another case has one', () => {
+  const rows = sheet('Preinfusion,,,,,,,', 'preinfusion,préinfusion,,,,,,');
+  assert.deepEqual(mapSheet(rows, ['Preinfusion']).overlays.fr, {});
+});
+
+test('after a refused exact row, a row in capitals does not serve a key that is not in capitals', () => {
+  const rows = sheet('Disabled,Désactivé 5,,,,,,', 'DISABLED,ARRÊT,,,,,,');
+  assert.deepEqual(mapSheet(rows, ['Disabled']).overlays.fr, {});
+});
+
+test('a degree sign, a percent sign or a unit written as one character counts as an added unit', () => {
+  for (const value of ['Temp ℃', 'Temp ℉', 'Débit ٪', 'Eau ㎖', 'Niveau ㎜']) assert.equal(addsMark('Level', value), true, value);
 });

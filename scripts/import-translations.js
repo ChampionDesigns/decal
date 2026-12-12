@@ -31,9 +31,9 @@ export const OTHER_MEANING_IN = Object.freeze({
   ko: new Set(['Available', 'Disabled', 'Remove']),
 });
 
-const MARK = /\p{Nd}|[º°%]|(?<!\p{L})(?:ml|mm|g|bar)(?!\p{L})/giu;
+const MARK = /\p{Nd}|[º°%٪℃℉㎖㎜]|(?<!\p{L})(?:ml|mm|g|bar)(?!\p{L})/giu;
 const marks = (text) => new Set([...String(text).matchAll(MARK)]
-  .map(([mark]) => (/\p{Nd}/u.test(mark) ? '0' : mark.toLowerCase().replace('º', '°'))));
+  .map(([mark]) => (/\p{Nd}/u.test(mark) ? '0' : mark.toLowerCase().replace(/[º℃℉]/, '°').replace('٪', '%'))));
 
 export function addsMark(key, value) {
   const own = marks(key);
@@ -120,8 +120,9 @@ export function mapSheet(rows, keys) {
     if (KEPT_SYMBOLS.has(key)) { report.kept.push(key); continue; }
     if (OTHER_MEANING.has(key)) { report.otherMeaning.push(key); continue; }
     const sameText = exact.get(key);
-    const caseFree = sameCasing(key, (folded.get(key.toLowerCase()) ?? []).filter((row) => !sameText?.includes(row)));
-    const candidates = sameText ?? caseFree;
+    const others = (folded.get(key.toLowerCase()) ?? []).filter((row) => !sameText?.includes(row));
+    const candidates = sameText ?? sameCasing(key, others);
+    const caseFree = others.filter((row) => isCapitals(String(row[0]).trim()) === isCapitals(key));
     if (!candidates.length) { report.unmatched.push(key); continue; }
     for (const { language, at } of columns) {
       if (refusedIn(language, key)) { report.otherMeaningIn.push({ key, language }); continue; }
@@ -133,8 +134,9 @@ export function mapSheet(rows, keys) {
         report.addedMark.push({ key, language, value });
         return false;
       });
-      let offered = keep(read(candidates));
-      if (!offered.length && sameText) offered = keep(read(caseFree));
+      const firstOffered = read(candidates);
+      let offered = keep(firstOffered);
+      if (!offered.length && firstOffered.length && sameText) offered = keep(read(caseFree));
       if (!offered.length) continue;
       const chosen = mostOffered(offered, key);
       if (!chosen) {
