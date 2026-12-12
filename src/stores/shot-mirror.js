@@ -1,6 +1,7 @@
 
 
 import { IDB_DATABASE_NAME } from '../lib/storage-routes.js';
+import { shotInstantMs } from '../data/rea-shot-record.js';
 
 /** Schema version. Bumping it must only ever ADD — see defect 4 above. */
 export const MIRROR_VERSION = 1;
@@ -51,9 +52,7 @@ export function isFullShot(record) {
 }
 
 export function shotTimeMs(record) {
-    if (!record || typeof record !== 'object' || typeof record.timestamp !== 'string') return null;
-    const ms = Date.parse(record.timestamp);
-    return Number.isFinite(ms) ? ms : null;
+    return shotInstantMs(record);
 }
 
 /**

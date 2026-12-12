@@ -129,6 +129,8 @@ describe('defect 2 — the newest shot by TIME, not by the largest UUID', () => 
         assert.equal(result.reason, MIRROR_ERROR.REJECTED);
         assert.ok(logger.lines.some(([level]) => level === 'error'));
         assert.equal(shotTimeMs({ timestamp: 'not a date' }), null);
+        assert.equal(shotTimeMs({ timestamp: '2026-10-04T02:30:00.000000', createdAt: '2026-10-03T15:30:00.000Z' }),
+            Date.parse('2026-10-03T15:30:00.000Z'), 'createdAt is the instant');
         assert.equal(shotTimeMs({ timestamp: '2026-08-17T08:00:00.000Z' }), Date.parse('2026-08-17T08:00:00.000Z'));
     });
 
