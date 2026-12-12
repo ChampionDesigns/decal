@@ -3064,11 +3064,22 @@ export class SettingsBespokeLeaf extends UiElement {
     }
 
     async #onPluginEnabled(id, event) {
+        const control = event?.target ?? null;
         const next = event?.detail?.checked;
         if (typeof next !== 'boolean') return;
         this._pluginRefused = false;
-        const ok = await this.deps?.plugins?.setEnabled(id, next);
+        if (control) control.pending = true;
+        let ok = false;
+        try {
+            ok = (await this.deps?.plugins?.setEnabled(id, next)) === true;
+        } catch {
+            ok = false;
+        } finally {
+            if (control) control.pending = false;
+        }
         this._pluginRefused = !ok;
+        const stored = this.deps?.plugins?.plugin?.(id)?.autoLoad;
+        if (control) control.checked = typeof stored === 'boolean' ? stored : (ok ? next : !next);
     }
 
     #visualizer() {
