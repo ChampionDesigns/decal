@@ -50,6 +50,8 @@ const readLeaf = (prefix) => {
         elsewhere: !!root.getElementById(`${prefix}-manage-elsewhere`),
         presses: root.querySelectorAll('.skin-press').length,
         removes: root.querySelectorAll('.skin-remove').length,
+        removable: [...root.querySelectorAll('.update-row')]
+            .filter((row) => row.querySelector('.skin-remove')).map((row) => row.dataset.skin),
         update: root.getElementById('skins-update')?.hasAttribute('disabled') ?? null,
         switchFailed: !!root.getElementById('skin-failed'),
         updateFailed: !!root.getElementById('updates-failed'),
@@ -163,9 +165,20 @@ for (const geometry of [TABLET, FLOOR]) {
             assert.deepEqual(reads, [], 'no skin read carries the token');
         });
 
-        test('a revoked token: a refused remove shows the token note, not a failure', async () => {
+        test('after the switch, the skin that this page is has no Remove, though it is no longer the default', async () => {
             await show('updates', 'updates-skin-app');
-            assert.ok((await read('updates')).removes > 0);
+            const server = await page.evalFn(() => window.__settings.server());
+            assert.equal(server.skinServing, 'decal');
+            const leaf = await read('updates');
+            assert.equal(leaf.update, false, 'the page can change skins');
+            assert.deepEqual(leaf.removable, []);
+        });
+
+        test('a revoked token: a refused remove shows the token note, not a failure', async () => {
+            await act('window.__settings.installSkin({ id: "spare", name: "Spare", version: "1.0.0", isBundled: false });'
+                + ' await stores.skins.refresh();');
+            await show('updates', 'updates-skin-app');
+            assert.deepEqual((await read('updates')).removable, ['spare']);
             await act('window.__settings.protectPlugins({ token: args[0] });', OTHER);
             await act('root.querySelector(".skin-remove").shadowRoot.querySelector("button").click();');
             const leaf = await read('updates');

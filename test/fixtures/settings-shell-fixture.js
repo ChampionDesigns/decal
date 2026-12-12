@@ -2030,6 +2030,11 @@ const api = {
         return true;
     },
 
+    installSkin(record) {
+        SERVER.skins.push({ ...record });
+        return true;
+    },
+
     /**
      * Say what `GET /account/decent` answers, and re-read through the real store.
      *

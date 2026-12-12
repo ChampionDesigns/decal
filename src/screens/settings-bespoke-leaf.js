@@ -1961,7 +1961,8 @@ export class SettingsBespokeLeaf extends UiElement {
             <span></span>
             <span class="device-actions">
 
-                ${skin.id === state?.defaultId || skin.bundled || this.deps?.skins?.canManage === false
+                ${skin.id === state?.defaultId || skin.id === this.deps?.skins?.selfId
+                    || skin.bundled || this.deps?.skins?.canManage === false
                     ? nothing
                     : html`<ui-button
                         class="skin-remove"

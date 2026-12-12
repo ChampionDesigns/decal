@@ -10,6 +10,9 @@ import { createStore } from './store.js';
 
 const CLEAR_ERRORS = Object.freeze({ switchError: null, updateError: null, removeError: null, refusal: null });
 
+/** The id of this skin, as skin-manifest.json gives it. */
+export const SKIN_ID = 'decal';
+
 /** How long a page waits for the app to replace it after the app took a switch. */
 export const HOST_SWITCH_WAIT_MS = 15000;
 
@@ -81,10 +84,11 @@ export function readSkins(body) {
  * @param {boolean} [deps.canManage]  used when there is no `access`
  * @param {object} [deps.access]  the plugins store: its verdict and its token apply here too
  * @param {Function} [deps.host]  returns the window that may carry the app's bridge
+ * @param {string} [deps.selfId]  the id of the skin that this page is; never removed
  */
 export function createSkinsStore({
     transport, logger = NOOP_LOGGER, canManage = false, access = null, host = null,
-    setTimer = setTimeout, clearTimer = clearTimeout,
+    selfId = SKIN_ID, setTimer = setTimeout, clearTimer = clearTimeout,
 } = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createSkinsStore: a transport must be injected (see createReaTransport)');
@@ -117,6 +121,9 @@ export function createSkinsStore({
 
     return {
         get canManage() { return allowed(); },
+
+        /** The id of the skin that this page is. */
+        get selfId() { return selfId; },
 
         /** True when the app that shows this page can switch skins itself. */
         get hostSwitch() { return !store.get().hostDeclined && hostOffers(hostNow(), 'switchSkin'); },
@@ -228,7 +235,7 @@ export function createSkinsStore({
         async remove(skinId) {
             if (!allowed()) return false;
             if (typeof skinId !== 'string' || skinId === '') return false;
-            if (skinId === store.get().defaultId) return false;
+            if (skinId === store.get().defaultId || skinId === selfId) return false;
             publish(CLEAR_ERRORS);
             const { result, refusal } = await change('deleteWebuiSkinsById', { params: { id: skinId } });
             if (!result.ok) {
