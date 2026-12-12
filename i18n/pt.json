@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/pt.json"
   ],
-  "sourceSha256": "d099f85786c768f396c0e0c305bee8defaf0029a9c2e11fe5dfecb99c121e042",
+  "sourceSha256": "63cd0d4906d4c9cfd21eb0964220420ae025393bba87f3be321be4486a234782",
   "strings": {
     "Actions": "Ações",
     "Active skin": "Skin Ativa",
@@ -266,7 +266,7 @@
     "Tap to write description…": "Toque para escrever a descrição…",
     "Target": "Alvo",
     "Target Weight (g)": "Peso Alvo (g)",
-    "Temp": "TempºC",
+    "Temp": "Temp",
     "Temperature": "Temperatura",
     "Temperature for flush cycles": "Temperatura para ciclos de flush",
     "The fan activates when the machine's internal temperature exceeds this threshold.": "O ventilador é ativado quando a temperatura interna da máquina excede este limite.",

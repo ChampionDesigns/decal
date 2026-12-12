@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
-  parseCsv, mapSheet, writeOverlays, SHEET_COLUMNS, KEPT_SYMBOLS, OTHER_MEANING,
+  parseCsv, mapSheet, writeOverlays, addsMark, SHEET_COLUMNS, KEPT_SYMBOLS, OTHER_MEANING, OTHER_MEANING_IN,
 } from '../scripts/import-translations.js';
 import { generate } from '../scripts/build-i18n.js';
 
@@ -159,4 +159,50 @@ test('a written overlay keeps an entry the sheet does not cover, drops refused k
   }));
   const { report } = generate({ sourceDir });
   assert.deepEqual(report.coverage.find((c) => c.language === 'fr'), { language: 'fr', translated: 2, missing: 0 });
+});
+
+test('a translation that adds a digit or a unit mark its key does not have is refused', () => {
+  const rows = sheet('Temp,TempºC,,,,,,', 'Two Tap Stop,Arrêt en 2 appuis,,,,,,', 'Dose,Dose (g),,,,,,', 'Flow,Débit %,,,,,,');
+  const { overlays, report } = mapSheet(rows, ['Temp', 'Two Tap Stop', 'Dose', 'Flow']);
+  assert.deepEqual(overlays.fr, {});
+  assert.deepEqual(report.addedMark.map(({ key }) => key), ['Temp', 'Two Tap Stop', 'Dose', 'Flow']);
+});
+
+test('a digit or a unit the key already has is not refused, and a unit inside a word is not a unit', () => {
+  assert.equal(addsMark('Target Weight (g)', 'Peso Alvo (g)'), false);
+  assert.equal(addsMark('Tank Temperature (°C)', 'Température (ºc)'), false);
+  assert.equal(addsMark('Step 1', 'الخطوة ١'), false);
+  assert.equal(addsMark('Grind', 'Mahlgrad'), false);
+  assert.equal(addsMark('Pressure', 'Pression bar'), true);
+  assert.equal(addsMark('Preinfusion', 'قبل السكب ثم إضافة ٤٥ مل من الماء'), true);
+});
+
+test('when the row with the exact casing adds a mark, a row that differs only in case can serve the key', () => {
+  const rows = sheet('Preinfusion,Préinfusion puis 45 mL,,,,,,', 'preinfusion,préinfusion,,,,,,');
+  const { overlays } = mapSheet(rows, ['Preinfusion']);
+  assert.deepEqual(overlays.fr, { Preinfusion: 'Préinfusion' });
+});
+
+test('a key whose sheet row means something else in one language stays English in that language only', () => {
+  const rows = sheet('Remove,Supprimer,,הסר,,연결 종료,,', 'Disabled,Désactivé,,,,현 상태 유지,,', 'Available,Disponible,,,,새로운 펌웨어,,');
+  const { overlays, report } = mapSheet(rows, ['Remove', 'Disabled', 'Available']);
+  assert.deepEqual(overlays.ko, {});
+  assert.deepEqual(overlays.fr, { Remove: 'Supprimer', Disabled: 'Désactivé', Available: 'Disponible' });
+  assert.deepEqual(overlays.he, { Remove: 'הסר' });
+  assert.deepEqual(report.otherMeaningIn.map(({ key, language }) => `${language} ${key}`).sort(),
+    ['ko Available', 'ko Disabled', 'ko Remove']);
+  for (const key of ['Available', 'Disabled', 'Remove']) assert.ok(OTHER_MEANING_IN.ko.has(key), key);
+});
+
+test('a written overlay drops an earlier value that a refusal now covers', () => {
+  const root = mkdtempSync(join(tmpdir(), 'decal-import-'));
+  test.after(() => rmSync(root, { recursive: true, force: true }));
+  const sourceDir = join(root, 'source');
+  mkdirSync(sourceDir);
+  writeFileSync(join(sourceDir, 'ko.json'), JSON.stringify({ Remove: '연결 종료', Steam: '스팀' }));
+  writeFileSync(join(sourceDir, 'fr.json'), JSON.stringify({ Temp: 'TempºC', Remove: 'Supprimer' }));
+  const keys = ['Remove', 'Steam', 'Temp'];
+  writeOverlays({ ko: {}, fr: {} }, { sourceDir, keys });
+  assert.deepEqual(JSON.parse(readFileSync(join(sourceDir, 'ko.json'), 'utf8')), { Steam: '스팀' });
+  assert.deepEqual(JSON.parse(readFileSync(join(sourceDir, 'fr.json'), 'utf8')), { Remove: 'Supprimer' });
 });

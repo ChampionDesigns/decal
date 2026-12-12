@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/zh-hans.json"
   ],
-  "sourceSha256": "1a523b6dd9fe557248f166a4fd513cc31ee93773dbe4eb06d48bd25bf8552e8b",
+  "sourceSha256": "5247b28a8fd33b3a1f09f4e0dd96f87012e537a80051c49e50c93accff954ab2",
   "strings": {
     "Actions": "操作",
     "Active skin": "激活皮肤",
@@ -277,7 +277,6 @@
     "Transition": "变换",
     "Transport Mode": "运输模式",
     "Tutorials": "教程",
-    "Two Tap Stop": "按2次停止",
     "Unavailable": "不可用",
     "Units": "单元",
     "Unknown": "未知",

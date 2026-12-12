@@ -27,6 +27,21 @@ export const KEPT_SYMBOLS = new Set(['g', 'mL', 'mm', 'bar', 'mL/s', 'g/s', '°C
 
 export const OTHER_MEANING = new Set(['Active', 'Date', 'Done', 'Exit', 'No', 'Out', 'Rise', 'Source', 'Updated', 'Yes']);
 
+export const OTHER_MEANING_IN = Object.freeze({
+  ko: new Set(['Available', 'Disabled', 'Remove']),
+});
+
+const MARK = /\p{Nd}|[º°%]|(?<!\p{L})(?:ml|mm|g|bar)(?!\p{L})/giu;
+const marks = (text) => new Set([...String(text).matchAll(MARK)]
+  .map(([mark]) => (/\p{Nd}/u.test(mark) ? '0' : mark.toLowerCase().replace('º', '°'))));
+
+export function addsMark(key, value) {
+  const own = marks(key);
+  return [...marks(value)].some((mark) => !own.has(mark));
+}
+
+const refusedIn = (language, key) => OTHER_MEANING_IN[language]?.has(key) ?? false;
+
 const PLACEHOLDER = /\{(\w+)\}/g;
 const placeholders = (text) => [...new Set([...String(text).matchAll(PLACEHOLDER)].map((m) => m[1]))].sort().join(',');
 const hasLetters = (text) => /\p{L}/u.test(text);
@@ -95,6 +110,8 @@ export function mapSheet(rows, keys) {
     unmatched: [],
     kept: [],
     otherMeaning: [],
+    otherMeaningIn: [],
+    addedMark: [],
     conflicts: [],
     placeholderMismatch: [],
   };
@@ -102,12 +119,22 @@ export function mapSheet(rows, keys) {
   for (const key of keys) {
     if (KEPT_SYMBOLS.has(key)) { report.kept.push(key); continue; }
     if (OTHER_MEANING.has(key)) { report.otherMeaning.push(key); continue; }
-    const candidates = exact.get(key) ?? sameCasing(key, folded.get(key.toLowerCase()) ?? []);
+    const sameText = exact.get(key);
+    const caseFree = sameCasing(key, (folded.get(key.toLowerCase()) ?? []).filter((row) => !sameText?.includes(row)));
+    const candidates = sameText ?? caseFree;
     if (!candidates.length) { report.unmatched.push(key); continue; }
     for (const { language, at } of columns) {
-      const offered = candidates
+      if (refusedIn(language, key)) { report.otherMeaningIn.push({ key, language }); continue; }
+      const read = (rows) => rows
         .map((row) => ({ value: String(row[at] ?? '').trim(), english: String(row[0]).trim() }))
         .filter(({ value }) => value !== '');
+      const keep = (entries) => entries.filter(({ value }) => {
+        if (!addsMark(key, value)) return true;
+        report.addedMark.push({ key, language, value });
+        return false;
+      });
+      let offered = keep(read(candidates));
+      if (!offered.length && sameText) offered = keep(read(caseFree));
       if (!offered.length) continue;
       const chosen = mostOffered(offered, key);
       if (!chosen) {
@@ -159,9 +186,9 @@ export function writeOverlays(overlays, { sourceDir = DEFAULT_SOURCE_DIR, keys }
     const current = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
     const merged = {};
     for (const key of keys) {
-      if (OTHER_MEANING.has(key) || KEPT_SYMBOLS.has(key)) continue;
+      if (OTHER_MEANING.has(key) || KEPT_SYMBOLS.has(key) || refusedIn(language, key)) continue;
       const value = fromSheet[key] ?? current[key];
-      if (typeof value === 'string' && value.trim() !== '') merged[key] = value;
+      if (typeof value === 'string' && value.trim() !== '' && !addsMark(key, value)) merged[key] = value;
     }
     writeFileSync(path, JSON.stringify(merged, null, 2) + '\n');
     written.push(`${language}.json`);
@@ -181,9 +208,13 @@ function main(argv) {
     console.log(`  ${language}: ${count}/${report.keys} from the sheet`);
   }
   console.log(`no sheet row: ${report.unmatched.length}; kept symbols: ${report.kept.length}; ` +
-    `other meaning: ${report.otherMeaning.length}; conflicting rows: ${report.conflicts.length}; placeholder mismatches: ${report.placeholderMismatch.length}`);
+    `other meaning: ${report.otherMeaning.length + report.otherMeaningIn.length}; ` +
+    `added digit or unit: ${report.addedMark.length}; conflicting rows: ${report.conflicts.length}; placeholder mismatches: ${report.placeholderMismatch.length}`);
   for (const { key, language, values } of report.conflicts) {
     console.log(`  conflict ${language} "${key}": ${values.map((v) => JSON.stringify(v)).join(' | ')}`);
+  }
+  for (const { key, language, value } of report.addedMark) {
+    console.log(`  adds a digit or unit ${language} "${key}": ${JSON.stringify(value)}`);
   }
   for (const { key, language } of report.placeholderMismatch) {
     console.log(`  placeholders differ ${language} "${key}"`);

@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/ar.json"
   ],
-  "sourceSha256": "05bc656d319c51af7ce8ece459b5a2f69552227a28f15d471c4e0faed6032e7c",
+  "sourceSha256": "a0bc4a58d96da9e092880f37faf1ec06335a45410be5967aef4d124c9f6a724f",
   "strings": {
     "Actions": "الإجراءات",
     "Active skin": "الواجهة النشطة",
@@ -177,7 +177,7 @@
     "Plugins": "الإضافات",
     "Pouring": "جاري الصب",
     "Preferred": "مفضل",
-    "Preinfusion": "قبل السكب ثم إضافة ٤٥ مل من الماء",
+    "Preinfusion": "قبل السكب",
     "Preinfusion ends after": "ينتهي النقع المسبق بعد",
     "Prepare your espresso machine for transport": "إعداد آلة الإسبرسو الخاصة بك للنقل",
     "Presence Detection": "كشف التواجد",

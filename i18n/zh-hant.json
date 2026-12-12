@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/zh-hant.json"
   ],
-  "sourceSha256": "d894c98518fab231c61fe42b9d6ef38f91db72f1362fd12dc4e978f529bda807",
+  "sourceSha256": "9eff2b6c73451ac6828d2ec531a183bdce9d3d562c4510d224168caad485158a",
   "strings": {
     "Actions": "操作",
     "Active skin": "啟動皮膚",
@@ -277,7 +277,6 @@
     "Transition": "變換",
     "Transport Mode": "運輸模式",
     "Tutorials": "教學",
-    "Two Tap Stop": "按2次停止",
     "Unavailable": "不可用",
     "Units": "單位",
     "Unknown": "未知",
