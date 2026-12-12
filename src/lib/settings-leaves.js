@@ -712,6 +712,18 @@ export const SETTINGS_ROWS = Object.freeze([
     }),
 
     Object.freeze({
+        id: 'display-skin-close-app',
+        leaf: 'display-skin',
+        archetype: ARCHETYPE.BUTTON,
+        source: SOURCE.ACTION,
+        action: 'close-app',
+        host: 'exitApp',
+        heading: 'Close Decaid Lab',
+        caption: 'Closes the app. On a tablet the app moves to the background. Open it again to return to this skin.',
+        control: 'Close',
+    }),
+
+    Object.freeze({
         id: 'units-language-temperature-unit',
         leaf: 'units-language-units',
         archetype: ARCHETYPE.BANK,

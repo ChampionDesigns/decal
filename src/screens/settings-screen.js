@@ -47,7 +47,7 @@ import { DENSITY_ROW, LEAF_KIND, leafKind } from 'src/lib/settings-leaves.js';
 import { searchSettingControls } from 'src/lib/settings-search.js';
 import { highlightSettingsTarget } from 'src/screens/settings-search-focus.js';
 import { applyDensity } from 'src/lib/density.js';
-import { leaveSkin } from 'src/lib/host-exit.js';
+import { closeApp, leaveSkin } from 'src/lib/host-exit.js';
 import { FEED } from 'src/stores/live-stores.js';
 
 import { OPERATION, OPERATION_KIND, READ_REFUSAL, WRITE_REFUSAL } from 'src/stores/settings-store.js';
@@ -771,6 +771,10 @@ export class SettingsScreen extends UiElement {
         }
         if (action === 'leave-skin') {
             leaveSkin(this.ownerDocument?.defaultView ?? null);
+            return;
+        }
+        if (action === 'close-app') {
+            closeApp(this.ownerDocument?.defaultView ?? null);
             return;
         }
         if (action === 'scan-devices') {

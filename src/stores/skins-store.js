@@ -3,11 +3,15 @@
  */
 
 import { callRoute } from '../data/rea-routes.js';
+import { hostOffers, switchSkinInHost } from '../lib/host-exit.js';
 import { MANAGE, writeRefusal } from './manage-access.js';
 import { PLUGINS_STATUS } from './plugins-store.js';
 import { createStore } from './store.js';
 
-const CLEAR_ERRORS = Object.freeze({ switchError: null, updateError: null, removeError: null, refusal: null });
+const CLEAR_ERRORS = Object.freeze({ switchError: null, updateError: null, removeError: null, refusal: null, hostStalled: null });
+
+/** How long a page waits for the app to replace it after the app took a switch. */
+export const HOST_SWITCH_WAIT_MS = 15000;
 
 const NOOP_LOGGER = Object.freeze({ debug() {}, info() {}, warn() {}, error() {} });
 
@@ -31,6 +35,8 @@ const EMPTY = Object.freeze({
     switchError: null,
     /** The skin saved as the default, which the app opens when it starts its skin server again. */
     pending: null,
+    /** The skin the app said it would open, while this page is still here after the wait. */
+    hostStalled: null,
     updating: false,
     updateError: null,
     updateRan: false,
@@ -72,14 +78,24 @@ export function readSkins(body) {
  * @param {object} [deps.logger]
  * @param {boolean} [deps.canManage]  used when there is no `access`
  * @param {object} [deps.access]  the plugins store: its verdict and its token apply here too
+ * @param {Function} [deps.host]  returns the window that may carry the app's bridge
  */
-export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = false, access = null } = {}) {
+export function createSkinsStore({
+    transport, logger = NOOP_LOGGER, canManage = false, access = null, host = null,
+    setTimer = setTimeout, clearTimer = clearTimeout,
+} = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createSkinsStore: a transport must be injected (see createReaTransport)');
     }
     const log = logger.scope ? logger.scope('skins') : logger;
     const store = createStore({ ...EMPTY }, { label: 'skins', logger: log, freeze: false });
     let inFlight = null;
+    let hostWait = null;
+    const hostNow = () => (typeof host === 'function' ? host() : null);
+    const dropHostWait = () => {
+        if (hostWait !== null) clearTimer(hostWait);
+        hostWait = null;
+    };
 
     const publish = (patch) => store.set({ ...store.get(), ...patch, version: store.get().version + 1 });
     const allowed = () => (access ? access.canManage === true : canManage === true);
@@ -99,6 +115,9 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
 
     return {
         get canManage() { return allowed(); },
+
+        /** True when the app that shows this page can switch skins itself. */
+        get hostSwitch() { return hostOffers(hostNow(), 'switchSkin'); },
 
         /**
          * Why this skin may not change skins: a reason, the origin, a refusal, no answer,
@@ -155,8 +174,19 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
         },
 
         async switchTo(skinId) {
-            if (!allowed()) return false;
             if (typeof skinId !== 'string' || skinId === '') return false;
+            if (switchSkinInHost(hostNow(), skinId)) {
+                dropHostWait();
+                publish({ ...CLEAR_ERRORS, switching: skinId, pending: null });
+                hostWait = setTimer(() => {
+                    hostWait = null;
+                    if (store.get().switching !== skinId) return;
+                    log.warn(`the app took a switch to ${skinId} and kept this page`);
+                    publish({ switching: null, hostStalled: skinId });
+                }, HOST_SWITCH_WAIT_MS);
+                return true;
+            }
+            if (!allowed()) return false;
             publish({ ...CLEAR_ERRORS, switching: skinId });
             const { result: set, refusal } = await change('putWebuiSkinsDefault', { body: { skinId } });
             if (!set.ok) {
@@ -208,7 +238,7 @@ export function createSkinsStore({ transport, logger = NOOP_LOGGER, canManage = 
             return this.load();
         },
 
-        forget() { store.set({ ...EMPTY }); },
-        stop() { store.destroy(); },
+        forget() { dropHostWait(); store.set({ ...EMPTY }); },
+        stop() { dropHostWait(); store.destroy(); },
     };
 }

@@ -51,6 +51,7 @@ export function settingsBespokePeek(boot) {
 function bundleFor(boot) {
     if (!boot || !boot.storage) return null;
     if (MODELS.has(boot)) return MODELS.get(boot);
+    const hostWindow = () => boot.host ?? globalThis;
 
     const settings = boot.settings ?? createSettingsStore({
         storage: boot.storage,
@@ -96,7 +97,7 @@ function bundleFor(boot) {
     const presence = transport ? createPresenceStore({ transport, logger }) : null;
     const plugins = boot.plugins
         ?? (transport ? createPluginsStore({ transport, logger, tokenStore: boot.storage ?? null }) : null);
-    const skins = transport ? createSkinsStore({ transport, logger, access: plugins }) : null;
+    const skins = transport ? createSkinsStore({ transport, logger, access: plugins, host: hostWindow }) : null;
     const account = transport ? createDecentAccountStore({ transport, logger }) : null;
     const support = transport
         ? createDecentSupportStore({ transport, token: boot.proxyToken ?? null, logger })
@@ -149,6 +150,7 @@ function bundleFor(boot) {
         limits,
         machineClass,
         panel,
+        host: hostWindow,
         logger: boot.logger ?? undefined,
     });
 
