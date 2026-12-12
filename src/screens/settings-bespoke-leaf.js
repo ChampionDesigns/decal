@@ -41,7 +41,7 @@ import {
     CAL_STEP, CAL_LOAD, CAL_REFUSAL, CAL_STATUS_NONE, CAL_COMMAND, CAL_COMMAND_PHASE, isCalibrationInProgress,
 } from 'src/stores/calibration-store.js';
 import { KEEP_AWAKE_RANGE, PRESENCE_STATUS } from 'src/stores/presence-store.js';
-import { MANAGE, PLUGINS_STATUS, VISUALIZER_PLUGIN_ID, pluginHasSettings, settingFields } from 'src/stores/plugins-store.js';
+import { MANAGE, MANAGE_REASON, PLUGINS_STATUS, VISUALIZER_PLUGIN_ID, pluginHasSettings, settingFields } from 'src/stores/plugins-store.js';
 import { ACCOUNT_STATUS } from 'src/stores/decent-account-store.js';
 import { SUPPORT_STATUS, SUPPORT_REFUSAL, SEND_STATUS } from 'src/stores/decent-support-store.js';
 import { FEEDBACK_STATUS, FEEDBACK_REFUSAL, FEEDBACK_TYPES } from 'src/stores/feedback-store.js';
@@ -302,6 +302,13 @@ const PLUGIN_MANAGE_NOTE = Object.freeze({
     [MANAGE.UNREACHABLE]: 'Decaid Lab did not answer when this skin asked if it may change plugins, so this skin only shows the values. It asks again when the connection comes back.',
 });
 
+const PLUGIN_TOKEN_NOTE = Object.freeze({
+    [MANAGE_REASON.BAD_TOKEN]: 'Decaid Lab did not accept the plugin management token, so this skin only shows the values. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.',
+    [MANAGE_REASON.SCOPE]: 'The plugin management token does not have permission to change plugins, so this skin only shows the values. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.',
+});
+
+const PLUGIN_TOKEN_HINT = 'A plugin management token can be added in Settings › Plugins.';
+
 const LED_PRESET_COLUMNS = 4;
 
 /** The absent mark, the same EN DASH the address layer uses. */
@@ -413,6 +420,9 @@ export class SettingsBespokeLeaf extends UiElement {
         _pluginRefused: { state: true },
         _pluginFieldErrors: { state: true },
         _pluginSaving: { state: true },
+        _tokenText: { state: true },
+        _tokenBusy: { state: true },
+        _tokenRefused: { state: true },
         _nightRefused: { state: true },
 
         _updateAnswered: { state: true },
@@ -771,6 +781,13 @@ export class SettingsBespokeLeaf extends UiElement {
             min-inline-size: 0;
         }
 
+        .plugin-token-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: var(--ui-space-3);
+        }
+
         .plugin-save-note {
             display: grid;
             gap: var(--ui-space-1);
@@ -1116,6 +1133,9 @@ export class SettingsBespokeLeaf extends UiElement {
         this._pluginRefused = false;
         this._pluginFieldErrors = {};
         this._pluginSaving = false;
+        this._tokenText = '';
+        this._tokenBusy = false;
+        this._tokenRefused = false;
         this._nightRefused = false;
         this._nightEdit = null;
         this._updateAnswered = false;
@@ -3019,8 +3039,96 @@ export class SettingsBespokeLeaf extends UiElement {
                 ? html`<p id="plugin-open-failed" class="ui-caption prose"
                     >${t('The plugin page could not be opened.')}</p>`
                 : nothing}
+            ${this.#pluginTokenGroup(state)}
             ${this.#pluginSettingsDialog()}
         `;
+    }
+
+    #pluginTokenGroup(state) {
+        const t = this.#i18n.t;
+        const saved = state?.token?.saved === true;
+        const tail = saved ? state.token.tail : '';
+        const typed = this._tokenText.trim();
+        return html`<section class="group" id="plugin-token">
+            <div class="form-row plugin-row" data-control="field">
+                <span class="sw-label">
+                    <span class="ui-heading">${t('Plugin management token')}</span>
+                    <span class="ui-caption plugin-help">${t('Lets this skin change plugins when Decaid Lab requires authorization. Make the token in Decaid Lab, in Settings › Security › API tokens.')}</span>
+                    <span id="plugin-token-state" class="ui-caption" data-token=${saved ? 'saved' : 'none'}
+                        >${saved
+                            ? (tail ? t('A token is saved. It ends in {tail}.', { tail }) : t('A token is saved.'))
+                            : t('No token is saved.')}</span>
+                </span>
+                <ui-text-field
+                    id="plugin-token-field"
+                    type="password"
+                    autocomplete="off"
+                    label=${t('Plugin management token')}
+                    hide-label
+                    placeholder=${saved ? t('Paste a new token') : t('Paste the token')}
+                    .value=${this._tokenText}
+                    ?disabled=${this._tokenBusy}
+                    @input=${(event) => { this._tokenText = event.currentTarget.value ?? ''; }}
+                ></ui-text-field>
+            </div>
+            <div class="sw-row plugin-token-actions">
+                ${saved
+                    ? html`<ui-button
+                        id="plugin-token-remove"
+                        variant="ghost"
+                        ?disabled=${this._tokenBusy}
+                        @click=${() => this.#onTokenRemove()}
+                    >${t('Remove')}</ui-button>`
+                    : nothing}
+                <ui-button
+                    id="plugin-token-save"
+                    variant="primary"
+                    ?disabled=${this._tokenBusy || typed === '' || /\s/.test(typed)}
+                    @click=${() => this.#onTokenSave()}
+                >${t('Save')}</ui-button>
+            </div>
+            ${this._tokenRefused
+                ? html`<p id="plugin-token-refusal" class="ui-caption prose" role="status"
+                    >${t('The token was not saved on this tablet.')}</p>`
+                : nothing}
+        </section>`;
+    }
+
+    async #onTokenSave() {
+        const store = this.deps?.plugins;
+        if (!store || typeof store.saveToken !== 'function' || this._tokenBusy) return;
+        this._tokenBusy = true;
+        this._tokenRefused = false;
+        let ok = false;
+        try {
+            ok = (await store.saveToken(this._tokenText)) === true;
+        } catch {
+            ok = false;
+        } finally {
+            this._tokenBusy = false;
+        }
+        this._tokenRefused = !ok;
+        if (ok) {
+            this._tokenText = '';
+            this._pluginRefused = false;
+        }
+    }
+
+    async #onTokenRemove() {
+        const store = this.deps?.plugins;
+        if (!store || typeof store.removeToken !== 'function' || this._tokenBusy) return;
+        this._tokenBusy = true;
+        this._tokenRefused = false;
+        let ok = false;
+        try {
+            ok = (await store.removeToken()) === true;
+        } catch {
+            ok = false;
+        } finally {
+            this._tokenBusy = false;
+        }
+        this._tokenRefused = !ok;
+        if (ok) this._pluginRefused = false;
     }
 
     #pluginRow(plugin) {
@@ -3271,9 +3379,18 @@ export class SettingsBespokeLeaf extends UiElement {
     #pluginManageNote(id) {
         const store = this.deps?.plugins;
         if (!store || store.canManage) return nothing;
-        const note = PLUGIN_MANAGE_NOTE[store.get?.()?.manage] ?? PLUGIN_MANAGE_NOTE[MANAGE.UNKNOWN];
-        return html`<p id=${id} class="ui-caption prose" data-manage=${store.get?.()?.manage ?? nothing}
-            >${this.#i18n.t(note)}</p>`;
+        const state = store.get?.() ?? null;
+        const manage = state?.manage;
+        const reason = manage === MANAGE.REFUSED ? state?.manageReason ?? null : null;
+        const note = PLUGIN_TOKEN_NOTE[reason]
+            ?? PLUGIN_MANAGE_NOTE[manage] ?? PLUGIN_MANAGE_NOTE[MANAGE.UNKNOWN];
+        return html`<p id=${id} class="ui-caption prose" data-manage=${manage ?? nothing}
+                data-reason=${reason ?? nothing}
+            >${this.#i18n.t(note)}</p>
+            ${reason === MANAGE_REASON.NO_TOKEN
+                ? html`<p id=${`${id}-token`} class="ui-caption prose" data-token-hint
+                    >${this.#i18n.t(PLUGIN_TOKEN_HINT)}</p>`
+                : nothing}`;
     }
 
     #readOnlyValue(id, text) {

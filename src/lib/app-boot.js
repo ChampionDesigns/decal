@@ -318,7 +318,7 @@ export function createAppBoot({
     let finishedShotId = null;
     let unwatchShotState = null;
 
-    const plugins = createPluginsStore({ transport, logger });
+    const plugins = createPluginsStore({ transport, logger, tokenStore: storage });
 
     const settings = createSettingsStore({ storage, capabilities, logger: logger ?? undefined });
     const cupWarmer = createCupWarmerStore({

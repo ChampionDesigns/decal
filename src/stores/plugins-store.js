@@ -36,6 +36,16 @@ export const MANAGE_PROBE_PLUGIN_ID = 'decal-manage-probe*';
 
 const ORIGIN_REFUSAL = 'Extension management is not allowed from this browser origin';
 
+export const MANAGE_REASON = Object.freeze({
+    NO_TOKEN: 'no-token',
+    BAD_TOKEN: 'bad-token',
+    SCOPE: 'scope',
+});
+
+export const MANAGE_TOKEN_KEY = 'pluginManageToken';
+
+const NO_TOKEN_STATE = Object.freeze({ saved: false, tail: '' });
+
 const EMPTY_STATE = Object.freeze({
     status: PLUGINS_STATUS.IDLE,
     /** The manifests as served, in the handler's order. */
@@ -48,6 +58,8 @@ const EMPTY_STATE = Object.freeze({
     error: null,
     writeError: null,
     manage: MANAGE.UNKNOWN,
+    manageReason: null,
+    token: NO_TOKEN_STATE,
 });
 
 function manageVerdict(result) {
@@ -66,7 +78,19 @@ function refusedFor(result) {
     return verdict === MANAGE.REFUSED || verdict === MANAGE.ORIGIN ? verdict : null;
 }
 
-export function createPluginsStore({ transport, logger = null } = {}) {
+function refusalReason(result, sentToken) {
+    if (manageVerdict(result) !== MANAGE.REFUSED) return null;
+    if (result.status === 401) return sentToken ? MANAGE_REASON.BAD_TOKEN : MANAGE_REASON.NO_TOKEN;
+    const said = typeof result.problem?.error === 'string' ? result.problem.error : '';
+    return sentToken && /extensions:manage/.test(said) ? MANAGE_REASON.SCOPE : null;
+}
+
+function tokenState(token) {
+    if (!token) return NO_TOKEN_STATE;
+    return Object.freeze({ saved: true, tail: token.length > 8 ? token.slice(-4) : '' });
+}
+
+export function createPluginsStore({ transport, logger = null, tokenStore = null } = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createPluginsStore: a transport must be injected (see createReaTransport)');
     }
@@ -77,7 +101,31 @@ export function createPluginsStore({ transport, logger = null } = {}) {
     let probingRound = 0;
     let manageRound = 0;
     let probesSent = 0;
+    let token = null;
     const canManage = () => store.get().manage === MANAGE.ALLOWED;
+    const tokenReady = readToken();
+
+    async function readToken() {
+        if (!tokenStore || typeof tokenStore.get !== 'function') return;
+        let stored = null;
+        try {
+            stored = await tokenStore.get(MANAGE_TOKEN_KEY);
+        } catch {
+            stored = null;
+        }
+        if (token === null && typeof stored === 'string' && stored.trim()) {
+            token = stored.trim();
+            publish({ token: tokenState(token) });
+        }
+    }
+
+    async function manageCall(id, options) {
+        await tokenReady;
+        const sent = token;
+        const headers = sent ? { Authorization: `Bearer ${sent}` } : null;
+        const result = await callRoute(transport, id, headers ? { ...options, headers } : options);
+        return { result, sent: Boolean(sent) };
+    }
 
     const publish = (patch) => {
         store.set({ ...store.get(), ...patch });
@@ -117,26 +165,32 @@ export function createPluginsStore({ transport, logger = null } = {}) {
         const round = ++manageRound;
         probingRound = round;
         probesSent += 1;
-        const sent = callRoute(transport, 'postPluginsByIdDisable', {
+        const sent = manageCall('postPluginsByIdDisable', {
             params: { id: MANAGE_PROBE_PLUGIN_ID },
             body: {},
-        }).then((result) => {
+        }).then(({ result, sent: withToken }) => {
             if (round !== manageRound) return;
             const manage = manageVerdict(result);
             if (manage !== MANAGE.ALLOWED && log && log.warn) {
                 log.warn(`plugin changes are not allowed: ${manage} (${result.status ?? result.kind})`);
             }
-            publish({ manage });
+            publish({ manage, manageReason: refusalReason(result, withToken) });
         }).finally(() => { if (probing === sent) probing = null; });
         probing = sent;
         return sent;
     }
 
-    function noteRefusal(result) {
+    function noteRefusal(result, withToken) {
         const refused = refusedFor(result);
         if (!refused) return;
         manageRound += 1;
-        publish({ manage: refused });
+        publish({ manage: refused, manageReason: refusalReason(result, withToken) });
+    }
+
+    function probeAgain() {
+        manageRound += 1;
+        probing = null;
+        return probe();
     }
 
     return {
@@ -207,10 +261,10 @@ export function createPluginsStore({ transport, logger = null } = {}) {
             if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
             if (!patch || typeof patch !== 'object') return false;
-            const result = await callRoute(transport, 'postPluginsByIdSettings', { params: { id }, body: patch });
+            const { result, sent } = await manageCall('postPluginsByIdSettings', { params: { id }, body: patch });
             if (!result.ok) {
                 if (log && log.warn) log.warn(`plugin settings write refused for ${id}`);
-                noteRefusal(result);
+                noteRefusal(result, sent);
                 publish({ writeError: result });
                 return false;
             }
@@ -281,19 +335,56 @@ export function createPluginsStore({ transport, logger = null } = {}) {
             if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
             if (typeof enabled !== 'boolean') return false;
-            const result = await callRoute(
-                transport,
+            const { result, sent } = await manageCall(
                 enabled ? 'postPluginsByIdEnable' : 'postPluginsByIdDisable',
                 { params: { id }, body: {} },
             );
             if (!result.ok) {
                 if (log && log.warn) log.warn(`plugin ${enabled ? 'enable' : 'disable'} refused for ${id}`);
-                noteRefusal(result);
+                noteRefusal(result, sent);
                 publish({ writeError: result });
                 return false;
             }
             publish({ writeError: null });
             await this.refresh();
+            return true;
+        },
+
+        get hasToken() { return token !== null; },
+
+        async saveToken(text) {
+            const next = typeof text === 'string' ? text.trim() : '';
+            if (!next || /\s/.test(next)) return false;
+            await tokenReady;
+            if (tokenStore && typeof tokenStore.set === 'function') {
+                let stored = false;
+                try {
+                    stored = (await tokenStore.set(MANAGE_TOKEN_KEY, next)) !== false;
+                } catch {
+                    stored = false;
+                }
+                if (!stored) return false;
+            }
+            token = next;
+            publish({ token: tokenState(token), writeError: null });
+            await probeAgain();
+            return true;
+        },
+
+        async removeToken() {
+            await tokenReady;
+            if (tokenStore && typeof tokenStore.remove === 'function') {
+                let removed = false;
+                try {
+                    removed = (await tokenStore.remove(MANAGE_TOKEN_KEY)) !== false;
+                } catch {
+                    removed = false;
+                }
+                if (!removed) return false;
+            }
+            token = null;
+            publish({ token: NO_TOKEN_STATE, writeError: null });
+            await probeAgain();
             return true;
         },
 

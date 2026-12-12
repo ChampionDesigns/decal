@@ -1180,6 +1180,17 @@
     {"key":"Enter {max} or less.","note":"Plugin Settings dialog: error under a number setting when the value is above its upper limit."},
     {"key":"Enter a number.","note":"Plugin Settings dialog: error under a number setting when the text is not a number."},
     {"key":"Decaid Lab did not answer.","note":"Plugins: a change to a plugin failed because the app did not answer."},
-    {"key":"Decaid Lab answered {status}.","note":"Plugins: a change to a plugin failed. {status} is the HTTP status number of the answer, for example 500."}
+    {"key":"Decaid Lab answered {status}.","note":"Plugins: a change to a plugin failed. {status} is the HTTP status number of the answer, for example 500."},
+    {"key":"Plugin management token","note":"Settings › Plugins: heading of the row where the user saves an API token from the app, and the accessible name of its text field. The token lets this skin change plugins."},
+    {"key":"Lets this skin change plugins when Decaid Lab requires authorization. Make the token in Decaid Lab, in Settings › Security › API tokens.","note":"Settings › Plugins: help under the plugin management token heading. Settings › Security › API tokens is the menu path in the app; keep it as the app shows it."},
+    {"key":"A token is saved. It ends in {tail}.","note":"Settings › Plugins: the token is stored on this tablet. {tail} is the last 4 characters of the token, so the user can tell which token it is."},
+    {"key":"A token is saved.","note":"Settings › Plugins: the token is stored on this tablet. Shown for a short token, where no characters are shown."},
+    {"key":"No token is saved.","note":"Settings › Plugins: no plugin management token is stored on this tablet."},
+    {"key":"Paste the token","note":"Settings › Plugins: placeholder in the empty token field."},
+    {"key":"Paste a new token","note":"Settings › Plugins: placeholder in the token field when a token is already saved."},
+    {"key":"The token was not saved on this tablet.","note":"Settings › Plugins: the browser storage refused to keep or delete the token."},
+    {"key":"Decaid Lab did not accept the plugin management token, so this skin only shows the values. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.","note":"Plugins: the app answered that the saved token is not valid. Settings › Security › API tokens is the menu path in the app."},
+    {"key":"The plugin management token does not have permission to change plugins, so this skin only shows the values. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.","note":"Plugins: the app accepted the token but it lacks the plugin management permission. extensions:manage is the permission name in the app; do not translate it."},
+    {"key":"A plugin management token can be added in Settings › Plugins.","note":"Plugins: shown under the authorization note when no token is saved. Settings › Plugins is the menu path in this skin."}
   ]
 }
