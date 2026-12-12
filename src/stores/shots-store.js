@@ -174,6 +174,17 @@ export function createShotsStore({
         });
     }
 
+    async function readLatest() {
+        const result = await callRoute(transport, 'getShotsLatest');
+        if (!result.ok) {
+            log.warn(`latest shot read failed: ${result.message}`);
+            return Object.freeze({ ok: false, id: null, failure: result });
+        }
+        const shot = result.data && typeof result.data === 'object' ? result.data : null;
+        const id = shot && typeof shot.id === 'string' && shot.id !== '' ? shot.id : null;
+        return Object.freeze({ ok: true, id });
+    }
+
     async function loadShot(id) {
         if (typeof id !== 'string' || id === '') {
             throw new Error('createShotsStore: loadShot needs a shot id');
@@ -324,6 +335,7 @@ export function createShotsStore({
         subscribe: store.subscribe,
         get: store.get,
         readPage,
+        readLatest,
         loadShot,
         setEnjoyment,
         setNotes,

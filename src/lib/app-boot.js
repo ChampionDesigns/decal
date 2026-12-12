@@ -10,7 +10,7 @@ import { createDevicesLink } from '../data/rea-devices.js';
 import { createSensorDiscovery } from '../data/rea-sensors.js';
 import { createShotSourceSelector } from '../stores/shot-source-selector.js';
 import { createLiveStores, FEED } from '../stores/live-stores.js';
-import { SHOT_STATE } from '../stores/feed-readers.js';
+import { SHOT_STATE, isShotRunning } from '../stores/feed-readers.js';
 import { createWeatherStore } from '../stores/weather-store.js';
 import { createCapabilitiesStore } from '../stores/capabilities-store.js';
 import { shownProfileName } from './profile-name.js';
@@ -22,7 +22,7 @@ import { createProfileEditorStore, SAVE_STATUS } from '../stores/profile-editor-
 import { FOLLOW_RESULT, createProfileLibraryStore } from '../stores/profile-library-store.js';
 import { PROFILE_VISIBILITY, profileVisibilityOf } from '../data/rea-profile.js';
 import { createScaleTareStore } from '../stores/scale-tare-store.js';
-import { createShotsStore } from '../stores/shots-store.js';
+import { SHOTS_STATUS, SHOT_ORDER, createShotsStore } from '../stores/shots-store.js';
 import { PLUGINS_STATUS, createPluginsStore } from '../stores/plugins-store.js';
 import { createSettingsStore } from '../stores/settings-store.js';
 import { createCupWarmerStore } from '../stores/cup-warmer.js';
@@ -50,6 +50,7 @@ export const SAVED_SHOT = Object.freeze({
 
 export const SAVED_SHOT_ATTEMPTS = 6;
 export const SAVED_SHOT_RETRY_MS = 500;
+export const MISSED_SHOT_INTERVAL_MS = 5000;
 
 const CAPABILITY_RETRIES = 5;
 const CAPABILITY_RETRY_FIRST_MS = 500;
@@ -95,6 +96,7 @@ export function createAppBoot({
     timeoutMs = undefined,
     backends = null,
     proxyToken = null,
+    onResume = null,
 } = {}) {
     assertRouteTable(routeTable);
     const log = logger && logger.scope ? logger.scope('boot') : logger;
@@ -317,6 +319,9 @@ export function createAppBoot({
 
     let finishedShotId = null;
     let unwatchShotState = null;
+    let missedShotProbe = null;
+    let missedShotProbedAt = null;
+    let unwatchResume = null;
 
     const plugins = createPluginsStore({ transport, logger, tokenStore: storage });
 
@@ -469,6 +474,38 @@ export function createAppBoot({
         return shotsRead;
     }
 
+    function shotRunning() {
+        const state = live.feed(FEED.SHOT_STATE).get();
+        return isShotRunning(state ? state.value : null);
+    }
+
+    function probeMissedShot() {
+        if (destroyed) return Promise.resolve(null);
+        if (missedShotProbe) return missedShotProbe;
+        const now = clock();
+        if (missedShotProbedAt !== null && now - missedShotProbedAt < MISSED_SHOT_INTERVAL_MS) {
+            return Promise.resolve(null);
+        }
+        missedShotProbedAt = now;
+        missedShotProbe = (async () => {
+            const latest = await shots.readLatest();
+            if (destroyed || !latest.ok || latest.id === null || shotRunning()) return null;
+            const held = shots.get();
+            if (held.status !== SHOTS_STATUS.READY && held.status !== SHOTS_STATUS.FAILED) return null;
+            if (held.offset !== 0 || held.order !== SHOT_ORDER.NEWEST_FIRST) return null;
+            const newest = held.items.length && held.items[0] ? held.items[0].id : null;
+            if (held.status === SHOTS_STATUS.READY && newest === latest.id) return null;
+            note('info', `shot ${latest.id} is newer than the list; re-reading it`);
+            return askShots();
+        })()
+            .catch((error) => {
+                note('warn', `the latest shot probe threw: ${error && error.message}`);
+                return null;
+            })
+            .finally(() => { missedShotProbe = null; });
+        return missedShotProbe;
+    }
+
     function armedProfileName() {
         const document_ = workflow.get().workflow;
         const title = document_ && document_.profile ? document_.profile.title : null;
@@ -582,6 +619,7 @@ export function createAppBoot({
                 note('warn', `the sensor re-check threw: ${error && error.message}`);
                 return null;
             });
+        probeMissedShot();
     }
 
     function watchConnection() {
@@ -671,6 +709,10 @@ export function createAppBoot({
             weather.attach();
             watchConnection();
             watchShotState();
+            if (typeof onResume === 'function' && unwatchResume === null) {
+                const off = onResume(() => { probeMissedShot(); });
+                unwatchResume = typeof off === 'function' ? off : () => {};
+            }
 
             /* The plugin listing is read at launch rather than by whichever screen
                happens to want it first. Started, not awaited: the store records its own
@@ -762,6 +804,8 @@ export function createAppBoot({
             unwatchConnection = null;
             if (unwatchShotState) unwatchShotState();
             unwatchShotState = null;
+            if (unwatchResume) unwatchResume();
+            unwatchResume = null;
             live.detachAll();
             weather.detach();
             return boot;
@@ -804,8 +848,21 @@ export function bootFromWindow({ window: win = globalThis, createSocket, ...rest
         location: { hostname: storedHostname(win) ?? loc.hostname, protocol: loc.protocol },
         proxyToken: proxyTokenOf(win),
         backends: { ...browserBackends(win, others.logger), ...(injected || null) },
+        onResume: visibilityResume(win),
         ...others,
     });
+}
+
+export function visibilityResume(win) {
+    const doc = win && win.document;
+    if (!doc || typeof doc.addEventListener !== 'function') return null;
+    return (resume) => {
+        const onChange = () => {
+            if (doc.visibilityState === 'visible') resume();
+        };
+        doc.addEventListener('visibilitychange', onChange);
+        return () => doc.removeEventListener('visibilitychange', onChange);
+    };
 }
 
 function browserBackends(win, logger) {

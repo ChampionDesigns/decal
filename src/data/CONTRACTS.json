@@ -1528,9 +1528,10 @@
       "handlerSymbol": "ShotsHandler._getLatestShot",
       "handlerFile": "lib/src/services/webserver/shots_handler.dart",
       "checkedCommit": "a7ac5e4525d57e23b171f7c957d79655eecbc757",
-      "status": "declared",
+      "status": "consumed",
       "consumedBy": [
-        "src/data/rea-conditional.js NON_CONDITIONAL_SHOT_READS"
+        "src/data/rea-conditional.js NON_CONDITIONAL_SHOT_READS",
+        "src/stores/shots-store.js readLatest() — callRoute(transport,'getShotsLatest'); a null body is no shot, and the id is compared with the newest listed shot after a relink or a resume"
       ],
       "gates": [
         {
