@@ -7,9 +7,9 @@ export const RECONNECT_CLASS = Object.freeze({
 });
 
 export const RECONNECT_POLICY = Object.freeze({
-    [RECONNECT_CLASS.CRITICAL]: Object.freeze({ baseMs: 2000, decay: 1.5, maxMs: 10000, jitter: 0.3, stableAfterMs: 5000 }),
-    [RECONNECT_CLASS.STANDARD]: Object.freeze({ baseMs: 3000, decay: 1.5, maxMs: 30000, jitter: 0.3, stableAfterMs: 5000 }),
-    [RECONNECT_CLASS.BACKGROUND]: Object.freeze({ baseMs: 5000, decay: 1.5, maxMs: 30000, jitter: 0.3, stableAfterMs: 5000 }),
+    [RECONNECT_CLASS.CRITICAL]: Object.freeze({ baseMs: 2000, decay: 1.5, maxMs: 10000, jitterPercent: 30, stableAfterMs: 5000 }),
+    [RECONNECT_CLASS.STANDARD]: Object.freeze({ baseMs: 3000, decay: 1.5, maxMs: 30000, jitterPercent: 30, stableAfterMs: 5000 }),
+    [RECONNECT_CLASS.BACKGROUND]: Object.freeze({ baseMs: 5000, decay: 1.5, maxMs: 30000, jitterPercent: 30, stableAfterMs: 5000 }),
 });
 
 const CLASS_OF_CHANNEL = Object.freeze({
@@ -39,7 +39,7 @@ export function reconnectDelay(policy, failures, random = Math.random) {
     const count = Number.isInteger(failures) && failures > 0 ? failures : 0;
     const full = Math.min(policy.baseMs * policy.decay ** count, policy.maxMs);
     const draw = Math.min(Math.max(Number(random()) || 0, 0), 1);
-    return Math.round(full * (1 - policy.jitter * draw));
+    return Math.round(full * (1 - (policy.jitterPercent / 100) * draw));
 }
 
 export function attachReconnectPolicy(socket, policy, { now = Date.now, random = Math.random } = {}) {
