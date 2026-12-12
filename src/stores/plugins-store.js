@@ -3,7 +3,10 @@
  */
 
 import { buildPath, callRoute, routeById } from '../data/rea-routes.js';
+import { MANAGE, createManageToken, manageVerdict, refusalReason, refusedFor } from './manage-access.js';
 import { createStore } from './store.js';
+
+export { MANAGE, MANAGE_REASON, MANAGE_TOKEN_KEY } from './manage-access.js';
 
 export const PLUGINS_STATUS = Object.freeze({
     IDLE: 'idle',
@@ -18,33 +21,12 @@ export const SETTING_TYPES = Object.freeze(['string', 'number', 'boolean']);
 /** The Visualizer plugin's id, as the manifest spells it. One leaf addresses it by name. */
 export const VISUALIZER_PLUGIN_ID = 'visualizer.reaplugin';
 
-/** What the app answered when this skin asked if it may change plugins. */
-export const MANAGE = Object.freeze({
-    UNKNOWN: 'unknown',
-    ALLOWED: 'allowed',
-    REFUSED: 'refused',
-    ORIGIN: 'origin',
-    UNREACHABLE: 'unreachable',
-});
-
 /**
  * The plugin id of the probe. The app refuses a plugin id that holds a character Windows
  * cannot use in a file name, so no installed plugin can have this id, and a disable for it
  * is answered 404 with nothing changed. Without authorization the answer is 401 or 403.
  */
 export const MANAGE_PROBE_PLUGIN_ID = 'decal-manage-probe*';
-
-const ORIGIN_REFUSAL = 'Extension management is not allowed from this browser origin';
-
-export const MANAGE_REASON = Object.freeze({
-    NO_TOKEN: 'no-token',
-    BAD_TOKEN: 'bad-token',
-    SCOPE: 'scope',
-});
-
-export const MANAGE_TOKEN_KEY = 'pluginManageToken';
-
-const NO_TOKEN_STATE = Object.freeze({ saved: false, tail: '' });
 
 const EMPTY_STATE = Object.freeze({
     status: PLUGINS_STATUS.IDLE,
@@ -59,38 +41,10 @@ const EMPTY_STATE = Object.freeze({
     writeError: null,
     manage: MANAGE.UNKNOWN,
     manageReason: null,
-    token: NO_TOKEN_STATE,
+    token: Object.freeze({ saved: false, tail: '' }),
 });
 
-function manageVerdict(result) {
-    if (result && result.ok) return MANAGE.ALLOWED;
-    const status = typeof result?.status === 'number' ? result.status : null;
-    if (status === 401) return MANAGE.REFUSED;
-    if (status === 403) {
-        return result.problem && result.problem.error === ORIGIN_REFUSAL ? MANAGE.ORIGIN : MANAGE.REFUSED;
-    }
-    if (status === null || status >= 500) return MANAGE.UNREACHABLE;
-    return MANAGE.ALLOWED;
-}
-
-function refusedFor(result) {
-    const verdict = manageVerdict(result);
-    return verdict === MANAGE.REFUSED || verdict === MANAGE.ORIGIN ? verdict : null;
-}
-
-function refusalReason(result, sentToken) {
-    if (manageVerdict(result) !== MANAGE.REFUSED) return null;
-    if (result.status === 401) return sentToken ? MANAGE_REASON.BAD_TOKEN : MANAGE_REASON.NO_TOKEN;
-    const said = typeof result.problem?.error === 'string' ? result.problem.error : '';
-    return sentToken && /extensions:manage/.test(said) ? MANAGE_REASON.SCOPE : null;
-}
-
-function tokenState(token) {
-    if (!token) return NO_TOKEN_STATE;
-    return Object.freeze({ saved: true, tail: token.length > 8 ? token.slice(-4) : '' });
-}
-
-export function createPluginsStore({ transport, logger = null, tokenStore = null } = {}) {
+export function createPluginsStore({ transport, logger = null, tokenStore = null, manageToken = null } = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createPluginsStore: a transport must be injected (see createReaTransport)');
     }
@@ -101,31 +55,10 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
     let probingRound = 0;
     let manageRound = 0;
     let probesSent = 0;
-    let token = null;
+    const manager = manageToken ?? createManageToken({ tokenStore });
     const canManage = () => store.get().manage === MANAGE.ALLOWED;
-    const tokenReady = readToken();
 
-    async function readToken() {
-        if (!tokenStore || typeof tokenStore.get !== 'function') return;
-        let stored = null;
-        try {
-            stored = await tokenStore.get(MANAGE_TOKEN_KEY);
-        } catch {
-            stored = null;
-        }
-        if (token === null && typeof stored === 'string' && stored.trim()) {
-            token = stored.trim();
-            publish({ token: tokenState(token) });
-        }
-    }
-
-    async function manageCall(id, options) {
-        await tokenReady;
-        const sent = token;
-        const headers = sent ? { Authorization: `Bearer ${sent}` } : null;
-        const result = await callRoute(transport, id, headers ? { ...options, headers } : options);
-        return { result, sent: Boolean(sent) };
-    }
+    const manageCall = (id, options) => manager.call(transport, id, options);
 
     const publish = (patch) => {
         store.set({ ...store.get(), ...patch });
@@ -139,6 +72,9 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
         }
         return publish({ drafts: Object.freeze(kept), dirty: Object.keys(kept).length > 0 });
     }
+
+    if (manager.saved) publish({ token: manager.state() });
+    const unwatchToken = manager.subscribe(() => publish({ token: manager.state() }));
 
     function start() {
         publish({ status: PLUGINS_STATUS.LOADING });
@@ -350,40 +286,24 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
             return true;
         },
 
-        get hasToken() { return token !== null; },
+        get hasToken() { return manager.saved; },
+
+        /** The token this store sends, for another store that changes the same app. */
+        get manageToken() { return manager; },
+
+        /** A change refused by the app, sent by another store with the same token. */
+        reportRefusal(result, withToken) { noteRefusal(result, withToken); },
 
         async saveToken(text) {
-            const next = typeof text === 'string' ? text.trim() : '';
-            if (!next || /\s/.test(next)) return false;
-            await tokenReady;
-            if (tokenStore && typeof tokenStore.set === 'function') {
-                let stored = false;
-                try {
-                    stored = (await tokenStore.set(MANAGE_TOKEN_KEY, next)) !== false;
-                } catch {
-                    stored = false;
-                }
-                if (!stored) return false;
-            }
-            token = next;
-            publish({ token: tokenState(token), writeError: null });
+            if (!(await manager.save(text))) return false;
+            publish({ writeError: null });
             await probeAgain();
             return true;
         },
 
         async removeToken() {
-            await tokenReady;
-            if (tokenStore && typeof tokenStore.remove === 'function') {
-                let removed = false;
-                try {
-                    removed = (await tokenStore.remove(MANAGE_TOKEN_KEY)) !== false;
-                } catch {
-                    removed = false;
-                }
-                if (!removed) return false;
-            }
-            token = null;
-            publish({ token: NO_TOKEN_STATE, writeError: null });
+            if (!(await manager.remove())) return false;
+            publish({ writeError: null });
             await probeAgain();
             return true;
         },
@@ -393,7 +313,10 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
             publish({ writeError: null });
         },
 
-        stop() { store.destroy(); },
+        stop() {
+            unwatchToken();
+            store.destroy();
+        },
     };
 }
 
