@@ -115,6 +115,8 @@ const EMPTY_STATE = Object.freeze({
     at: null,
 });
 
+const DRAFT_TEXT_KEYS = Object.freeze(['title', 'notes', 'author']);
+
 export function createProfileEditorStore({
     transport, logger = null, now = () => Date.now(), readOutcome = undefined,
 } = {}) {
@@ -160,6 +162,20 @@ export function createProfileEditorStore({
             error: result ?? null,
             at: now(),
         });
+    }
+
+    async function withDraftText(result, sentProfile) {
+        const saved = result && typeof result.data === 'object' ? result.data : null;
+        const savedId = profileRecordIdOf(saved);
+        if (!saved || !savedId || isDefaultProfile(saved) || !sentProfile) return result;
+        const held = saved.profile && typeof saved.profile === 'object' ? saved.profile : {};
+        if (DRAFT_TEXT_KEYS.every((key) => (held[key] ?? '') === (sentProfile[key] ?? ''))) return result;
+        const put = await callRoute(transport, 'putProfilesById', {
+            params: { id: savedId },
+            body: profileUpdateBody({ profile: sentProfile }),
+        });
+        if (!put.ok) return put;
+        return { ...result, data: put.data && typeof put.data === 'object' ? put.data : saved };
     }
 
     async function settleToOneRow(result, before) {
@@ -260,10 +276,11 @@ export function createProfileEditorStore({
                 : parentId;
             const sent = metadata === undefined ? carriedMetadata(before, profile) : metadata;
             patch({ ...SAVE_STARTED, at: now() });
-            const result = await callRoute(transport, 'postProfiles', {
-                body: profileCreateBody(profile, { parentId: parent, metadata: sent }),
-            });
-            if (!result.ok) return publishFailure(result, 'postProfiles');
+            const body = profileCreateBody(profile, { parentId: parent, metadata: sent });
+            const posted = await callRoute(transport, 'postProfiles', { body });
+            if (!posted.ok) return publishFailure(posted, 'postProfiles');
+            const result = await withDraftText(posted, body.profile);
+            if (!result.ok) return publishFailure(result, 'putProfilesById');
             const settled = await settleToOneRow(result, before);
             return publishSaved(settled, {
                 route: 'postProfiles',
