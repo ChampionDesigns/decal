@@ -73,6 +73,7 @@ import 'src/components/ui-confirm-dialog.js';
 import 'src/components/ui-file-button.js';
 import 'src/components/ui-text-field.js';
 import { shownProfileName } from 'src/lib/profile-name.js';
+import { PROFILE_FILE_ACCEPT, TCL_REFUSAL } from 'src/lib/tcl-profile.js';
 
 /** Re-exported so a reviewer grepping the screen finds R1's marking here too. */
 export { R1_PROVISIONAL_ATTR, R1_PROVISIONAL_HIGHLIGHT };
@@ -1393,7 +1394,7 @@ export class SelectorScreen extends UiElement {
         const t = this.#i18n.t;
         const items = [
             { id: ADD_ACTION.NEW, label: t('New profile') },
-            { id: ADD_ACTION.UPLOAD, label: t('Upload a profile') },
+            { id: ADD_ACTION.UPLOAD, label: t('Upload a profile file (.json or .tcl)') },
             { id: ADD_ACTION.SHARE_CODE, label: t('Import a share code') },
         ];
         return items;
@@ -1460,7 +1461,7 @@ export class SelectorScreen extends UiElement {
             this._fileError = this.#i18n.t('This file could not be read. Try again or choose another file.');
         }
         if (!this._fileError) {
-            try { await this.#store.createFromFile(text); }
+            try { await this.#store.createFromFile(text, { name: this.#importFile.name ?? '' }); }
             catch { this._fileError = this.#i18n.t('The profile could not be imported. Try again.'); }
         }
         this._filePending = false;
@@ -1489,12 +1490,29 @@ export class SelectorScreen extends UiElement {
                 fields: (add?.missing ?? []).join(', '),
             }),
             'steps-not-an-array': t('The profile’s steps field must be a list.'),
+            'not-a-profile-file': t('This file is not a profile. Decal imports .json and .tcl profile files.'),
+            'tcl-refused': this.#tclMessage(add?.tcl),
         };
         const message = this._fileError ?? messages[add?.reason]
             ?? t('The profile could not be imported. Try again.');
         const reason = profileFailureSentence(add?.error);
         return html`<ui-alert-banner id="file-message" class="dialog-message">${message}
             ${reason ? html`<span slot="remedy">${reason}</span>` : nothing}</ui-alert-banner>`;
+    }
+
+    #tclMessage(tcl) {
+        const t = this.#i18n.t;
+        switch (tcl?.reason) {
+            case TCL_REFUSAL.SYNTAX: return t('This .tcl file could not be read: a brace or a quote is not closed.');
+            case TCL_REFUSAL.NO_TITLE: return t('This .tcl profile has no title.');
+            case TCL_REFUSAL.NO_STEPS: return t('This .tcl profile has no steps.');
+            case TCL_REFUSAL.PUMP: return t('Step {n} of this .tcl profile uses the {pump} pump. Decal cannot import that pump.',
+                { n: tcl.step, pump: tcl.pump });
+            case TCL_REFUSAL.FIELD: return tcl.step
+                ? t('Step {n} of this .tcl profile has no valid {field}.', { n: tcl.step, field: tcl.field })
+                : t('This .tcl profile has no valid {field}.', { field: tcl.field });
+            default: return t('The profile could not be imported. Try again.');
+        }
     }
 
     #onShareInput = (event) => {
@@ -1525,6 +1543,8 @@ export class SelectorScreen extends UiElement {
             'not-a-profile': t('That file is not a profile.'),
             'missing-fields': t('That file is missing fields a profile needs.'),
             'steps-not-an-array': t('That file is not a profile.'),
+            'not-a-profile-file': t('That file is not a profile.'),
+            'tcl-refused': t('That file is not a profile.'),
             'no-code': t('Enter a share code.'),
             'bad-code': t('That share code did not work.'),
             'not-signed-in': t('Sign in to Visualizer in Settings first.'),
@@ -1749,7 +1769,7 @@ export class SelectorScreen extends UiElement {
                         <ui-file-button
                             id="upload"
                             class="hidden-control"
-                            accept=".json,application/json"
+                            accept=${PROFILE_FILE_ACCEPT}
                             label=${t('Upload a profile')}
                             @file-pick=${this.#onFilePick}
                             >${t('Upload a profile')}</ui-file-button
