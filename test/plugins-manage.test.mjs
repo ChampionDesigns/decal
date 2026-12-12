@@ -312,3 +312,67 @@ describe('plugin setting fields carry the manifest label', () => {
         assert.deepEqual(fields.map((field) => field.label), [null, null]);
     });
 });
+
+describe('a setting changed while a save is on the wire is kept', () => {
+    const parked = () => {
+        let release = null;
+        const gate = new Promise((resolve) => { release = resolve; });
+        return { gate, release: () => release() };
+    };
+
+    test('a new key staged during the save stays as a draft after the save', async () => {
+        const hold = parked();
+        const transport = server({
+            write: ({ path, method }) => (method === 'POST' && path === `/plugins/${WEATHER_ID}/settings`
+                ? hold.gate.then(() => ok({ Location: 'Perth' }))
+                : null),
+        });
+        const store = createPluginsStore({ transport });
+        await store.load();
+        store.stageSetting(WEATHER_ID, 'Location', 'Perth');
+        const saving = store.commitDraft(WEATHER_ID);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(store.stageSetting(WEATHER_ID, 'Units', 'imperial'), true);
+        hold.release();
+        assert.equal(await saving, true);
+        assert.deepEqual(store.draftFor(WEATHER_ID), { Units: 'imperial' });
+        assert.equal(store.get().dirty, true);
+    });
+
+    test('a key changed again during the save keeps the newer value', async () => {
+        const hold = parked();
+        const transport = server({
+            write: ({ path, method }) => (method === 'POST' && path === `/plugins/${WEATHER_ID}/settings`
+                ? hold.gate.then(() => ok({ Location: 'Perth' }))
+                : null),
+        });
+        const store = createPluginsStore({ transport });
+        await store.load();
+        store.stageSetting(WEATHER_ID, 'Location', 'Perth');
+        const saving = store.commitDraft(WEATHER_ID);
+        await new Promise((resolve) => setImmediate(resolve));
+        store.stageSetting(WEATHER_ID, 'Location', 'Darwin');
+        hold.release();
+        assert.equal(await saving, true);
+        assert.deepEqual(store.draftFor(WEATHER_ID), { Location: 'Darwin' });
+    });
+
+    test('a key set back to the sent value during the save is not left pending', async () => {
+        const hold = parked();
+        const transport = server({
+            write: ({ path, method }) => (method === 'POST' && path === `/plugins/${WEATHER_ID}/settings`
+                ? hold.gate.then(() => ok({ Location: 'Perth' }))
+                : null),
+        });
+        const store = createPluginsStore({ transport });
+        await store.load();
+        store.stageSetting(WEATHER_ID, 'Location', 'Perth');
+        const saving = store.commitDraft(WEATHER_ID);
+        await new Promise((resolve) => setImmediate(resolve));
+        store.stageSetting(WEATHER_ID, 'Location', 'Perth');
+        hold.release();
+        assert.equal(await saving, true);
+        assert.equal(store.draftFor(WEATHER_ID), null);
+        assert.equal(store.get().dirty, false);
+    });
+});

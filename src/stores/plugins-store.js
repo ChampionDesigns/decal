@@ -248,9 +248,12 @@ export function createPluginsStore({ transport, logger = null } = {}) {
             if (!draft) return true;
             const ok = await this.writeSettings(id, draft);
             if (!ok) return false;
-            const rest = { ...store.get().drafts };
-            delete rest[id];
-            publishDrafts(rest);
+            const drafts = store.get().drafts;
+            const left = { ...(drafts[id] ?? {}) };
+            for (const [key, value] of Object.entries(draft)) {
+                if (Object.hasOwn(left, key) && Object.is(left[key], value)) delete left[key];
+            }
+            publishDrafts({ ...drafts, [id]: left });
             return true;
         },
 
