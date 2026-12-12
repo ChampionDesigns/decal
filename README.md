@@ -66,4 +66,8 @@ not skip. The other five gates and the rest of the suite need nothing.
 
 ## Licence
 
-See `LICENSE`.
+Decal is free software under the GNU General Public License, version 3 or (at your
+option) any later version (`GPL-3.0-or-later`). See `LICENSE`.
+
+`NOTICE` credits the work that parts of Decal are derived from. The files in `vendor/`
+and `fonts/` keep their own licences: see `vendor/README.md`.

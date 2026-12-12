@@ -164,36 +164,35 @@ that can never open (a plugin that is not loaded) lives in `src/data/rea-sockets
 rule G, which counts attempts itself and calls `close()`. If a future change does want
 the option, fix the ordering here and add the test in the same commit.
 
-## Licence compatibility (E3)
+## Licence compatibility
 
-The template is MIT (`../LICENSE`). Every vendored dependency is compatible with
-distributing this tree under MIT, and with ReaPrime's GPL-3.0 (see below):
+Decal is GPL-3.0-or-later (`../LICENSE`). Every vendored dependency is compatible with
+distributing this tree under GPL-3.0-or-later:
 
-- **MIT** - uPlot, EasyMDE, reconnecting-websocket. Permissive, no conditions beyond
-  attribution, which the per-file licences here satisfy.
-- **BSD-3-Clause** - Lit. Permissive; the third clause forbids using the copyright
-  holder's name to endorse, which nothing here does.
+- **MIT** - uPlot, EasyMDE, reconnecting-websocket. Permissive, GPL-compatible, no
+  conditions beyond attribution, which the per-file licences here satisfy.
+- **BSD-3-Clause** - Lit. Permissive and GPL-compatible; the third clause forbids using
+  the copyright holder's name to endorse, which nothing here does.
 - **MPL-2.0** - iro. **Not MIT/BSD-3/OFL like the rest: iro is Mozilla Public
   License 2.0.** It is still fine, and the reason is
   worth writing down rather than re-deriving: MPL-2.0 is *file-scoped* copyleft.
   §3.3 explicitly permits distributing the covered file as part of a Larger Work
-  under different terms, provided the covered file itself stays under MPL-2.0 and
-  its source is available - which is exactly what `vendor/iro.js` is: unmodified,
-  in source form, beside `iro.LICENSE`. It carries no Exhibit B
-  "Incompatible With Secondary Licenses" notice, so it is also GPL-compatible.
+  that combines it with GPL code, provided the covered file itself stays available
+  under MPL-2.0 and its source is available - which is exactly what `vendor/iro.js` is:
+  unmodified, in source form, beside `iro.LICENSE`. It carries no Exhibit B
+  "Incompatible With Secondary Licenses" notice, so that permission applies.
   The obligation this creates is small but real: **do not edit `iro.js` in place**;
   if it ever has to be patched, the patched file stays MPL-2.0 and its source must
   ship, exactly as it does now.
-- **OFL 1.1** - Geist (`../fonts/`). Bundling the font with the app is permitted;
-  it may not be sold on its own and must keep its copyright notice, which
-  `fonts/GEIST_LICENSE.txt` is.
+- **OFL 1.1** - Geist (`../fonts/`). The font is a separate file that the program
+  loads, not code combined with it, so the tree is an aggregate in the sense of the
+  GPL. The OFL permits bundling the font with any software; it may not be sold on its
+  own and must keep its copyright notice, which `fonts/GEIST_LICENSE.txt` is.
 
 **ReaPrime is GPL-3.0** (`LICENSE.txt`, "Decent - A gateway application for Decent
-Espresso machines", Copyright (C) 2025-2026 Decent Espresso). MIT is a GPL-compatible
-permissive licence, so even the strictest reading - Decal treated as part of a
-combined work with ReaPrime - is fine: MIT code may be distributed inside a GPL-3.0
-work. In practice the coupling is looser than that. Decal is served as static files
-over HTTP and talks to ReaPrime over REST and WebSocket only; it links nothing, and
-ships in its own release archive installed through ReaPrime's install-by-URL route.
-This is the E3 check, and its verdict is **clear on both halves: the vendored set is compatible, and so is
-ReaPrime's own licence.**
+Espresso machines", Copyright (C) 2025-2026 Decent Espresso). Decal is under the same
+licence, so even the strictest reading - Decal treated as part of a combined work with
+ReaPrime - is fine. In practice the coupling is looser than that. Decal is served as
+static files over HTTP and talks to ReaPrime over REST and WebSocket only; it links
+nothing, and ships in its own release archive installed through ReaPrime's
+install-by-URL route.
