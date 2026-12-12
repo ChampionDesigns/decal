@@ -2,7 +2,7 @@
   "name": "decal",
   "private": true,
   "type": "module",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "scripts": {
     "test": "node --test --test-concurrency=4 $(find test -name '*.test.mjs' | sort)",
     "test:render": "for f in test/render/*.render.test.mjs; do node --test \"$f\" || exit 1; done",
