@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "ce3447d74b0ab29e76fa831b6cd40839e1870231312cb29bea6b73c19b6ba9fa",
+  "sourceSha256": "03211f8d0dfacda6d5a5ae066c6c41cd2a0c3c8175d49a3b02758875cad67f5c",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1187,7 +1187,7 @@
     "Decaid Lab did not answer.": "Decaid Lab did not answer.",
     "Decaid Lab answered {status}.": "Decaid Lab answered {status}.",
     "Plugin management token": "Plugin management token",
-    "Lets this skin change plugins when Decaid Lab requires authorization. Make the token in Decaid Lab, in Settings › Security › API tokens.": "Lets this skin change plugins when Decaid Lab requires authorization. Make the token in Decaid Lab, in Settings › Security › API tokens.",
+    "Lets this skin change plugins and skins when Decaid Lab requires authorization. Make the token in Decaid Lab, in Settings › Security › API tokens.": "Lets this skin change plugins and skins when Decaid Lab requires authorization. Make the token in Decaid Lab, in Settings › Security › API tokens.",
     "A token is saved. It ends in {tail}.": "A token is saved. It ends in {tail}.",
     "A token is saved.": "A token is saved.",
     "No token is saved.": "No token is saved.",
@@ -1196,6 +1196,13 @@
     "The token was not saved on this tablet.": "The token was not saved on this tablet.",
     "Decaid Lab did not accept the plugin management token, so this skin only shows the values. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.": "Decaid Lab did not accept the plugin management token, so this skin only shows the values. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.",
     "The plugin management token does not have permission to change plugins, so this skin only shows the values. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.": "The plugin management token does not have permission to change plugins, so this skin only shows the values. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.",
-    "A plugin management token can be added in Settings › Plugins.": "A plugin management token can be added in Settings › Plugins."
+    "A plugin management token can be added in Settings › Plugins.": "A plugin management token can be added in Settings › Plugins.",
+    "Checking if Decaid Lab allows skin changes from this skin.": "Checking if Decaid Lab allows skin changes from this skin.",
+    "Decaid Lab requires authorization for skin changes, so you cannot change skins here. Change them in Decaid Lab.": "Decaid Lab requires authorization for skin changes, so you cannot change skins here. Change them in Decaid Lab.",
+    "Decaid Lab does not accept skin changes from this page address, so you cannot change skins here. Open this skin from Decaid Lab to change them here.": "Decaid Lab does not accept skin changes from this page address, so you cannot change skins here. Open this skin from Decaid Lab to change them here.",
+    "Decaid Lab did not answer when this skin asked if it may change skins, so you cannot change skins here. It asks again when the connection comes back.": "Decaid Lab did not answer when this skin asked if it may change skins, so you cannot change skins here. It asks again when the connection comes back.",
+    "Decaid Lab did not accept the plugin management token, so you cannot change skins here. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.": "Decaid Lab did not accept the plugin management token, so you cannot change skins here. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.",
+    "The plugin management token does not have permission to change skins, so you cannot change skins here. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.": "The plugin management token does not have permission to change skins, so you cannot change skins here. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.",
+    "The machine could not remove the skin. It is still installed.": "The machine could not remove the skin. It is still installed."
   }
 }

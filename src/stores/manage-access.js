@@ -68,7 +68,7 @@ export function writeRefusal(result, sentToken) {
     return refusalReason(result, sentToken) ?? refused;
 }
 
-export function tokenState(token) {
+function tokenState(token) {
     if (!token) return NO_TOKEN_STATE;
     return Object.freeze({ saved: true, tail: token.length > 8 ? token.slice(-4) : '' });
 }

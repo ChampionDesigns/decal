@@ -309,6 +309,16 @@ const PLUGIN_TOKEN_NOTE = Object.freeze({
 
 const PLUGIN_TOKEN_HINT = 'A plugin management token can be added in Settings › Plugins.';
 
+const SKIN_MANAGE_NOTE = Object.freeze({
+    [MANAGE.UNKNOWN]: 'Checking if Decaid Lab allows skin changes from this skin.',
+    [MANAGE.REFUSED]: 'Decaid Lab requires authorization for skin changes, so you cannot change skins here. Change them in Decaid Lab.',
+    [MANAGE_REASON.NO_TOKEN]: 'Decaid Lab requires authorization for skin changes, so you cannot change skins here. Change them in Decaid Lab.',
+    [MANAGE.ORIGIN]: 'Decaid Lab does not accept skin changes from this page address, so you cannot change skins here. Open this skin from Decaid Lab to change them here.',
+    [MANAGE.UNREACHABLE]: 'Decaid Lab did not answer when this skin asked if it may change skins, so you cannot change skins here. It asks again when the connection comes back.',
+    [MANAGE_REASON.BAD_TOKEN]: 'Decaid Lab did not accept the plugin management token, so you cannot change skins here. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.',
+    [MANAGE_REASON.SCOPE]: 'The plugin management token does not have permission to change skins, so you cannot change skins here. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.',
+});
+
 const LED_PRESET_COLUMNS = 4;
 
 /** The absent mark, the same EN DASH the address layer uses. */
@@ -1282,9 +1292,11 @@ export class SettingsBespokeLeaf extends UiElement {
                 break;
             case 'display-skin':
                 go(deps.skins?.load());
+                go(deps.plugins?.load());
                 break;
             case 'updates-skin-app':
                 go(deps.skins?.load());
+                go(deps.plugins?.load());
 
                 go(deps.appInfo?.load());
                 break;
@@ -1762,9 +1774,9 @@ export class SettingsBespokeLeaf extends UiElement {
             <h3 class="ui-heading">${t('Active skin')}</h3>
             ${canManage
                 ? html`<p class="ui-caption prose">${t('Tap a skin to switch to it, then press Reload. The screen does not reload itself.')}</p>`
-                : html`<p id="skins-manage-elsewhere" class="ui-caption prose"
-                    >${t('Manage skins and plugins in Decaid Lab. This skin cannot change them.')}</p>`}
-            ${failed
+                : nothing}
+            ${this.#skinManageNote('skins', canManage)}
+            ${failed && !state?.refusal
                 ? html`<p id="skin-failed" class="ui-caption prose"
                     >${t('The machine refused to switch skins. It is still serving the one you are looking at.')}</p>`
                 : nothing}
@@ -1892,8 +1904,8 @@ export class SettingsBespokeLeaf extends UiElement {
             </div>
             ${canManage
                 ? html`<p class="ui-caption prose">${t('Downloads and installs the newest version of every skin that came from a source. Switch skins in Display › Skin.')}</p>`
-                : html`<p id="updates-manage-elsewhere" class="ui-caption prose"
-                    >${t('Manage skins and plugins in Decaid Lab. This skin cannot change them.')}</p>`}
+                : nothing}
+            ${this.#skinManageNote('updates', canManage)}
 
             ${ran
                 ? html`<p id="updates-outcome" class="ui-caption prose"
@@ -1903,9 +1915,13 @@ export class SettingsBespokeLeaf extends UiElement {
                             ? t('One skin was updated.')
                             : t('{n} skins were updated.', { n: moved.size }))}</p>`
                 : nothing}
-            ${failed
+            ${failed && !state?.refusal
                 ? html`<p id="updates-failed" class="ui-caption prose"
                     >${t('The machine could not finish the update. Nothing was changed.')}</p>`
+                : nothing}
+            ${state?.removeError && !state?.refusal
+                ? html`<p id="skin-remove-failed" class="ui-caption prose"
+                    >${t('The machine could not remove the skin. It is still installed.')}</p>`
                 : nothing}
 
             <div class="fact-head">
@@ -3053,7 +3069,7 @@ export class SettingsBespokeLeaf extends UiElement {
             <div class="form-row plugin-row" data-control="field">
                 <span class="sw-label">
                     <span class="ui-heading">${t('Plugin management token')}</span>
-                    <span class="ui-caption plugin-help">${t('Lets this skin change plugins when Decaid Lab requires authorization. Make the token in Decaid Lab, in Settings › Security › API tokens.')}</span>
+                    <span class="ui-caption plugin-help">${t('Lets this skin change plugins and skins when Decaid Lab requires authorization. Make the token in Decaid Lab, in Settings › Security › API tokens.')}</span>
                     <span id="plugin-token-state" class="ui-caption" data-token=${saved ? 'saved' : 'none'}
                         >${saved
                             ? (tail ? t('A token is saved. It ends in {tail}.', { tail }) : t('A token is saved.'))
@@ -3374,6 +3390,25 @@ export class SettingsBespokeLeaf extends UiElement {
         return status === null
             ? t('Decaid Lab did not answer.')
             : t('Decaid Lab answered {status}.', { status });
+    }
+
+    #skinManageNote(id, canManage) {
+        const t = this.#i18n.t;
+        const store = this.deps?.skins;
+        const manage = typeof store?.manage === 'function' ? store.manage() : null;
+        const note = manage === MANAGE.ALLOWED ? null : SKIN_MANAGE_NOTE[manage] ?? null;
+        if (!note) {
+            return canManage
+                ? nothing
+                : html`<p id=${`${id}-manage-elsewhere`} class="ui-caption prose"
+                    >${t('Manage skins and plugins in Decaid Lab. This skin cannot change them.')}</p>`;
+        }
+        return html`<p id=${`${id}-refused`} class="ui-caption prose" data-reason=${manage}
+            >${t(note)}</p>
+            ${manage === MANAGE_REASON.NO_TOKEN
+                ? html`<p id=${`${id}-refused-token`} class="ui-caption prose" data-token-hint
+                    >${t(PLUGIN_TOKEN_HINT)}</p>`
+                : nothing}`;
     }
 
     #pluginManageNote(id) {
