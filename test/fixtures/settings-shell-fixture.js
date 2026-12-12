@@ -714,11 +714,8 @@ const SERVER = {
         { id: 'NSX-skin', name: 'NSX', version: '0.4.0', isBundled: true, reaMetadata: { lastChecked: '2026-08-12T05:59:29Z' } },
     ],
     skinDefault: 'decal',
-    /* WHAT THE SERVER IS SERVING. `POST /webui/server/start` reads the DEFAULT and serves
-     * its folder, so a switch that only set the default would change nothing — which is
-     * the exact behaviour `skins-store.switchTo` exists to get right, and the only way to
-     * prove it is to model both. */
     skinServing: 'decal',
+    pageTrusted: true,
     skinUpdates: 0,
     /* WHAT THE NEXT UPDATE RUN WILL ACTUALLY INSTALL, as `{id: version}` — or null for a
      * run that finds nothing newer, which is the ordinary case and the one whose sentence
@@ -1089,6 +1086,10 @@ function createFixtureTransport() {
             if (method !== 'GET') {
                 for (const listener of writeListeners) listener({ method, path });
             }
+            if (!SERVER.pageTrusted && (SKIN_CHANGES.some((route) => route.test(key))
+                || (method === 'POST' && /^\/plugins\/[^/]+\/(enable|disable|settings)$/.test(path)))) {
+                return fail(403, { error: 'Extension management is not allowed from this browser origin' });
+            }
             if (SERVER.pluginTokens && SKIN_CHANGES.some((route) => route.test(key))) {
                 const denial = pluginDenial(headers);
                 if (denial) return fail(denial.status, { error: denial.error });
@@ -1361,6 +1362,7 @@ function createFixtureTransport() {
 
                 case 'POST /webui/server/stop':
                     SERVER.skinServing = null;
+                    SERVER.pageTrusted = false;
                     return ok({ message: 'stopped' });
 
                 case 'POST /webui/server/start':
@@ -1696,6 +1698,7 @@ const api = {
         devices: SERVER.devices.map((device) => ({ ...device })),
         skinDefault: SERVER.skinDefault,
         skinServing: SERVER.skinServing,
+        pageTrusted: SERVER.pageTrusted,
         skinUpdates: SERVER.skinUpdates,
         /** How many feedback reports actually reached the wire. A refusal must not. */
         feedbackPosts: SERVER.feedbackPosts,
@@ -1738,6 +1741,11 @@ const api = {
     addPlugin(manifest, settings = {}) {
         SERVER.plugins.push(JSON.parse(JSON.stringify(manifest)));
         SERVER.pluginSettings[manifest.id] = { ...settings };
+        return true;
+    },
+
+    clearPlugins() {
+        SERVER.plugins.length = 0;
         return true;
     },
 

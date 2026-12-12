@@ -85,7 +85,7 @@ const probes = (transport) => transport.calls.filter((call) => call.path === PRO
 const bearerOf = (call) => call.headers?.Authorization ?? null;
 
 describe('the plugin management token goes only on plugin changes', () => {
-    test('with a saved token, every management request carries it and no read does', async () => {
+    test('with a saved token, every management request after the first refusal carries it and no read does', async () => {
         const transport = protectedApp();
         const { storage } = tokenStorage(TOKEN);
         const store = createPluginsStore({ transport, tokenStore: storage });
@@ -100,11 +100,13 @@ describe('the plugin management token goes only on plugin changes', () => {
         const reads = transport.calls.filter((call) => call.method === 'GET');
         assert.deepEqual(management.map((call) => call.path), [
             PROBE_PATH,
+            PROBE_PATH,
             `/plugins/${PLUGIN_ID}/disable`,
             `/plugins/${PLUGIN_ID}/enable`,
             `/plugins/${PLUGIN_ID}/settings`,
         ]);
-        for (const call of management) assert.equal(bearerOf(call), `Bearer ${TOKEN}`, call.path);
+        assert.equal(bearerOf(management[0]), null, 'the first probe asks without the token');
+        for (const call of management.slice(1)) assert.equal(bearerOf(call), `Bearer ${TOKEN}`, call.path);
         assert.ok(reads.length >= 3);
         for (const call of reads) assert.equal(bearerOf(call), null, `${call.method} ${call.path}`);
     });

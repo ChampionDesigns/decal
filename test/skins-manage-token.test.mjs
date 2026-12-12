@@ -48,6 +48,7 @@ function protectedApp({ protect = true } = {}) {
             { id: 'other', name: 'Other', version: '1.0.0', isBundled: false },
         ],
         chosen: 'decal',
+        serving: 'decal',
     };
     const calls = [];
     const check = (headers) => {
@@ -79,6 +80,11 @@ function protectedApp({ protect = true } = {}) {
                     app.chosen = body.skinId;
                     return ok({ success: true, skinId: app.chosen });
                 }
+                if (key === 'POST /webui/server/stop') {
+                    app.serving = null;
+                    app.origin = true;
+                }
+                if (key === 'POST /webui/server/start') app.serving = app.chosen;
                 if (key.startsWith('DELETE /webui/skins/')) {
                     const id = decodeURIComponent(path.split('/')[3]);
                     app.skins = app.skins.filter((skin) => skin.id !== id);
@@ -135,12 +141,8 @@ describe('the skin store sends the management token on skin changes only', () =>
         const changes = transport.calls.filter(isSkinChange);
         assert.deepEqual(changes.map((call) => call.key), [
             'PUT /webui/skins/default',
-            'POST /webui/server/stop',
-            'POST /webui/server/start',
             'POST /webui/skins/update',
             'PUT /webui/skins/default',
-            'POST /webui/server/stop',
-            'POST /webui/server/start',
             'DELETE /webui/skins/other',
         ]);
         for (const call of changes) assert.equal(bearerOf(call), `Bearer ${TOKEN}`, call.key);
@@ -158,7 +160,7 @@ describe('the skin store sends the management token on skin changes only', () =>
         assert.equal(skins.canManage, true);
         assert.equal(await skins.switchTo('other'), true);
         const sent = transport.calls.filter(isSkinChange);
-        assert.equal(sent.length, 3);
+        assert.equal(sent.length, 1);
         for (const call of sent) assert.equal(bearerOf(call), `Bearer ${TOKEN}`, call.key);
     });
 
@@ -243,9 +245,17 @@ describe('the guarded route list is the same in the skin, the mock and the app',
         }
     });
 
-    test('each route the mock guards is one the skin sends with the token', () => {
+    test('each route the mock guards is one the skin sends with the token, or a server start or stop that it never sends', () => {
         const sent = new Set(MANAGE_ROUTE_IDS.map(asApp));
-        for (const route of mock) assert.ok(sent.has(route), `${route} is guarded in the mock only`);
+        const never = new Set(['POST /api/v1/webui/server/start', 'POST /api/v1/webui/server/stop']);
+        for (const route of never) {
+            assert.ok(mock.has(route), `${route} is not guarded in the mock`);
+            assert.ok(guarded.has(route), `${route} is not guarded in the app`);
+            assert.ok(!sent.has(route), `${route} is sent with the token`);
+        }
+        for (const route of mock) {
+            assert.ok(sent.has(route) || never.has(route), `${route} is guarded in the mock only`);
+        }
     });
 });
 
@@ -381,5 +391,157 @@ describe('the token never leaves the request header', () => {
         assert.ok(captured.lines.some((line) => /skin change refused/.test(line)), 'the refusals were logged');
         const paths = transport.calls.map((call) => call.key).join('\n');
         for (const secret of secrets) assert.ok(!paths.includes(secret), 'a token reached a path');
+    });
+});
+
+describe('a skin switch leaves the skin server running', () => {
+    test('the switch sends only the new default, and the app still serves and trusts this page', async () => {
+        const { transport, plugins, skins } = await stores();
+        assert.equal(await skins.switchTo('other'), true);
+        assert.deepEqual(transport.calls.filter(isSkinChange).map((call) => call.key), ['PUT /webui/skins/default']);
+        assert.equal(transport.app.chosen, 'other');
+        assert.equal(transport.app.serving, 'decal');
+        assert.equal(transport.app.origin, false);
+        assert.equal(skins.get().pending, 'other');
+        assert.equal(skins.get().switchError, null);
+        assert.equal(skins.get().refusal, null);
+        assert.equal(plugins.get().manage, MANAGE.ALLOWED);
+        assert.equal(await skins.updateAll(), true, 'a later change is still accepted');
+        assert.equal(await plugins.setEnabled('w.reaplugin', true), true);
+    });
+
+    test('no server stop or start goes out, in open or protected mode', async () => {
+        for (const protect of [false, true]) {
+            const { transport, skins } = await stores({ protect });
+            assert.equal(await skins.switchTo('other'), true);
+            assert.equal(await skins.switchTo('decal'), true);
+            assert.ok(!transport.calls.some((call) => call.key.startsWith('POST /webui/server/')), String(protect));
+        }
+    });
+
+    test('the token refuses a server stop or start and sends nothing', async () => {
+        const transport = protectedApp();
+        const token = createManageToken({ tokenStore: tokenStorage(TOKEN) });
+        for (const id of ['postWebuiServerStop', 'postWebuiServerStart']) {
+            await assert.rejects(token.call(transport, id), /carries no token/);
+        }
+        assert.deepEqual(transport.calls, []);
+    });
+
+    test('a refused switch keeps the old default and says nothing is pending', async () => {
+        const { transport, plugins, skins } = await stores();
+        transport.app.token = 'rea_rotated_token_00000000000000';
+        assert.equal(await skins.switchTo('other'), false);
+        assert.equal(skins.get().pending, null);
+        assert.equal(transport.app.chosen, 'decal');
+        assert.equal(plugins.get().manage, MANAGE.REFUSED);
+        assert.equal(plugins.get().manageReason, MANAGE_REASON.BAD_TOKEN);
+    });
+});
+
+describe('the token goes out only after the app asks for one', () => {
+    const PROBES = (transport) => transport.calls.filter((call) => call.key === PROBE);
+
+    test('an open app never receives the token: not on the launch or reconnect probe, nor on a change', async () => {
+        const { transport, plugins, skins } = await stores({ protect: false });
+        assert.equal(plugins.get().manage, MANAGE.ALLOWED);
+        assert.equal(plugins.get().token.saved, true);
+        await plugins.recheckManage();
+        assert.equal(await plugins.setEnabled('w.reaplugin', false), true);
+        assert.equal(await plugins.writeSettings('w.reaplugin', { a: 1 }), true);
+        assert.equal(await skins.switchTo('other'), true);
+        assert.equal(await skins.updateAll(), true);
+        assert.equal(await skins.remove('decal'), true);
+        assert.equal(PROBES(transport).length, 2);
+        for (const call of transport.calls) assert.equal(bearerOf(call), null, call.key);
+    });
+
+    test('a protected app gets a probe without the token first, then the probe and the changes with it', async () => {
+        const { transport, plugins, skins } = await stores();
+        const probes = PROBES(transport);
+        assert.deepEqual(probes.map(bearerOf), [null, `Bearer ${TOKEN}`]);
+        assert.equal(plugins.get().manage, MANAGE.ALLOWED);
+        assert.equal(await skins.switchTo('other'), true);
+        assert.equal(await plugins.setEnabled('w.reaplugin', true), true);
+        const changes = transport.calls.filter((call) => call.key !== PROBE && !call.key.startsWith('GET '));
+        assert.ok(changes.length >= 2);
+        for (const call of changes) assert.equal(bearerOf(call), `Bearer ${TOKEN}`, call.key);
+    });
+
+    test('a protected app with no token saved gets one probe and no change', async () => {
+        const { transport, plugins } = await stores({ seed: null });
+        assert.deepEqual(PROBES(transport).map(bearerOf), [null]);
+        assert.equal(plugins.get().manageReason, MANAGE_REASON.NO_TOKEN);
+    });
+
+    test('an app that turns protection on later asks again, then gets the token', async () => {
+        const { transport, plugins } = await stores({ protect: false });
+        transport.app.protect = true;
+        assert.equal(await plugins.setEnabled('w.reaplugin', true), false);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        assert.equal(plugins.get().manage, MANAGE.ALLOWED);
+        assert.equal(await plugins.setEnabled('w.reaplugin', true), true);
+        const enables = transport.calls.filter((call) => call.key === 'POST /plugins/w.reaplugin/enable');
+        assert.deepEqual(enables.map(bearerOf), [null, `Bearer ${TOKEN}`]);
+        assert.deepEqual(PROBES(transport).map(bearerOf), [null, null, `Bearer ${TOKEN}`]);
+    });
+});
+
+describe('a late refusal for a token that is no longer current', () => {
+    const NEW = 'rea_new_aaaaaaaaaaaaaaaaaaaaaaaa';
+    const OLD = 'rea_old_bbbbbbbbbbbbbbbbbbbbbbbb';
+
+    function heldApp() {
+        const app = { valid: OLD, held: [] };
+        const transport = {
+            app,
+            url: (path) => path,
+            socketUrl: () => 'ws://test',
+            async request(path, { method = 'GET', headers = null } = {}) {
+                if (method === 'GET' && path === '/plugins') {
+                    return ok([{ id: 'w.reaplugin', settings: { a: { type: 'string' } } }]);
+                }
+                const bearer = headers?.Authorization?.split(' ')[1] ?? null;
+                const answer = bearer === null
+                    ? refused(401, 'Missing or malformed bearer token')
+                    : bearer === app.valid
+                        ? (path.includes('probe') ? refused(404, 'Plugin not found') : ok({ a: 'x' }))
+                        : refused(401, 'Invalid token');
+                if (path.endsWith('/settings')) return new Promise((resolve) => app.held.push(() => resolve(answer)));
+                return answer;
+            },
+        };
+        return transport;
+    }
+
+    test('a 401 for the old token that lands after a new token was saved leaves the store allowed', async () => {
+        const transport = heldApp();
+        const plugins = createPluginsStore({ transport, tokenStore: tokenStorage(OLD) });
+        await plugins.load();
+        assert.equal(plugins.get().manage, MANAGE.ALLOWED);
+        transport.app.valid = NEW;
+        const write = plugins.writeSettings('w.reaplugin', { a: 'y' });
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        assert.equal(transport.app.held.length, 1);
+        assert.equal(await plugins.saveToken(NEW), true);
+        assert.equal(plugins.get().manage, MANAGE.ALLOWED);
+        transport.app.held[0]();
+        assert.equal(await write, false);
+        assert.equal(plugins.get().manage, MANAGE.ALLOWED);
+        assert.equal(plugins.get().manageReason, null);
+        assert.equal(plugins.canManage, true);
+    });
+
+    test('a 401 for the token that is still current locks the store', async () => {
+        const transport = heldApp();
+        const plugins = createPluginsStore({ transport, tokenStore: tokenStorage(OLD) });
+        await plugins.load();
+        transport.app.valid = NEW;
+        const write = plugins.writeSettings('w.reaplugin', { a: 'y' });
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        transport.app.held[0]();
+        assert.equal(await write, false);
+        assert.equal(plugins.get().manage, MANAGE.REFUSED);
+        assert.equal(plugins.get().manageReason, MANAGE_REASON.BAD_TOKEN);
     });
 });

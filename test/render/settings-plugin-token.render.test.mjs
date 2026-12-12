@@ -180,8 +180,13 @@ for (const geometry of [TABLET, FLOOR]) {
             for (const entry of plugin) assert.match(entry.key, MANAGEMENT, entry.key);
             const wire = await page.evalFn(() => window.__settings.wire());
             const management = wire.filter((key) => MANAGEMENT.test(key));
-            assert.equal(plugin.length, management.length - unsigned,
-                'every plugin change after the first save carried a token');
+            const isProbe = (key) => key.includes('decal-manage-probe');
+            const writes = management.filter((key) => !isProbe(key));
+            assert.ok(writes.length > 0);
+            assert.equal(plugin.filter((entry) => !isProbe(entry.key)).length, writes.length,
+                'every plugin change carried the token');
+            const signedProbes = plugin.filter((entry) => isProbe(entry.key)).length;
+            assert.ok(signedProbes > 0, 'a probe carried the token after the app refused one without it');
         });
 
         test('a support message never carries the plugin token', async () => {

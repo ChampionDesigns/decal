@@ -38,12 +38,13 @@ describe('a skin switch through the settings model of the app boot', () => {
         const switched = await page.evalFn(() => window.__sw.switchTo('other'));
         assert.equal(switched.done, true);
         assert.equal(switched.chosen, 'other');
+        assert.equal(switched.pending, 'other');
+        assert.equal(switched.serving, 'decal', 'the app still serves this skin');
+        assert.equal(switched.trusted, true, 'and still trusts this page');
 
         const sent = await skinChanges();
         assert.deepEqual(sent.map((call) => call.key), [
             'PUT /api/v1/webui/skins/default',
-            'POST /api/v1/webui/server/stop',
-            'POST /api/v1/webui/server/start',
         ]);
         for (const call of sent) assert.equal(call.auth, `Bearer ${TOKEN}`, call.key);
         const reads = (await page.evalFn(() => window.__sw.calls())).filter((call) => call.key.startsWith('GET '));

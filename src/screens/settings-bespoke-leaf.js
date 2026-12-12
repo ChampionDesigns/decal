@@ -71,7 +71,6 @@ import { clockTime, clockTimeFromMinutes, normaliseClockFormat } from 'src/lib/w
  * `time` arrives as that string and the label above needs the pair. */
 import { parseTime24 } from 'src/lib/time-picker-core.js';
 
-import { hostEntryUrl, hostServesThisPage } from 'src/lib/host-exit.js';
 import { SAVED_IMMEDIATELY_NOTE } from 'src/lib/header-commit.js';
 
 export const BESPOKE_NUMBER_FIELDS = Object.freeze({
@@ -1765,7 +1764,10 @@ export class SettingsBespokeLeaf extends UiElement {
         const skins = state?.skins ?? [];
 
         const switching = state?.switching ?? null;
-        const switched = state?.switched ?? null;
+        const pending = skins.find((skin) => skin.id === state?.pending) ?? null;
+        const pendingNote = pending
+            ? t('{name} is now the default skin. Decaid Lab opens it when it starts its skin server again, for example after the app restarts. Until then, it serves the skin you are looking at.', { name: pending.name })
+            : null;
         const failed = state?.switchError ?? null;
         const canManage = this.deps?.skins?.canManage !== false;
 
@@ -1773,18 +1775,16 @@ export class SettingsBespokeLeaf extends UiElement {
         <section class="group" id="skins">
             <h3 class="ui-heading">${t('Active skin')}</h3>
             ${canManage
-                ? html`<p class="ui-caption prose">${t('Tap a skin to switch to it, then press Reload. The screen does not reload itself.')}</p>`
+                ? html`<p class="ui-caption prose">${t('Tap a skin to make it the default. Decaid Lab opens it when it starts its skin server again.')}</p>`
                 : nothing}
             ${this.#skinManageNote('skins', canManage)}
             ${failed && !state?.refusal
                 ? html`<p id="skin-failed" class="ui-caption prose"
                     >${t('The machine refused to switch skins. It is still serving the one you are looking at.')}</p>`
                 : nothing}
-            ${switched
-                ? html`<div class="fact-head" id="skin-switched">
-                    <span class="ui-body">${t('Skin changed. Reload to open it.')}</span>
-                    <ui-button variant="primary" @click=${this.#onReload}>${t('Reload')}</ui-button>
-                </div>`
+            ${pending
+                ? html`<p id="skin-pending" class="ui-caption prose" role="status"
+                    >${pendingNote}</p>`
                 : nothing}
             ${skins.length === 0
                 ? html`<ui-empty-state
@@ -1793,23 +1793,10 @@ export class SettingsBespokeLeaf extends UiElement {
                     body=${t('The machine has not listed its installed skins.')}
                   ></ui-empty-state>`
                 : html`<ui-card-grid id="skin-grid" columns="2" label=${t('Installed skins')}>
-                    ${skins.map((skin) => this.#skinCard(skin, state.defaultId, switching, canManage))}
+                    ${skins.map((skin) => this.#skinCard(skin, state.defaultId, switching, canManage, pending))}
                   </ui-card-grid>`}
         </section>`;
     }
-
-    /** The reload the switch needs. The one navigation this element performs. */
-    #onReload = () => {
-        const view = this.ownerDocument?.defaultView ?? null;
-        const location = view?.location ?? null;
-        if (!location) return;
-        const entry = hostServesThisPage(view) ? hostEntryUrl(location) : null;
-        if (entry && typeof location.assign === 'function') {
-            location.assign(entry);
-            return;
-        }
-        if (typeof location.reload === 'function') location.reload();
-    };
 
     #themeBank() {
         const t = this.#i18n.t;
@@ -1836,7 +1823,7 @@ export class SettingsBespokeLeaf extends UiElement {
         void Promise.resolve(this.theme?.set(chosen)).catch(() => {});
     }
 
-    #skinCard(skin, activeId, switching, canManage) {
+    #skinCard(skin, activeId, switching, canManage, pending) {
         const t = this.#i18n.t;
         const active = skin.id === activeId;
         const busy = switching === skin.id;
@@ -1848,7 +1835,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     ${busy ? html`<span class="ui-microcap">${t('Switching')}</span>` : nothing}
                 </span>
             </span>
-            ${active ? html`<span class="skin-active ui-microcap">${t('Active')}</span>` : nothing}`;
+            ${active ? html`<span class="skin-active ui-microcap">${t(pending?.id === skin.id ? 'Default' : 'Active')}</span>` : nothing}`;
 
         return active || !canManage
             ? html`<ui-card class="skin-card" data-skin=${skin.id} ?data-active=${active}
@@ -3027,14 +3014,16 @@ export class SettingsBespokeLeaf extends UiElement {
                 id="plugins-unavailable"
                 heading=${t('The plugin list is not available')}
                 body=${t('Decaid Lab has not answered for its installed plugins.')}
-            ></ui-empty-state>`;
+            ></ui-empty-state>
+            ${state ? this.#pluginTokenGroup(state) : nothing}`;
         }
         if (state.plugins.length === 0 && state.status === PLUGINS_STATUS.READY) {
             return html`<ui-empty-state
                 id="plugins-empty"
                 heading=${t('No plugins installed')}
                 body=${t('Plugins add features such as shot upload. They are installed on the machine, not in this skin.')}
-            ></ui-empty-state>`;
+            ></ui-empty-state>
+            ${this.#pluginTokenGroup(state)}`;
         }
 
         return html`
@@ -3528,7 +3517,8 @@ export class SettingsBespokeLeaf extends UiElement {
                     type=${field.secure ? 'password' : isNumber ? 'number' : 'text'}
                     inputmode=${isNumber ? 'decimal' : nothing}
                     .value=${shown === undefined || shown === null ? '' : String(shown)}
-                    @change=${(event) => this.#onPluginText(pluginId, field, limits, event.target?.value)}
+                    @change=${(event) => this.#onPluginText(pluginId, field, limits, event.target?.value,
+                        event.target?.validity?.badInput === true)}
                 >${isNumber && field.unit
                     ? html`<span slot="trail" class="ui-caption plugin-unit">${field.unit}</span>`
                     : nothing}</ui-text-field>`}
@@ -3539,13 +3529,17 @@ export class SettingsBespokeLeaf extends UiElement {
         </div>`;
     }
 
-    #onPluginText(pluginId, field, limits, raw) {
+    #onPluginText(pluginId, field, limits, raw, badInput = false) {
         if (raw === undefined) return;
         if (field.type !== 'number' || field.secure) {
             this.#onPluginField(pluginId, field.key, raw);
             return;
         }
         const t = this.#i18n.t;
+        if (badInput) {
+            this.#setPluginError(pluginId, field.key, t('Enter a number.'));
+            return;
+        }
         const text = typeof raw === 'string' ? raw.trim() : raw;
         const value = numberOrNull(text);
         if (value === null && text !== '' && text !== null) {

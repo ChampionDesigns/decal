@@ -231,6 +231,40 @@ for (const geometry of [TABLET, PHONE]) {
             assert.equal(save(good).disabled, false);
         });
 
+        test('a number that the field cannot read is refused, not taken as a clear', async () => {
+            await openDialog(page, KINDS);
+            const focused = await page.evalFn(() => {
+                const row = window.__settings.bespokeEl().shadowRoot
+                    .querySelector('#plugin-settings-dialog [data-field="Interval"]');
+                const input = row?.querySelector('ui-text-field')?.shadowRoot?.querySelector('input');
+                if (!input) return false;
+                input.focus();
+                input.select();
+                return true;
+            });
+            assert.equal(focused, true, 'the Interval entry takes focus');
+            await page.send('Input.insertText', { text: '1e' });
+            const native = await page.evalFn(() => {
+                const row = window.__settings.bespokeEl().shadowRoot
+                    .querySelector('#plugin-settings-dialog [data-field="Interval"]');
+                const input = row.querySelector('ui-text-field').shadowRoot.querySelector('input');
+                const seen = { type: input.type, value: input.value };
+                input.blur();
+                return seen;
+            });
+            await page.settle();
+            const drawn = await read(page);
+            const staged = await draft(page, KINDS);
+            await closeDialog(page);
+
+            assert.deepEqual(native, { type: 'text', value: '1e' }, 'the entry keeps the text as typed');
+            const at = drawn.rows.find((r) => r.key === 'Interval');
+            assert.equal(at.error, 'Enter a number.');
+            assert.equal(at.invalid, true);
+            assert.equal(Object.hasOwn(staged, 'Interval'), false, 'nothing is staged');
+            assert.equal(drawn.buttons.find((b) => b.id === 'plugin-save').disabled, true, 'Save stays off');
+        });
+
         test('Cancel drops the draft and closes the dialog', async () => {
             await openDialog(page, KINDS);
             await typeIn(page, 'Grinder', 'dropped');

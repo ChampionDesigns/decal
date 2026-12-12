@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "03211f8d0dfacda6d5a5ae066c6c41cd2a0c3c8175d49a3b02758875cad67f5c",
+  "sourceSha256": "4c8b6122151c6241a47093340e72660931b4015117039b232ce533a7ff29f187",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1203,6 +1203,9 @@
     "Decaid Lab did not answer when this skin asked if it may change skins, so you cannot change skins here. It asks again when the connection comes back.": "Decaid Lab did not answer when this skin asked if it may change skins, so you cannot change skins here. It asks again when the connection comes back.",
     "Decaid Lab did not accept the plugin management token, so you cannot change skins here. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.": "Decaid Lab did not accept the plugin management token, so you cannot change skins here. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.",
     "The plugin management token does not have permission to change skins, so you cannot change skins here. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.": "The plugin management token does not have permission to change skins, so you cannot change skins here. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.",
-    "The machine could not remove the skin. It is still installed.": "The machine could not remove the skin. It is still installed."
+    "The machine could not remove the skin. It is still installed.": "The machine could not remove the skin. It is still installed.",
+    "Tap a skin to make it the default. Decaid Lab opens it when it starts its skin server again.": "Tap a skin to make it the default. Decaid Lab opens it when it starts its skin server again.",
+    "{name} is now the default skin. Decaid Lab opens it when it starts its skin server again, for example after the app restarts. Until then, it serves the skin you are looking at.": "{name} is now the default skin. Decaid Lab opens it when it starts its skin server again, for example after the app restarts. Until then, it serves the skin you are looking at.",
+    "Default": "Default"
   }
 }
