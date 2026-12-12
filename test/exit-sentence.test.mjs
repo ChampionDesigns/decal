@@ -240,6 +240,13 @@ describe('the sentence', () => {
         assert.equal(formatExitValue(100, 1), '100');
     });
 
+    test('a value between two steps reads as the value it holds, not the nearest step', () => {
+        assert.equal(formatExitValue(3.5, 1), '3.5');
+        assert.equal(formatExitValue(36.25, 1), '36.25');
+        assert.equal(formatExitValue(4.55, 0.1), '4.55');
+        assert.equal(formatExitValue(36.0000000001, 1), '36');
+    });
+
     test('a non-number renders nothing rather than NaN', () => {
         assert.equal(formatExitValue(undefined, 0.1), '');
         assert.equal(formatExitValue('x', 1), '');

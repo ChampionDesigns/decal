@@ -324,6 +324,8 @@ class UiStepper extends UiElement {
 
     static #DISPLAY_PLACES_MAX = 4;
 
+    static #KEPT_PLACES_MAX = 2;
+
     static #DISPLAY_EPSILON = 1e-6;
 
     get #stepSize() {
@@ -360,7 +362,10 @@ class UiStepper extends UiElement {
         }
 
         const raw = current + direction * step;
-        const places = UiStepper.#decimals(step);
+        const places = Math.max(
+            UiStepper.#decimals(step),
+            UiStepper.#decimals(Number(current.toFixed(UiStepper.#KEPT_PLACES_MAX))),
+        );
         return this.#clamp(Number(raw.toFixed(places)));
     }
 

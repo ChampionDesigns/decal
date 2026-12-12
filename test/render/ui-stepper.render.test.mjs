@@ -524,6 +524,26 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.deepEqual(text, { value: 2.2, shown: '2.2' });
         }));
 
+        test('a press keeps the fraction of a value that sits between two steps', () => mounted(`
+<div id="stage" style="${STAGE}">
+  <ui-stepper id="s" label="Weight" unit="g" value="3.5" step="1"></ui-stepper>
+</div>`, async (page) => {
+                const seen = await page.evalFn(async () => {
+                    const el = document.querySelector('#s');
+                    const r = el.shadowRoot;
+                    const out = [];
+                    r.querySelector('#increment').click();
+                    await el.updateComplete;
+                    out.push([el.value, r.querySelector('#number').textContent]);
+                    r.querySelector('#decrement').click();
+                    r.querySelector('#decrement').click();
+                    await el.updateComplete;
+                    out.push([el.value, r.querySelector('#number').textContent]);
+                    return out;
+                });
+                assert.deepEqual(seen, [[4.5, '4.5'], [2.5, '2.5']]);
+        }));
+
         const tailed = (attrs) => (fn) => mounted(`
 <div id="stage" style="${STAGE}">
   <ui-stepper id="s" label="Pressure" unit="bar" ${attrs}></ui-stepper>

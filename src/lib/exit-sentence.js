@@ -40,10 +40,11 @@ export function formatExitValue(value, step) {
     const number = Number(value);
     if (!Number.isFinite(number)) return '';
     const increment = Number(step);
-    const decimals = Number.isFinite(increment) && increment > 0 && increment < 1
+    const stepPlaces = Number.isFinite(increment) && increment > 0 && increment < 1
         ? String(increment).split('.')[1]?.length ?? 0
         : 0;
-    return number.toFixed(decimals);
+    const valuePlaces = String(Number(number.toFixed(2))).split('.')[1]?.length ?? 0;
+    return number.toFixed(Math.max(stepPlaces, valuePlaces));
 }
 
 export function exitConditionChoices(step, powerExitOffered = false, loadedType = null) {
