@@ -3,7 +3,7 @@
  */
 
 import { callRoute } from '../data/rea-routes.js';
-import { ENJOYMENT_MAX, ENJOYMENT_MIN } from '../data/rea-shot-record.js';
+import { ENJOYMENT_MAX, ENJOYMENT_MIN, shotInstantMs } from '../data/rea-shot-record.js';
 import { deriveFromRecord } from '../lib/shot-derivation.js';
 import { shotRows } from '../lib/shot-summary.js';
 import { createStore } from './store.js';
@@ -54,9 +54,7 @@ const NOOP = { debug() {}, info() {}, warn() {}, error() {} };
 const scoped = (logger) => (logger && logger.scope ? logger.scope('shots') : (logger || NOOP));
 
 function shotInstant(item) {
-    const raw = item && typeof item === 'object' ? item.timestamp : null;
-    if (typeof raw !== 'string' || raw === '') return NaN;
-    return Date.parse(raw);
+    return shotInstantMs(item) ?? NaN;
 }
 
 export function orderShots(items, order = SHOT_ORDER.NEWEST_FIRST) {

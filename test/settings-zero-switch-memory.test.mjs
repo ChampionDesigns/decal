@@ -263,3 +263,65 @@ describe('D09 — Restore defaults forgets what the master switch remembered', (
             assert.equal(rig.model.pendingPatch.cupWarmerTemperature, 70);
         });
 });
+
+describe('steam off writes no zero that the next session takes as the steam setting', () => {
+    const STEAM_ON_AT_150 = Object.freeze({ ...WARMER_OFF_HOLDING_70, steamTargetTemperature: 150 });
+    const steamRow = (rig) => rowById(rig.model, rig.leaf, 'machine-steam-enabled').row;
+
+    test('off sends a zero temperature only, and remembers the temperature it turned off', async () => {
+        const rig = await opened({ leaf: 'machine-steam', document: STEAM_ON_AT_150 });
+        await rig.model.set(steamRow(rig), false);
+        const commit = await rig.model.commit();
+        assert.equal(commit.ok, true, commit.reason ?? '');
+
+        assert.equal(rig.written.length, 1);
+        assert.deepEqual(Object.keys(rig.written[0]), ['steamTargetTemperature']);
+        assert.equal(rig.written[0].steamTargetTemperature, 0);
+        assert.equal(rig.settings.storedValue('steamTempWhenOn'), 150);
+    });
+
+    test('the next session reads the zero as off and comes back on at the remembered temperature', async () => {
+        const rig = await opened({
+            leaf: 'machine-steam',
+            document: { ...STEAM_ON_AT_150, steamTargetTemperature: 0 },
+            kvSeed: { steamTempWhenOn: 150 },
+        });
+        assert.equal(rig.settings.storedValue('steamTempWhenOn'), 150);
+        await rig.model.set(steamRow(rig), true);
+        assert.equal(rig.model.pendingPatch.steamTargetTemperature, 150);
+    });
+
+    test('off again on a steam heater that is already off keeps the remembered temperature', async () => {
+        const rig = await opened({
+            leaf: 'machine-steam',
+            document: { ...STEAM_ON_AT_150, steamTargetTemperature: 0 },
+            kvSeed: { steamTempWhenOn: 150 },
+        });
+        await rig.model.set(steamRow(rig), false);
+        await rig.model.commit();
+        assert.equal(rig.settings.storedValue('steamTempWhenOn'), 150);
+        assert.deepEqual(rig.kv.writes.filter((w) => w.key === 'steamTempWhenOn' && w.value === 0), []);
+    });
+
+    test('a stored zero is not a temperature to come back to', async () => {
+        const rig = await opened({
+            leaf: 'machine-steam',
+            document: { ...STEAM_ON_AT_150, steamTargetTemperature: 0 },
+            kvSeed: { steamTempWhenOn: 0 },
+        });
+        await rig.model.set(steamRow(rig), true);
+        assert.equal(rig.model.pendingPatch.steamTargetTemperature, STORED_DEFAULTS.steamTempWhenOn);
+    });
+
+    test('a load of a steam leaf that is off stores nothing', async () => {
+        const rig = await opened({
+            leaf: 'machine-steam',
+            document: { ...STEAM_ON_AT_150, steamTargetTemperature: 0 },
+            kvSeed: { steamTempWhenOn: 150 },
+        });
+        const before = kvLog(rig.kv).length;
+        await rig.model.load(rig.leaf);
+        assert.deepEqual(kvLog(rig.kv).slice(before), []);
+        assert.equal(rig.settings.storedValue('steamTempWhenOn'), 150);
+    });
+});

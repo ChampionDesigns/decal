@@ -694,3 +694,87 @@ describe('the Editor header commit word follows what a press does', () => {
         assert.equal(closesWithoutSaving(null), false);
     });
 });
+
+describe('a save that the server answers with a record it already held', () => {
+    const seed = recordLike(PLAIN, { id: 'profile:seed', visibility: 'visible', isDefault: false });
+    const renamed = { ...structuredClone(seed.profile), title: 'Renamed', notes: 'New notes', author: 'Someone' };
+
+    test('a draft that changes only text the id does not cover is written onto the record', async () => {
+        const updated = recordLike(seed, { profile: renamed });
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(seed), 201),
+            [`PUT ${PATH_OF('profile:seed')}`]: ok(updated),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(seed);
+        await store.saveAsNewVersion(renamed);
+
+        const put = transport.calls.find((c) => c.method === 'PUT');
+        assert.ok(put, `no PUT followed the POST: ${JSON.stringify(transport.calls.map((c) => `${c.method} ${c.path}`))}`);
+        assert.equal(put.path, PATH_OF('profile:seed'));
+        assert.equal(put.body.profile.title, 'Renamed');
+        assert.equal(put.body.profile.notes, 'New notes');
+        assert.equal(put.body.profile.author, 'Someone');
+        assert.equal(store.get().save, SAVE_STATUS.SAVED);
+        assert.equal(store.get().baseline.title, 'Renamed');
+        store.stop();
+    });
+
+    test('an older record that the save brought back takes the draft text too', async () => {
+        const older = recordLike(PLAIN, { id: 'profile:older', visibility: 'hidden', isDefault: false, profile: { ...renamed, title: 'Old name' } });
+        const shown = { ...structuredClone(older), visibility: 'visible' };
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(older), 201),
+            [`PUT ${PATH_OF('profile:older')}/visibility`]: ok(shown),
+            [`PUT ${PATH_OF('profile:seed')}/visibility`]: ok({ ...structuredClone(seed), visibility: 'hidden' }),
+            [`PUT ${PATH_OF('profile:older')}`]: ok({ ...shown, profile: renamed }),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(seed);
+        await store.saveAsNewVersion(renamed);
+
+        const put = transport.calls.find((c) => c.method === 'PUT' && c.path === PATH_OF('profile:older'));
+        assert.ok(put, 'the brought-back record kept its old name');
+        assert.equal(put.body.profile.title, 'Renamed');
+        assert.equal(store.get().baseline.title, 'Renamed');
+        store.stop();
+    });
+
+    test('a record that the server made from the draft is not written again', async () => {
+        const created = recordLike(PLAIN, {
+            id: 'profile:v2', parentId: 'profile:seed', visibility: 'visible', isDefault: false, profile: renamed,
+        });
+        const transport = recordingTransport({
+            'POST /profiles': ok(created, 201),
+            [`PUT ${PATH_OF('profile:seed')}/visibility`]: ok({ ...structuredClone(seed), visibility: 'hidden' }),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(seed);
+        await store.saveAsNewVersion(renamed);
+        assert.deepEqual(transport.calls.filter((c) => c.method === 'PUT' && !c.path.endsWith('/visibility')), []);
+        store.stop();
+    });
+
+    test('a refused text write is a failed save, so the draft stays to save again', async () => {
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(seed), 201),
+            [`PUT ${PATH_OF('profile:seed')}`]: refused('no'),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(seed);
+        await store.saveAsNewVersion(renamed);
+        assert.notEqual(store.get().save, SAVE_STATUS.SAVED);
+        assert.notEqual(store.get().baseline?.title, 'Renamed');
+        store.stop();
+    });
+
+    test('a bundled record is not written, because the server refuses a change to its content', async () => {
+        const bundled = recordLike(PLAIN, { visibility: 'visible' });
+        const transport = recordingTransport({ 'POST /profiles': ok(structuredClone(bundled), 201) });
+        const store = createProfileEditorStore({ transport });
+        store.open(bundled);
+        await store.saveAsNewVersion({ ...structuredClone(bundled.profile), title: 'Renamed' });
+        assert.deepEqual(transport.calls.filter((c) => c.method === 'PUT'), []);
+        store.stop();
+    });
+});

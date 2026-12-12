@@ -219,6 +219,20 @@ describe('the arithmetic and the errors', () => {
         assert.equal(step(BENGLE, 'brewTemp', 92, +1), 92.5);
     });
 
+    test('a step keeps the fraction of the value it starts from', () => {
+        assert.equal(step(BENGLE, 'dose', 16.4, -1), 15.4);
+        assert.equal(step(BENGLE, 'dose', 18.5, +1), 19.5);
+        assert.equal(step(BENGLE, 'dose', 18.5, -1), 17.5);
+        assert.equal(step(BENGLE, 'drinkWeight', 36.6, +1), 37.6);
+        assert.equal(step(BENGLE, 'drinkWeight', 36.25, -1), 35.25);
+        assert.equal(step(BENGLE, 'steamFlow', 2.15, -1), 2.05);
+    });
+
+    test('a step rounds to hundredths at most', () => {
+        assert.equal(step(BENGLE, 'dose', 18.123456, +1), 19.12);
+        assert.equal(step(BENGLE, 'dose', 15.399999999999999, +1), 16.4);
+    });
+
     test('a non-numeric value falls to the bottom rather than to NaN', () => {
         for (const key of Object.keys(BENGLE)) {
             assert.equal(clamp(BENGLE, key, undefined), BENGLE[key].min);

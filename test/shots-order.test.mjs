@@ -136,3 +136,17 @@ describe('orderShots — the window in time order', () => {
         assert.equal(out[1], null);
     });
 });
+
+describe('orderShots — the instant comes from createdAt', () => {
+    test('two shots whose zone-less timestamps disagree with their instants sort by the instant', () => {
+        const before = { ...shot('before', '2026-10-04T02:30:00.000000'), createdAt: '2026-10-03T15:30:00.000Z' };
+        const after = { ...shot('after', '2026-10-04T02:10:00.000000'), createdAt: '2026-10-03T16:10:00.000Z' };
+        assert.deepEqual(ids(orderShots([before, after], SHOT_ORDER.NEWEST_FIRST)), ['after', 'before']);
+        assert.deepEqual(ids(orderShots([after, before], SHOT_ORDER.OLDEST_FIRST)), ['before', 'after']);
+    });
+
+    test('a record with no createdAt still sorts by its timestamp', () => {
+        const dated = { ...shot('dated', '2026-08-29T12:00:00.000000'), createdAt: '2026-08-29T02:00:00.000Z' };
+        assert.deepEqual(ids(orderShots([OLDEST, dated], SHOT_ORDER.NEWEST_FIRST)), ['dated', 'c']);
+    });
+});

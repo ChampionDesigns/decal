@@ -62,9 +62,9 @@ const BASE_AUTHORING_RANGES = Object.freeze({
     exitPower: Object.freeze({ min: 0, max: 25.5, step: 0.1, unit: 'W' }),
 
     /** The step's own stop conditions. */
-    seconds: Object.freeze({ min: 0, max: 300, step: 1, unit: 'sec' }),
+    seconds: Object.freeze({ min: 0, max: 300, step: 1, decimals: 1, unit: 'sec' }),
     volume: Object.freeze({ min: 0, max: 500, step: 1, unit: 'mL' }),
-    weight: Object.freeze({ min: 0, max: 500, step: 1, unit: 'g' }),
+    weight: Object.freeze({ min: 0, max: 500, step: 1, decimals: 1, unit: 'g' }),
 });
 
 const FLOW_TARGET_CEILING_BY_MACHINE_CLASS = Object.freeze({ bengle: 20, de1: 15 });

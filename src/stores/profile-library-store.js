@@ -385,7 +385,7 @@ export function createProfileLibraryStore({
         await saveLoadedProfileId(storage, armedId);
 
         if (!workflow) return armed;
-        const body = workflowApplyBody(record);
+        const body = workflowApplyBody(record, workflow.get?.()?.workflow?.context ?? null);
         if (body) await workflow.apply(body, { label: `profile '${profileTitleOf(record)}'` });
         await api.load();
         return armed;

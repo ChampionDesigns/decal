@@ -79,10 +79,10 @@ test('the patch is PARTIAL — one leaf, and the rest of the document untouched'
     assert.equal(patch.steamSettings, undefined);
 });
 
-test('brew temperature writes EVERY step, which is the old app\'s rule', () => {
+test('brew temperature puts the first step at the value and moves every other step by the same amount', () => {
     const patch = patchFor(WORKFLOW, 'brewTemp', 91);
     assert.deepEqual(Object.keys(patch), ['profile']);
-    assert.deepEqual(patch.profile.steps.map((s) => s.temperature), [91, 91, 91]);
+    assert.deepEqual(patch.profile.steps.map((s) => s.temperature), [91, 82.5, 82.5]);
     assert.equal(patch.profile.steps.length, WORKFLOW.profile.steps.length);
     assert.equal(patch.profile.title, WORKFLOW.profile.title, 'the profile lost its identity');
     /* The steps it is not changing ride along whole: a step is more than a temperature. */
@@ -154,5 +154,41 @@ describe('grind — the rail row the workflow does carry', () => {
     test('the patch is partial: the grind alone, and the rest left where the machine keeps it', () => {
         const workflow = { context: { targetDoseWeight: 18, targetYield: 40 }, steamSettings: { flow: 2.1 } };
         assert.deepEqual(patchFor(workflow, 'grind', 9), { context: { grinderSetting: '9.00' } });
+    });
+});
+
+describe('a brew temperature write keeps the profile shape', () => {
+    const steps = (...temps) => temps.map((temperature, i) => ({ name: `s${i}`, pump: 'pressure', temperature }));
+    const write = (temps, value) => patchFor({ profile: { title: 'Stepped', steps: steps(...temps) } }, 'brewTemp', value)
+        .profile.steps.map((s) => s.temperature);
+
+    test('a stepped profile keeps its steps apart', () => {
+        assert.deepEqual(write([94, 90, 88], 92), [92, 88, 86]);
+    });
+
+    test('a flat profile stays flat', () => {
+        assert.deepEqual(write([93, 93, 93], 90.5), [90.5, 90.5, 90.5]);
+    });
+
+    test('a moved step carries no float noise', () => {
+        assert.deepEqual(write([92.3, 88.1], 92.8), [92.8, 88.6]);
+    });
+
+    test('a step moved past the brew range stops at its edge', () => {
+        assert.deepEqual(write([94, 90, 88], 72), [72, 70, 70]);
+        assert.deepEqual(write([90, 96], 108), [108, 110]);
+    });
+
+    test('a step already outside the brew range is not pushed further out', () => {
+        assert.deepEqual(write([92, 60], 90), [90, 60]);
+        assert.deepEqual(write([92, 60], 94), [94, 62]);
+    });
+
+    test('a step with no temperature takes the value', () => {
+        assert.deepEqual(write([94, undefined], 92), [92, 92]);
+    });
+
+    test('a first step with no temperature gives every step the value', () => {
+        assert.deepEqual(write([undefined, 88], 92), [92, 92]);
     });
 });

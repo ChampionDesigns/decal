@@ -9,7 +9,7 @@ import { seams } from 'src/components/seams.js';
 import { typeRoles } from 'src/components/type-roles.js';
 import { ChartFeed } from 'src/lib/chart-feed.js';
 import { CLOCK_TICK_MS, DEFAULT_CLOCK_FORMAT, wallClock } from 'src/lib/wall-clock.js';
-import { scalarText, shotClock, shotGrind, shotName } from 'src/lib/shot-summary.js';
+import { ratioText, scalarText, shotClock, shotGrind, shotName } from 'src/lib/shot-summary.js';
 import { hasReading } from 'src/data/reading.js';
 import { readShotAnnotations } from 'src/data/rea-shot-record.js';
 import { I18nController } from 'src/lib/i18n.js';
@@ -1424,7 +1424,7 @@ export class LiveScreen extends UiElement {
         const s = derivation && derivation.ok ? derivation.scalars : null;
         const pair = (a, b) => [a, b].map((value) => scalarText(value)).join(' / ');
         const rows = [
-            [t('Ratio'), s && s.ratio !== null ? `1:${scalarText(s.ratio)}` : DEFAULT_DATA_GRID_DASH],
+            [t('Ratio'), s ? ratioText(s.ratio, { dash: DEFAULT_DATA_GRID_DASH }) : DEFAULT_DATA_GRID_DASH],
             [t('First drop'), scalarText(s ? s.timeToFirstDrop : null)],
             [t('Flow avg/peak'), pair(s ? s.averageFlow : null, s ? s.peakFlowAfterFirstDrop : null)],
             [t('Press avg/peak'), pair(s ? s.averagePressure : null, s ? s.peakPressure : null)],
