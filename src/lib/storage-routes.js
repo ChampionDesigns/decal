@@ -55,7 +55,7 @@ export const STORAGE_ROUTES = deepFreeze({
     },
     pluginManageToken: {
         layer: LAYERS.local, scope: SCOPES.device, status: STATUSES.v1,
-        why: 'An API token that the user made in the app, so this skin may change plugins when the app asks for authorization. It belongs to this tablet and is sent only on plugin changes.',
+        why: 'An API token that the user made in the app, so this skin may change plugins and skins when the app asks for authorization. It belongs to this tablet and is sent only on plugin and skin changes.',
     },
     wakeLockEnabled: {
         layer: LAYERS.local, scope: SCOPES.device, status: STATUSES.v1,

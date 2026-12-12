@@ -29,12 +29,13 @@ Sockets are served too. `ws_frames.py` holds the frames, and the mock pushes one
 request; `WS_FRAMES.md` describes each.
 
 ```
-python3 tools/mock_rea.py --protect TOKEN                    # plugin changes need TOKEN
+python3 tools/mock_rea.py --protect TOKEN                    # plugin and skin changes need TOKEN
 python3 tools/mock_rea.py --protect TOKEN --protect-unscoped OTHER
 ```
 
-With `--protect`, the mock acts as an app that asks for authorization on plugin changes.
-Enable, disable and a settings write need `Authorization: Bearer TOKEN`. With no token
+With `--protect`, the mock acts as an app that asks for authorization on plugin and skin changes.
+Enable, disable and a settings write need `Authorization: Bearer TOKEN`, and so do a
+skin switch, a skin update, a skin removal and a server start or stop. With no token
 the mock answers 401, with an unknown token 401, and with the `--protect-unscoped` token
 403, each with the app's own error text. The contract check holds these answers to the
 app source at the pin.
