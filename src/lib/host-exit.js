@@ -44,3 +44,34 @@ export function leaveSkin(win) {
     }
     return false;
 }
+
+/** Whether the app that shows this page offers the named bridge call. */
+export function hostOffers(win, name) {
+    if (!win || !win.__DECENT_HOST__) return false;
+    try {
+        return typeof win.decentApp?.[name] === 'function';
+    } catch {
+        return false;
+    }
+}
+
+/** Ask the app to close, and answer whether it said it will. */
+export function closeApp(win) {
+    if (!hostOffers(win, 'exitApp')) return false;
+    try {
+        return win.decentApp.exitApp() === true;
+    } catch {
+        return false;
+    }
+}
+
+/** Ask the app to show another skin now, and answer whether it said it will. */
+export function switchSkinInHost(win, skinId) {
+    if (typeof skinId !== 'string' || skinId === '') return false;
+    if (!hostOffers(win, 'switchSkin')) return false;
+    try {
+        return win.decentApp.switchSkin(skinId) === true;
+    } catch {
+        return false;
+    }
+}

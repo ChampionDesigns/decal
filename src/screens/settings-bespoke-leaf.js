@@ -1770,14 +1770,27 @@ export class SettingsBespokeLeaf extends UiElement {
             : null;
         const failed = state?.switchError ?? null;
         const canManage = this.deps?.skins?.canManage !== false;
+        const inHost = this.deps?.skins?.hostSwitch === true;
+        const stalled = skins.find((skin) => skin.id === state?.hostStalled) ?? null;
+        const stalledNote = stalled
+            ? t('Decaid Lab did not open {name}. It still serves the skin you are looking at.', { name: stalled.name })
+            : null;
 
         return html`${this.#themeBank()}
         <section class="group" id="skins">
             <h3 class="ui-heading">${t('Active skin')}</h3>
-            ${canManage
+            ${inHost
+                ? html`<p id="skins-host" class="ui-caption prose"
+                    >${t('Tap a skin to open it. Decaid Lab switches to it at once.')}</p>`
+                : nothing}
+            ${canManage && !inHost
                 ? html`<p class="ui-caption prose">${t('Tap a skin to make it the default. Decaid Lab opens it when it starts its skin server again.')}</p>`
                 : nothing}
-            ${this.#skinManageNote('skins', canManage)}
+            ${inHost ? nothing : this.#skinManageNote('skins', canManage)}
+            ${stalled
+                ? html`<p id="skin-host-stalled" class="ui-caption prose" role="status"
+                    >${stalledNote}</p>`
+                : nothing}
             ${failed && !state?.refusal
                 ? html`<p id="skin-failed" class="ui-caption prose"
                     >${t('The machine refused to switch skins. It is still serving the one you are looking at.')}</p>`
@@ -1793,7 +1806,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     body=${t('The machine has not listed its installed skins.')}
                   ></ui-empty-state>`
                 : html`<ui-card-grid id="skin-grid" columns="2" label=${t('Installed skins')}>
-                    ${skins.map((skin) => this.#skinCard(skin, state.defaultId, switching, canManage, pending))}
+                    ${skins.map((skin) => this.#skinCard(skin, state.defaultId, switching, canManage || inHost, pending))}
                   </ui-card-grid>`}
         </section>`;
     }
@@ -1823,7 +1836,7 @@ export class SettingsBespokeLeaf extends UiElement {
         void Promise.resolve(this.theme?.set(chosen)).catch(() => {});
     }
 
-    #skinCard(skin, activeId, switching, canManage, pending) {
+    #skinCard(skin, activeId, switching, canSwitch, pending) {
         const t = this.#i18n.t;
         const active = skin.id === activeId;
         const busy = switching === skin.id;
@@ -1837,7 +1850,7 @@ export class SettingsBespokeLeaf extends UiElement {
             </span>
             ${active ? html`<span class="skin-active ui-microcap">${t(pending?.id === skin.id ? 'Default' : 'Active')}</span>` : nothing}`;
 
-        return active || !canManage
+        return active || !canSwitch
             ? html`<ui-card class="skin-card" data-skin=${skin.id} ?data-active=${active}
                 >${body}</ui-card>`
             : html`<ui-card class="skin-card" data-skin=${skin.id}>

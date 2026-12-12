@@ -1201,6 +1201,8 @@
     {"key":"The machine could not remove the skin. It is still installed.","note":"Updates › Skin / App: the app did not remove the skin the user chose, for a reason other than authorization."},
     {"key":"Tap a skin to make it the default. Decaid Lab opens it when it starts its skin server again.","note":"Display › Skin: line above the skin tiles. A tap saves the default skin in the app; the app serves it only after its skin server starts again."},
     {"key":"{name} is now the default skin. Decaid Lab opens it when it starts its skin server again, for example after the app restarts. Until then, it serves the skin you are looking at.","note":"Display › Skin: shown after the app saved the skin the user tapped as the default. {name} is the skin name."},
-    {"key":"Default","note":"Display › Skin: tag on the tile of the skin that is saved as the default but not served yet."}
+    {"key":"Default","note":"Display › Skin: tag on the tile of the skin that is saved as the default but not served yet."},
+    {"key":"Tap a skin to open it. Decaid Lab switches to it at once.","note":"Display › Skin: line above the skin tiles when the app can switch skins itself. A tap makes the app show that skin in place of this one."},
+    {"key":"Decaid Lab did not open {name}. It still serves the skin you are looking at.","note":"Display › Skin: shown when the app accepted a switch but this page is still on screen after the wait. {name} is the skin name."}
   ]
 }

@@ -132,7 +132,7 @@ describe('the registry accounts for every leaf exactly once', () => {
 
     test('eighteen leaves compose the settings row — twelve of them primitive', () => {
         const composing = leavesWithRows();
-        assert.equal(SETTINGS_ROWS.length, 58, '58 live rows');
+        assert.equal(SETTINGS_ROWS.length, 59, '59 live rows');
         assert.equal(composing.length, 18, 'spread over 18 DISTINCT leaves');
 
         const bespokeComposing = composing.filter((id) => leafKind(id) === LEAF_KIND.BESPOKE);
@@ -220,7 +220,7 @@ describe('the registry accounts for every leaf exactly once', () => {
 
     test('the headline arithmetic, reported so the digest cannot drift from the tree', () => {
 
-        assert.equal(SETTINGS_ROWS.length, 58, 'live rows');
+        assert.equal(SETTINGS_ROWS.length, 59, 'live rows');
         assert.equal(leavesWithRows().length, 18, 'leaves carrying at least one live row');
     });
 });
@@ -1057,7 +1057,7 @@ describe('C6: density and type scale replace the canvas transform', () => {
 describe('D8: one control, and it is a button on the settings row', () => {
     test('every action row is a button that asks the screen, and D8 has exactly one exit', () => {
         const actions = SETTINGS_ROWS.filter((row) => row.source === SOURCE.ACTION);
-        assert.deepEqual(actions.map((row) => row.action).sort(), ['leave-skin', 'open-quickstart']);
+        assert.deepEqual(actions.map((row) => row.action).sort(), ['close-app', 'leave-skin', 'open-quickstart']);
         for (const row of actions) {
             assert.equal(row.archetype, ARCHETYPE.BUTTON, 'the button archetype, not a new one');
             assert.ok(row.control, 'the button carries its own visible text, which is its accessible name');
@@ -1111,7 +1111,7 @@ describe('D4 / D5 / D6: what Settings deliberately does not gain', () => {
 
     test('D6: no action row duplicates the selector\'s surface', () => {
         const actions = SETTINGS_ROWS.filter((row) => row.source === SOURCE.ACTION).map((row) => row.action);
-        assert.deepEqual([...actions].sort(), ['leave-skin', 'open-quickstart']);
+        assert.deepEqual([...actions].sort(), ['close-app', 'leave-skin', 'open-quickstart']);
         for (const action of actions) {
             assert.doesNotMatch(action, /profile|favourite|import|export/i,
                 `${action} is a profile surface, and the selector owns those`);

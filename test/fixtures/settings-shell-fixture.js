@@ -294,6 +294,14 @@ const SKIN_CHANGES = [
     /^POST \/webui\/server\/(start|stop)$/,
 ];
 
+const HOST_WAITS = new Map();
+let hostWaitId = 0;
+const HOST_DEPS = Object.freeze({
+    host: () => window,
+    setTimer: (fn) => { hostWaitId += 1; HOST_WAITS.set(hostWaitId, fn); return hostWaitId; },
+    clearTimer: (id) => { HOST_WAITS.delete(id); },
+});
+
 function buildModel({ canManage = false, skinAccess = false } = {}) {
     SERVER.pluginProbe = canManage ? 404 : 401;
     const imageStorage = createMemoryBackend();
@@ -362,8 +370,8 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
     const presence = createPresenceStore({ transport });
     const plugins = createPluginsStore({ transport, tokenStore: storage });
     const skins = skinAccess
-        ? createSkinsStore({ transport, access: plugins })
-        : createSkinsStore({ transport, canManage });
+        ? createSkinsStore({ transport, access: plugins, ...HOST_DEPS })
+        : createSkinsStore({ transport, canManage, ...HOST_DEPS });
     const account = createDecentAccountStore({ transport });
     /* THE MESSAGE BOX'S STORE, WITH A BEARER, because a fixture without one could only
      * ever exercise the "this page was not served by ReaPrime" branch. The app reads the
@@ -618,6 +626,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
                 return typeof held === 'boolean' ? held : undefined;
             },
         },
+        host: () => window,
     });
 
     /* THE HALF THAT WAS MISSING, and the page it left blank. `settings-model.js` hands
@@ -1725,6 +1734,14 @@ const api = {
         return true;
     },
 
+    async endHostWait() {
+        const waits = [...HOST_WAITS.values()];
+        HOST_WAITS.clear();
+        for (const fn of waits) fn();
+        api.bespokeEl()?.requestUpdate?.();
+        await api.bespokeEl()?.updateComplete;
+        return waits.length;
+    },
     pluginProbe(status, body = null) {
         SERVER.pluginProbe = status;
         SERVER.pluginProbeBody = body;
