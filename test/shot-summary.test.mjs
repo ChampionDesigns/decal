@@ -17,6 +17,7 @@ import {
     columnScalarKey,
     emptyScalars,
     scalarText,
+    ratioText,
     shotClock,
     shotOptionLabel,
     shotShortLabel,
@@ -191,6 +192,16 @@ describe('the dash truth table', () => {
         assert.equal(state.walks, 0, 'a list that has parsed no measurements is the point');
         assert.equal(transport.seen.length, 1, 'one request paints the whole list');
         assert.equal(transport.seen[0].path, '/shots');
+    });
+
+    test('a ratio shows its second decimal only when that decimal is not zero', () => {
+        assert.equal(ratioText(2.52), '1:2.52');
+        assert.equal(ratioText(40 / 18), '1:2.22');
+        assert.equal(ratioText(2.5), '1:2.5');
+        assert.equal(ratioText(2), '1:2.0');
+        assert.equal(ratioText(2.499), '1:2.5');
+        assert.equal(ratioText(null), DEFAULT_DASH);
+        assert.equal(ratioText(NaN), DEFAULT_DASH);
     });
 
     test('absence is absence: no 0.0 sentinel, and zero is a reading', () => {
