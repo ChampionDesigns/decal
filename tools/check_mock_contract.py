@@ -851,6 +851,7 @@ def check_live(ledger: dict, fixtures_dir: pathlib.Path) -> list[dict]:
 
 
 MANAGE_AUTH_SOURCE = "lib/src/services/webserver/extension_management_auth.dart"
+WEBUI_SOURCE = "lib/src/webui_support/webui_service.dart"
 MANAGE_READS = (
     ("GET", "/api/v1/plugins"),
     ("GET", "/api/v1/webui/skins"),
@@ -914,6 +915,8 @@ def check_protected(rea_root: pathlib.Path, source: bool = True) -> list[dict]:
                                        "the mock's protected mode no longer says what the app "
                                        "says; read the app and change the mock."))
 
+            out += _check_origin_source(rea_root, text)
+
     token, unscoped = "decal-check-manage-token", "decal-check-other-token"
     changes = [(verb, route.replace("<id>", "decal-check-id")) for verb, route in mock_rea.MANAGE_ROUTES]
     cases = [
@@ -924,13 +927,16 @@ def check_protected(rea_root: pathlib.Path, source: bool = True) -> list[dict]:
         ("the right token", f"Bearer {token}", None, None),
     ]
 
-    def call(port: int, verb: str, route: str, authorization: str | None):
+    def call(port: int, verb: str, route: str, authorization: str | None,
+             origin: str | None = None):
         data = b"{}" if verb != "GET" else None
         req = urllib.request.Request(f"http://127.0.0.1:{port}{route}", data=data, method=verb)
         if data is not None:
             req.add_header("Content-Type", "application/json")
         if authorization:
             req.add_header("Authorization", authorization)
+        if origin:
+            req.add_header("Origin", origin)
         try:
             with urllib.request.urlopen(req, timeout=5) as r:
                 return r.status, r.read()
@@ -981,9 +987,86 @@ def check_protected(rea_root: pathlib.Path, source: bool = True) -> list[dict]:
                     out.append(finding("protected-app", f"{verb} {path}",
                                        f"a protected mock answered {status} to a read",
                                        "the app protects changes, not reads."))
+            out += _check_origin_drop(call, {"token": token}, f"Bearer {token}", passed)
         finally:
             httpd.shutdown()
             httpd.server_close()
+    return out
+
+
+def _check_origin_source(rea_root: pathlib.Path, auth_text: str) -> list[dict]:
+    """The app source at the pin still drops the page origin when its skin server stops."""
+    out: list[dict] = []
+    webui = rea_root / WEBUI_SOURCE
+    webui_text = webui.read_text() if webui.exists() else ""
+    stop = webui_text.find("Future<void> stopServing()")
+    stop_body = webui_text[stop:stop + 600] if stop >= 0 else ""
+    server = rea_root / "lib/src/services/webserver_service.dart"
+    server_text = server.read_text() if server.exists() else ""
+    pieces = (
+        (MANAGE_AUTH_SOURCE, auth_text, f"'{mock_rea.UNTRUSTED_ORIGIN}'"),
+        (MANAGE_AUTH_SOURCE, auth_text, "final trustedPorts = {...pagePorts(), ?listenerPort};"),
+        (MANAGE_AUTH_SOURCE, auth_text, "if (origin == null) return BrowserOriginVerdict.originless;"),
+        (WEBUI_SOURCE, webui_text,
+         "Set<int> get browserOriginPorts => _server == null ? const {} : {port};"),
+        (WEBUI_SOURCE, stop_body, "_server = null;"),
+        ("lib/src/services/webserver_service.dart", server_text,
+         "...webUIService.browserOriginPorts,"),
+    )
+    for where, text, piece in pieces:
+        if piece not in text:
+            out.append(finding("protected-app", where,
+                               f"{piece} is not in the app source at the pin",
+                               "the mock drops the page origin when the skin server stops; "
+                               "read the app and change the mock."))
+    return out
+
+
+def _check_origin_drop(call, protect: dict, authorization: str, passed: dict) -> list[dict]:
+    """ASK THE SERVER: a protected mock refuses a page origin once its skin server stops."""
+    out: list[dict] = []
+    change = ("PUT", "/api/v1/webui/skins/default")
+    stop = mock_rea.SERVER_STOP
+    open_answer = passed.get(change)
+    try:
+        httpd = mock_rea.start(port=0, protect=protect)
+    except OSError as exc:                                          # noqa: BLE001
+        return [finding("protected-app", "mock_rea", f"the mock could not be started ({exc})",
+                        "the origin drop is unverified.")]
+    port = httpd.server_address[1]
+    page, own = "http://127.0.0.1:1", f"http://127.0.0.1:{port}"
+
+    def expect(name: str, origin: str | None, refused: bool) -> None:
+        status, body = call(port, *change, authorization, origin)
+        try:
+            said = json.loads(body.decode() or "null")
+        except ValueError:
+            said = None
+        if refused:
+            if (status != 403 or not isinstance(said, dict)
+                    or said.get("error") != mock_rea.UNTRUSTED_ORIGIN):
+                out.append(finding("protected-app", f"{change[0]} {change[1]}",
+                                   f"{name} answered {status} {body[:120]!r}; the app answers "
+                                   f"403 {{\"error\": \"{mock_rea.UNTRUSTED_ORIGIN}\"}}",
+                                   "refuse a page origin once the skin server stops."))
+        elif (status, body) != open_answer:
+            out.append(finding("protected-app", f"{change[0]} {change[1]}",
+                               f"{name} answered {status}, not the answer of an open app",
+                               "only a page origin is refused, and only after a stop."))
+
+    try:
+        expect("a page origin while the skin server runs", page, False)
+        status, _ = call(port, *stop, authorization)
+        if not 200 <= status < 300:
+            return out + [finding("protected-app", f"{stop[0]} {stop[1]}",
+                                  f"a stop with the right token answered {status}",
+                                  "the origin drop is unverified.")]
+        expect("a page origin after a stop", page, True)
+        expect("the app's own origin after a stop", own, False)
+        expect("a request without an origin after a stop", None, False)
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
     return out
 
 

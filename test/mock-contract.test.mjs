@@ -338,6 +338,9 @@ for (const [name, bend] of [
     ['a scope refusal with the wrong status', 'mock_rea.MANAGE_DENIALS["scope"] = (401, mock_rea.MANAGE_DENIALS["scope"][1])'],
     ['a protected mode that lets skin changes through', 'mock_rea.MANAGE_MATCH = mock_rea.MANAGE_MATCH[:3]'],
     ['a mock route the app does not guard', 'mock_rea.MANAGE_ROUTES = mock_rea.MANAGE_ROUTES + (("POST", "/api/v1/webui/skins/import"),)'],
+    ['a protected mode that trusts the page after a stop', 'mock_rea.origin_denial = lambda *a, **k: None'],
+    ['an origin refusal text the app does not use', 'mock_rea.UNTRUSTED_ORIGIN = "Origin not allowed"'],
+    ['a protected mode that refuses the page while it is served', 'mock_rea.origin_denial = lambda *a, **k: (403, b\'{"error": "Extension management is not allowed from this browser origin"}\')'],
 ]) {
     test(`canary: protected-app — ${name}`, () => {
         const found = protectedRules(bend);
