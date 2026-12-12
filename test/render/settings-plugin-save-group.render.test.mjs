@@ -237,7 +237,7 @@ describe('the plugin form is a pending write group', () => {
             'the unit stays in the caption, where Minimum shot duration already puts it');
     });
 
-    test('the plugin modal has a footer with Close and Save; the leaf is unchanged',
+    test('the plugin modal has a footer with Cancel and Save; the leaf is unchanged',
         async () => {
             await reset();
             const leaf = await page.evalFn(() => {
@@ -266,7 +266,8 @@ describe('the plugin form is a pending write group', () => {
                 return {
                     gear: true,
                     open: dialog.open === true,
-                    actions: [...dialog.children].filter((c) => c.slot === 'actions')
+                    actions: [...dialog.children]
+                        .filter((c) => c.slot === 'actions' && c.localName === 'ui-button')
                         .map((c) => ({ id: c.id, text: c.textContent.trim() })),
 
                     subheading: Boolean(dialog.querySelector('#plugin-settings > h3.ui-heading')),
@@ -276,9 +277,9 @@ describe('the plugin form is a pending write group', () => {
             });
             assert.equal(modal.gear, true, 'the Settings press must be on the Plugins page');
             assert.equal(modal.open, true);
-            assert.deepEqual(modal.actions.map((a) => a.text), ['Close', 'Save'],
+            assert.deepEqual(modal.actions.map((a) => a.text), ['Cancel', 'Save'],
                 'the way out and the affirmative, in the dialog footer');
-            assert.equal(modal.actions[0].id, 'plugin-settings-close');
+            assert.equal(modal.actions[0].id, 'plugin-settings-cancel');
             assert.equal(modal.actions[1].id, 'plugin-save',
                 'the SAME button, moved — one id, one handler, one disabled rule');
             assert.equal(modal.subheading, false, 'no "Settings" heading inside a settings dialog');
@@ -289,7 +290,7 @@ describe('the plugin form is a pending write group', () => {
                 const bespoke = document.querySelector('settings-screen')
                     .shadowRoot.getElementById('bespoke');
                 const dialog = bespoke.shadowRoot.getElementById('plugin-settings-dialog');
-                dialog.querySelector('#plugin-settings-close')
+                dialog.querySelector('#plugin-settings-cancel')
                     .shadowRoot.querySelector('button').click();
 
                 const closed = dialog.open === false;

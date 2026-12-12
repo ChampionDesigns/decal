@@ -28,6 +28,17 @@ unrecorded route fails loudly instead of rendering a guess.
 Sockets are served too. `ws_frames.py` holds the frames, and the mock pushes one on
 request; `WS_FRAMES.md` describes each.
 
+```
+python3 tools/mock_rea.py --protect TOKEN                    # plugin changes need TOKEN
+python3 tools/mock_rea.py --protect TOKEN --protect-unscoped OTHER
+```
+
+With `--protect`, the mock acts as an app that asks for authorization on plugin changes.
+Enable, disable and a settings write need `Authorization: Bearer TOKEN`. With no token
+the mock answers 401, with an unknown token 401, and with the `--protect-unscoped` token
+403, each with the app's own error text. The contract check holds these answers to the
+app source at the pin.
+
 ## The checks
 
 ```

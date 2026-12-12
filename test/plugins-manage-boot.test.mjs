@@ -12,8 +12,10 @@ const settle = async () => {
     for (let i = 0; i < 8; i += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
-function bootHarness() {
+function bootHarness({ listFailures = 0 } = {}) {
     const probes = [];
+    const lists = [];
+    let failuresLeft = listFailures;
     const fetchImpl = async (url, init = {}) => {
         const answer = (status, body) => ({
             ok: status >= 200 && status < 300,
@@ -22,7 +24,14 @@ function bootHarness() {
             text: async () => JSON.stringify(body),
         });
         const path = new URL(url).pathname;
-        if (path === '/api/v1/plugins') return answer(200, []);
+        if (path === '/api/v1/plugins') {
+            lists.push(init.method ?? 'GET');
+            if (failuresLeft > 0) {
+                failuresLeft -= 1;
+                return answer(503, { error: 'not ready' });
+            }
+            return answer(200, []);
+        }
         if (path === PROBE) {
             probes.push({ method: init.method ?? 'GET', headers: init.headers ?? {} });
             return answer(404, { error: 'Plugin not found' });
@@ -50,6 +59,7 @@ function bootHarness() {
     return {
         boot,
         probes,
+        lists,
         async open() {
             devices().emit('open', {});
             devices().emit('message', { data: JSON.stringify({
@@ -101,6 +111,45 @@ describe('the app boot asks once if this skin may change plugins, and again afte
             assert.equal(h.probes[0].method, 'POST');
             const names = Object.keys(h.probes[0].headers).map((name) => name.toLowerCase());
             assert.ok(!names.includes('authorization'));
+        } finally {
+            h.boot.destroy?.();
+        }
+    });
+});
+
+describe('a failed plugin list read at launch is read again on the first link', () => {
+    test('the first link reads the list again and sends one probe', async () => {
+        const h = bootHarness({ listFailures: 1 });
+        try {
+            await h.boot.start();
+            await settle();
+            assert.equal(h.lists.length, 1, 'the launch read');
+            assert.equal(h.boot.plugins.get().status, 'unavailable');
+            assert.equal(h.probes.length, 0, 'no list, so no probe yet');
+
+            await h.open();
+            await settle();
+            assert.equal(h.lists.length, 2, 'the first link reads the list again');
+            assert.equal(h.boot.plugins.get().status, 'ready');
+            assert.equal(h.probes.length, 1, 'and asks once if this skin may change plugins');
+            assert.equal(h.boot.plugins.canManage, true);
+
+            await settle();
+            assert.equal(h.probes.length, 1, 'no second probe');
+        } finally {
+            h.boot.destroy?.();
+        }
+    });
+
+    test('a launch read that worked is not read again on the first link', async () => {
+        const h = bootHarness();
+        try {
+            await h.boot.start();
+            await settle();
+            await h.open();
+            await settle();
+            assert.equal(h.lists.length, 1);
+            assert.equal(h.probes.length, 1);
         } finally {
             h.boot.destroy?.();
         }

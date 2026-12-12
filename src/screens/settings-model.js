@@ -95,7 +95,8 @@ function bundleFor(boot) {
     const app = boot.appSettings ?? (transport ? createAppSettingsStore({ transport, logger }) : null);
     const workflow = boot.workflow ?? (transport ? createWorkflowStore({ transport, logger }) : null);
     const presence = transport ? createPresenceStore({ transport, logger }) : null;
-    const plugins = boot.plugins ?? (transport ? createPluginsStore({ transport, logger }) : null);
+    const plugins = boot.plugins
+        ?? (transport ? createPluginsStore({ transport, logger, tokenStore: boot.storage ?? null }) : null);
     const account = transport ? createDecentAccountStore({ transport, logger }) : null;
     const support = transport
         ? createDecentSupportStore({ transport, token: boot.proxyToken ?? null, logger })

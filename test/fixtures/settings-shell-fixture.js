@@ -276,6 +276,17 @@ const heldWrite = () => (SERVER.rememberHold
     ? new Promise((resolve) => { heldWrites.push(resolve); })
     : Promise.resolve());
 
+function pluginDenial(headers) {
+    const said = headers?.Authorization;
+    const found = typeof said === 'string' ? /^Bearer\s+(\S+)$/.exec(said) : null;
+    if (!found) return { status: 401, error: 'Missing or malformed bearer token' };
+    if (found[1] === SERVER.pluginTokens.token) return null;
+    if (SERVER.pluginTokens.unscoped && found[1] === SERVER.pluginTokens.unscoped) {
+        return { status: 403, error: 'Token is not scoped for extensions:manage' };
+    }
+    return { status: 401, error: 'Invalid token' };
+}
+
 function buildModel({ canManage = false } = {}) {
     SERVER.pluginProbe = canManage ? 404 : 401;
     const imageStorage = createMemoryBackend();
@@ -343,7 +354,7 @@ function buildModel({ canManage = false } = {}) {
      * fixture transport, exactly as the four above — a fixture that faked them would
      * prove the fixture renders rather than that the leaves read. */
     const presence = createPresenceStore({ transport });
-    const plugins = createPluginsStore({ transport });
+    const plugins = createPluginsStore({ transport, tokenStore: storage });
     const account = createDecentAccountStore({ transport });
     /* THE MESSAGE BOX'S STORE, WITH A BEARER, because a fixture without one could only
      * ever exercise the "this page was not served by ReaPrime" branch. The app reads the
@@ -989,6 +1000,10 @@ const SERVER = {
     pluginProbe: 401,
     /** The 403 body of the probe, or null for the bearer refusal. */
     pluginProbeBody: null,
+    /** When set, plugin changes need a bearer token: `{token, unscoped}`. */
+    pluginTokens: null,
+    /** Every Authorization header that reached the server, with its request. */
+    bearers: [],
     /** How many times the reset leaf has asked for the seven defaults. */
     resets: 0,
     /** Make the machine settings door refuse, so a commit can fail. */
@@ -1059,6 +1074,9 @@ function createFixtureTransport() {
         async request(path, { method = 'GET', body, query = null, headers = null, expect = 'json' } = {}) {
             const key = `${method} ${path}`;
             SERVER.wire.push(key);
+            if (headers?.Authorization) {
+                SERVER.bearers.push({ key, query: query ? JSON.stringify(query) : null, auth: headers.Authorization });
+            }
             if (method !== 'GET') {
                 for (const listener of writeListeners) listener({ method, path });
             }
@@ -1388,6 +1406,14 @@ function createFixtureTransport() {
                         SERVER.stateRequests.push(path.slice('/machine/state/'.length));
                         return ok(null);
                     }
+                    if (SERVER.pluginTokens && method === 'POST'
+                        && /^\/plugins\/[^/]+\/(enable|disable|settings)$/.test(path)) {
+                        const denial = pluginDenial(headers);
+                        if (denial) return fail(denial.status, { error: denial.error });
+                        if (path === `/plugins/${encodeURIComponent(MANAGE_PROBE_PLUGIN_ID)}/disable`) {
+                            return fail(404, { error: `Plugin not found: ${MANAGE_PROBE_PLUGIN_ID}` });
+                        }
+                    }
                     if (method === 'GET' && /^\/plugins\/[^/]+\/settings$/.test(path)) {
                         const id = path.split('/')[2];
                         return ok({ ...(SERVER.pluginSettings[id] ?? {}) });
@@ -1688,6 +1714,13 @@ const api = {
         SERVER.pluginProbeBody = body;
         return true;
     },
+
+    protectPlugins(tokens = null) {
+        SERVER.pluginTokens = tokens ? { ...tokens } : null;
+        return true;
+    },
+
+    bearers: () => SERVER.bearers.map((entry) => ({ ...entry })),
 
     addPlugin(manifest, settings = {}) {
         SERVER.plugins.push(JSON.parse(JSON.stringify(manifest)));

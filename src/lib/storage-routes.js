@@ -53,6 +53,10 @@ export const STORAGE_ROUTES = deepFreeze({
         why: 'Bindings belong to whatever keyboard is attached to this device.',
         leaf: 'help-keyboard-shortcuts',
     },
+    pluginManageToken: {
+        layer: LAYERS.local, scope: SCOPES.device, status: STATUSES.v1,
+        why: 'An API token that the user made in the app, so this skin may change plugins when the app asks for authorization. It belongs to this tablet and is sent only on plugin changes.',
+    },
     wakeLockEnabled: {
         layer: LAYERS.local, scope: SCOPES.device, status: STATUSES.v1,
         why: 'A browser/WebView capability of this device.',
