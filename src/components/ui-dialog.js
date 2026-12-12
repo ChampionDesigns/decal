@@ -129,13 +129,14 @@ export class UiDialog extends UiElement {
         }
 
         :host([placement="start"]) .dialog {
-            inset: 0 auto 0 0;
+            inset-block: 0;
+            inset-inline: 0 auto;
             margin: 0;
             inline-size: min(var(--_ui-dialog-inline), 100%);
             block-size: 100%;
             max-block-size: 100%;
             border-radius: 0;
-            transform: translateX(-100%);
+            transform: translateX(calc(-100% * var(--ui-inline-sign, 1)));
             transition: opacity var(--ui-dur) var(--ui-ease), transform var(--ui-dur) var(--ui-ease);
         }
 
@@ -145,7 +146,7 @@ export class UiDialog extends UiElement {
 
         @starting-style {
             :host([placement="start"]) .dialog[open] {
-                transform: translateX(-100%);
+                transform: translateX(calc(-100% * var(--ui-inline-sign, 1)));
             }
         }
 

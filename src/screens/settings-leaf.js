@@ -6,7 +6,7 @@ import { css, html, nothing } from 'lit';
 
 import { UiElement, visuallyHidden } from 'src/components/base.js';
 import { typeRoles } from 'src/components/type-roles.js';
-import { I18nController } from 'src/lib/i18n.js';
+import { I18nController, unitLabel } from 'src/lib/i18n.js';
 import { leafDescription } from 'src/lib/settings-leaf-copy.js';
 import { ARCHETYPE, leafAction } from 'src/lib/settings-leaves.js';
 import { TEMP_UNIT, toDisplayTemp, unitSymbol } from 'src/lib/temperature.js';
@@ -29,7 +29,7 @@ function liveReadingFormat(word, unit) {
     const key = `live|${word}|${unit}`;
     let found = READING_FORMATTERS.get(key);
     if (!found) {
-        found = (value) => `${word} ${Math.round(value)}${unit ? ` ${unit}` : ''}`;
+        found = (value) => `${word} ${Math.round(value)}${unit ? ` ${unitLabel(unit)}` : ''}`;
         READING_FORMATTERS.set(key, found);
     }
     return found;
@@ -41,7 +41,7 @@ function measuredReadingFormat(label, unit, items, agrees) {
     let found = READING_FORMATTERS.get(key);
     if (!found) {
         found = (value) => {
-            const shown = `${label}: ${Math.round(value)}${unit ? ` ${unit}` : ''}`;
+            const shown = `${label}: ${Math.round(value)}${unit ? ` ${unitLabel(unit)}` : ''}`;
             if (numeric.length === 0) return shown;
             const nearest = numeric.reduce((best, item) => (
                 Math.abs(Number(item.value) - value) < Math.abs(Number(best.value) - value) ? item : best
@@ -60,7 +60,7 @@ function unitReadingFormat(unit) {
         found = (value) => {
             const number = Number(value);
             if (!Number.isFinite(number)) return String(value);
-            return `${number.toFixed(1)}${unit ? ` ${unit}` : ''}`;
+            return `${number.toFixed(1)}${unit ? ` ${unitLabel(unit)}` : ''}`;
         };
         READING_FORMATTERS.set(key, found);
     }

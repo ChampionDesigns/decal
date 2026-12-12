@@ -7,7 +7,7 @@ import { css, html, nothing } from 'lit';
 import { UiElement } from 'src/components/base.js';
 import { seams } from 'src/components/seams.js';
 import { typeRoles } from 'src/components/type-roles.js';
-import { I18nController } from 'src/lib/i18n.js';
+import { I18nController, unitLabel } from 'src/lib/i18n.js';
 import { shotClock } from 'src/lib/shot-summary.js';
 import { VERSIONS_STATUS } from 'src/stores/profile-library-store.js';
 import { createEditorRanges } from 'src/lib/editor-ranges.js';
@@ -1160,7 +1160,7 @@ export class EditorScreen extends UiElement {
         const stepper = (field, key, label, caption, onChange) => {
             const { range, refusal } = this.#settingsRange(field);
             const hint = range
-                ? `${range.min}–${range.max}${range.unit ? ` ${range.unit}` : ''}`
+                ? `${range.min}–${range.max}${range.unit ? ` ${unitLabel(range.unit)}` : ''}`
                 : '';
             return row(
                 { id: key, heading: label, hint, caption },
@@ -1192,7 +1192,7 @@ export class EditorScreen extends UiElement {
             const authored = limiterToleranceIn(steps, field);
             const absent = authored === null;
             const hint = range
-                ? `${range.min}–${range.max}${range.unit ? ` ${range.unit}` : ''}`
+                ? `${range.min}–${range.max}${range.unit ? ` ${unitLabel(range.unit)}` : ''}`
                 : '';
             return row(
                 { id: key, heading: label, hint, caption: absent ? absentCaption : caption },

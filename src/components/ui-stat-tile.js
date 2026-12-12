@@ -185,12 +185,12 @@ export class UiStatTile extends UiElement {
                     >${this.dash}</span
                     >${this.unit
                         ? html`<small id="unit" class="unit" aria-hidden="true"
-                            >${this.unit}</small>`
+                            >${this.i18n.unit(this.unit)}</small>`
                         : nothing
                     }<span id="a11y" class="a11y">${this.i18n.t(ABSENT_KEY)}</span>`
                 : html`<span id="reading" class="reading">${this.value}</span
                     >${this.unit
-                        ? html`<small id="unit" class="unit">${this.unit}</small>`
+                        ? html`<small id="unit" class="unit">${this.i18n.unit(this.unit)}</small>`
                         : nothing}`;
 
         /* Tabular figures: proportional digits jitter sideways on every frame. */

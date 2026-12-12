@@ -262,7 +262,7 @@ export class UiExitSentence extends UiElement {
                     ><span class="verb">${t(slot.verb)}</span
                 ></span><span class="value ui-numeric"
                     ><span class="number">${text}</span
-                    ><span class="unit">${slot.unit}</span
+                    ><span class="unit">${this.i18n.unit(slot.unit)}</span
                 ></span></button>
                 <ui-icon-button
                     id="remove-${slot.slot}"

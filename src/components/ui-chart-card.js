@@ -162,7 +162,7 @@ export class UiChartCard extends PlotSurfaceElement {
 
             .cursor {
                 position: absolute;
-                inset-inline-start: 0;
+                left: 0;
                 inset-block-start: var(--_ui-chart-cursor-top, 0px);
                 inline-size: var(--ui-border-w);
                 block-size: var(--_ui-chart-cursor-h, 0px);

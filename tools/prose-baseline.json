@@ -475,11 +475,6 @@
         "D20:b2655748d826"
       ]
     },
-    "test/i18n-freshness.test.js": {
-      "a decision id": [
-        "D2:0da6c8ec5e7f"
-      ]
-    },
     "test/live-connection-gates.test.mjs": {
       "a decision id": [
         "A3:39f91949315b",

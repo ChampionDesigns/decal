@@ -79,7 +79,7 @@ export class UiSwitch extends UiElement {
 
             :host([checked]) .knob {
                 background-color: var(--ui-on-primary);
-                translate: var(--_ui-switch-throw) -50%;
+                translate: calc(var(--_ui-switch-throw) * var(--ui-inline-sign, 1)) -50%;
             }
 
             :host([pending]) .pending-track {
