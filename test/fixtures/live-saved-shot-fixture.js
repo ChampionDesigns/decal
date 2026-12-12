@@ -342,6 +342,13 @@ const api = {
         return { shotId: screen.shotId };
     },
 
+    async landElsewhere({ id, title = 'Gentle and sweet' } = {}) {
+        stored = [shotRecord(id, new Date().toISOString(), title), ...stored];
+        await boot.shotHistory.readPage({ limit: 25, offset: 0 });
+        await settled(80);
+        return api.band();
+    },
+
     /** Ask the list again the way the retry does. Returns the ids the store holds. */
     async letItLand(times = 3) {
         for (let i = 0; i < times; i += 1) {

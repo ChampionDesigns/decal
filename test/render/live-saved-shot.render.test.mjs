@@ -299,6 +299,49 @@ describe('Live after a shot @ bench', () => {
         });
     });
 
+    test('the arrows are locked while a shot pours, and the band is on the newest shot', async () => {
+        await staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                const browsed = await window.__savedShot.stepOlder();
+                await window.__savedShot.startShot({ id: 'shot-live' });
+                const pouring = { band: window.__savedShot.band(), reach: window.__savedShot.reach() };
+                await window.__savedShot.stepOlder();
+                return { browsed, pouring, pressed: window.__savedShot.band() };
+            });
+
+            assert.equal(seen.browsed.shotId, 'shot-older', 'the arrow reached the older shot at rest');
+            assert.deepEqual(seen.pouring.reach, { older: false, newer: false },
+                'an arrow stayed live while the shot poured');
+            assert.equal(seen.pouring.band.shotId, 'shot-old',
+                'the band stayed on a past shot after the pour started');
+            assert.equal(seen.pressed.shotId, 'shot-old',
+                'a press on a locked arrow moved the band during the pour');
+        });
+    });
+
+    test('a past shot stays chosen when a new shot lands above it', async () => {
+        await staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                const browsed = await window.__savedShot.stepOlder();
+                const landed = await window.__savedShot.landElsewhere({ id: 'shot-elsewhere' });
+                return { browsed, landed, held: window.__savedShot.heldIds() };
+            });
+
+            assert.equal(seen.browsed.shotId, 'shot-older');
+            assert.deepEqual(seen.held.slice(0, 3), ['shot-elsewhere', 'shot-old', 'shot-older']);
+            assert.equal(seen.landed.shotId, 'shot-older',
+                'the band moved to another shot when the list grew above it');
+        });
+    });
+
+    test('the newest position stays the newest when a new shot lands', async () => {
+        await staged(async (page) => {
+            const landed = await page.evalFn(async () => window.__savedShot.landElsewhere({ id: 'shot-elsewhere' }));
+            assert.equal(landed.shotId, 'shot-elsewhere',
+                'the band held on to the shot that was newest before');
+        });
+    });
+
     test('a retained chart keeps its title across leaving the page and coming back', async () => {
         await staged(async (page) => {
             const seen = await page.evalFn(async () => {

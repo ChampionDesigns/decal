@@ -17,6 +17,7 @@ import {
 } from 'src/lib/live-targets.js';
 import { resolveBindings } from 'src/lib/key-bindings.js';
 import { patchFor } from 'src/lib/workflow-targets.js';
+import { clampShotIndex, followShotIndex, shotBandReach } from 'src/lib/shot-band-nav.js';
 import { DEFAULT_CLOCK_FORMAT, normaliseClockFormat } from 'src/lib/wall-clock.js';
 
 import { READINGS_MIN_MS, presenceOf, readingsDue } from 'src/lib/readings-rate.js';
@@ -161,6 +162,7 @@ export class LiveWiring {
          *  of it — whether DYE2 is loaded — and the screen draws one button on that. */
         this.plugins = null;
         this.shotIndex = 0;
+        this.bandShotId = null;
         /** Whether the machine was running at the previous update — the shot-start edge. */
         this.wasRunning = false;
         this.savedShot = null;
@@ -278,6 +280,9 @@ export class LiveWiring {
         this.host.favourites = this.#favourites;
         this.host.favourite = this.#loadedProfileId;
 
+        this.#resetShotIndexOnShotStart(this.machineState);
+        this.#followBandShot();
+
         const stored = this.#storedShot;
         this.host.storedDerivation = stored.derivation;
         this.host.storedShot = stored.record;
@@ -287,14 +292,14 @@ export class LiveWiring {
             ? this.shotHistory.total : 0;
         this.host.dye2 = this.#dye2Loaded;
 
-        this.#resetShotIndexOnShotStart(this.machineState);
-
         const rows = this.shotHistory && this.shotHistory.items ? this.shotHistory.items.length : 0;
-        const at = Math.min(Math.max(this.shotIndex, 0), Math.max(rows - 1, 0));
+        const at = clampShotIndex(this.shotIndex, rows);
         const pending = this.#pendingSavedShot;
-        const onPending = Boolean(pending) && this.shotIndex === 0;
-        this.host.canStepOlder = onPending ? rows > 0 : rows > 0 && at < rows - 1;
-        this.host.canStepNewer = onPending ? false : rows > 0 && at > 0;
+        const reach = shotBandReach({
+            index: this.shotIndex, rows, pending: Boolean(pending), running: isRunning(this.machineState),
+        });
+        this.host.canStepOlder = reach.older;
+        this.host.canStepNewer = reach.newer;
         this.host.shotSaving = Boolean(pending && pending.status === SAVED_SHOT.WAITING
             && this.shotIndex === 0);
         this.host.shotUnsaved = Boolean(pending && pending.status === SAVED_SHOT.UNAVAILABLE
@@ -980,9 +985,17 @@ export class LiveWiring {
         this.wasRunning = running;
     }
 
+    #followBandShot() {
+        const items = this.shotHistory && this.shotHistory.items ? this.shotHistory.items : [];
+        const ids = items.map((item) => (item && typeof item.id === 'string' ? item.id : null));
+        this.shotIndex = followShotIndex({ index: this.shotIndex, shownId: this.bandShotId, ids });
+        this.bandShotId = this.shotIndex > 0 ? ids[clampShotIndex(this.shotIndex, ids.length)] ?? null : null;
+    }
+
     #onShotStep = (event) => {
         const delta = Number(event?.detail?.delta);
         if (!Number.isFinite(delta) || delta === 0) return;
+        if (isRunning(this.machineState)) return;
         const items = this.shotHistory && this.shotHistory.items ? this.shotHistory.items : [];
         if (!items.length) return;
         const pending = this.#pendingSavedShot;
@@ -997,6 +1010,7 @@ export class LiveWiring {
         this.shotIndex = from;
         if (next === this.shotIndex) return;
         this.shotIndex = next;
+        this.bandShotId = items[next] && typeof items[next].id === 'string' ? items[next].id : null;
         this.host.requestUpdate();
 
         const store = this.boot ? this.boot.shotHistory : null;
@@ -1087,6 +1101,7 @@ export class LiveWiring {
          * shot rather than to whatever row the arrows were on, which would be a row
          * from the machine that just went away. */
         this.shotIndex = 0;
+        this.bandShotId = null;
         if (!boot) return;
 
         const redraw = () => this.host.requestUpdate();

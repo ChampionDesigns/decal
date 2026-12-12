@@ -234,6 +234,7 @@ export function createReaTransport({
     return Object.freeze({
         baseUrl: base,
         socketBaseUrl,
+        timeoutMs,
         etagStore,
         url,
         request,

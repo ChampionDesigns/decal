@@ -174,6 +174,17 @@ export function createShotsStore({
         });
     }
 
+    async function readLatest() {
+        const result = await callRoute(transport, 'getShotsLatest');
+        if (!result.ok) {
+            log.warn(`latest shot read failed: ${result.message}`);
+            return Object.freeze({ ok: false, id: null, failure: result });
+        }
+        const shot = result.data && typeof result.data === 'object' ? result.data : null;
+        const id = shot && typeof shot.id === 'string' && shot.id !== '' ? shot.id : null;
+        return Object.freeze({ ok: true, id });
+    }
+
     async function loadShot(id) {
         if (typeof id !== 'string' || id === '') {
             throw new Error('createShotsStore: loadShot needs a shot id');
@@ -193,6 +204,20 @@ export function createShotsStore({
         const op = nextIssue();
         const result = await callRoute(transport, 'getShotsById', { params: { id } });
         const reads = store.get().reads;
+        if (!result.ok && result.status === 404) {
+            log.info(`shot ${id} is no longer stored; its row leaves the list`);
+            records.delete(id);
+            derivations.delete(id);
+            const { items, total } = store.get();
+            const kept = items.filter((item) => !(item && item.id === id));
+            const dropped = items.length - kept.length;
+            publish({
+                items: Object.freeze(kept),
+                total: Number.isFinite(total) ? Math.max(total - dropped, 0) : total,
+                reads: { ...reads, byId: reads.byId + 1 },
+            });
+            return Object.freeze({ ok: false, id, gone: true, failure: result });
+        }
         if (!result.ok) {
             log.warn(`shot ${id} failed: ${result.message}`);
             publish({ reads: { ...reads, byId: reads.byId + 1, failed: reads.failed + 1 }, error: result });
@@ -310,6 +335,7 @@ export function createShotsStore({
         subscribe: store.subscribe,
         get: store.get,
         readPage,
+        readLatest,
         loadShot,
         setEnjoyment,
         setNotes,
