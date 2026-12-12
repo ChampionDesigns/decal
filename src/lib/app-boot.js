@@ -23,7 +23,7 @@ import { FOLLOW_RESULT, createProfileLibraryStore } from '../stores/profile-libr
 import { PROFILE_VISIBILITY, profileVisibilityOf } from '../data/rea-profile.js';
 import { createScaleTareStore } from '../stores/scale-tare-store.js';
 import { createShotsStore } from '../stores/shots-store.js';
-import { createPluginsStore } from '../stores/plugins-store.js';
+import { PLUGINS_STATUS, createPluginsStore } from '../stores/plugins-store.js';
 import { createSettingsStore } from '../stores/settings-store.js';
 import { createCupWarmerStore } from '../stores/cup-warmer.js';
 import { createAppSettingsStore } from '../stores/app-settings-store.js';
@@ -596,9 +596,12 @@ export function createAppBoot({
             const linked = state ? state.sourceOpen === true : false;
             const relinked = linked && !sourceLinked;
             const returned = relinked && linkSeen;
+            const firstLink = relinked && !linkSeen;
             sourceLinked = linked;
             if (linked) linkSeen = true;
-            if (returned && plugins && typeof plugins.recheckManage === 'function') {
+            const listMissing = firstLink && plugins && typeof plugins.get === 'function'
+                && plugins.get().status !== PLUGINS_STATUS.READY;
+            if ((returned || listMissing) && plugins && typeof plugins.recheckManage === 'function') {
                 Promise.resolve(plugins.recheckManage()).catch(() => {});
             }
             if (id !== machineId) {
