@@ -5,6 +5,7 @@
 import { createFanout } from './rea-fanout.js';
 import { WS_MESSAGE, classifyMessage, channelForPath } from './rea-ws-channels.js';
 import ReconnectingWebSocket from '../../vendor/reconnecting-websocket.js';
+import { RECONNECT_POLICY, attachReconnectPolicy, reconnectClassFor } from './reconnect-policy.js';
 
 /** Channel lifecycle states. `unavailable` is a verdict, not an error. */
 export const WS_STATE = Object.freeze({
@@ -23,8 +24,18 @@ export const WS_SIGNAL = Object.freeze({
     TRANSPORT_ERROR: 'transportError',
 });
 
-export function reconnectingSocketFactory(options = {}) {
-    return (url) => new ReconnectingWebSocket(url, [], { reconnectInterval: 5000, ...options });
+export function reconnectingSocketFactory({ now = Date.now, random = Math.random, ...options } = {}) {
+    return (url) => {
+        const policy = RECONNECT_POLICY[reconnectClassFor(url)];
+        const socket = new ReconnectingWebSocket(url, [], {
+            ...options,
+            reconnectInterval: policy.baseMs,
+            reconnectDecay: 1,
+            maxReconnectInterval: policy.maxMs,
+        });
+        attachReconnectPolicy(socket, policy, { now, random });
+        return socket;
+    };
 }
 
 export function createReaSockets({ createSocket, socketBaseUrl, logger = null } = {}) {
