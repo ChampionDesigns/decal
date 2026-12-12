@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "5e298669447cb1069f2fd4794d51ae53216c9e64447aac74a5eb9669407203fb",
+  "sourceSha256": "4c8b6122151c6241a47093340e72660931b4015117039b232ce533a7ff29f187",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1174,6 +1174,38 @@
     "dotted: first filter only": "dotted: first filter only",
     "Pressure target: a step up at 0 s and a step down at 2.5 s. Dashed: the step. Dotted: the first filter only. Solid: the shaped target.": "Pressure target: a step up at 0 s and a step down at 2.5 s. Dashed: the step. Dotted: the first filter only. Solid: the shaped target.",
     "Smooth steps: pressure 2 to 9 bar and flow 6 to 2 mL/s in 4 s. Dashed: the ramps. Solid: the shaped targets.": "Smooth steps: pressure 2 to 9 bar and flow 6 to 2 mL/s in 4 s. Dashed: the ramps. Solid: the shaped targets.",
-    "{curve} · flow τ {f} · pressure τ {p} · τ₂ {q} s · ramp pressure {rp} s, flow {rf} s": "{curve} · flow τ {f} · pressure τ {p} · τ₂ {q} s · ramp pressure {rp} s, flow {rf} s"
+    "{curve} · flow τ {f} · pressure τ {p} · τ₂ {q} s · ramp pressure {rp} s, flow {rf} s": "{curve} · flow τ {f} · pressure τ {p} · τ₂ {q} s · ramp pressure {rp} s, flow {rf} s",
+    "This plugin has no settings.": "This plugin has no settings.",
+    "Saving reloads the plugin.": "Saving reloads the plugin.",
+    "From {min} to {max}.": "From {min} to {max}.",
+    "{min} or more.": "{min} or more.",
+    "{max} or less.": "{max} or less.",
+    "Enter a value from {min} to {max}.": "Enter a value from {min} to {max}.",
+    "Enter {min} or more.": "Enter {min} or more.",
+    "Enter {max} or less.": "Enter {max} or less.",
+    "Enter a number.": "Enter a number.",
+    "Decaid Lab did not answer.": "Decaid Lab did not answer.",
+    "Decaid Lab answered {status}.": "Decaid Lab answered {status}.",
+    "Plugin management token": "Plugin management token",
+    "Lets this skin change plugins and skins when Decaid Lab requires authorization. Make the token in Decaid Lab, in Settings › Security › API tokens.": "Lets this skin change plugins and skins when Decaid Lab requires authorization. Make the token in Decaid Lab, in Settings › Security › API tokens.",
+    "A token is saved. It ends in {tail}.": "A token is saved. It ends in {tail}.",
+    "A token is saved.": "A token is saved.",
+    "No token is saved.": "No token is saved.",
+    "Paste the token": "Paste the token",
+    "Paste a new token": "Paste a new token",
+    "The token was not saved on this tablet.": "The token was not saved on this tablet.",
+    "Decaid Lab did not accept the plugin management token, so this skin only shows the values. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.": "Decaid Lab did not accept the plugin management token, so this skin only shows the values. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.",
+    "The plugin management token does not have permission to change plugins, so this skin only shows the values. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.": "The plugin management token does not have permission to change plugins, so this skin only shows the values. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.",
+    "A plugin management token can be added in Settings › Plugins.": "A plugin management token can be added in Settings › Plugins.",
+    "Checking if Decaid Lab allows skin changes from this skin.": "Checking if Decaid Lab allows skin changes from this skin.",
+    "Decaid Lab requires authorization for skin changes, so you cannot change skins here. Change them in Decaid Lab.": "Decaid Lab requires authorization for skin changes, so you cannot change skins here. Change them in Decaid Lab.",
+    "Decaid Lab does not accept skin changes from this page address, so you cannot change skins here. Open this skin from Decaid Lab to change them here.": "Decaid Lab does not accept skin changes from this page address, so you cannot change skins here. Open this skin from Decaid Lab to change them here.",
+    "Decaid Lab did not answer when this skin asked if it may change skins, so you cannot change skins here. It asks again when the connection comes back.": "Decaid Lab did not answer when this skin asked if it may change skins, so you cannot change skins here. It asks again when the connection comes back.",
+    "Decaid Lab did not accept the plugin management token, so you cannot change skins here. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.": "Decaid Lab did not accept the plugin management token, so you cannot change skins here. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.",
+    "The plugin management token does not have permission to change skins, so you cannot change skins here. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.": "The plugin management token does not have permission to change skins, so you cannot change skins here. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.",
+    "The machine could not remove the skin. It is still installed.": "The machine could not remove the skin. It is still installed.",
+    "Tap a skin to make it the default. Decaid Lab opens it when it starts its skin server again.": "Tap a skin to make it the default. Decaid Lab opens it when it starts its skin server again.",
+    "{name} is now the default skin. Decaid Lab opens it when it starts its skin server again, for example after the app restarts. Until then, it serves the skin you are looking at.": "{name} is now the default skin. Decaid Lab opens it when it starts its skin server again, for example after the app restarts. Until then, it serves the skin you are looking at.",
+    "Default": "Default"
   }
 }

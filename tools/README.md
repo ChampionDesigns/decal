@@ -28,6 +28,21 @@ unrecorded route fails loudly instead of rendering a guess.
 Sockets are served too. `ws_frames.py` holds the frames, and the mock pushes one on
 request; `WS_FRAMES.md` describes each.
 
+```
+python3 tools/mock_rea.py --protect TOKEN                    # plugin and skin changes need TOKEN
+python3 tools/mock_rea.py --protect TOKEN --protect-unscoped OTHER
+```
+
+With `--protect`, the mock acts as an app that asks for authorization on plugin and skin changes.
+Enable, disable and a settings write need `Authorization: Bearer TOKEN`, and so do a
+skin switch, a skin update, a skin removal and a server start or stop. With no token
+the mock answers 401, with an unknown token 401, and with the `--protect-unscoped` token
+403, each with the app's own error text. After a server stop, a change that carries a
+browser `Origin` from another port gets 403, because the app no longer trusts the page of a
+skin it does not serve. A change without an `Origin`, or from the mock's own port, still
+goes on to the token check. The mock cannot start a skin server, so this lasts until the
+mock starts again. The contract check holds these answers to the app source at the pin.
+
 ## The checks
 
 ```

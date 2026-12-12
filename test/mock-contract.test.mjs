@@ -313,3 +313,38 @@ print(json.dumps({"clean": clean, "canary": canary}))
     assert.ok(canary.some((f) => f.subject === 'api__v1__shots~limit=20~offset=0~order=desc.json'),
         `the shots list is the recording that used to answer every query: ${JSON.stringify(canary)}`);
 });
+
+/** Run check_protected with one part of the mock bent; returns the rules it found. */
+function protectedRules(bend) {
+    const script = [
+        'import json, os, pathlib, sys',
+        'sys.path.insert(0, "tools")',
+        'import check_mock_contract as c',
+        'import mock_rea',
+        bend,
+        'pin, root = c.read_pin()',
+        'print(json.dumps([f["rule"] for f in c.check_protected(root)]))',
+    ].join('\n');
+    return JSON.parse(execFileSync('python3', ['-c', script], { cwd: REPO, encoding: 'utf8' }));
+}
+
+test('a protected mock answers each plugin and skin change as the app does', () => {
+    assert.deepEqual(protectedRules('pass'), []);
+});
+
+for (const [name, bend] of [
+    ['a denial text the app does not use', 'mock_rea.MANAGE_DENIALS["invalid"] = (401, "Bad token")'],
+    ['a protected mode that refuses nothing', 'mock_rea.manage_denial = lambda *a, **k: None'],
+    ['a scope refusal with the wrong status', 'mock_rea.MANAGE_DENIALS["scope"] = (401, mock_rea.MANAGE_DENIALS["scope"][1])'],
+    ['a protected mode that lets skin changes through', 'mock_rea.MANAGE_MATCH = mock_rea.MANAGE_MATCH[:3]'],
+    ['a mock route the app does not guard', 'mock_rea.MANAGE_ROUTES = mock_rea.MANAGE_ROUTES + (("POST", "/api/v1/webui/skins/import"),)'],
+    ['a protected mode that trusts the page after a stop', 'mock_rea.origin_denial = lambda *a, **k: None'],
+    ['an origin refusal text the app does not use', 'mock_rea.UNTRUSTED_ORIGIN = "Origin not allowed"'],
+    ['a protected mode that refuses the page while it is served', 'mock_rea.origin_denial = lambda *a, **k: (403, b\'{"error": "Extension management is not allowed from this browser origin"}\')'],
+]) {
+    test(`canary: protected-app — ${name}`, () => {
+        const found = protectedRules(bend);
+        assert.ok(found.length > 0, `the check did not see ${name}`);
+        assert.deepEqual([...new Set(found)], ['protected-app']);
+    });
+}

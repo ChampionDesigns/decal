@@ -1042,19 +1042,22 @@ describe('the installed skins, read once for two leaves', () => {
         const elsewhere = CLUSTER_FILES
             .filter((path) => path !== 'src/stores/skins-store.js')
             .map((path) => CODE[path]).join('\n');
-        for (const id of ['putWebuiSkinsDefault', 'postWebuiSkinsUpdate', 'deleteWebuiSkinsById',
-            'postWebuiServerStart', 'postWebuiServerStop']) {
+        for (const id of ['putWebuiSkinsDefault', 'postWebuiSkinsUpdate', 'deleteWebuiSkinsById']) {
             assert.match(store, new RegExp(id), `${id} is not addressed by the store that owns it`);
             assert.doesNotMatch(elsewhere, new RegExp(id),
                 `${id} belongs to skins-store.js; a second caller here is a second answer`);
         }
+        for (const id of ['postWebuiServerStart', 'postWebuiServerStop']) {
+            assert.doesNotMatch(code, new RegExp(id),
+                `${id} is sent from the skin page; after a stop the app no longer trusts the page and refuses the start`);
+        }
     });
 
-    test('the Reload after a switch goes to the host entry point, not to this origin', () => {
+    test('the Skin page offers no reload after a switch, because the app serves the new skin only after its skin server starts again', () => {
         const leaf = CODE['src/screens/settings-bespoke-leaf.js'];
-        assert.match(leaf, /hostEntryUrl\(/, 'nothing on the Skin page uses the entry point');
-        assert.match(leaf, /hostServesThisPage\(/,
-            'the entry point is used unconditionally — a skin the host did not serve has none');
+        assert.doesNotMatch(leaf, /hostEntryUrl\(/, 'the Skin page still sends the user to the entry point');
+        assert.doesNotMatch(leaf, /location\.reload\(/, 'the Skin page still reloads after a switch');
+        assert.doesNotMatch(leaf, /Skin changed/, 'the Skin page still says the skin changed');
     });
 
     test('the sentence above the tiles no longer promises a reload that does not happen', () => {

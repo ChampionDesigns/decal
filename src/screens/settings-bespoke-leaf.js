@@ -41,7 +41,7 @@ import {
     CAL_STEP, CAL_LOAD, CAL_REFUSAL, CAL_STATUS_NONE, CAL_COMMAND, CAL_COMMAND_PHASE, isCalibrationInProgress,
 } from 'src/stores/calibration-store.js';
 import { KEEP_AWAKE_RANGE, PRESENCE_STATUS } from 'src/stores/presence-store.js';
-import { MANAGE, PLUGINS_STATUS, VISUALIZER_PLUGIN_ID, pluginHasSettings, settingFields } from 'src/stores/plugins-store.js';
+import { MANAGE, MANAGE_REASON, PLUGINS_STATUS, VISUALIZER_PLUGIN_ID, pluginHasSettings, settingFields } from 'src/stores/plugins-store.js';
 import { ACCOUNT_STATUS } from 'src/stores/decent-account-store.js';
 import { SUPPORT_STATUS, SUPPORT_REFUSAL, SEND_STATUS } from 'src/stores/decent-support-store.js';
 import { FEEDBACK_STATUS, FEEDBACK_REFUSAL, FEEDBACK_TYPES } from 'src/stores/feedback-store.js';
@@ -71,7 +71,6 @@ import { clockTime, clockTimeFromMinutes, normaliseClockFormat } from 'src/lib/w
  * `time` arrives as that string and the label above needs the pair. */
 import { parseTime24 } from 'src/lib/time-picker-core.js';
 
-import { hostEntryUrl, hostServesThisPage } from 'src/lib/host-exit.js';
 import { SAVED_IMMEDIATELY_NOTE } from 'src/lib/header-commit.js';
 
 export const BESPOKE_NUMBER_FIELDS = Object.freeze({
@@ -302,6 +301,23 @@ const PLUGIN_MANAGE_NOTE = Object.freeze({
     [MANAGE.UNREACHABLE]: 'Decaid Lab did not answer when this skin asked if it may change plugins, so this skin only shows the values. It asks again when the connection comes back.',
 });
 
+const PLUGIN_TOKEN_NOTE = Object.freeze({
+    [MANAGE_REASON.BAD_TOKEN]: 'Decaid Lab did not accept the plugin management token, so this skin only shows the values. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.',
+    [MANAGE_REASON.SCOPE]: 'The plugin management token does not have permission to change plugins, so this skin only shows the values. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.',
+});
+
+const PLUGIN_TOKEN_HINT = 'A plugin management token can be added in Settings › Plugins.';
+
+const SKIN_MANAGE_NOTE = Object.freeze({
+    [MANAGE.UNKNOWN]: 'Checking if Decaid Lab allows skin changes from this skin.',
+    [MANAGE.REFUSED]: 'Decaid Lab requires authorization for skin changes, so you cannot change skins here. Change them in Decaid Lab.',
+    [MANAGE_REASON.NO_TOKEN]: 'Decaid Lab requires authorization for skin changes, so you cannot change skins here. Change them in Decaid Lab.',
+    [MANAGE.ORIGIN]: 'Decaid Lab does not accept skin changes from this page address, so you cannot change skins here. Open this skin from Decaid Lab to change them here.',
+    [MANAGE.UNREACHABLE]: 'Decaid Lab did not answer when this skin asked if it may change skins, so you cannot change skins here. It asks again when the connection comes back.',
+    [MANAGE_REASON.BAD_TOKEN]: 'Decaid Lab did not accept the plugin management token, so you cannot change skins here. The token is not valid, or it was revoked. Make a new token in Decaid Lab, in Settings › Security › API tokens.',
+    [MANAGE_REASON.SCOPE]: 'The plugin management token does not have permission to change skins, so you cannot change skins here. In Decaid Lab, make a token for extensions:manage in Settings › Security › API tokens.',
+});
+
 const LED_PRESET_COLUMNS = 4;
 
 /** The absent mark, the same EN DASH the address layer uses. */
@@ -411,6 +427,11 @@ export class SettingsBespokeLeaf extends UiElement {
 
         _scheduleRefused: { state: true },
         _pluginRefused: { state: true },
+        _pluginFieldErrors: { state: true },
+        _pluginSaving: { state: true },
+        _tokenText: { state: true },
+        _tokenBusy: { state: true },
+        _tokenRefused: { state: true },
         _nightRefused: { state: true },
 
         _updateAnswered: { state: true },
@@ -725,6 +746,72 @@ export class SettingsBespokeLeaf extends UiElement {
 
         .form-row > .sw-label {
             min-inline-size: 0;
+        }
+
+        .plugin-editor {
+            display: grid;
+            gap: var(--ui-space-5);
+            min-inline-size: 0;
+            container: plugin-editor / inline-size;
+        }
+
+        .plugin-editor > .group {
+            gap: var(--ui-space-5);
+        }
+
+        .plugin-editor > .group + .group,
+        .plugin-editor > .group + #plugin-no-settings {
+            padding-block-start: var(--ui-space-5);
+            border-block-start: var(--ui-border-w) solid var(--ui-line);
+        }
+
+        .plugin-row[data-control="value"] {
+            grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+            align-items: start;
+        }
+
+        .plugin-row .sw-label > *,
+        .plugin-row .read-only > .ui-body {
+            overflow-wrap: anywhere;
+        }
+
+        .plugin-row > .plugin-field-error {
+            grid-column: 1 / -1;
+            margin: 0;
+        }
+
+        .plugin-unit {
+            flex: none;
+            margin-inline-start: var(--ui-space-2);
+        }
+
+        .plugin-dialog-body {
+            display: grid;
+            min-inline-size: 0;
+        }
+
+        .plugin-token-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: var(--ui-space-3);
+        }
+
+        .plugin-save-note {
+            display: grid;
+            gap: var(--ui-space-1);
+            flex: 1 1 12em;
+            min-inline-size: 0;
+        }
+
+        @container plugin-editor (inline-size < 560px) {
+            .plugin-row {
+                gap: var(--ui-space-3);
+            }
+
+            .plugin-row[data-control="field"] {
+                grid-template-columns: minmax(0, 1fr);
+            }
         }
 
         .sw-stack {
@@ -1053,6 +1140,11 @@ export class SettingsBespokeLeaf extends UiElement {
         this._supportIncomplete = false;
         this._scheduleRefused = false;
         this._pluginRefused = false;
+        this._pluginFieldErrors = {};
+        this._pluginSaving = false;
+        this._tokenText = '';
+        this._tokenBusy = false;
+        this._tokenRefused = false;
         this._nightRefused = false;
         this._nightEdit = null;
         this._updateAnswered = false;
@@ -1199,9 +1291,11 @@ export class SettingsBespokeLeaf extends UiElement {
                 break;
             case 'display-skin':
                 go(deps.skins?.load());
+                go(deps.plugins?.load());
                 break;
             case 'updates-skin-app':
                 go(deps.skins?.load());
+                go(deps.plugins?.load());
 
                 go(deps.appInfo?.load());
                 break;
@@ -1670,7 +1764,10 @@ export class SettingsBespokeLeaf extends UiElement {
         const skins = state?.skins ?? [];
 
         const switching = state?.switching ?? null;
-        const switched = state?.switched ?? null;
+        const pending = skins.find((skin) => skin.id === state?.pending) ?? null;
+        const pendingNote = pending
+            ? t('{name} is now the default skin. Decaid Lab opens it when it starts its skin server again, for example after the app restarts. Until then, it serves the skin you are looking at.', { name: pending.name })
+            : null;
         const failed = state?.switchError ?? null;
         const canManage = this.deps?.skins?.canManage !== false;
 
@@ -1678,18 +1775,16 @@ export class SettingsBespokeLeaf extends UiElement {
         <section class="group" id="skins">
             <h3 class="ui-heading">${t('Active skin')}</h3>
             ${canManage
-                ? html`<p class="ui-caption prose">${t('Tap a skin to switch to it, then press Reload. The screen does not reload itself.')}</p>`
-                : html`<p id="skins-manage-elsewhere" class="ui-caption prose"
-                    >${t('Manage skins and plugins in Decaid Lab. This skin cannot change them.')}</p>`}
-            ${failed
+                ? html`<p class="ui-caption prose">${t('Tap a skin to make it the default. Decaid Lab opens it when it starts its skin server again.')}</p>`
+                : nothing}
+            ${this.#skinManageNote('skins', canManage)}
+            ${failed && !state?.refusal
                 ? html`<p id="skin-failed" class="ui-caption prose"
                     >${t('The machine refused to switch skins. It is still serving the one you are looking at.')}</p>`
                 : nothing}
-            ${switched
-                ? html`<div class="fact-head" id="skin-switched">
-                    <span class="ui-body">${t('Skin changed. Reload to open it.')}</span>
-                    <ui-button variant="primary" @click=${this.#onReload}>${t('Reload')}</ui-button>
-                </div>`
+            ${pending
+                ? html`<p id="skin-pending" class="ui-caption prose" role="status"
+                    >${pendingNote}</p>`
                 : nothing}
             ${skins.length === 0
                 ? html`<ui-empty-state
@@ -1698,23 +1793,10 @@ export class SettingsBespokeLeaf extends UiElement {
                     body=${t('The machine has not listed its installed skins.')}
                   ></ui-empty-state>`
                 : html`<ui-card-grid id="skin-grid" columns="2" label=${t('Installed skins')}>
-                    ${skins.map((skin) => this.#skinCard(skin, state.defaultId, switching, canManage))}
+                    ${skins.map((skin) => this.#skinCard(skin, state.defaultId, switching, canManage, pending))}
                   </ui-card-grid>`}
         </section>`;
     }
-
-    /** The reload the switch needs. The one navigation this element performs. */
-    #onReload = () => {
-        const view = this.ownerDocument?.defaultView ?? null;
-        const location = view?.location ?? null;
-        if (!location) return;
-        const entry = hostServesThisPage(view) ? hostEntryUrl(location) : null;
-        if (entry && typeof location.assign === 'function') {
-            location.assign(entry);
-            return;
-        }
-        if (typeof location.reload === 'function') location.reload();
-    };
 
     #themeBank() {
         const t = this.#i18n.t;
@@ -1741,7 +1823,7 @@ export class SettingsBespokeLeaf extends UiElement {
         void Promise.resolve(this.theme?.set(chosen)).catch(() => {});
     }
 
-    #skinCard(skin, activeId, switching, canManage) {
+    #skinCard(skin, activeId, switching, canManage, pending) {
         const t = this.#i18n.t;
         const active = skin.id === activeId;
         const busy = switching === skin.id;
@@ -1753,7 +1835,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     ${busy ? html`<span class="ui-microcap">${t('Switching')}</span>` : nothing}
                 </span>
             </span>
-            ${active ? html`<span class="skin-active ui-microcap">${t('Active')}</span>` : nothing}`;
+            ${active ? html`<span class="skin-active ui-microcap">${t(pending?.id === skin.id ? 'Default' : 'Active')}</span>` : nothing}`;
 
         return active || !canManage
             ? html`<ui-card class="skin-card" data-skin=${skin.id} ?data-active=${active}
@@ -1809,8 +1891,8 @@ export class SettingsBespokeLeaf extends UiElement {
             </div>
             ${canManage
                 ? html`<p class="ui-caption prose">${t('Downloads and installs the newest version of every skin that came from a source. Switch skins in Display › Skin.')}</p>`
-                : html`<p id="updates-manage-elsewhere" class="ui-caption prose"
-                    >${t('Manage skins and plugins in Decaid Lab. This skin cannot change them.')}</p>`}
+                : nothing}
+            ${this.#skinManageNote('updates', canManage)}
 
             ${ran
                 ? html`<p id="updates-outcome" class="ui-caption prose"
@@ -1820,9 +1902,13 @@ export class SettingsBespokeLeaf extends UiElement {
                             ? t('One skin was updated.')
                             : t('{n} skins were updated.', { n: moved.size }))}</p>`
                 : nothing}
-            ${failed
+            ${failed && !state?.refusal
                 ? html`<p id="updates-failed" class="ui-caption prose"
                     >${t('The machine could not finish the update. Nothing was changed.')}</p>`
+                : nothing}
+            ${state?.removeError && !state?.refusal
+                ? html`<p id="skin-remove-failed" class="ui-caption prose"
+                    >${t('The machine could not remove the skin. It is still installed.')}</p>`
                 : nothing}
 
             <div class="fact-head">
@@ -2928,14 +3014,16 @@ export class SettingsBespokeLeaf extends UiElement {
                 id="plugins-unavailable"
                 heading=${t('The plugin list is not available')}
                 body=${t('Decaid Lab has not answered for its installed plugins.')}
-            ></ui-empty-state>`;
+            ></ui-empty-state>
+            ${state ? this.#pluginTokenGroup(state) : nothing}`;
         }
         if (state.plugins.length === 0 && state.status === PLUGINS_STATUS.READY) {
             return html`<ui-empty-state
                 id="plugins-empty"
                 heading=${t('No plugins installed')}
                 body=${t('Plugins add features such as shot upload. They are installed on the machine, not in this skin.')}
-            ></ui-empty-state>`;
+            ></ui-empty-state>
+            ${this.#pluginTokenGroup(state)}`;
         }
 
         return html`
@@ -2949,15 +3037,103 @@ export class SettingsBespokeLeaf extends UiElement {
 
                 ${this._pluginRefused
                     ? this.#refusal('plugins-refusal', 'That change was not saved.',
-                        state.writeError ?? null)
+                        this.#pluginRefusalWords())
                     : nothing}
             </section>
             ${this._pluginOpenFailed
                 ? html`<p id="plugin-open-failed" class="ui-caption prose"
                     >${t('The plugin page could not be opened.')}</p>`
                 : nothing}
+            ${this.#pluginTokenGroup(state)}
             ${this.#pluginSettingsDialog()}
         `;
+    }
+
+    #pluginTokenGroup(state) {
+        const t = this.#i18n.t;
+        const saved = state?.token?.saved === true;
+        const tail = saved ? state.token.tail : '';
+        const typed = this._tokenText.trim();
+        return html`<section class="group" id="plugin-token">
+            <div class="form-row plugin-row" data-control="field">
+                <span class="sw-label">
+                    <span class="ui-heading">${t('Plugin management token')}</span>
+                    <span class="ui-caption plugin-help">${t('Lets this skin change plugins and skins when Decaid Lab requires authorization. Make the token in Decaid Lab, in Settings › Security › API tokens.')}</span>
+                    <span id="plugin-token-state" class="ui-caption" data-token=${saved ? 'saved' : 'none'}
+                        >${saved
+                            ? (tail ? t('A token is saved. It ends in {tail}.', { tail }) : t('A token is saved.'))
+                            : t('No token is saved.')}</span>
+                </span>
+                <ui-text-field
+                    id="plugin-token-field"
+                    type="password"
+                    autocomplete="off"
+                    label=${t('Plugin management token')}
+                    hide-label
+                    placeholder=${saved ? t('Paste a new token') : t('Paste the token')}
+                    .value=${this._tokenText}
+                    ?disabled=${this._tokenBusy}
+                    @input=${(event) => { this._tokenText = event.currentTarget.value ?? ''; }}
+                ></ui-text-field>
+            </div>
+            <div class="sw-row plugin-token-actions">
+                ${saved
+                    ? html`<ui-button
+                        id="plugin-token-remove"
+                        variant="ghost"
+                        ?disabled=${this._tokenBusy}
+                        @click=${() => this.#onTokenRemove()}
+                    >${t('Remove')}</ui-button>`
+                    : nothing}
+                <ui-button
+                    id="plugin-token-save"
+                    variant="primary"
+                    ?disabled=${this._tokenBusy || typed === '' || /\s/.test(typed)}
+                    @click=${() => this.#onTokenSave()}
+                >${t('Save')}</ui-button>
+            </div>
+            ${this._tokenRefused
+                ? html`<p id="plugin-token-refusal" class="ui-caption prose" role="status"
+                    >${t('The token was not saved on this tablet.')}</p>`
+                : nothing}
+        </section>`;
+    }
+
+    async #onTokenSave() {
+        const store = this.deps?.plugins;
+        if (!store || typeof store.saveToken !== 'function' || this._tokenBusy) return;
+        this._tokenBusy = true;
+        this._tokenRefused = false;
+        let ok = false;
+        try {
+            ok = (await store.saveToken(this._tokenText)) === true;
+        } catch {
+            ok = false;
+        } finally {
+            this._tokenBusy = false;
+        }
+        this._tokenRefused = !ok;
+        if (ok) {
+            this._tokenText = '';
+            this._pluginRefused = false;
+        }
+    }
+
+    async #onTokenRemove() {
+        const store = this.deps?.plugins;
+        if (!store || typeof store.removeToken !== 'function' || this._tokenBusy) return;
+        this._tokenBusy = true;
+        this._tokenRefused = false;
+        let ok = false;
+        try {
+            ok = (await store.removeToken()) === true;
+        } catch {
+            ok = false;
+        } finally {
+            this._tokenBusy = false;
+        }
+        this._tokenRefused = !ok;
+        if (ok) this._pluginRefused = false;
     }
 
     #pluginRow(plugin) {
@@ -3016,38 +3192,70 @@ export class SettingsBespokeLeaf extends UiElement {
 
     #closePluginSettings = () => {
         this._pluginSettingsFor = null;
+        this._pluginFieldErrors = {};
     };
 
     #pluginSettingsDialog() {
         if (!this._pluginSettingsFor) return nothing;
         const t = this.#i18n.t;
         const id = this._pluginSettingsFor;
-        const manifest = this.deps?.plugins?.plugin?.(id) ?? null;
+        const store = this.deps?.plugins;
+        const manifest = store?.plugin?.(id) ?? null;
+        const saves = store?.canManage !== false && manifest !== null && pluginHasSettings(manifest);
+        const dirty = Object.keys(store?.draftFor?.(id) ?? {}).length;
         return html`<ui-dialog
             id="plugin-settings-dialog"
             open
+            standard-actions
             heading=${manifest?.name ?? id}
             label=${t('Plugin settings')}
+            close-label=${t('Close')}
             @open-change=${(event) => {
                 if (event?.detail?.open === false) this.#closePluginSettings();
             }}
         >
-            ${this.#pluginForm(id, null, { inDialog: true })}
-
-            <ui-button
-                id="plugin-settings-close"
-                slot="actions"
-                @click=${() => this.renderRoot
-                    .getElementById('plugin-settings-dialog')?.requestClose('close')}
-            >${t('Close')}</ui-button>
-            ${this.deps?.plugins?.canManage === false ? nothing : html`<ui-button
-                id="plugin-save"
-                slot="actions"
-                variant="primary"
-                ?disabled=${(Object.keys(this.deps?.plugins?.draftFor?.(id) ?? {}).length) === 0}
-                @click=${() => this.#onPluginSave(id)}
-            >${t('Save')}</ui-button>`}
+            <div slot="body" class="plugin-dialog-body">
+                ${this.#pluginForm(id, null, { inDialog: true })}
+            </div>
+            ${saves
+                ? html`<span id="plugin-save-note" slot="actions" class="plugin-save-note">
+                        ${dirty
+                            ? html`<span class="ui-caption" data-pending
+                                >${dirty} ${t(dirty === 1 ? 'change not saved' : 'changes not saved')}</span>`
+                            : nothing}
+                        <span class="ui-caption">${t('Saving reloads the plugin.')}</span>
+                    </span>
+                    <ui-button
+                        id="plugin-settings-cancel"
+                        slot="actions"
+                        variant="ghost"
+                        @click=${() => this.#onPluginCancel(id)}
+                    >${t('Cancel')}</ui-button>
+                    <ui-button
+                        id="plugin-save"
+                        slot="actions"
+                        variant="primary"
+                        ?disabled=${dirty === 0 || this.#pluginErrorCount(id) > 0 || this._pluginSaving}
+                        @click=${() => this.#onPluginSave(id, { close: true })}
+                    >${t('Save')}</ui-button>`
+                : html`<ui-button
+                    id="plugin-settings-close"
+                    slot="actions"
+                    variant="primary"
+                    @click=${() => this.#requestPluginClose()}
+                >${t('Done')}</ui-button>`}
         </ui-dialog>`;
+    }
+
+    #requestPluginClose() {
+        this.renderRoot?.getElementById?.('plugin-settings-dialog')?.requestClose?.('close');
+    }
+
+    #onPluginCancel(pluginId) {
+        this.deps?.plugins?.discardDraft?.(pluginId);
+        this.#setPluginError(pluginId, null, null);
+        this._pluginRefused = false;
+        this.#requestPluginClose();
     }
 
     #openPluginPage(pluginId, endpointId) {
@@ -3064,11 +3272,22 @@ export class SettingsBespokeLeaf extends UiElement {
     }
 
     async #onPluginEnabled(id, event) {
+        const control = event?.target ?? null;
         const next = event?.detail?.checked;
         if (typeof next !== 'boolean') return;
         this._pluginRefused = false;
-        const ok = await this.deps?.plugins?.setEnabled(id, next);
+        if (control) control.pending = true;
+        let ok = false;
+        try {
+            ok = (await this.deps?.plugins?.setEnabled(id, next)) === true;
+        } catch {
+            ok = false;
+        } finally {
+            if (control) control.pending = false;
+        }
         this._pluginRefused = !ok;
+        const stored = this.deps?.plugins?.plugin?.(id)?.autoLoad;
+        if (control) control.checked = typeof stored === 'boolean' ? stored : (ok ? next : !next);
     }
 
     #visualizer() {
@@ -3091,26 +3310,29 @@ export class SettingsBespokeLeaf extends UiElement {
 
         const fields = settingFields(manifest, values);
         const canManage = store?.canManage !== false;
+        const name = manifest.name ?? pluginId;
 
         const draft = store?.draftFor?.(pluginId) ?? {};
         const dirty = Object.keys(draft).length;
 
-        return html`
+        return html`<div class="plugin-editor" data-plugin-form=${pluginId}>
             <section class="group" id="plugin-state">
-
                 ${title ? html`<h3
                     class="ui-heading"
                 >${t(title)}</h3>` : nothing}
                 ${this.#pluginManageNote('plugin-manage-elsewhere')}
-                <div class="form-row" data-control=${canManage ? 'switch' : 'value'}>
+                <div class="form-row plugin-row" data-control=${canManage ? 'switch' : 'value'}>
                     <div class="sw-label">
-                        <span class="ui-heading">${t('Enable')} ${manifest.name ?? pluginId}</span>
-                        <span class="ui-caption">${manifest.description ?? ''}</span>
+                        <span class="ui-heading">${t('Enable')} ${name}</span>
+                        ${manifest.description
+                            ? html`<span class="ui-caption plugin-help"
+                                >${manifest.description}</span>`
+                            : nothing}
                     </div>
                     ${canManage
                         ? html`<ui-switch
                             id="plugin-enabled"
-                            aria-label=${`${t('Enable')} ${manifest.name ?? pluginId}`}
+                            aria-label=${`${t('Enable')} ${name}`}
                             ?checked=${manifest.autoLoad === true}
                             @change=${(event) => this.#onPluginEnabled(pluginId, event)}
                         ></ui-switch>`
@@ -3119,43 +3341,80 @@ export class SettingsBespokeLeaf extends UiElement {
 
                 ${this._pluginRefused && !dirty
                     ? this.#refusal('plugin-enable-refusal', 'That change was not saved.',
-                        this.deps?.plugins?.get?.()?.writeError ?? null)
+                        this.#pluginRefusalWords())
                     : nothing}
             </section>
 
             ${fields.length === 0
-                ? nothing
+                ? html`<p id="plugin-no-settings" class="ui-caption prose"
+                    >${t('This plugin has no settings.')}</p>`
                 : html`<section class="group" id="plugin-settings">
-
-                ${inDialog ? nothing : html`<h3 class="ui-heading">${t('Settings')}</h3>`}
+                    ${inDialog ? nothing : html`<h3 class="ui-heading">${t('Settings')}</h3>`}
                     ${fields.map((field) => this.#pluginField(pluginId, field, draft, canManage))}
-                    ${canManage ? html`<div class="sw-row">
+                    ${canManage && !inDialog ? html`<div class="sw-row plugin-save-row">
                         <span class="ui-caption">${dirty
                             ? `${dirty} ${t(dirty === 1 ? 'change not saved' : 'changes not saved')}`
                             : t('Saving reloads the plugin.')}</span>
-
-                        ${inDialog ? nothing : html`<ui-button
+                        <ui-button
                             id="plugin-save"
                             variant="primary"
-                            ?disabled=${dirty === 0}
+                            ?disabled=${dirty === 0 || this.#pluginErrorCount(pluginId) > 0 || this._pluginSaving}
                             @click=${() => this.#onPluginSave(pluginId)}
-                        >${t('Save')}</ui-button>`}
+                        >${t('Save')}</ui-button>
                     </div>` : nothing}
 
                     ${this._pluginRefused
                         ? this.#refusal('plugin-refusal', 'Those settings were not saved.',
-                            this.deps?.plugins?.get?.()?.writeError ?? null)
+                            this.#pluginRefusalWords())
                         : nothing}
                 </section>`}
-        `;
+        </div>`;
+    }
+
+    #pluginRefusalWords() {
+        const failure = this.deps?.plugins?.get?.()?.writeError ?? null;
+        if (!failure || failure.ok !== false) return null;
+        const status = Number.isFinite(failure.status) ? failure.status : null;
+        const t = this.#i18n.t;
+        return status === null
+            ? t('Decaid Lab did not answer.')
+            : t('Decaid Lab answered {status}.', { status });
+    }
+
+    #skinManageNote(id, canManage) {
+        const t = this.#i18n.t;
+        const store = this.deps?.skins;
+        const manage = typeof store?.manage === 'function' ? store.manage() : null;
+        const note = manage === MANAGE.ALLOWED ? null : SKIN_MANAGE_NOTE[manage] ?? null;
+        if (!note) {
+            return canManage
+                ? nothing
+                : html`<p id=${`${id}-manage-elsewhere`} class="ui-caption prose"
+                    >${t('Manage skins and plugins in Decaid Lab. This skin cannot change them.')}</p>`;
+        }
+        return html`<p id=${`${id}-refused`} class="ui-caption prose" data-reason=${manage}
+            >${t(note)}</p>
+            ${manage === MANAGE_REASON.NO_TOKEN
+                ? html`<p id=${`${id}-refused-token`} class="ui-caption prose" data-token-hint
+                    >${t(PLUGIN_TOKEN_HINT)}</p>`
+                : nothing}`;
     }
 
     #pluginManageNote(id) {
         const store = this.deps?.plugins;
         if (!store || store.canManage) return nothing;
-        const note = PLUGIN_MANAGE_NOTE[store.get?.()?.manage] ?? PLUGIN_MANAGE_NOTE[MANAGE.UNKNOWN];
-        return html`<p id=${id} class="ui-caption prose" data-manage=${store.get?.()?.manage ?? nothing}
-            >${this.#i18n.t(note)}</p>`;
+        const state = store.get?.() ?? null;
+        const manage = state?.manage;
+        const reason = manage === MANAGE.REFUSED ? state?.manageReason ?? null : null;
+        const note = PLUGIN_TOKEN_NOTE[reason]
+            ?? PLUGIN_MANAGE_NOTE[manage] ?? PLUGIN_MANAGE_NOTE[MANAGE.UNKNOWN];
+        return html`<p id=${id} class="ui-caption prose" data-manage=${manage ?? nothing}
+                data-reason=${reason ?? nothing}
+            >${this.#i18n.t(note)}</p>
+            ${reason === MANAGE_REASON.NO_TOKEN
+                ? html`<p id=${`${id}-token`} class="ui-caption prose" data-token-hint
+                    >${this.#i18n.t(PLUGIN_TOKEN_HINT)}</p>`
+                : nothing}`;
     }
 
     #readOnlyValue(id, text) {
@@ -3169,7 +3428,32 @@ export class SettingsBespokeLeaf extends UiElement {
         const t = this.#i18n.t;
         if (field.secure) return t(field.isSet === true ? 'Hidden' : 'Not set');
         if (field.type === 'boolean') return t(shown === true ? 'On' : 'Off');
-        return shown === undefined || shown === null || shown === '' ? t('Not set') : String(shown);
+        if (shown === undefined || shown === null || shown === '') return t('Not set');
+        return field.type === 'number' && field.unit ? `${shown} ${field.unit}` : String(shown);
+    }
+
+    #pluginLimits(field) {
+        const t = this.#i18n.t;
+        const unit = field.unit ? ` ${field.unit}` : '';
+        if (field.min !== null && field.max !== null) {
+            return {
+                caption: t('From {min} to {max}.', { min: field.min, max: `${field.max}${unit}` }),
+                error: t('Enter a value from {min} to {max}.', { min: field.min, max: `${field.max}${unit}` }),
+            };
+        }
+        if (field.min !== null) {
+            return {
+                caption: t('{min} or more.', { min: `${field.min}${unit}` }),
+                error: t('Enter {min} or more.', { min: `${field.min}${unit}` }),
+            };
+        }
+        if (field.max !== null) {
+            return {
+                caption: t('{max} or less.', { max: `${field.max}${unit}` }),
+                error: t('Enter {max} or less.', { max: `${field.max}${unit}` }),
+            };
+        }
+        return null;
     }
 
     #pluginField(pluginId, field, draft, canManage = true) {
@@ -3178,26 +3462,36 @@ export class SettingsBespokeLeaf extends UiElement {
         const held = staged ? draft[field.key] : field.value;
         const shown = held === undefined && !field.secure ? field.fallback : held;
         const copy = pluginFieldCopy(pluginId, field);
+        const heading = copy.ownHeading ? copy.heading : t(copy.heading);
+        const help = copy.caption ? t(copy.caption) : '';
         const isSwitch = field.type === 'boolean';
+        const isNumber = field.type === 'number' && !field.secure;
+        const limits = isNumber ? this.#pluginLimits(field) : null;
+        const error = this._pluginFieldErrors?.[pluginId]?.[field.key] ?? null;
 
         if (!field.supported) {
-            return html`<div class="form-row" data-field=${field.key}>
+            return html`<div class="form-row plugin-row" data-field=${field.key} data-control="value">
                 <div class="sw-label">
-                    <span class="ui-heading">${copy.ownHeading ? copy.heading : t(copy.heading)}</span>
-                    <span class="ui-caption">${t(copy.caption)}</span>
+                    <span class="ui-heading">${heading}</span>
+                    ${help ? html`<span class="ui-caption plugin-help"
+                        >${help}</span>` : nothing}
                 </div>
-                <span class="ui-caption">${t('This plugin setting has a kind this skin cannot edit')} (${field.type ?? '?'})</span>
+                <span class="ui-caption plugin-unsupported"
+                    >${t('This plugin setting has a kind this skin cannot edit')} (${field.type ?? '?'})</span>
             </div>`;
         }
 
         return html`<div
-            class="form-row"
+            class="form-row plugin-row"
             data-field=${field.key}
             data-control=${!canManage ? 'value' : isSwitch ? 'switch' : 'field'}
         >
             <div class="sw-label">
-                <span class="ui-heading">${copy.ownHeading ? copy.heading : t(copy.heading)}</span>
-                <span class="ui-caption">${t(copy.caption)}</span>
+                <span class="ui-heading">${heading}</span>
+                ${help ? html`<span class="ui-caption plugin-help"
+                    >${help}</span>` : nothing}
+                ${limits ? html`<span class="ui-caption plugin-limits"
+                    >${limits.caption}</span>` : nothing}
                 ${field.secure
                     ? html`<span class="ui-caption"
                         >${field.isSet === true
@@ -3210,25 +3504,72 @@ export class SettingsBespokeLeaf extends UiElement {
                 ? this.#readOnlyValue(null, this.#pluginValueText(field, shown))
                 : isSwitch
                 ? html`<ui-switch
-                    aria-label=${copy.ownHeading ? copy.heading : t(copy.heading)}
+                    aria-label=${heading}
                     ?checked=${shown === true}
                     @change=${(event) => this.#onPluginField(pluginId, field.key, event.detail?.checked)}
                 ></ui-switch>`
 
                 : html`<ui-text-field
-                    label=${copy.ownHeading ? copy.heading : t(copy.heading)}
+                    label=${heading}
                     hide-label
+                    ?invalid=${error !== null}
                     placeholder=${field.secure || String(shown ?? '') !== '' ? '' : t('Not set')}
-                    type=${field.secure ? 'password' : field.type === 'number' ? 'number' : 'text'}
-                    inputmode=${field.type === 'number' && !field.secure ? 'decimal' : nothing}
+                    type=${field.secure ? 'password' : isNumber ? 'number' : 'text'}
+                    inputmode=${isNumber ? 'decimal' : nothing}
                     .value=${shown === undefined || shown === null ? '' : String(shown)}
-                    @change=${(event) => this.#onPluginField(
-                        pluginId,
-                        field.key,
-                        field.type === 'number' ? numberOrNull(event.target?.value) : event.target?.value,
-                    )}
-                ></ui-text-field>`}
+                    @change=${(event) => this.#onPluginText(pluginId, field, limits, event.target?.value,
+                        event.target?.validity?.badInput === true)}
+                >${isNumber && field.unit
+                    ? html`<span slot="trail" class="ui-caption plugin-unit">${field.unit}</span>`
+                    : nothing}</ui-text-field>`}
+            ${error !== null
+                ? html`<p class="ui-caption plugin-field-error" data-error=${field.key} role="status"
+                    >${error}</p>`
+                : nothing}
         </div>`;
+    }
+
+    #onPluginText(pluginId, field, limits, raw, badInput = false) {
+        if (raw === undefined) return;
+        if (field.type !== 'number' || field.secure) {
+            this.#onPluginField(pluginId, field.key, raw);
+            return;
+        }
+        const t = this.#i18n.t;
+        if (badInput) {
+            this.#setPluginError(pluginId, field.key, t('Enter a number.'));
+            return;
+        }
+        const text = typeof raw === 'string' ? raw.trim() : raw;
+        const value = numberOrNull(text);
+        if (value === null && text !== '' && text !== null) {
+            this.#setPluginError(pluginId, field.key, t('Enter a number.'));
+            return;
+        }
+        const below = value !== null && field.min !== null && value < field.min;
+        const above = value !== null && field.max !== null && value > field.max;
+        if (below || above) {
+            this.#setPluginError(pluginId, field.key, limits?.error ?? t('Enter a number.'));
+            return;
+        }
+        this.#setPluginError(pluginId, field.key, null);
+        this.#onPluginField(pluginId, field.key, value);
+    }
+
+    #setPluginError(pluginId, key, message) {
+        const all = { ...(this._pluginFieldErrors ?? {}) };
+        const own = key === null ? {} : { ...(all[pluginId] ?? {}) };
+        if (key !== null) {
+            if (message === null) delete own[key];
+            else own[key] = message;
+        }
+        if (Object.keys(own).length > 0) all[pluginId] = own;
+        else delete all[pluginId];
+        this._pluginFieldErrors = all;
+    }
+
+    #pluginErrorCount(pluginId) {
+        return Object.keys(this._pluginFieldErrors?.[pluginId] ?? {}).length;
     }
 
     #onPluginField(pluginId, key, value) {
@@ -3236,13 +3577,22 @@ export class SettingsBespokeLeaf extends UiElement {
         this.deps?.plugins?.stageSetting?.(pluginId, key, value);
     }
 
-    async #onPluginSave(pluginId) {
+    async #onPluginSave(pluginId, { close = false } = {}) {
         const store = this.deps?.plugins;
-        if (!store?.draftFor?.(pluginId)) return;
+        if (!store?.draftFor?.(pluginId) || this._pluginSaving) return;
 
         this._pluginRefused = false;
-        const ok = await store.commitDraft(pluginId);
+        this._pluginSaving = true;
+        let ok = false;
+        try {
+            ok = await store.commitDraft(pluginId);
+        } finally {
+            this._pluginSaving = false;
+        }
         this._pluginRefused = !ok;
+        if (ok && close && !store.draftFor(pluginId) && this._pluginSettingsFor === pluginId) {
+            this.#requestPluginClose();
+        }
     }
 
     #decentAccount() {

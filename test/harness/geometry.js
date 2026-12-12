@@ -19,6 +19,14 @@ export const TABLET = Object.freeze({
     mobile: false,
 });
 
+export const PHONE = Object.freeze({
+    name: 'phone',
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 2,
+    mobile: true,
+});
+
 export const FLOOR = Object.freeze({
     name: 'floor',
     width: 1000,

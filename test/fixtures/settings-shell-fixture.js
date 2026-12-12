@@ -276,7 +276,25 @@ const heldWrite = () => (SERVER.rememberHold
     ? new Promise((resolve) => { heldWrites.push(resolve); })
     : Promise.resolve());
 
-function buildModel({ canManage = false } = {}) {
+function pluginDenial(headers) {
+    const said = headers?.Authorization;
+    const found = typeof said === 'string' ? /^Bearer\s+(\S+)$/.exec(said) : null;
+    if (!found) return { status: 401, error: 'Missing or malformed bearer token' };
+    if (found[1] === SERVER.pluginTokens.token) return null;
+    if (SERVER.pluginTokens.unscoped && found[1] === SERVER.pluginTokens.unscoped) {
+        return { status: 403, error: 'Token is not scoped for extensions:manage' };
+    }
+    return { status: 401, error: 'Invalid token' };
+}
+
+const SKIN_CHANGES = [
+    /^PUT \/webui\/skins\/default$/,
+    /^POST \/webui\/skins\/update$/,
+    /^DELETE \/webui\/skins\/[^/]+$/,
+    /^POST \/webui\/server\/(start|stop)$/,
+];
+
+function buildModel({ canManage = false, skinAccess = false } = {}) {
     SERVER.pluginProbe = canManage ? 404 : 401;
     const imageStorage = createMemoryBackend();
     const storage = createStorageRouter({
@@ -337,13 +355,15 @@ function buildModel({ canManage = false } = {}) {
         transport, pollMs: 20, confirmMs: 20, confirmLimitMs: 120,
         now: () => Date.now() + SERVER.calibrationClock,
     });
-    const skins = createSkinsStore({ transport, canManage });
     const machineInfo = createMachineInfoStore({ transport });
     /* THE EIGHT THAT CAME WITH THE 24 AUG 2026 SETTINGS PASS. Real stores over the same
      * fixture transport, exactly as the four above — a fixture that faked them would
      * prove the fixture renders rather than that the leaves read. */
     const presence = createPresenceStore({ transport });
-    const plugins = createPluginsStore({ transport });
+    const plugins = createPluginsStore({ transport, tokenStore: storage });
+    const skins = skinAccess
+        ? createSkinsStore({ transport, access: plugins })
+        : createSkinsStore({ transport, canManage });
     const account = createDecentAccountStore({ transport });
     /* THE MESSAGE BOX'S STORE, WITH A BEARER, because a fixture without one could only
      * ever exercise the "this page was not served by ReaPrime" branch. The app reads the
@@ -694,11 +714,8 @@ const SERVER = {
         { id: 'NSX-skin', name: 'NSX', version: '0.4.0', isBundled: true, reaMetadata: { lastChecked: '2026-08-12T05:59:29Z' } },
     ],
     skinDefault: 'decal',
-    /* WHAT THE SERVER IS SERVING. `POST /webui/server/start` reads the DEFAULT and serves
-     * its folder, so a switch that only set the default would change nothing — which is
-     * the exact behaviour `skins-store.switchTo` exists to get right, and the only way to
-     * prove it is to model both. */
     skinServing: 'decal',
+    pageTrusted: true,
     skinUpdates: 0,
     /* WHAT THE NEXT UPDATE RUN WILL ACTUALLY INSTALL, as `{id: version}` — or null for a
      * run that finds nothing newer, which is the ordinary case and the one whose sentence
@@ -989,6 +1006,10 @@ const SERVER = {
     pluginProbe: 401,
     /** The 403 body of the probe, or null for the bearer refusal. */
     pluginProbeBody: null,
+    /** When set, plugin changes need a bearer token: `{token, unscoped}`. */
+    pluginTokens: null,
+    /** Every Authorization header that reached the server, with its request. */
+    bearers: [],
     /** How many times the reset leaf has asked for the seven defaults. */
     resets: 0,
     /** Make the machine settings door refuse, so a commit can fail. */
@@ -1059,8 +1080,19 @@ function createFixtureTransport() {
         async request(path, { method = 'GET', body, query = null, headers = null, expect = 'json' } = {}) {
             const key = `${method} ${path}`;
             SERVER.wire.push(key);
+            if (headers?.Authorization) {
+                SERVER.bearers.push({ key, query: query ? JSON.stringify(query) : null, auth: headers.Authorization });
+            }
             if (method !== 'GET') {
                 for (const listener of writeListeners) listener({ method, path });
+            }
+            if (!SERVER.pageTrusted && (SKIN_CHANGES.some((route) => route.test(key))
+                || (method === 'POST' && /^\/plugins\/[^/]+\/(enable|disable|settings)$/.test(path)))) {
+                return fail(403, { error: 'Extension management is not allowed from this browser origin' });
+            }
+            if (SERVER.pluginTokens && SKIN_CHANGES.some((route) => route.test(key))) {
+                const denial = pluginDenial(headers);
+                if (denial) return fail(denial.status, { error: denial.error });
             }
             /* A ROUTE THE CASE ASKED THE SERVER TO REFUSE. Before this the fixture answered
              * ok for everything, which is why a refusal path could go four months without a
@@ -1330,6 +1362,7 @@ function createFixtureTransport() {
 
                 case 'POST /webui/server/stop':
                     SERVER.skinServing = null;
+                    SERVER.pageTrusted = false;
                     return ok({ message: 'stopped' });
 
                 case 'POST /webui/server/start':
@@ -1387,6 +1420,14 @@ function createFixtureTransport() {
                     if (method === 'PUT' && path.startsWith('/machine/state/')) {
                         SERVER.stateRequests.push(path.slice('/machine/state/'.length));
                         return ok(null);
+                    }
+                    if (SERVER.pluginTokens && method === 'POST'
+                        && /^\/plugins\/[^/]+\/(enable|disable|settings)$/.test(path)) {
+                        const denial = pluginDenial(headers);
+                        if (denial) return fail(denial.status, { error: denial.error });
+                        if (path === `/plugins/${encodeURIComponent(MANAGE_PROBE_PLUGIN_ID)}/disable`) {
+                            return fail(404, { error: `Plugin not found: ${MANAGE_PROBE_PLUGIN_ID}` });
+                        }
                     }
                     if (method === 'GET' && /^\/plugins\/[^/]+\/settings$/.test(path)) {
                         const id = path.split('/')[2];
@@ -1488,10 +1529,10 @@ const settle = async () => {
 
 const api = {
     /** Create the screen inside `#stage`. Idempotent: a second call reuses the first. */
-    async mount({ canManage = false } = {}) {
+    async mount({ canManage = false, skinAccess = false } = {}) {
         const host = stage();
         if (!screen) {
-            model = buildModel({ canManage });
+            model = buildModel({ canManage, skinAccess });
             screen = document.createElement('settings-screen');
             screen.boot = Object.freeze({ settings: settingsStore });
             screen.model = model;
@@ -1657,6 +1698,7 @@ const api = {
         devices: SERVER.devices.map((device) => ({ ...device })),
         skinDefault: SERVER.skinDefault,
         skinServing: SERVER.skinServing,
+        pageTrusted: SERVER.pageTrusted,
         skinUpdates: SERVER.skinUpdates,
         /** How many feedback reports actually reached the wire. A refusal must not. */
         feedbackPosts: SERVER.feedbackPosts,
@@ -1689,9 +1731,21 @@ const api = {
         return true;
     },
 
+    protectPlugins(tokens = null) {
+        SERVER.pluginTokens = tokens ? { ...tokens } : null;
+        return true;
+    },
+
+    bearers: () => SERVER.bearers.map((entry) => ({ ...entry })),
+
     addPlugin(manifest, settings = {}) {
         SERVER.plugins.push(JSON.parse(JSON.stringify(manifest)));
         SERVER.pluginSettings[manifest.id] = { ...settings };
+        return true;
+    },
+
+    clearPlugins() {
+        SERVER.plugins.length = 0;
         return true;
     },
 

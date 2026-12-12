@@ -3,7 +3,10 @@
  */
 
 import { buildPath, callRoute, routeById } from '../data/rea-routes.js';
+import { MANAGE, createManageToken, manageVerdict, refusalReason, refusedFor } from './manage-access.js';
 import { createStore } from './store.js';
+
+export { MANAGE, MANAGE_REASON, MANAGE_TOKEN_KEY } from './manage-access.js';
 
 export const PLUGINS_STATUS = Object.freeze({
     IDLE: 'idle',
@@ -18,23 +21,12 @@ export const SETTING_TYPES = Object.freeze(['string', 'number', 'boolean']);
 /** The Visualizer plugin's id, as the manifest spells it. One leaf addresses it by name. */
 export const VISUALIZER_PLUGIN_ID = 'visualizer.reaplugin';
 
-/** What the app answered when this skin asked if it may change plugins. */
-export const MANAGE = Object.freeze({
-    UNKNOWN: 'unknown',
-    ALLOWED: 'allowed',
-    REFUSED: 'refused',
-    ORIGIN: 'origin',
-    UNREACHABLE: 'unreachable',
-});
-
 /**
  * The plugin id of the probe. The app refuses a plugin id that holds a character Windows
  * cannot use in a file name, so no installed plugin can have this id, and a disable for it
  * is answered 404 with nothing changed. Without authorization the answer is 401 or 403.
  */
 export const MANAGE_PROBE_PLUGIN_ID = 'decal-manage-probe*';
-
-const ORIGIN_REFUSAL = 'Extension management is not allowed from this browser origin';
 
 const EMPTY_STATE = Object.freeze({
     status: PLUGINS_STATUS.IDLE,
@@ -48,25 +40,11 @@ const EMPTY_STATE = Object.freeze({
     error: null,
     writeError: null,
     manage: MANAGE.UNKNOWN,
+    manageReason: null,
+    token: Object.freeze({ saved: false, tail: '' }),
 });
 
-function manageVerdict(result) {
-    if (result && result.ok) return MANAGE.ALLOWED;
-    const status = typeof result?.status === 'number' ? result.status : null;
-    if (status === 401) return MANAGE.REFUSED;
-    if (status === 403) {
-        return result.problem && result.problem.error === ORIGIN_REFUSAL ? MANAGE.ORIGIN : MANAGE.REFUSED;
-    }
-    if (status === null || status >= 500) return MANAGE.UNREACHABLE;
-    return MANAGE.ALLOWED;
-}
-
-function refusedFor(result) {
-    const verdict = manageVerdict(result);
-    return verdict === MANAGE.REFUSED || verdict === MANAGE.ORIGIN ? verdict : null;
-}
-
-export function createPluginsStore({ transport, logger = null } = {}) {
+export function createPluginsStore({ transport, logger = null, tokenStore = null, manageToken = null } = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createPluginsStore: a transport must be injected (see createReaTransport)');
     }
@@ -77,7 +55,10 @@ export function createPluginsStore({ transport, logger = null } = {}) {
     let probingRound = 0;
     let manageRound = 0;
     let probesSent = 0;
+    const manager = manageToken ?? createManageToken({ tokenStore });
     const canManage = () => store.get().manage === MANAGE.ALLOWED;
+
+    const manageCall = (id, options, how) => manager.call(transport, id, options, how);
 
     const publish = (patch) => {
         store.set({ ...store.get(), ...patch });
@@ -91,6 +72,9 @@ export function createPluginsStore({ transport, logger = null } = {}) {
         }
         return publish({ drafts: Object.freeze(kept), dirty: Object.keys(kept).length > 0 });
     }
+
+    if (manager.saved) publish({ token: manager.state() });
+    const unwatchToken = manager.subscribe(() => publish({ token: manager.state() }));
 
     function start() {
         publish({ status: PLUGINS_STATUS.LOADING });
@@ -112,31 +96,58 @@ export function createPluginsStore({ transport, logger = null } = {}) {
         return store.get();
     }
 
+    const probeOnce = (bare) => manageCall('postPluginsByIdDisable', {
+        params: { id: MANAGE_PROBE_PLUGIN_ID },
+        body: {},
+    }, { bare });
+
+    async function askApp(round) {
+        const knownToAsk = manager.asked && manager.saved;
+        let answer = await probeOnce(!knownToAsk);
+        if (round !== manageRound) return;
+        const first = manageVerdict(answer.result);
+        if (!knownToAsk && first === MANAGE.ALLOWED) manager.require(false);
+        if (!knownToAsk && first === MANAGE.REFUSED) {
+            manager.require(true);
+            if (manager.saved) {
+                answer = await probeOnce(false);
+                if (round !== manageRound) return;
+            }
+        }
+        const { result, sent: withToken } = answer;
+        const manage = manageVerdict(result);
+        if (manage !== MANAGE.ALLOWED && log && log.warn) {
+            log.warn(`plugin changes are not allowed: ${manage} (${result.status ?? result.kind})`);
+        }
+        publish({ manage, manageReason: refusalReason(result, withToken) });
+    }
+
     function probe() {
         if (probing && probingRound === manageRound) return probing;
         const round = ++manageRound;
         probingRound = round;
         probesSent += 1;
-        const sent = callRoute(transport, 'postPluginsByIdDisable', {
-            params: { id: MANAGE_PROBE_PLUGIN_ID },
-            body: {},
-        }).then((result) => {
-            if (round !== manageRound) return;
-            const manage = manageVerdict(result);
-            if (manage !== MANAGE.ALLOWED && log && log.warn) {
-                log.warn(`plugin changes are not allowed: ${manage} (${result.status ?? result.kind})`);
-            }
-            publish({ manage });
-        }).finally(() => { if (probing === sent) probing = null; });
+        const sent = askApp(round).finally(() => { if (probing === sent) probing = null; });
         probing = sent;
         return sent;
     }
 
-    function noteRefusal(result) {
+    function noteRefusal(result, withToken, ticket) {
         const refused = refusedFor(result);
         if (!refused) return;
+        if (!manager.current(ticket)) return;
+        if (refused === MANAGE.REFUSED && !withToken && manager.saved) {
+            void probeAgain();
+            return;
+        }
         manageRound += 1;
-        publish({ manage: refused });
+        publish({ manage: refused, manageReason: refusalReason(result, withToken) });
+    }
+
+    function probeAgain() {
+        manageRound += 1;
+        probing = null;
+        return probe();
     }
 
     return {
@@ -207,10 +218,10 @@ export function createPluginsStore({ transport, logger = null } = {}) {
             if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
             if (!patch || typeof patch !== 'object') return false;
-            const result = await callRoute(transport, 'postPluginsByIdSettings', { params: { id }, body: patch });
+            const { result, sent, ticket } = await manageCall('postPluginsByIdSettings', { params: { id }, body: patch });
             if (!result.ok) {
                 if (log && log.warn) log.warn(`plugin settings write refused for ${id}`);
-                noteRefusal(result);
+                noteRefusal(result, sent, ticket);
                 publish({ writeError: result });
                 return false;
             }
@@ -248,9 +259,12 @@ export function createPluginsStore({ transport, logger = null } = {}) {
             if (!draft) return true;
             const ok = await this.writeSettings(id, draft);
             if (!ok) return false;
-            const rest = { ...store.get().drafts };
-            delete rest[id];
-            publishDrafts(rest);
+            const drafts = store.get().drafts;
+            const left = { ...(drafts[id] ?? {}) };
+            for (const [key, value] of Object.entries(draft)) {
+                if (Object.hasOwn(left, key) && Object.is(left[key], value)) delete left[key];
+            }
+            publishDrafts({ ...drafts, [id]: left });
             return true;
         },
 
@@ -266,18 +280,25 @@ export function createPluginsStore({ transport, logger = null } = {}) {
             publishDrafts({});
         },
 
+        discardDraft(id) {
+            const drafts = store.get().drafts;
+            if (!Object.hasOwn(drafts, id)) return;
+            const rest = { ...drafts };
+            delete rest[id];
+            publishDrafts(rest);
+        },
+
         async setEnabled(id, enabled) {
             if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
             if (typeof enabled !== 'boolean') return false;
-            const result = await callRoute(
-                transport,
+            const { result, sent, ticket } = await manageCall(
                 enabled ? 'postPluginsByIdEnable' : 'postPluginsByIdDisable',
                 { params: { id }, body: {} },
             );
             if (!result.ok) {
                 if (log && log.warn) log.warn(`plugin ${enabled ? 'enable' : 'disable'} refused for ${id}`);
-                noteRefusal(result);
+                noteRefusal(result, sent, ticket);
                 publish({ writeError: result });
                 return false;
             }
@@ -286,12 +307,37 @@ export function createPluginsStore({ transport, logger = null } = {}) {
             return true;
         },
 
+        get hasToken() { return manager.saved; },
+
+        /** The token this store sends, for another store that changes the same app. */
+        get manageToken() { return manager; },
+
+        /** A change refused by the app, sent by another store with the same token. */
+        reportRefusal(result, withToken, ticket) { noteRefusal(result, withToken, ticket); },
+
+        async saveToken(text) {
+            if (!(await manager.save(text))) return false;
+            publish({ writeError: null });
+            await probeAgain();
+            return true;
+        },
+
+        async removeToken() {
+            if (!(await manager.remove())) return false;
+            publish({ writeError: null });
+            await probeAgain();
+            return true;
+        },
+
         clearWriteError() {
             if (store.get().writeError === null) return;
             publish({ writeError: null });
         },
 
-        stop() { store.destroy(); },
+        stop() {
+            unwatchToken();
+            store.destroy();
+        },
     };
 }
 
@@ -318,6 +364,9 @@ export function settingFields(manifest, values) {
             isSet: state,
             /** The manifest's own default, for a field the server has never been given. */
             fallback: spec?.default,
+            min: spec?.type === 'number' && Number.isFinite(spec?.min) ? spec.min : null,
+            max: spec?.type === 'number' && Number.isFinite(spec?.max) ? spec.max : null,
+            unit: spec?.type === 'number' && typeof spec?.unit === 'string' ? spec.unit.trim() : '',
         });
     }));
 }

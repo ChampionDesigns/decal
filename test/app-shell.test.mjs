@@ -830,7 +830,11 @@ describe('app-boot', () => {
         devices.emit('message', { data: JSON.stringify(machineFrame('m-1')) });
         await settle(boot);
 
-        assert.equal(fetchImpl.calls.length, 13,
+        const afterLink = fetchImpl.calls.slice(8);
+        const pluginReads = afterLink.filter((c) => new URL(c.url).pathname === '/api/v1/plugins');
+        assert.deepEqual(pluginReads, [{ url: 'http://127.0.0.1:8080/api/v1/plugins', method: 'GET' }],
+            'the plugin list that failed at launch is read once more on the first link');
+        assert.equal(afterLink.length - pluginReads.length, 5,
             'the four MACHINE answers were re-asked, and exactly once each — the rail\'s '
             + 'targets belong to the machine that is here now, so a swap re-reads them too');
         assert.equal(boot.machineInfo.get().status, 'ready');

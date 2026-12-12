@@ -74,7 +74,7 @@ describe('a skin store that cannot manage skins sends no write', () => {
         assert.deepEqual(writes(transport), []);
         assert.equal(store.get(), before);
         assert.equal(store.get().defaultId, 'decal');
-        assert.equal(store.get().switched, null);
+        assert.equal(store.get().pending, null);
     });
 
     test('no server stop or start goes out for a switch, even from a server that would take it', async () => {

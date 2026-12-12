@@ -101,6 +101,7 @@ import socketserver
 import sys
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 
 TOOLS = pathlib.Path(__file__).resolve().parent
@@ -113,6 +114,27 @@ FIXTURES = TOOLS / "rea-fixtures"
 HASHES = TOOLS / "FIXTURES.sha256"
 LEDGER = TOOLS / "mock-fixture-ledger.json"
 SAFE_METHODS = {"GET", "HEAD"}
+MANAGE_ROUTES = (
+    ("POST", "/api/v1/plugins/<id>/settings"),
+    ("POST", "/api/v1/plugins/<id>/enable"),
+    ("POST", "/api/v1/plugins/<id>/disable"),
+    ("PUT", "/api/v1/webui/skins/default"),
+    ("POST", "/api/v1/webui/skins/update"),
+    ("DELETE", "/api/v1/webui/skins/<id>"),
+    ("POST", "/api/v1/webui/server/start"),
+    ("POST", "/api/v1/webui/server/stop"),
+)
+MANAGE_MATCH = tuple(
+    (verb, re.compile("^" + re.escape(path).replace(re.escape("<id>"), "[^/]+") + "$"))
+    for verb, path in MANAGE_ROUTES)
+MANAGE_SCOPE = "extensions:manage"
+MANAGE_DENIALS = {
+    "missing": (401, "Missing or malformed bearer token"),
+    "invalid": (401, "Invalid token"),
+    "scope": (403, f"Token is not scoped for {MANAGE_SCOPE}"),
+}
+UNTRUSTED_ORIGIN = "Extension management is not allowed from this browser origin"
+SERVER_STOP = ("POST", "/api/v1/webui/server/stop")
 
 
 def _key(path: str) -> str:
@@ -385,6 +407,56 @@ def uncontracted_matcher():
     return is_contracted
 
 
+def manage_denial(verb: str, path: str, authorization: str | None,
+                  protect: dict | None) -> tuple[int, bytes] | None:
+    """The answer of a protected app to a plugin or skin change, or None when it may run.
+
+    `protect` holds the token that carries the extensions:manage scope and, optionally,
+    a token without it. The texts are the app's own, and the contract check holds them
+    to the app source at the pin.
+    """
+    bare = path.split("?")[0]
+    if not protect or not any(verb.upper() == method and pattern.match(bare)
+                              for method, pattern in MANAGE_MATCH):
+        return None
+    found = re.fullmatch(r"Bearer\s+(\S+)", (authorization or "").strip())
+    if not found:
+        key = "missing"
+    elif found.group(1) == protect.get("token"):
+        return None
+    elif protect.get("unscoped") and found.group(1) == protect.get("unscoped"):
+        key = "scope"
+    else:
+        key = "invalid"
+    status, error = MANAGE_DENIALS[key]
+    return status, json.dumps({"error": error}).encode()
+
+
+def origin_denial(verb: str, path: str, origin: str | None, protect: dict | None,
+                  own_port: int) -> tuple[int, bytes] | None:
+    """The answer of a protected app to a change from a page it no longer serves.
+
+    The app trusts a browser origin on its own port, and on the port of the skin it
+    serves. Once its skin server stops, a page from the port it served is refused before
+    the token is read, until the mock starts again: the mock cannot start a skin server.
+    A request without an Origin header is not a browser page, so it passes on to the
+    token check.
+    """
+    bare = path.split("?")[0]
+    if not protect or origin is None or protect.get("serving", True):
+        return None
+    if not any(verb.upper() == method and pattern.match(bare)
+               for method, pattern in MANAGE_MATCH):
+        return None
+    try:
+        port = urllib.parse.urlsplit(origin).port or 80
+    except ValueError:
+        port = None
+    if port == own_port:
+        return None
+    return 403, json.dumps({"error": UNTRUSTED_ORIGIN}).encode()
+
+
 def write_response(path: str, verb: str) -> tuple[int, bytes, str]:
     """The answer to a mutating verb, derived from its contract row.
 
@@ -431,6 +503,7 @@ class MockRea(http.server.BaseHTTPRequestHandler):
     refused_paths: set[str] = set()
     is_contracted = None
     refused: set[str] = set()
+    protect: dict | None = None
     #: measurements the shot route's serve-time upgrade wrote derived channels onto
     shots_upgraded: int = 0
     #: the WebSocket half — created by `start`, loaded on the first upgrade
@@ -583,7 +656,17 @@ class MockRea(http.server.BaseHTTPRequestHandler):
         bare = self.path.split("?")[0]
         if MockRea.is_contracted and not MockRea.is_contracted(bare):
             MockRea.uncontracted.add(f"{self.command} {bare}")
+        denial = (origin_denial(self.command, self.path, self.headers.get("Origin"),
+                                MockRea.protect, self.server.server_address[1])
+                  or manage_denial(self.command, self.path, self.headers.get("Authorization"),
+                                   MockRea.protect))
+        if denial:
+            self._send(denial[0], denial[1])
+            return
         status, body, ctype = write_response(self.path, self.command)
+        if (MockRea.protect is not None and 200 <= status < 300
+                and (self.command.upper(), bare) == SERVER_STOP):
+            MockRea.protect["serving"] = False
         self._send(status, body, ctype)
 
     do_POST = do_PUT = do_PATCH = do_DELETE = _write
@@ -594,13 +677,14 @@ class Server(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
 
-def start(port=8080, record_host=None, script=None):
+def start(port=8080, record_host=None, script=None, protect=None):
     """Start the server. `script` is a `ws_frames.Script` — cadence, phase order, and the
     values no recording carries. Passing none leaves the socket half on its defaults, and
     the defaults are the honest ones: silent where nothing is recorded."""
     MockRea.record_host = record_host
     MockRea.is_contracted = uncontracted_matcher()
     MockRea.refused = refused_fixtures()
+    MockRea.protect = {**protect, "serving": True} if protect else None
     if script is not None:
         MockRea.ws_session = ws_frames.Session(script)
         MockRea.ws_replay = ws_frames.ShotReplay()
@@ -656,6 +740,13 @@ if __name__ == "__main__":
               "\n  --check-fixtures     fixture parity only"
               "\n  --check-contract     the the contract check contract check only"
               "\n  --rehash             re-write tools/FIXTURES.sha256"
+              "\n  --protect TOKEN      act as an app that requires authorization for plugin"
+              "\n                       and skin changes; TOKEN carries the extensions:manage"
+              "\n                       scope"
+              "\n  --protect-unscoped T a second token that the app knows, without that scope"
+              "\n                       (a protected app also refuses a change from a page"
+              "\n                       origin after its skin server stops, until the mock"
+              "\n                       starts again)"
               "\n\nThe WebSocket half (tools/ws_frames.py, tools/WS_FRAMES.md):"
               "\n  --ws-rate HZ         machine/scale cadence, default 10 (the real one);"
               "\n                       the 15 Hz loop proof runs this at 15"
@@ -701,7 +792,9 @@ if __name__ == "__main__":
     )
     check_fixtures()
     port = int(_arg(argv, "--port", 8080))
-    httpd = start(port=port, record_host=host, script=script)
+    protect = ({"token": _arg(argv, "--protect"), "unscoped": _arg(argv, "--protect-unscoped")}
+               if "--protect" in argv else None)
+    httpd = start(port=port, record_host=host, script=script, protect=protect)
     port = httpd.server_address[1]
     silent = [row for row, contract in ws_frames.SPECS.items() if contract["source"] == "unsourced"]
     print(f"mock ReaPrime on 127.0.0.1:{port} — ctrl-c to stop")
