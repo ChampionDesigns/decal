@@ -6,7 +6,7 @@ import { css, html, nothing, render as renderTemplate } from 'lit';
 
 import { UiElement, selectionSurface } from 'src/components/base.js';
 import { typeRoles } from 'src/components/type-roles.js';
-import { I18nController } from 'src/lib/i18n.js';
+import { I18nController, unitLabel } from 'src/lib/i18n.js';
 
 /* THE LIBRARY, COMPOSED. Every one shipped in waves 1-4. */
 import 'src/components/ui-card.js';
@@ -72,6 +72,8 @@ import { clockTime, clockTimeFromMinutes, normaliseClockFormat } from 'src/lib/w
 import { parseTime24 } from 'src/lib/time-picker-core.js';
 
 import { SAVED_IMMEDIATELY_NOTE } from 'src/lib/header-commit.js';
+
+const AUTOMATIC_LANGUAGE = 'auto';
 
 export const BESPOKE_NUMBER_FIELDS = Object.freeze({
     'schedule-keep-awake': Object.freeze({ heading: 'Stay awake for', range: KEEP_AWAKE_RANGE }),
@@ -1937,7 +1939,7 @@ export class SettingsBespokeLeaf extends UiElement {
 
     #skinRow(skin, state, updated) {
         const t = this.#i18n.t;
-        const language = this.deps?.settings?.value?.('language') ?? this.deps?.defaultLanguage;
+        const language = this.deps?.settings?.storedValue?.('language') ?? this.#i18n.language;
         const day = shortDate(skin.lastChecked, language);
         const when = skin.lastChecked === null
             ? t('Never checked')
@@ -2167,7 +2169,7 @@ export class SettingsBespokeLeaf extends UiElement {
 
     #timeLabel(at) {
         const format = normaliseClockFormat(this.deps?.settings?.value?.('clockFormat'));
-        const language = this.deps?.settings?.value?.('language') ?? this.deps?.defaultLanguage;
+        const language = this.deps?.settings?.storedValue?.('language') ?? this.#i18n.language;
         return typeof at === 'number'
             ? clockTimeFromMinutes(at, format, language)
             : clockTime(at?.h24, at?.m, format, language);
@@ -2182,14 +2184,15 @@ export class SettingsBespokeLeaf extends UiElement {
         const t = this.#i18n.t;
         const languages = this.deps?.languages ?? [];
 
-        const current = this.deps?.settings?.value?.('language') ?? this.deps?.defaultLanguage;
+        const stored = this.deps?.settings?.storedValue?.('language');
+        const current = languages.some((language) => language.code === stored) ? stored : AUTOMATIC_LANGUAGE;
 
-        const options = languages.map((language) => ({
+        const options = [{ value: AUTOMATIC_LANGUAGE, label: t('Automatic') }, ...languages.map((language) => ({
             value: language.code,
             label: language.english && language.english !== language.endonym
                 ? `${language.endonym} (${language.english})${language.partial ? ` · ${t('partial')}` : ''}`
                 : `${language.endonym}${language.partial ? ` · ${t('partial')}` : ''}`,
-        }));
+        }))];
 
         return html`<section class="group" id="language">
             <div class="form-row">
@@ -2210,7 +2213,10 @@ export class SettingsBespokeLeaf extends UiElement {
 
     #pickLanguage(code) {
         if (typeof code !== 'string' || code === '') return;
-        void Promise.resolve(this.deps?.settings?.set?.('language', code)).catch(() => {});
+        const write = code === AUTOMATIC_LANGUAGE
+            ? this.deps?.settings?.remove?.('language')
+            : this.deps?.settings?.set?.('language', code);
+        void Promise.resolve(write).catch(() => {});
     }
 
     #loadCells() {
@@ -3442,12 +3448,12 @@ export class SettingsBespokeLeaf extends UiElement {
         if (field.secure) return t(field.isSet === true ? 'Hidden' : 'Not set');
         if (field.type === 'boolean') return t(shown === true ? 'On' : 'Off');
         if (shown === undefined || shown === null || shown === '') return t('Not set');
-        return field.type === 'number' && field.unit ? `${shown} ${field.unit}` : String(shown);
+        return field.type === 'number' && field.unit ? `${shown} ${unitLabel(field.unit)}` : String(shown);
     }
 
     #pluginLimits(field) {
         const t = this.#i18n.t;
-        const unit = field.unit ? ` ${field.unit}` : '';
+        const unit = field.unit ? ` ${unitLabel(field.unit)}` : '';
         if (field.min !== null && field.max !== null) {
             return {
                 caption: t('From {min} to {max}.', { min: field.min, max: `${field.max}${unit}` }),
@@ -3708,7 +3714,7 @@ export class SettingsBespokeLeaf extends UiElement {
     #supportMessage(message) {
         const t = this.#i18n.t;
 
-        const language = this.deps?.settings?.value?.('language') ?? this.deps?.defaultLanguage;
+        const language = this.deps?.settings?.storedValue?.('language') ?? this.#i18n.language;
         const when = message.at === null ? null : shortDateTime(message.at * MS_PER_SECOND, language);
         return html`<li class="message" data-from=${message.from === null ? 'you' : 'decent'}>
             <span class="message-head">

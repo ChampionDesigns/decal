@@ -1501,12 +1501,13 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         value: select.value,
                     };
                 });
-                assert.deepEqual(shown.options, ['en', 'fr', 'ja'], 'the picker offers what it is given');
-                assert.equal(shown.value, 'en', 'and the current one is selected');
+                assert.deepEqual(shown.options, ['auto', 'en', 'fr', 'ja'], 'the picker offers Automatic, then what it is given');
+                assert.equal(shown.value, 'auto', 'with no saved choice, Automatic is selected');
+                assert.equal(shown.labels[0], 'Automatic');
                 /* THE NAME A READER LOOKS FOR IS THE ONE THEY USE, with the English name
                  * beside it — and a half-translated language says so before it is chosen. */
-                assert.match(shown.labels[1], /français \(French\)/);
-                assert.match(shown.labels[2], /partial/);
+                assert.match(shown.labels[2], /français \(French\)/);
+                assert.match(shown.labels[3], /partial/);
 
                 const after = await page.evalFn(async () => {
                     const select = window.__settings.bespokeEl().shadowRoot.getElementById('language-select');
@@ -1517,6 +1518,24 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     return window.__settings.stores().settings.value('language');
                 });
                 assert.equal(after, 'fr', 'choosing writes the one language key');
+
+                const chosen = await page.evalFn(async () => {
+                    await new Promise((r) => setTimeout(r, 0));
+                    return window.__settings.bespokeEl().shadowRoot.getElementById('language-select').value;
+                });
+                assert.equal(chosen, 'fr', 'the saved choice is selected');
+
+                const cleared = await page.evalFn(async () => {
+                    const select = window.__settings.bespokeEl().shadowRoot.getElementById('language-select');
+                    select.dispatchEvent(new CustomEvent('change', {
+                        detail: { value: 'auto' }, bubbles: true, composed: true,
+                    }));
+                    await new Promise((r) => setTimeout(r, 0));
+                    const settings = window.__settings.stores().settings;
+                    return { stored: settings.storedValue('language') ?? null, shown: select.value };
+                });
+                assert.equal(cleared.stored, null, 'Automatic removes the saved language, so the device language leads again');
+                assert.equal(cleared.shown, 'auto');
             });
 
             test('the page gives its one instruction ONCE, exactly as its sibling does', async () => {

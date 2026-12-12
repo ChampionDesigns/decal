@@ -66,7 +66,10 @@ The canaries are in `test/fixtures/canaries/`, the clean counter-example in
 
 ## i18n
 
-`build-i18n.js` generates `i18n/en.json` from `i18n/source/`.
+`build-i18n.js` generates `i18n/<lang>.json` from `i18n/source/`.
+`import-translations.js` maps a translation sheet onto the keys in
+`i18n/source/strings.json` and writes `i18n/source/<lang>.json`. The rules and the
+source of the sheet are in `i18n/source/README.md`.
 
 ## MachineState
 

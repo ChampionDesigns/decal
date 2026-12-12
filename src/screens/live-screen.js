@@ -119,11 +119,11 @@ const statTileStyle = (gauge) => {
 
 const gaugeSize = (gauge) => gauge.size || 'lg';
 
-const OLDER_GLYPH = svg`<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"
+const OLDER_GLYPH = svg`<svg class="glyph inline" viewBox="0 0 24 24" aria-hidden="true"
     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
     stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`;
 
-const NEWER_GLYPH = svg`<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"
+const NEWER_GLYPH = svg`<svg class="glyph inline" viewBox="0 0 24 24" aria-hidden="true"
     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
     stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>`;
 
@@ -403,6 +403,10 @@ export class LiveScreen extends UiElement {
         .glyph {
             inline-size: var(--ui-icon);
             block-size: var(--ui-icon);
+        }
+
+        .glyph.inline {
+            scale: var(--ui-inline-sign, 1) 1;
         }
 
         .clock {

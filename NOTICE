@@ -10,4 +10,12 @@ Parts of Decal are derived from Streamline.js:
   Licensed under GPL-3.0-or-later
   https://github.com/decentespresso/streamline-js
 
+The translations in i18n/source/ come from the Streamline.js translation
+sheet, "src/ui/de1 gui translation - Sheet1.csv" at commit 6b7dec6. That
+sheet began as the translation sheet of de1app:
+
+  de1app - Decent Espresso machine app
+  Licensed under GPL-3.0
+  https://github.com/decentespresso/de1app
+
 The files in vendor/ and fonts/ keep their own licences: see vendor/README.md.

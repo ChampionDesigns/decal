@@ -31,6 +31,7 @@ export const listboxStyles = css`
         inline-size: var(--ui-space-5);
         color: var(--ui-muted);
         font-size: var(--ui-text-sm);
+        scale: var(--ui-inline-sign, 1) 1;
     }
 
     .group > ui-list-row {

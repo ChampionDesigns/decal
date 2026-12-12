@@ -113,6 +113,10 @@ export class UiActionKeyRail extends UiElement {
             color: var(--ui-muted);
         }
 
+        .glyph.inline {
+            scale: var(--ui-inline-sign, 1) 1;
+        }
+
         .glyph-accent {
             color: var(--ui-steel);
         }
@@ -182,7 +186,7 @@ export class UiActionKeyRail extends UiElement {
 
     #glyph(key, inkClass) {
         return html`<svg
-            class="glyph${inkClass}"
+            class="glyph${inkClass}${key.action.startsWith('move-') ? ' inline' : ''}"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"

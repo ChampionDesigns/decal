@@ -5,7 +5,7 @@
 import { css, html, nothing } from 'lit';
 
 import { UiElement } from 'src/components/base.js';
-import { I18nController } from 'src/lib/i18n.js';
+import { I18nController, followLanguageSetting } from 'src/lib/i18n.js';
 import { bootFromWindow, BOOT_PHASE } from 'src/lib/app-boot.js';
 import { reconnectingSocketFactory } from 'src/data/rea-sockets.js';
 import { createThemeController, LIGHT_QUERY } from 'src/lib/theme.js';
@@ -156,6 +156,8 @@ export class AppRoot extends UiElement {
 
     #stopFit = null;
 
+    #stopLanguage = null;
+
     #onIntent = null;
 
     /** True when this element built its own boot object and therefore owns its teardown. */
@@ -190,6 +192,7 @@ export class AppRoot extends UiElement {
         }
 
         void this.#hydrateDensity();
+        void this.#followLanguage();
 
         this.#unwatchBoot = this.boot.subscribe((state) => this.#onBootState(state));
 
@@ -241,6 +244,8 @@ export class AppRoot extends UiElement {
         this.#onIntent = null;
         this.#stopFit?.();
         this.#stopFit = null;
+        this.#stopLanguage?.();
+        this.#stopLanguage = null;
         if (this.#onHashChange) globalThis.removeEventListener?.('hashchange', this.#onHashChange);
         this.#onHashChange = null;
         if (this.#onBeforeUnload) globalThis.removeEventListener?.('beforeunload', this.#onBeforeUnload);
@@ -275,6 +280,14 @@ export class AppRoot extends UiElement {
         });
         this.#theme.followSystem();
         this.#theme.hydrate();
+    }
+
+    async #followLanguage() {
+        const settings = this.boot?.settings ?? null;
+        if (typeof settings?.subscribe !== 'function' || this.#stopLanguage) return;
+        const pending = followLanguageSetting({ settings, root: globalThis.document?.documentElement ?? null });
+        this.#stopLanguage = () => { void pending.then((stop) => stop()); };
+        await pending;
     }
 
     async #hydrateDensity() {

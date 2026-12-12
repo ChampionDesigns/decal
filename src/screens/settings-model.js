@@ -27,14 +27,12 @@ import { createMachineStateStore } from 'src/stores/machine-state-store.js';
 import { callRoute } from 'src/data/rea-routes.js';
 import { CAPABILITY } from 'src/stores/capabilities-store.js';
 import { FEED } from 'src/stores/live-stores.js';
-import { DEFAULT_LANGUAGE } from 'src/lib/i18n.js';
+import { DEFAULT_LANGUAGE, LANGUAGES } from 'src/lib/i18n.js';
 
 /** boot -> the bundle both models come out of. Weak; a destroyed boot takes it with it. */
 const MODELS = new WeakMap();
 
-export const AVAILABLE_LANGUAGES = Object.freeze([
-    Object.freeze({ code: DEFAULT_LANGUAGE, endonym: 'English', english: 'English', partial: false }),
-]);
+export const AVAILABLE_LANGUAGES = LANGUAGES;
 
 export function settingsModelFor(boot) {
     return bundleFor(boot)?.leaf ?? null;

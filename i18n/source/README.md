@@ -9,8 +9,7 @@ diff. Edit here, then run:
     node scripts/build-i18n.js          # write i18n/<lang>.json
     node scripts/build-i18n.js --check  # exit 1 if anything committed is stale
 
-v1 ships English only — but the *mechanism* ships in v1, because retrofitting it
-later costs every component. The old skin fetched a 1.5 MB CSV at boot and translated
+The old skin fetched a 1.5 MB CSV at boot and translated
 by walking the document (`document.querySelectorAll('[data-i18n-key]')`, then
 overwriting `textContent`); a `querySelectorAll` cannot cross a shadow boundary, so
 that approach is not slow here, it is impossible. `src/lib/i18n.js` replaces it: a
@@ -21,7 +20,39 @@ reactive value each component reads.
 | File | What |
 |---|---|
 | `strings.json` | the key set, in one place, one entry per line. Authored. |
-| `<lang>.json` | a flat `{ "<key>": "<translation>" }` map for one language. Add one to add a language; none exist in v1. |
+| `<lang>.json` | a flat `{ "<key>": "<translation>" }` map for one language. Add one to add a language. |
+
+## Languages and where their text comes from
+
+Decal ships English and 15 more languages: `fr es de de-ch it pt nl da sv nb zh-hans
+zh-hant ko ar he`. `src/lib/i18n.js` lists them for the language picker. Arabic and
+Hebrew set `dir="rtl"` on the document, and the layout mirrors.
+
+The translations come from a GPL translation sheet. `NOTICE` names the sheet, its
+repository, the commit and the licences.
+
+`scripts/import-translations.js` maps the sheet onto the keys in `strings.json`:
+
+    node scripts/import-translations.js "<path to the sheet>.csv" --dry-run
+    node scripts/import-translations.js "<path to the sheet>.csv"
+    node scripts/build-i18n.js
+
+The import rules:
+
+* A sheet row matches a key by its English text. An exact match wins over a match that
+  differs only in case.
+* When rows disagree, the value that most rows give wins. A tie is left out.
+* A key that the sheet does not have stays English. Nothing is machine-translated.
+* A translation must have the same `{name}` placeholders as its key.
+* A translation takes the casing of its key (capitals, or a capital first letter).
+* Unit symbols (`g`, `mL`, `mm`, `bar`, `mL/s`, `g/s`, `°C`, `°F`, `W`, `V`, `Hz`, `kPa`)
+  are never translated. Word units (`s`, `min`, `hr`) are.
+* `OTHER_MEANING` in the script lists English words that the sheet translates in a
+  different sense than Decal uses them (for example "Date" as the fruit). They stay English.
+* An entry already in a `<lang>.json` that the sheet does not give stays.
+
+The sheet columns `kr` and `no` become `ko` and `nb`. A device that asks for `de-CH`
+starts in German; Swiss German (`de-ch`) is a choice in the picker only.
 
 ## The rules the generator enforces
 
