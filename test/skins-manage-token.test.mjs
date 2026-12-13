@@ -117,7 +117,7 @@ function tokenStorage(seed = null) {
     const storage = createStorageRouter({
         backends: { [LAYERS.local]: local, [LAYERS.session]: createMemoryBackend() },
     });
-    if (seed !== null) local.set(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`, seed);
+    if (seed !== null) local.set(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`, { token: seed, host: 'http://test' });
     return storage;
 }
 
@@ -181,7 +181,7 @@ describe('the skin store sends the management token on skin changes only', () =>
 
     test('the token object refuses a read route and sends nothing', async () => {
         const transport = protectedApp();
-        const token = createManageToken({ tokenStore: tokenStorage(TOKEN) });
+        const token = createManageToken({ tokenStore: tokenStorage(TOKEN), host: 'http://test' });
         for (const id of ['getWebuiSkins', 'getWebuiSkinsDefault', 'getPlugins', 'getPluginsByIdSettings']) {
             await assert.rejects(token.call(transport, id), /carries no token/);
         }
@@ -436,7 +436,7 @@ describe('a skin switch leaves the skin server running', () => {
 
     test('the token refuses a server stop or start and sends nothing', async () => {
         const transport = protectedApp();
-        const token = createManageToken({ tokenStore: tokenStorage(TOKEN) });
+        const token = createManageToken({ tokenStore: tokenStorage(TOKEN), host: 'http://test' });
         for (const id of ['postWebuiServerStop', 'postWebuiServerStart']) {
             await assert.rejects(token.call(transport, id), /carries no token/);
         }
@@ -525,7 +525,7 @@ describe('a late refusal for a token that is no longer current', () => {
         const app = { valid: OLD, held: [] };
         const transport = {
             app,
-            url: (path) => path,
+            url: (path) => `http://test${path}`,
             socketUrl: () => 'ws://test',
             async request(path, { method = 'GET', headers = null } = {}) {
                 if (method === 'GET' && path === '/plugins') {

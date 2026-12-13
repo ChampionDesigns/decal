@@ -66,7 +66,7 @@ function tokenStorage(seed = null) {
     const storage = createStorageRouter({
         backends: { [LAYERS.local]: local, [LAYERS.session]: createMemoryBackend() },
     });
-    if (seed !== null) local.set(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`, seed);
+    if (seed !== null) local.set(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`, { token: seed, host: 'http://test' });
     return { storage, local };
 }
 

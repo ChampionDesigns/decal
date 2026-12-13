@@ -68,10 +68,10 @@ export function writeRefusal(result, sentToken) {
 }
 
 function readRecord(stored) {
-    if (typeof stored === 'string') return stored.trim() ? { token: stored.trim(), host: null } : null;
+    if (typeof stored === 'string') return stored.trim() ? { token: stored.trim(), host: null, addressless: true } : null;
     if (!stored || typeof stored !== 'object') return null;
     if (typeof stored.token !== 'string' || !stored.token.trim()) return null;
-    return { token: stored.token.trim(), host: typeof stored.host === 'string' ? stored.host : null };
+    return { token: stored.token.trim(), host: typeof stored.host === 'string' ? stored.host : null, addressless: false };
 }
 
 function heldLocally(id) {
@@ -117,11 +117,13 @@ export function createManageToken({ tokenStore = null, host = null } = {}) {
         }
         const record = readRecord(stored);
         if (!record) return null;
-        if (record.host === null && host !== null && typeof tokenStore.set === 'function') {
-            try { await tokenStore.set(MANAGE_TOKEN_KEY, { token: record.token, host }); } catch {  }
-            return record.token;
+        if (record.addressless) {
+            if (typeof tokenStore.remove === 'function') {
+                try { await tokenStore.remove(MANAGE_TOKEN_KEY); } catch {  }
+            }
+            return null;
         }
-        return record.host === host || record.host === null ? record.token : null;
+        return record.host === host ? record.token : null;
     }
 
     function reload() {

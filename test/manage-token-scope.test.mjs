@@ -81,15 +81,21 @@ describe('the plugin management token goes only to the app it was saved for', ()
             'the token stays saved for the app it belongs to');
     });
 
-    test('a token saved before it carried an address is kept for the app this page uses now', async () => {
+    test('a token saved before it carried an address is removed and never sent', async () => {
         const { local, page } = sharedStorage();
         local.set(PHYSICAL, TOKEN);
         const transport = app();
         const store = createPluginsStore({ transport, tokenStore: page() });
         await store.load();
-        assert.equal(store.get().token.saved, true);
-        assert.equal(store.get().manage, MANAGE.ALLOWED);
+        assert.equal(store.get().token.saved, false);
+        assert.equal(store.get().manage, MANAGE.REFUSED);
+        assert.equal(store.get().manageReason, MANAGE_REASON.NO_TOKEN);
+        assert.equal(await store.setEnabled('w.reaplugin', true), false);
+        for (const call of transport.calls) assert.equal(call.auth, null, call.key);
+        assert.equal(await local.get(PHYSICAL), undefined, 'the addressless token is removed');
+        assert.equal(await store.saveToken(TOKEN), true);
         assert.deepEqual(await local.get(PHYSICAL), { token: TOKEN, host: 'http://first.test:8080' });
+        assert.equal(store.get().manage, MANAGE.ALLOWED);
     });
 });
 

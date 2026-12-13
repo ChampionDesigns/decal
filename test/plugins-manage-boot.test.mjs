@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createAppBoot } from '../src/lib/app-boot.js';
+import { reaBaseUrl } from '../src/data/rea-transport.js';
 import { WS_CHANNELS } from '../src/data/rea-ws-channels.js';
 import { MANAGE_PROBE_PLUGIN_ID, MANAGE_TOKEN_KEY } from '../src/stores/plugins-store.js';
 import { createWebStorageBackend } from '../src/lib/storage-backends.js';
@@ -171,7 +172,8 @@ function pageStorage(seed) {
 
 function tokenPage() {
     const key = `${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`;
-    const local = pageStorage({ [key]: JSON.stringify('a-token') });
+    const host = new URL(reaBaseUrl(LOCATION)).origin;
+    const local = pageStorage({ [key]: JSON.stringify({ token: 'a-token', host }) });
     let changed = null;
     const h = bootHarness({
         extra: {
