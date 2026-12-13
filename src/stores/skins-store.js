@@ -192,7 +192,7 @@ export function createSkinsStore({
                     callRoute(transport, 'getWebuiSkins'),
                     callRoute(transport, 'getWebuiSkinsDefault'),
                 ]);
-                if (round !== loadRound) return store.get();
+                if (round !== loadRound) return inFlight ?? store.get();
 
                 if (!list.ok) {
                     log.info(`webui skins read failed: ${list.status ?? 'no status'}`);

@@ -70,7 +70,12 @@ function protectedApp({ protect = true } = {}) {
         async request(path, { method = 'GET', body, headers = null } = {}) {
             const key = `${method} ${path}`;
             calls.push({ key, headers: headers ? { ...headers } : null });
-            if (key === 'GET /webui/skins') return ok(app.skins.map((skin) => ({ ...skin })));
+            if (key === 'GET /webui/skins') {
+                const list = app.skins.map((skin) => ({ ...skin }));
+                const hold = app.holdList?.shift();
+                if (hold) await hold;
+                return ok(list);
+            }
             if (key === 'GET /webui/skins/default') {
                 const id = app.chosen;
                 const hold = app.holdDefault;
@@ -92,6 +97,9 @@ function protectedApp({ protect = true } = {}) {
                     app.origin = true;
                 }
                 if (key === 'POST /webui/server/start') app.serving = app.chosen;
+                if (key === 'POST /webui/skins/update' && app.updates) {
+                    app.skins = app.skins.map((skin) => ({ ...skin, version: app.updates[skin.id] ?? skin.version }));
+                }
                 if (key.startsWith('DELETE /webui/skins/')) {
                     const id = decodeURIComponent(path.split('/')[3]);
                     app.skins = app.skins.filter((skin) => skin.id !== id);
@@ -622,6 +630,31 @@ describe('the pending note follows the default that the app reports', () => {
         await early;
         assert.equal(skins.get().defaultId, 'other');
         assert.equal(skins.get().pending, 'other');
+    });
+
+    test('an update that a newer read overtakes reports the versions of the newest read', async () => {
+        const { transport, skins } = await stores();
+        const reads = () => transport.calls.filter((call) => call.key === 'GET /webui/skins').length;
+        const settle = () => new Promise((resolve) => { setImmediate(resolve); });
+        const held = [];
+        const hold = () => new Promise((resolve) => { held.push(resolve); });
+        transport.app.updates = { other: '2.0.0' };
+        transport.app.holdList = [hold(), hold()];
+        const before = reads();
+        const updating = skins.updateAll();
+        while (reads() < before + 1) await settle();
+        const removing = skins.remove('third');
+        while (reads() < before + 2) await settle();
+        held[0]();
+        await settle();
+        await settle();
+        assert.equal(skins.get().updateRan, false, 'the update waits for the newest read');
+        held[1]();
+        assert.equal(await updating, true);
+        assert.equal(await removing, true);
+        assert.deepEqual(skins.get().updated, [{ id: 'other', from: '1.0.0', to: '2.0.0' }]);
+        assert.equal(skins.get().updateRan, true);
+        assert.deepEqual(skins.skins().map((skin) => [skin.id, skin.version]), [['decal', '0.1.0'], ['other', '2.0.0']]);
     });
 
     test('a switch back to the skin that this page is leaves nothing pending', async () => {
