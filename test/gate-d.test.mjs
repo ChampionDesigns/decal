@@ -172,6 +172,8 @@ describe('Gate D control — prose is not code', () => {
         assert.equal(collectConstructedPaths('const a = html`<a href="/api/v1/shots/${id}">${n}</a>`;').length, 1);
         assert.equal(collectConstructedPaths('const a = html`<code>/shots/${id}</code>`;').length, 1);
         assert.equal(collectConstructedPaths('const a = `/shots/${id}`;').length, 1);
+        assert.equal(collectConstructedPaths('const a = html`<a href=${x}/${id}>Go</a>`;').length, 1);
+        assert.deepEqual(collectConstructedPaths('const a = html`<input type="text" ${on} /><img alt="" />`;'), []);
     });
 
     test('a css tagged template is not a constructed path', () => {
