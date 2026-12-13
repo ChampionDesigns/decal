@@ -180,6 +180,29 @@ describe('Gate D control — prose is not code', () => {
         assert.equal(collectConstructedPaths('const a = html`<a href=machine/${id}>Go</a>`;').length, 1);
     });
 
+    test('a slash after an equals sign and a space starts a value, not a self-closing tag', () => {
+        const plants = [
+            'const a = html`<a href= /${id}>Go</a>`;',
+            'const a = html`<a href = /${id}>Go</a>`;',
+            'const a = html`<a href=\t/${id}>Go</a>`;',
+            'const a = html`<a class="b" href= /${id}>Go</a>`;',
+            'const a = `<a href= /${id}>`;',
+        ];
+        for (const source of plants) {
+            assert.equal(collectConstructedPaths(source).length, 1, source);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+                ['coverage-constructed-path'], source);
+        }
+        assert.deepEqual(collectConstructedPaths('const a = html`<p>${n}<br/><img alt="${a}" /></p>`;'), []);
+    });
+
+    test('a tag-shaped text in a template that is not markup is kept', () => {
+        const source = 'fetch(`${endpoint}?end=</item>${suffix}`);';
+        assert.deepEqual(collectConstructedPaths(source), ['?end=</item>']);
+        assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+            ['coverage-constructed-path']);
+    });
+
     test('a slash right after a regex is a division', () => {
         const source = 'const s = `${/x/ / measure(`/unlisted/${id}`)}`;';
         assert.deepEqual(collectConstructedPaths(source), ['/unlisted/']);
