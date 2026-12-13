@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { stripComments } from './lib/source-scan.js';
+import { regexAllowed, stripComments } from './lib/source-scan.js';
 import { PINNED_COMMIT, REA_ROOT, resolveReaCommit } from './lib/rea-source.js';
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -72,10 +72,25 @@ function skipQuoted(code, start) {
     return code.length;
 }
 
+function regexEnd(code, start) {
+    if (!regexAllowed(code.slice(Math.max(0, start - 24), start))) return -1;
+    let inClass = false;
+    for (let j = start + 1; j < code.length; j += 1) {
+        const ch = code[j];
+        if (ch === '\\') { j += 1; continue; }
+        if (ch === '\n') return -1;
+        if (ch === '[') inClass = true;
+        else if (ch === ']') inClass = false;
+        else if (ch === '/' && !inClass) return j;
+    }
+    return -1;
+}
+
 function skipInterpolation(code, start) {
     let depth = 0;
     for (let j = start; j < code.length; j += 1) {
         const ch = code[j];
+        if (ch === '/') { const end = regexEnd(code, j); if (end > 0) j = end; continue; }
         if (ch === "'" || ch === '"' || ch === '`') { j = skipQuoted(code, j); continue; }
         if (ch === '{') { depth += 1; continue; }
         if (ch === '}') { if (depth === 0) return j; depth -= 1; }
@@ -87,13 +102,44 @@ export function extractStringLiterals(source) {
     const code = stripComments(source);
     const out = [];
     scanLiterals(code, 0, code.length, out);
+    const seen = new Set(out.map((s) => `${s.index}:${s.value}`));
+    for (const s of scanLiteralsByBraceCount(code)) {
+        if (!seen.has(`${s.index}:${s.value}`)) out.push(s);
+    }
     return out.sort((a, b) => a.index - b.index);
+}
+
+function scanLiteralsByBraceCount(code) {
+    const out = [];
+    let i = 0;
+    while (i < code.length) {
+        const c = code[i];
+        if (c !== "'" && c !== '"' && c !== '`') { i += 1; continue; }
+        const quote = c;
+        let value = '';
+        let interpolated = false;
+        let j = i + 1;
+        let depth = 0;
+        for (; j < code.length; j += 1) {
+            const ch = code[j];
+            if (ch === '\\') { value += code[j + 1] ?? ''; j += 1; continue; }
+            if (quote === '`' && ch === '$' && code[j + 1] === '{') { interpolated = true; depth += 1; j += 1; continue; }
+            if (depth > 0) { if (ch === '}') depth -= 1; continue; }
+            if (ch === quote) break;
+            if (quote !== '`' && ch === '\n') break;
+            value += ch;
+        }
+        out.push({ value, quote, interpolated, index: i });
+        i = j + 1;
+    }
+    return out;
 }
 
 function scanLiterals(code, from, to, out) {
     let i = from;
     while (i < to) {
         const c = code[i];
+        if (c === '/') { const end = regexEnd(code, i); i = end > 0 ? end + 1 : i + 1; continue; }
         if (c !== "'" && c !== '"' && c !== '`') { i += 1; continue; }
         const quote = c;
         let value = '';

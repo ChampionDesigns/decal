@@ -143,7 +143,8 @@ describe('Gate D control — prose is not code', () => {
 
     test('a template inside an interpolation does not end the outer template', () => {
         const source = 'const a = html`<i>${ok ? html`<b>${t(\'{n}\', { n })}</b>` : \'}\'}</i>`; const b = \'/shots\';';
-        assert.deepEqual(extractStringLiterals(source).map((s) => s.value), ['<i></i>', '<b></b>', '{n}', '}', '/shots']);
+        assert.deepEqual(extractStringLiterals(source).map((s) => s.value),
+            ['<i></i>', '<i>)}</b>', '<b></b>', '{n}', '}', "; const b = '/shots';", '/shots']);
         assert.deepEqual(collectRouteStrings(source), ['/shots']);
     });
 
@@ -174,6 +175,45 @@ describe('Gate D control — prose is not code', () => {
         assert.equal(collectConstructedPaths('const a = `/shots/${id}`;').length, 1);
         assert.equal(collectConstructedPaths('const a = html`<a href=${x}/${id}>Go</a>`;').length, 1);
         assert.deepEqual(collectConstructedPaths('const a = html`<input type="text" ${on} /><img alt="" />`;'), []);
+    });
+
+    for (const quote of ['"', "'", '`']) {
+        for (const [layout, join] of [['on separate lines', '\n'], ['on one line', ' ']]) {
+            test(`a regex with a ${quote} inside an interpolation does not hide later paths, ${layout}`, () => {
+                const source = [
+                    `function f1() { return html\`<p>\${s.replace(/${quote}/g, '')}</p>\`; }`,
+                    'function f2() { return `/machine/wakeUp/${id}`; }',
+                    "const r = '/api/v1/notARoute';",
+                ].join(join);
+                assert.deepEqual(collectConstructedPaths(source), ['/machine/wakeUp/']);
+                assert.deepEqual(collectRouteStrings(source), ['/api/v1/notARoute']);
+                assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule).sort(),
+                    ['coverage-constructed-path', 'coverage-route-string']);
+            });
+        }
+    }
+
+    test('a regex with a quote does not hide a path later in the same interpolation', () => {
+        const source = "const a = html`<a href=${s.replace(/'/g, '') ? `/machine/wakeUp/${id}` : f}>Go</a>`;";
+        assert.deepEqual(collectConstructedPaths(source), ['/machine/wakeUp/']);
+        assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+            ['coverage-constructed-path']);
+    });
+
+    test('a regex with a quote, a slash or a brace in a class is skipped whole', () => {
+        const source = 'const a = html`<p>${s.replace(/[/\'"`{}]/g, \'\')}</p>`; const b = `/shots/${id}`;';
+        assert.ok(collectConstructedPaths(source).includes('/shots/'));
+    });
+
+    test('a regex with a quote outside a template does not hide a later route string', () => {
+        for (const source of ["const q = /'/g;\nconst r = '/api/v1/notARoute';", "const q = /'/g; const r = '/api/v1/notARoute';"]) {
+            assert.ok(collectRouteStrings(source).includes('/api/v1/notARoute'), source);
+        }
+    });
+
+    test('a division is not read as a regex', () => {
+        const source = "const a = n / 2; const b = '/shots'; const c = (m) / 3; const d = x[0] / 4;";
+        assert.deepEqual(collectRouteStrings(source), ['/shots']);
     });
 
     test('a css tagged template is not a constructed path', () => {

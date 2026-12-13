@@ -10,7 +10,7 @@
 const REGEX_KEYWORDS = /(?:^|[^A-Za-z0-9_$.])(return|typeof|instanceof|in|of|new|delete|void|case|do|else|yield|await)$/;
 
 /** Whether a `/` at this point opens a regex literal rather than dividing. */
-function regexAllowed(tail) {
+export function regexAllowed(tail) {
     const t = tail.replace(/\s+$/, '');
     if (t === '') return true;
     if (t.endsWith('++') || t.endsWith('--')) return false;
