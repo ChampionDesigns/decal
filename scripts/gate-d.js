@@ -86,8 +86,13 @@ function skipInterpolation(code, start) {
 export function extractStringLiterals(source) {
     const code = stripComments(source);
     const out = [];
-    let i = 0;
-    while (i < code.length) {
+    scanLiterals(code, 0, code.length, out);
+    return out.sort((a, b) => a.index - b.index);
+}
+
+function scanLiterals(code, from, to, out) {
+    let i = from;
+    while (i < to) {
         const c = code[i];
         if (c !== "'" && c !== '"' && c !== '`') { i += 1; continue; }
         const quote = c;
@@ -97,7 +102,13 @@ export function extractStringLiterals(source) {
         for (; j < code.length; j += 1) {
             const ch = code[j];
             if (ch === '\\') { value += code[j + 1] ?? ''; j += 1; continue; }
-            if (quote === '`' && ch === '$' && code[j + 1] === '{') { interpolated = true; j = skipInterpolation(code, j + 2); continue; }
+            if (quote === '`' && ch === '$' && code[j + 1] === '{') {
+                interpolated = true;
+                const end = skipInterpolation(code, j + 2);
+                scanLiterals(code, j + 2, end, out);
+                j = end;
+                continue;
+            }
             if (ch === quote) break;
             if (quote !== '`' && ch === '\n') break;
             value += ch;
@@ -105,7 +116,6 @@ export function extractStringLiterals(source) {
         out.push({ value, quote, interpolated, index: i });
         i = j + 1;
     }
-    return out;
 }
 
 const looksLikeRoute = (v) => /^\/[A-Za-z0-9<{]/.test(v) && !/\s/.test(v) && v.length > 1;

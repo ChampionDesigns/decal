@@ -143,8 +143,27 @@ describe('Gate D control — prose is not code', () => {
 
     test('a template inside an interpolation does not end the outer template', () => {
         const source = 'const a = html`<i>${ok ? html`<b>${t(\'{n}\', { n })}</b>` : \'}\'}</i>`; const b = \'/shots\';';
-        assert.deepEqual(extractStringLiterals(source).map((s) => s.value), ['<i></i>', '/shots']);
+        assert.deepEqual(extractStringLiterals(source).map((s) => s.value), ['<i></i>', '<b></b>', '{n}', '}', '/shots']);
         assert.deepEqual(collectRouteStrings(source), ['/shots']);
+    });
+
+    test('a path built inside an interpolation is a constructed path, on one line or two', () => {
+        const oneLine = 'const a = html`<a href=${enabled ? `/machine/wakeUp/${id}` : fallback}>Go</a>`;';
+        const twoLines = 'const a = html`<a href=${enabled\n    ? `/machine/wakeUp/${id}` : fallback}>Go</a>`;';
+        assert.deepEqual(collectConstructedPaths(oneLine), ['/machine/wakeUp/']);
+        assert.deepEqual(collectConstructedPaths(twoLines), ['/machine/wakeUp/']);
+        const files = [{ path: 'src/screens/planted.js', source: oneLine }, { path: 'src/screens/planted2.js', source: twoLines }];
+        assert.deepEqual(checkCoverage(files, TABLE).map((v) => [v.rule, v.file]), [
+            ['coverage-constructed-path', 'src/screens/planted.js'],
+            ['coverage-constructed-path', 'src/screens/planted2.js'],
+        ]);
+    });
+
+    test('a route string inside an interpolation is still checked against the table', () => {
+        const source = 'const a = html`<a href=${on ? \'/machine/notARoute\' : nothing}>Go</a>`;';
+        assert.deepEqual(collectRouteStrings(source), ['/machine/notARoute']);
+        assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+            ['coverage-route-string']);
     });
 
     test('a closing tag is not a path, but a path in an attribute or in the text still is', () => {

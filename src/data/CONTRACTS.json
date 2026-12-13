@@ -75,6 +75,12 @@
       "convergeTo": null
     },
     {
+      "file": "src/data/rea-sockets.js",
+      "builds": [],
+      "why": "urlFor joins the socket base URL with a channel path handed to it, and adds the leading slash when the path has none. It builds no route of its own: the path always arrives from the caller or from rea-ws-channels.js, so it declares no rows.",
+      "convergeTo": null
+    },
+    {
       "file": "src/data/rea-routes.js",
       "builds": [],
       "why": "buildPath fills `<param>` placeholders from the generated table's own template. The template is the row; nothing is invented at the call site.",
