@@ -198,8 +198,14 @@ const LIVE_READINGS = { pressure: 10.6, flow: 8.4, weight: 456.7, group: 95.5, s
 
 const HOLD_STEPS = Object.freeze(['live/hold favourite', 'live/hold empty favourite', 'live/hold preset']);
 
+const anchorShown = (page, selector) => page.evalFn((target) => {
+    const live = document.querySelector('app-root').shadowRoot.querySelector('live-screen');
+    return Boolean(live.renderRoot.querySelector(target)?.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+}, selector);
+
 const holdStep = (name, hold, anchor) => ({
     name,
+    anchorShown: (page) => anchorShown(page, anchor),
     enter: async (page) => {
         await setDeep(page, 'live-screen', { _hold: hold });
         const anchored = await page.evalFn(async (selector) => {
@@ -443,7 +449,8 @@ export async function walkApp(page, { geometries = FIT_GEOMETRIES, onResult, sho
             await page.setGeometry(geometry);
             await page.settle(4);
             const result = await audit(page, JSON.stringify(step.scope ? { scopeTags: step.scope } : {}));
-            await onResult({ state: step.name, overlay: null, geometry, ...result });
+            const anchored = step.anchorShown ? { anchorShown: await step.anchorShown(page) } : {};
+            await onResult({ state: step.name, overlay: null, geometry, ...anchored, ...result });
             if (shoot) await shoot({ state: step.name, overlay: null, geometry });
             for (const entry of fresh) {
                 const { name, index } = entry;
@@ -595,6 +602,9 @@ export function textFitSuite(code) {
             const holds = HOLD_STEPS.filter((state) => !FIT_GEOMETRIES.every((geometry) => results.some((r) => r.state === state
                 && r.geometry === geometry && /ui-menu#hold-menu \| \S/.test(r.overlay ?? '') && r.shown && r.count > 0)));
             assert.deepEqual(holds, [], 'a hold menu with items was not measured');
+            const unanchored = results.filter((r) => !r.overlay && HOLD_STEPS.includes(r.state) && r.anchorShown !== true)
+                .map((r) => `${r.state} at ${r.geometry.name}`);
+            assert.deepEqual(unanchored, [], 'a hold menu was measured with its anchor not shown');
         });
 
         for (const geometry of FIT_GEOMETRIES) {
