@@ -283,6 +283,14 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
             return true;
         },
 
+        unstageSetting(id, key) {
+            const drafts = store.get().drafts;
+            if (!drafts[id] || !Object.hasOwn(drafts[id], key)) return false;
+            const left = { ...drafts[id] };
+            delete left[key];
+            publishDrafts({ ...drafts, [id]: left });
+            return true;
+        },
         draftFor(id) {
             return store.get().drafts[id] ?? null;
         },

@@ -1105,6 +1105,7 @@ export class SettingsBespokeLeaf extends UiElement {
     #calView = null;
     #calViewSeen = null;
     #setAsideReply = null;
+    #pluginTyped = 0;
 
     #loadKey = null;
     #saverImages = null;
@@ -3255,6 +3256,7 @@ export class SettingsBespokeLeaf extends UiElement {
                         id="plugin-settings-cancel"
                         slot="actions"
                         variant="ghost"
+                        ?disabled=${this._pluginSaving}
                         @click=${() => this.#onPluginCancel(id)}
                     >${t('Cancel')}</ui-button>
                     <ui-button
@@ -3543,6 +3545,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     type=${field.secure ? 'password' : isNumber ? 'number' : 'text'}
                     inputmode=${isNumber ? 'decimal' : nothing}
                     .value=${shown === undefined || shown === null ? '' : String(shown)}
+                    @input=${() => { this.#pluginTyped += 1; }}
                     @change=${(event) => this.#onPluginText(pluginId, field, limits, event.target?.value,
                         event.target?.validity?.badInput === true)}
                 >${isNumber && field.unit
@@ -3583,6 +3586,7 @@ export class SettingsBespokeLeaf extends UiElement {
     }
 
     #setPluginError(pluginId, key, message) {
+        if (key !== null && message !== null) this.deps?.plugins?.unstageSetting?.(pluginId, key);
         const all = { ...(this._pluginFieldErrors ?? {}) };
         const own = key === null ? {} : { ...(all[pluginId] ?? {}) };
         if (key !== null) {
@@ -3609,6 +3613,7 @@ export class SettingsBespokeLeaf extends UiElement {
 
         this._pluginRefused = false;
         this._pluginSaving = true;
+        const typed = this.#pluginTyped;
         let ok = false;
         try {
             ok = await store.commitDraft(pluginId);
@@ -3616,7 +3621,8 @@ export class SettingsBespokeLeaf extends UiElement {
             this._pluginSaving = false;
         }
         this._pluginRefused = !ok;
-        if (ok && close && !store.draftFor(pluginId) && this._pluginSettingsFor === pluginId) {
+        if (ok && close && typed === this.#pluginTyped && !store.draftFor(pluginId)
+            && this._pluginSettingsFor === pluginId) {
             this.#requestPluginClose();
         }
     }
