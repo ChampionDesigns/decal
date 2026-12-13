@@ -475,17 +475,32 @@ describe('the token goes out only after the app asks for one', () => {
         assert.equal(plugins.get().manageReason, MANAGE_REASON.NO_TOKEN);
     });
 
-    test('an app that turns protection on later asks again, then gets the token', async () => {
+    test('an app that turns protection on later: the refused change asks again, then goes once more with the token', async () => {
         const { transport, plugins } = await stores({ protect: false });
         transport.app.protect = true;
-        assert.equal(await plugins.setEnabled('w.reaplugin', true), false);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        assert.equal(plugins.get().manage, MANAGE.ALLOWED);
         assert.equal(await plugins.setEnabled('w.reaplugin', true), true);
+        assert.equal(plugins.get().manage, MANAGE.ALLOWED);
+        assert.equal(plugins.get().writeError, null);
         const enables = transport.calls.filter((call) => call.key === 'POST /plugins/w.reaplugin/enable');
         assert.deepEqual(enables.map(bearerOf), [null, `Bearer ${TOKEN}`]);
         assert.deepEqual(PROBES(transport).map(bearerOf), [null, null, `Bearer ${TOKEN}`]);
     });
+
+    for (const [name, act, route] of [
+        ['switch', (skins) => skins.switchTo('other'), /^PUT \/webui\/skins\/default$/],
+        ['update', (skins) => skins.updateAll(), /^POST \/webui\/skins\/update$/],
+        ['remove', (skins) => skins.remove('third'), /^DELETE \/webui\/skins\/third$/],
+    ]) {
+        test(`an app that turns protection on later: a skin ${name} goes once more with the token and ends with no refusal`, async () => {
+            const { transport, plugins, skins } = await stores({ protect: false });
+            transport.app.protect = true;
+            assert.equal(await act(skins), true);
+            assert.equal(skins.get().refusal, null);
+            assert.equal(plugins.get().manage, MANAGE.ALLOWED);
+            const sent = transport.calls.filter((call) => route.test(call.key));
+            assert.deepEqual(sent.map(bearerOf), [null, `Bearer ${TOKEN}`]);
+        });
+    }
 });
 
 describe('a late refusal for a token that is no longer current', () => {
@@ -527,9 +542,13 @@ describe('a late refusal for a token that is no longer current', () => {
         assert.equal(await plugins.saveToken(NEW), true);
         assert.equal(plugins.get().manage, MANAGE.ALLOWED);
         transport.app.held[0]();
-        assert.equal(await write, false);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        assert.equal(transport.app.held.length, 2, 'the change goes once more, with the new token');
+        transport.app.held[1]();
+        assert.equal(await write, true);
         assert.equal(plugins.get().manage, MANAGE.ALLOWED);
         assert.equal(plugins.get().manageReason, null);
+        assert.equal(plugins.get().writeError, null);
         assert.equal(plugins.canManage, true);
     });
 

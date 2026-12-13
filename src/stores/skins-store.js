@@ -108,6 +108,12 @@ export function createSkinsStore({
     const token = access?.manageToken ?? null;
 
     async function change(id, options) {
+        if (typeof access?.sendChange === 'function') {
+            const { result, sent } = await access.sendChange(id, options);
+            const refusal = writeRefusal(result, sent);
+            if (refusal) log.warn(`skin change refused: ${refusal} (${result.status})`);
+            return { result, refusal };
+        }
         const { result, sent, ticket } = token
             ? await token.call(transport, id, options)
             : { result: await callRoute(transport, id, options), sent: false, ticket: null };

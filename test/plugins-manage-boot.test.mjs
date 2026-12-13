@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 
 import { createAppBoot } from '../src/lib/app-boot.js';
 import { WS_CHANNELS } from '../src/data/rea-ws-channels.js';
-import { MANAGE_PROBE_PLUGIN_ID } from '../src/stores/plugins-store.js';
+import { MANAGE_PROBE_PLUGIN_ID, MANAGE_TOKEN_KEY } from '../src/stores/plugins-store.js';
+import { createWebStorageBackend } from '../src/lib/storage-backends.js';
+import { LAYERS, STORAGE_PREFIX } from '../src/lib/storage-routes.js';
 
 const LOCATION = { hostname: '127.0.0.1', protocol: 'http:' };
 const PROBE = `/api/v1/plugins/${encodeURIComponent(MANAGE_PROBE_PLUGIN_ID)}/disable`;
@@ -12,7 +14,7 @@ const settle = async () => {
     for (let i = 0; i < 8; i += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
-function bootHarness({ listFailures = 0 } = {}) {
+function bootHarness({ listFailures = 0, extra = {} } = {}) {
     const probes = [];
     const lists = [];
     let failuresLeft = listFailures;
@@ -54,6 +56,7 @@ function bootHarness({ listFailures = 0 } = {}) {
     };
     const boot = createAppBoot({
         fetch: fetchImpl, createSocket, location: LOCATION, importModule: async () => ({}), later: () => () => {},
+        ...extra,
     });
     const devices = () => [...sockets].reverse().find((s) => String(s.url).includes(WS_CHANNELS.devices.path));
     return {
@@ -153,5 +156,82 @@ describe('a failed plugin list read at launch is read again on the first link', 
         } finally {
             h.boot.destroy?.();
         }
+    });
+});
+
+function pageStorage(seed) {
+    const items = new Map(Object.entries(seed));
+    return {
+        getItem: (key) => (items.has(key) ? items.get(key) : null),
+        setItem: (key, value) => { items.set(key, String(value)); },
+        removeItem: (key) => { items.delete(key); },
+        clear: () => { items.clear(); },
+    };
+}
+
+function tokenPage() {
+    const key = `${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`;
+    const local = pageStorage({ [key]: JSON.stringify('a-token') });
+    let changed = null;
+    const h = bootHarness({
+        extra: {
+            backends: { [LAYERS.local]: createWebStorageBackend({ storage: local, label: 'localStorage' }) },
+            onStorage: (callback) => {
+                changed = callback;
+                return () => { changed = null; };
+            },
+        },
+    });
+    return {
+        h,
+        key,
+        local,
+        fire(name) { if (changed) changed(name); },
+        get watched() { return changed !== null; },
+    };
+}
+
+describe('a token removed in another page of this skin is dropped here too', () => {
+    test('the page drops the token when the other page removes it', async () => {
+        const page = tokenPage();
+        try {
+            await page.h.boot.start();
+            await settle();
+            assert.equal(page.h.boot.plugins.hasToken, true, 'the saved token is read at launch');
+
+            page.local.removeItem(page.key);
+            page.fire(page.key);
+            await settle();
+            assert.equal(page.h.boot.plugins.hasToken, false);
+        } finally {
+            page.h.boot.destroy?.();
+        }
+    });
+
+    test('a cleared storage drops the token, and a change to another key does not read it again', async () => {
+        const page = tokenPage();
+        try {
+            await page.h.boot.start();
+            await settle();
+            page.local.removeItem(page.key);
+            page.fire(`${STORAGE_PREFIX}keyboardBindings`);
+            await settle();
+            assert.equal(page.h.boot.plugins.hasToken, true, 'another key is not the token');
+
+            page.fire(null);
+            await settle();
+            assert.equal(page.h.boot.plugins.hasToken, false, 'a clear removes every key');
+        } finally {
+            page.h.boot.destroy?.();
+        }
+    });
+
+    test('the page stops its watch when it stops', async () => {
+        const page = tokenPage();
+        await page.h.boot.start();
+        await settle();
+        assert.equal(page.watched, true);
+        page.h.boot.destroy?.();
+        assert.equal(page.watched, false);
     });
 });
