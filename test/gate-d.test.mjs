@@ -180,6 +180,11 @@ describe('Gate D control — prose is not code', () => {
         assert.equal(collectConstructedPaths('const a = html`<a href=machine/${id}>Go</a>`;').length, 1);
     });
 
+    test('a slash right after a regex is a division', () => {
+        const source = 'const s = `${/x/ / measure(`/unlisted/${id}`)}`;';
+        assert.deepEqual(collectConstructedPaths(source), ['/unlisted/']);
+    });
+
     for (const quote of ['"', "'", '`']) {
         for (const [layout, join] of [['on separate lines', '\n'], ['on one line', ' ']]) {
             test(`a regex with a ${quote} inside an interpolation does not hide later paths, ${layout}`, () => {

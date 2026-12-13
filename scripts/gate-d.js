@@ -81,7 +81,11 @@ function regexEnd(code, start) {
         if (ch === '\n') return -1;
         if (ch === '[') inClass = true;
         else if (ch === ']') inClass = false;
-        else if (ch === '/' && !inClass) return j;
+        else if (ch === '/' && !inClass) {
+            let k = j + 1;
+            while (k < code.length && /\s/.test(code[k])) k += 1;
+            return code[k] === '/' ? k : j;
+        }
     }
     return -1;
 }
