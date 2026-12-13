@@ -105,9 +105,8 @@ export class UiDataGrid extends UiElement {
            different unit. */
         .col-label {
             min-inline-size: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            overflow-wrap: break-word;
+            hyphens: auto;
         }
 
         .rowhead {

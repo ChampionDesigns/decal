@@ -142,6 +142,7 @@ class UiStepper extends UiElement {
             font-size: var(--_ui-stepper-label-size, var(--ui-text-sm));
 
             overflow-wrap: var(--_ui-stepper-label-wrap, anywhere);
+            hyphens: auto;
         }
 
         .cap {

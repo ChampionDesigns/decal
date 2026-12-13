@@ -388,7 +388,7 @@ export class LiveScreen extends UiElement {
         }
 
         ui-stepper[data-stop] {
-            --_ui-stepper-label-wrap: normal;
+            --_ui-stepper-label-wrap: break-word;
         }
 
         ui-stepper[data-continuation] {
@@ -462,6 +462,9 @@ export class LiveScreen extends UiElement {
 
         .gauges > ui-stat-tile {
             flex: 1 1 0;
+
+            --_ui-stat-label-wrap: normal;
+            --_ui-stat-label-row: minmax(var(--_ui-stat-label-h), auto);
         }
 
         .stats-block {

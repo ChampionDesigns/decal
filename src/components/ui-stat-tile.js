@@ -53,7 +53,7 @@ export class UiStatTile extends UiElement {
             --_ui-stat-ink: var(--ui-text);
 
             grid-template-rows:
-                var(--_ui-stat-label-h)
+                var(--_ui-stat-label-row, var(--_ui-stat-label-h))
                 minmax(var(--_ui-stat-value-reserve), 1fr);
 
             row-gap: var(--ui-space-1);
@@ -81,6 +81,8 @@ export class UiStatTile extends UiElement {
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: var(--_ui-stat-label-wrap, nowrap);
+            overflow-wrap: break-word;
+            hyphens: auto;
 
             color: var(--ui-muted);
 
