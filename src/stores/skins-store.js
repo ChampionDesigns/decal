@@ -183,7 +183,12 @@ export function createSkinsStore({
                 const defaultId = chosen.ok && chosen.data && typeof chosen.data.id === 'string'
                     ? chosen.data.id
                     : null;
-                return publish({ status: SKINS_STATUS.READY, skins, defaultId, defaultLoaded: true });
+                const { pending } = store.get();
+                const known = chosen.ok || chosen.status === 404;
+                return publish({
+                    status: SKINS_STATUS.READY, skins, defaultId, defaultLoaded: true,
+                    pending: known && pending !== defaultId ? null : pending,
+                });
             })().finally(() => { inFlight = null; });
             return inFlight;
         },
@@ -213,7 +218,7 @@ export function createSkinsStore({
                 publish({ switching: null, switchError: set, refusal });
                 return false;
             }
-            publish({ switching: null, switchError: null, pending: skinId });
+            publish({ switching: null, switchError: null, pending: skinId === selfId ? null : skinId });
             await this.refresh();
             return true;
         },

@@ -2035,6 +2035,11 @@ const api = {
         return true;
     },
 
+    saveDefaultSkin(id) {
+        SERVER.skinDefault = id;
+        return true;
+    },
+
     /**
      * Say what `GET /account/decent` answers, and re-read through the real store.
      *

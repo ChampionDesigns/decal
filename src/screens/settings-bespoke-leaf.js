@@ -1774,6 +1774,9 @@ export class SettingsBespokeLeaf extends UiElement {
         const canManage = this.deps?.skins?.canManage !== false;
         const inHost = this.deps?.skins?.hostSwitch === true;
         const stalled = skins.find((skin) => skin.id === state?.hostStalled) ?? null;
+        const defaultId = state?.defaultId ?? null;
+        const selfId = this.deps?.skins?.selfId ?? null;
+        const servedId = skins.some((skin) => skin.id === selfId) ? selfId : defaultId;
         const stalledNote = stalled
             ? t('Decaid Lab did not open {name}. It still serves the skin you are looking at.', { name: stalled.name })
             : null;
@@ -1808,7 +1811,9 @@ export class SettingsBespokeLeaf extends UiElement {
                     body=${t('The machine has not listed its installed skins.')}
                   ></ui-empty-state>`
                 : html`<ui-card-grid id="skin-grid" columns="2" label=${t('Installed skins')}>
-                    ${skins.map((skin) => this.#skinCard(skin, state.defaultId, switching, canManage || inHost, pending))}
+                    ${skins.map((skin) => this.#skinCard(skin, {
+                        markedId: inHost ? servedId : defaultId, servedId, defaultId, switching, canSwitch: canManage || inHost,
+                    }))}
                   </ui-card-grid>`}
         </section>`;
     }
@@ -1838,9 +1843,10 @@ export class SettingsBespokeLeaf extends UiElement {
         void Promise.resolve(this.theme?.set(chosen)).catch(() => {});
     }
 
-    #skinCard(skin, activeId, switching, canSwitch, pending) {
+    #skinCard(skin, { markedId, servedId, defaultId, switching, canSwitch }) {
         const t = this.#i18n.t;
-        const active = skin.id === activeId;
+        const active = skin.id === markedId;
+        const tag = skin.id === servedId ? t('Active') : skin.id === defaultId ? t('Default') : null;
         const busy = switching === skin.id;
         const body = html`<span class="skin-name">
                 <span class="ui-heading">${skin.name}</span>
@@ -1850,7 +1856,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     ${busy ? html`<span class="ui-microcap">${t('Switching')}</span>` : nothing}
                 </span>
             </span>
-            ${active ? html`<span class="skin-active ui-microcap">${t(pending?.id === skin.id ? 'Default' : 'Active')}</span>` : nothing}`;
+            ${tag ? html`<span class="skin-active ui-microcap">${tag}</span>` : nothing}`;
 
         return active || !canSwitch
             ? html`<ui-card class="skin-card" data-skin=${skin.id} ?data-active=${active}

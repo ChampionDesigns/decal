@@ -15,21 +15,23 @@ const ok = (data) => reaSuccess({ status: 200, data, method: 'GET', url: 'test' 
 
 function app() {
     const calls = [];
+    let chosen = 'decal';
     return {
         calls,
         writes: () => calls.filter((key) => !key.startsWith('GET ')),
         socketUrl: () => 'ws://test',
         url: (path) => `http://test${path}`,
-        async request(path, { method = 'GET' } = {}) {
+        async request(path, { method = 'GET', body = null } = {}) {
             const key = `${method} ${path}`;
             calls.push(key);
+            if (key === 'PUT /webui/skins/default') chosen = body?.skinId ?? chosen;
             if (key === 'GET /webui/skins') {
                 return ok([
                     { id: 'decal', name: 'Decal', version: '0.1.0' },
                     { id: 'other', name: 'Other', version: '1.0.0' },
                 ]);
             }
-            if (key === 'GET /webui/skins/default') return ok({ id: 'decal' });
+            if (key === 'GET /webui/skins/default') return ok({ id: chosen });
             return ok({ success: true });
         },
     };

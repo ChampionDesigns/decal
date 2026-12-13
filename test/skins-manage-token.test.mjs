@@ -585,3 +585,30 @@ describe('the skin that this page is cannot be removed', () => {
         assert.equal(await skins.remove('third'), true);
     });
 });
+
+describe('the pending note follows the default that the app reports', () => {
+    test('a read that finds another default, saved by another client, clears the pending skin', async () => {
+        const { transport, skins } = await stores();
+        assert.equal(await skins.switchTo('other'), true);
+        assert.equal(skins.get().pending, 'other');
+        transport.app.chosen = 'third';
+        await skins.refresh();
+        assert.equal(skins.get().defaultId, 'third');
+        assert.equal(skins.get().pending, null);
+    });
+
+    test('a read that finds the same default keeps the pending skin', async () => {
+        const { skins } = await stores();
+        assert.equal(await skins.switchTo('other'), true);
+        await skins.refresh();
+        assert.equal(skins.get().pending, 'other');
+    });
+
+    test('a switch back to the skin that this page is leaves nothing pending', async () => {
+        const { skins } = await stores();
+        assert.equal(await skins.switchTo('other'), true);
+        assert.equal(await skins.switchTo(SKIN_ID), true);
+        assert.equal(skins.get().defaultId, SKIN_ID);
+        assert.equal(skins.get().pending, null);
+    });
+});
