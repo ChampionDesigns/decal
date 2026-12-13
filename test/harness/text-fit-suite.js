@@ -198,6 +198,32 @@ export async function walkPlan(page) {
     plan.push({ name: 'live', enter: async () => {} });
     plan.push({ name: 'live/expanded chart', scope: ['live-expanded-chart'], enter: (page) => setOn(page, 'live-screen', { _expanded: true }), leave: (page) => setOn(page, 'live-screen', { _expanded: false }) });
     plan.push(stateStep('live/readings', 'live-screen', { readings: LIVE_READINGS, shotId: 'fit-shot', rating: 4 }));
+    plan.push({
+        name: 'live/rating',
+        scope: ['ui-dialog'],
+        enter: async (page) => {
+            await page.evalFn(async () => {
+                const live = document.querySelector('app-root').shadowRoot.querySelector('live-screen');
+                Object.defineProperty(live, 'shotId', { configurable: true, get: () => 'fit-shot', set() {} });
+                live._ratingOpen = true;
+                live.requestUpdate();
+                await live.updateComplete;
+            });
+            await page.settle(4);
+            await setDeep(page, 'ui-rating-control', { open: true });
+        },
+        leave: async (page) => {
+            await restoreDeep(page, 'ui-rating-control');
+            await page.evalFn(async () => {
+                const live = document.querySelector('app-root').shadowRoot.querySelector('live-screen');
+                delete live.shotId;
+                live._ratingOpen = false;
+                live.requestUpdate();
+                await live.updateComplete;
+            });
+            await page.settle(4);
+        },
+    });
     plan.push(stateStep('live/weather', 'live-screen', { _weatherOpen: true }, ['weather-modal']));
     plan.push(stateStep('live/notes', 'live-screen', { _notes: true }, ['ui-dialog']));
     plan.push(stateStep('live/beans', 'live-screen', { _beansUrl: 'about:blank' }, ['ui-dialog']));
