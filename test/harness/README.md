@@ -148,6 +148,30 @@ and the stores stamp arrivals with `Date.now()`, so a test that sleeps a fixed t
 then expects an age has to wait on `Date` instead. A throttle also slows the frame
 budget tests, which then fail for the reason they exist.
 
+## Text fit
+
+`test/render/text-fit-<language>.render.test.mjs` mounts the app shell in one language,
+walks every screen, settings page, history page and editor tab, and opens each dialog,
+menu and sheet once. It also sets the screen state that shows the dialogs a screen
+renders only on demand (weather, notes, beans, steam guard, screensaver, a toast, the
+time picker and the plugin settings), and gives the live gauges shot readings. At each geometry in `FIT_GEOMETRIES` it runs `auditTextFit()`, which
+reports a text that:
+
+- overflows a box that clips it, or is cut by a clipping ancestor;
+- runs past the viewport, or makes the page scroll sideways;
+- lies on another text or on a control;
+- breaks a word across two lines where the box does not hyphenate, or where the browser
+  has no hyphenation for the language.
+
+An ellipsis is a failure unless `ALLOWED_CUTS` in `text-fit-suite.js` lists it with its
+reason. The walk reads the catalog at run time, so it measures whatever text the
+catalog holds. With `DECAL_REVIEW_OUT` set, each language also writes
+`text-fit-<language>.png`, a contact sheet of the main screens and every opened
+overlay at the geometries in `SHEET_GEOMETRIES`, and `text-fit-<language>.json`, every measure with its catalog
+key.
+
+Canvas text (chart axes) is not in the DOM, so `auditTextFit()` does not see it.
+
 ## The dependency budget is zero
 
 No `node_modules`. `ws.js` is a ~150-line RFC 6455 client because Node 20.20 has
@@ -167,9 +191,11 @@ No `node_modules`. `ws.js` is a ~150-line RFC 6455 client because Node 20.20 has
 | `page-helpers.js` | the in-page helper blob, as a string |
 | `ws.js` | the WebSocket client |
 | `png.js` | `decodePng()`, for tests that read screenshot pixels |
+| `text-fit.js` | `auditTextFit()`, the in-page measure of every visible text |
+| `text-fit-suite.js` | `textFitSuite(code)`, the walk of the whole app in one language |
 
-None of these contains a `node:test` suite; `node --test test/` imports them as
-zero-test files, which is why nothing here runs at import time.
+None of these runs a `node:test` suite at import time; `text-fit-suite.js` declares one
+only when a test file calls `textFitSuite()`.
 
 ## The open question is settled
 
