@@ -199,7 +199,7 @@ export function collectRouteIds(source) {
 
 export function collectConstructedPaths(source) {
     const code = stripComments(source);
-    const markup = (s) => /\b(?:html|svg)\s*$/.test(code.slice(Math.max(0, s.index - 8), s.index)) || s.value.trimStart().startsWith('<');
+    const markup = (s) => /\b(?:html|svg)\s*$/.test(code.slice(Math.max(0, s.index - 8), s.index)) || (s.value.trimStart().startsWith('<') && !/^\s*<\$\{/.test(code.slice(s.index + 1, s.index + 80)));
     const withoutTags = (v) => v.replace(/<\/?[A-Za-z][\w-]*(?:\s[^<>/]*[^<>/=\s])?\s*>|<[A-Za-z][\w-]*(?:\s(?:[^<>/]*(?:["']|[^<>/=\s]\s+))?)?\/>/g, '');
     const pathShaped = (s) => (markup(s) ? withoutTags(s.value) : s.value).includes('/') && !/[\n;{]/.test(s.value) && s.value.length < 200;
     return extractStringLiterals(source)

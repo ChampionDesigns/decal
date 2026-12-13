@@ -203,6 +203,18 @@ describe('Gate D control — prose is not code', () => {
             ['coverage-constructed-path']);
     });
 
+    for (const source of ['const l = `<${base}/shots>`;', 'fetch(`<${base}/shots>`);']) {
+        test(`a template that starts with an interpolation in angle brackets is not markup: ${source}`, () => {
+            assert.deepEqual(collectConstructedPaths(source), ['</shots>']);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+                ['coverage-constructed-path']);
+        });
+    }
+
+    test('a template in angle brackets with two interpolated segments is kept', () => {
+        assert.deepEqual(collectConstructedPaths('const l = `<${base}/shots/${id}>`;'), ['</shots/>']);
+    });
+
     test('a slash right after a regex is a division', () => {
         const source = 'const s = `${/x/ / measure(`/unlisted/${id}`)}`;';
         assert.deepEqual(collectConstructedPaths(source), ['/unlisted/']);
