@@ -1080,7 +1080,7 @@ function createFixtureTransport() {
          * PARAMETER: the real signature takes one and its single caller here passes none,
          * and a fixture that accepted a query it encoded differently from `reaQuery` would
          * be modelling a shape rather than the behaviour. */
-        url: (path) => `http://fixture${String(path).startsWith('/') ? path : `/${path}`}`,
+        url: (path) => `http://${globalThis.location?.hostname || 'fixture'}${String(path).startsWith('/') ? path : `/${path}`}`,
         onWrite(listener) {
             writeListeners.push(listener);
             return () => {

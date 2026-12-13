@@ -18,6 +18,9 @@ export const HOST_SWITCH_WAIT_MS = 15000;
 
 const NOOP_LOGGER = Object.freeze({ debug() {}, info() {}, warn() {}, error() {} });
 
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+const sameHost = (a, b) => a === b || (LOOPBACK.has(a) && LOOPBACK.has(b));
+
 export const SKINS_STATUS = Object.freeze({
     NOT_LOADED: 'notLoaded',
     LOADING: 'loading',
@@ -105,6 +108,24 @@ export function createSkinsStore({
 
     const publish = (patch) => store.set({ ...store.get(), ...patch, version: store.get().version + 1 });
     const allowed = () => (access ? access.canManage === true : canManage === true);
+
+    function asksThisApp(win) {
+        let page = null;
+        try { page = win?.location?.hostname ?? null; } catch { page = null; }
+        if (typeof page !== 'string' || page === '' || typeof transport.url !== 'function') return true;
+        try {
+            return sameHost(new URL(transport.url('/')).hostname, page);
+        } catch {
+            return true;
+        }
+    }
+
+    function hostUsable(win) {
+        const state = store.get();
+        if (state.hostDeclined) return false;
+        if (state.hostStalled !== null && allowed()) return false;
+        return hostOffers(win, 'switchSkin') && asksThisApp(win);
+    }
     const token = access?.manageToken ?? null;
 
     async function change(id, options) {
@@ -132,7 +153,7 @@ export function createSkinsStore({
         get selfId() { return selfId; },
 
         /** True when the app that shows this page can switch skins itself. */
-        get hostSwitch() { return !store.get().hostDeclined && hostOffers(hostNow(), 'switchSkin'); },
+        get hostSwitch() { return hostUsable(hostNow()); },
 
         /**
          * Why this skin may not change skins: a reason, the origin, a refusal, no answer,
@@ -196,7 +217,13 @@ export function createSkinsStore({
         async switchTo(skinId) {
             if (typeof skinId !== 'string' || skinId === '') return false;
             const win = hostNow();
-            if (!store.get().hostDeclined && switchSkinInHost(win, skinId)) {
+            if (!store.get().hostDeclined && store.get().hostStalled !== null && allowed()) {
+                log.warn('the app kept this page after a switch; using the saved default');
+                publish({ hostDeclined: true });
+            }
+            const viaHost = hostUsable(win);
+            const asked = viaHost ? switchSkinInHost(win, skinId) : false;
+            if (asked === true) {
                 dropHostWait();
                 publish({ ...CLEAR_ERRORS, hostStalled: null, switching: skinId, pending: null });
                 hostWait = setTimer(() => {
@@ -207,10 +234,11 @@ export function createSkinsStore({
                 }, HOST_SWITCH_WAIT_MS);
                 return true;
             }
-            if (!store.get().hostDeclined && hostOffers(win, 'switchSkin')) {
+            if (viaHost && asked === false) {
                 log.warn('the app refused a skin switch; using the saved default');
                 publish({ hostDeclined: true, hostStalled: null });
             }
+            if (viaHost && asked === null) log.warn('the app bridge failed on a skin switch; using the saved default this time');
             if (!allowed()) return false;
             publish({ ...CLEAR_ERRORS, hostStalled: null, switching: skinId });
             const { result: set, refusal } = await change('putWebuiSkinsDefault', { body: { skinId } });
