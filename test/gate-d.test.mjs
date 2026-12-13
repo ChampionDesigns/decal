@@ -175,6 +175,9 @@ describe('Gate D control — prose is not code', () => {
         assert.equal(collectConstructedPaths('const a = `/shots/${id}`;').length, 1);
         assert.equal(collectConstructedPaths('const a = html`<a href=${x}/${id}>Go</a>`;').length, 1);
         assert.deepEqual(collectConstructedPaths('const a = html`<input type="text" ${on} /><img alt="" />`;'), []);
+        assert.deepEqual(collectConstructedPaths('const a = html`<br /><img alt=""/>`;'), []);
+        assert.equal(collectConstructedPaths('const a = html`<a href=${base}machine/${id}>Go</a>`;').length, 1);
+        assert.equal(collectConstructedPaths('const a = html`<a href=machine/${id}>Go</a>`;').length, 1);
     });
 
     for (const quote of ['"', "'", '`']) {

@@ -194,7 +194,7 @@ export function collectRouteIds(source) {
 }
 
 export function collectConstructedPaths(source) {
-    const withoutTags = (v) => v.replace(/<\/?[A-Za-z][\w-]*(?:\s[^<>/]*[^<>/=\s])?\s*\/?>/g, '');
+    const withoutTags = (v) => v.replace(/<\/?[A-Za-z][\w-]*(?:\s[^<>/]*[^<>/=\s])?\s*>|<[A-Za-z][\w-]*(?:\s(?:[^<>/]*["'\s])?)?\/>/g, '');
     const pathShaped = (v) => withoutTags(v).includes('/') && !/[\n;{]/.test(v) && v.length < 200;
     return extractStringLiterals(source)
         .filter((s) => s.quote === '`' && s.interpolated && pathShaped(s.value))
