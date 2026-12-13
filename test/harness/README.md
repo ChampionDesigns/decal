@@ -154,7 +154,11 @@ budget tests, which then fail for the reason they exist.
 walks every screen, settings page, history page and editor tab, and opens each dialog,
 menu and sheet once. It also sets the screen state that shows the dialogs a screen
 renders only on demand (weather, notes, beans, steam guard, screensaver, a toast, the
-time picker and the plugin settings), and gives the live gauges shot readings. At each geometry in `FIT_GEOMETRIES` it runs `auditTextFit()`, which
+time picker, the plugin settings and the hold menu of a favourite and a preset), and
+gives the live gauges shot readings. An overlay is measured only on a step where it
+is shown; a step that hides it does not count, and a later step opens it again. The
+walk fails when a dialog or menu does not open, opens with no text, or is never shown,
+unless `EMPTY_OVERLAYS` in `text-fit-suite.js` lists it with its reason. At each geometry in `FIT_GEOMETRIES` it runs `auditTextFit()`, which
 reports a text that:
 
 - overflows a box that clips it, or is cut by a clipping ancestor;

@@ -18,7 +18,14 @@ export const ALLOWED_CUTS = Object.freeze([
     },
 ]);
 
-const SHELL = ['/test/fixtures/app-shell-fixture.js', '/test/fixtures/probe-screen.js'];
+export const EMPTY_OVERLAYS = Object.freeze([
+    {
+        where: /^app-root > live-screen > ui-menu#hold-menu \| $/,
+        reason: 'the hold menu has items only after a long press; the hold steps of the live screen open it with each kind of item',
+    },
+]);
+
+const SHELL =['/test/fixtures/app-shell-fixture.js', '/test/fixtures/probe-screen.js'];
 const OVERLAY_TAGS = ['ui-dialog', 'ui-menu', 'ui-sheet'];
 const READY_FRAME = {
     devices: [],
@@ -33,6 +40,10 @@ const AUDIT = `(${auditTextFit.toString()})`;
 export function isAllowed(finding) {
     if (finding.kind !== 'ellipsis') return null;
     return ALLOWED_CUTS.find((entry) => entry.where.test(finding.where)) ?? null;
+}
+
+export function isAllowedEmpty(overlay) {
+    return EMPTY_OVERLAYS.find((entry) => entry.where.test(overlay)) ?? null;
 }
 
 export async function loadCatalog(code) {
@@ -185,6 +196,31 @@ const stateStep = (name, tag, props, scope) => ({
 
 const LIVE_READINGS = { pressure: 10.6, flow: 8.4, weight: 456.7, group: 95.5, steam: 158.2, milk: 65.5 };
 
+const holdStep = (name, hold, anchor) => ({
+    name,
+    enter: async (page) => {
+        await setDeep(page, 'live-screen', { _hold: hold });
+        const anchored = await page.evalFn(async (selector) => {
+            const live = document.querySelector('app-root').shadowRoot.querySelector('live-screen');
+            const menu = live.renderRoot.getElementById('hold-menu');
+            const target = live.renderRoot.querySelector(selector);
+            if (!menu || !target) return false;
+            menu.anchorElement = target;
+            await menu.updateComplete;
+            return menu.items.length > 0;
+        }, anchor);
+        assert.ok(anchored, `the hold menu for ${name} has no anchor or no items`);
+    },
+    leave: async (page) => {
+        await page.evalFn(() => {
+            const live = document.querySelector('app-root').shadowRoot.querySelector('live-screen');
+            const menu = live.renderRoot.getElementById('hold-menu');
+            if (menu) menu.anchorElement = null;
+        });
+        await restoreDeep(page, 'live-screen');
+    },
+});
+
 async function goto(page, id) {
     await page.evalFn((route) => window.__shell.goto(route), id);
     const shown = await waitFor(page, (tag) => Boolean(document.querySelector('app-root')?.shadowRoot?.querySelector(tag)), `${id}-screen`);
@@ -198,6 +234,9 @@ export async function walkPlan(page) {
     plan.push({ name: 'live', enter: async () => {} });
     plan.push({ name: 'live/expanded chart', scope: ['live-expanded-chart'], enter: (page) => setOn(page, 'live-screen', { _expanded: true }), leave: (page) => setOn(page, 'live-screen', { _expanded: false }) });
     plan.push(stateStep('live/readings', 'live-screen', { readings: LIVE_READINGS, shotId: 'fit-shot', rating: 4 }));
+    plan.push(holdStep('live/hold favourite', { kind: 'favourite', slot: 0, value: null, filled: true }, 'ui-favourites-bank'));
+    plan.push(holdStep('live/hold empty favourite', { kind: 'favourite', slot: 1, value: null, filled: false }, 'ui-favourites-bank'));
+    plan.push(holdStep('live/hold preset', { kind: 'preset', key: 'drinkWeight', index: 1, value: 40 }, 'ui-preset-bank[data-key="drinkWeight"]'));
     plan.push({
         name: 'live/rating',
         scope: ['ui-dialog'],
@@ -346,6 +385,9 @@ async function findOverlays(page) {
                 for (const child of node.childNodes) gather(child);
             };
             gather(el);
+            if (Array.isArray(el.items)) {
+                for (const item of el.items) if (item?.label) words.push(String(item.label));
+            }
             return `${parts.reverse().join(' > ')} | ${words.join(' ').replace(/\s+/g, ' ').slice(0, 300)}`;
         });
     }, OVERLAY_TAGS);
@@ -361,21 +403,32 @@ async function setOverlay(page, index, open) {
     }, index, open);
 }
 
+async function overlayShown(page, index) {
+    return page.evalFn((i) => {
+        const el = window.__fitOverlays[i];
+        const parent = (n) => n.assignedSlot ?? (n.parentNode?.nodeType === 11 ? n.parentNode.host : n.parentNode);
+        for (let n = el; n && n.nodeType === 1; n = parent(n)) {
+            const style = getComputedStyle(n);
+            if (style.display === 'none' || style.contentVisibility === 'hidden') return false;
+        }
+        return Boolean(el?.isConnected);
+    }, index);
+}
+
 function audit(page, options) {
     return page.eval(`${AUDIT}(${options})`);
 }
 
 export async function walkApp(page, { geometries = FIT_GEOMETRIES, onResult, shoot = null }) {
-    const overlaysSeen = new Set();
+    const overlaysMeasured = new Set();
     const plan = await walkPlan(page);
     for (const step of plan) {
         await step.enter(page);
         const names = await findOverlays(page);
         const fresh = [];
         names.forEach((name, index) => {
-            if (overlaysSeen.has(name)) return;
-            overlaysSeen.add(name);
-            fresh.push({ name, index });
+            if (overlaysMeasured.has(name) || fresh.some((entry) => entry.name === name)) return;
+            fresh.push({ name, index, measured: true });
         });
         for (const geometry of geometries) {
             await page.setGeometry(geometry);
@@ -383,17 +436,23 @@ export async function walkApp(page, { geometries = FIT_GEOMETRIES, onResult, sho
             const result = await audit(page, JSON.stringify(step.scope ? { scopeTags: step.scope } : {}));
             await onResult({ state: step.name, overlay: null, geometry, ...result });
             if (shoot) await shoot({ state: step.name, overlay: null, geometry });
-            for (const { name, index } of fresh) {
+            for (const entry of fresh) {
+                const { name, index } = entry;
                 const opened = await setOverlay(page, index, true);
                 await page.settle(4);
-                const measured = opened
+                const shown = opened && await overlayShown(page, index);
+                const measured = shown
                     ? await audit(page, `{ scopeHost: window.__fitOverlays[${index}] }`)
                     : { count: 0, findings: [] };
-                await onResult({ state: step.name, overlay: name, opened, geometry, ...measured });
-                if (opened && shoot) await shoot({ state: step.name, overlay: name, geometry });
+                if (!shown || measured.count === 0) entry.measured = false;
+                await onResult({ state: step.name, overlay: name, opened, shown, geometry, ...measured });
+                if (shown && shoot) await shoot({ state: step.name, overlay: name, geometry });
                 await setOverlay(page, index, false);
                 await page.settle(2);
             }
+        }
+        for (const entry of fresh) {
+            if (entry.measured) overlaysMeasured.add(entry.name);
         }
         if (step.leave) await step.leave(page);
     }
@@ -491,6 +550,7 @@ export function textFitSuite(code) {
                 const report = results.map((r) => ({
                     state: r.state,
                     overlay: r.overlay,
+                    shown: r.overlay ? r.shown : undefined,
                     geometry: r.geometry.name,
                     count: r.count,
                     findings: r.findings.map((f) => ({ ...f, key: keyFor(catalog, f.text), allowed: Boolean(isAllowed(f)) })),
@@ -508,6 +568,14 @@ export function textFitSuite(code) {
             assert.ok(results.some((r) => r.overlay && r.count > 0), 'no dialog or menu was opened and measured');
             const shut = results.filter((r) => r.overlay && !r.opened).map((r) => `${r.state} | ${r.overlay} at ${r.geometry.name}`);
             assert.deepEqual(shut, [], 'a dialog or menu did not open');
+            const empty = results
+                .filter((r) => r.overlay && r.shown && r.count === 0 && !isAllowedEmpty(r.overlay))
+                .map((r) => `${r.state} | ${r.overlay} at ${r.geometry.name}`);
+            assert.deepEqual(empty, [], 'a dialog or menu opened with no text to measure');
+            const overlays = new Set(results.filter((r) => r.overlay).map((r) => r.overlay));
+            const unmeasured = [...overlays].filter((name) => !isAllowedEmpty(name)
+                && !results.some((r) => r.overlay === name && r.shown && r.count > 0));
+            assert.deepEqual(unmeasured, [], 'a dialog or menu was never shown on a screen where it could be measured');
         });
 
         for (const geometry of FIT_GEOMETRIES) {
