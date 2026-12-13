@@ -97,12 +97,12 @@ export class UiActionKeyRail extends UiElement {
 
         .caption {
             max-inline-size: 100%;
-            overflow: hidden;
             color: var(--ui-text-2);
             font-size: var(--ui-text-2xs);
             line-height: 1.1;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            text-align: center;
+            overflow-wrap: break-word;
+            hyphens: auto;
         }
 
         .glyph {
