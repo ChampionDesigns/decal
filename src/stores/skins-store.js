@@ -99,6 +99,7 @@ export function createSkinsStore({
     const log = logger.scope ? logger.scope('skins') : logger;
     const store = createStore({ ...EMPTY }, { label: 'skins', logger: log, freeze: false });
     let inFlight = null;
+    let loadRound = 0;
     let hostWait = null;
     const hostNow = () => (typeof host === 'function' ? host() : null);
     const dropHostWait = () => {
@@ -185,11 +186,13 @@ export function createSkinsStore({
         load() {
             if (inFlight) return inFlight;
             publish({ status: SKINS_STATUS.LOADING, updateRan: false, updated: EMPTY.updated });
-            inFlight = (async () => {
+            const round = ++loadRound;
+            const reading = (async () => {
                 const [list, chosen] = await Promise.all([
                     callRoute(transport, 'getWebuiSkins'),
                     callRoute(transport, 'getWebuiSkinsDefault'),
                 ]);
+                if (round !== loadRound) return store.get();
 
                 if (!list.ok) {
                     log.info(`webui skins read failed: ${list.status ?? 'no status'}`);
@@ -210,8 +213,9 @@ export function createSkinsStore({
                     status: SKINS_STATUS.READY, skins, defaultId, defaultLoaded: true,
                     pending: known && pending !== defaultId ? null : pending,
                 });
-            })().finally(() => { inFlight = null; });
-            return inFlight;
+            })().finally(() => { if (inFlight === reading) inFlight = null; });
+            inFlight = reading;
+            return reading;
         },
 
         async switchTo(skinId) {

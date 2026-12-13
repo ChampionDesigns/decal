@@ -71,7 +71,13 @@ function protectedApp({ protect = true } = {}) {
             const key = `${method} ${path}`;
             calls.push({ key, headers: headers ? { ...headers } : null });
             if (key === 'GET /webui/skins') return ok(app.skins.map((skin) => ({ ...skin })));
-            if (key === 'GET /webui/skins/default') return ok({ id: app.chosen });
+            if (key === 'GET /webui/skins/default') {
+                const id = app.chosen;
+                const hold = app.holdDefault;
+                app.holdDefault = null;
+                if (hold) await hold;
+                return ok({ id });
+            }
             if (key === 'GET /plugins') return ok([]);
             if (PLUGIN_CHANGES.test(key) || SKIN_CHANGES.some((route) => route.test(key))) {
                 const denial = check(headers);
@@ -601,6 +607,20 @@ describe('the pending note follows the default that the app reports', () => {
         const { skins } = await stores();
         assert.equal(await skins.switchTo('other'), true);
         await skins.refresh();
+        assert.equal(skins.get().pending, 'other');
+    });
+
+    test('a read that started before the switch and ends after it changes nothing', async () => {
+        const { transport, skins } = await stores();
+        let release;
+        transport.app.holdDefault = new Promise((resolve) => { release = resolve; });
+        const early = skins.refresh();
+        assert.equal(await skins.switchTo('other'), true);
+        assert.equal(skins.get().defaultId, 'other');
+        assert.equal(skins.get().pending, 'other');
+        release();
+        await early;
+        assert.equal(skins.get().defaultId, 'other');
         assert.equal(skins.get().pending, 'other');
     });
 
