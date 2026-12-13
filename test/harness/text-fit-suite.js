@@ -25,7 +25,7 @@ export const EMPTY_OVERLAYS = Object.freeze([
     },
 ]);
 
-const SHELL =['/test/fixtures/app-shell-fixture.js', '/test/fixtures/probe-screen.js'];
+const SHELL = ['/test/fixtures/app-shell-fixture.js', '/test/fixtures/probe-screen.js'];
 const OVERLAY_TAGS = ['ui-dialog', 'ui-menu', 'ui-sheet'];
 const READY_FRAME = {
     devices: [],
@@ -196,6 +196,8 @@ const stateStep = (name, tag, props, scope) => ({
 
 const LIVE_READINGS = { pressure: 10.6, flow: 8.4, weight: 456.7, group: 95.5, steam: 158.2, milk: 65.5 };
 
+const HOLD_STEPS = Object.freeze(['live/hold favourite', 'live/hold empty favourite', 'live/hold preset']);
+
 const holdStep = (name, hold, anchor) => ({
     name,
     enter: async (page) => {
@@ -204,12 +206,12 @@ const holdStep = (name, hold, anchor) => ({
             const live = document.querySelector('app-root').shadowRoot.querySelector('live-screen');
             const menu = live.renderRoot.getElementById('hold-menu');
             const target = live.renderRoot.querySelector(selector);
-            if (!menu || !target) return false;
+            if (!menu || !target || !target.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
             menu.anchorElement = target;
             await menu.updateComplete;
             return menu.items.length > 0;
         }, anchor);
-        assert.ok(anchored, `the hold menu for ${name} has no anchor or no items`);
+        assert.ok(anchored, `the hold menu for ${name} has no shown anchor or no items`);
     },
     leave: async (page) => {
         await page.evalFn(() => {
@@ -234,9 +236,9 @@ export async function walkPlan(page) {
     plan.push({ name: 'live', enter: async () => {} });
     plan.push({ name: 'live/expanded chart', scope: ['live-expanded-chart'], enter: (page) => setOn(page, 'live-screen', { _expanded: true }), leave: (page) => setOn(page, 'live-screen', { _expanded: false }) });
     plan.push(stateStep('live/readings', 'live-screen', { readings: LIVE_READINGS, shotId: 'fit-shot', rating: 4 }));
-    plan.push(holdStep('live/hold favourite', { kind: 'favourite', slot: 0, value: null, filled: true }, 'ui-favourites-bank'));
-    plan.push(holdStep('live/hold empty favourite', { kind: 'favourite', slot: 1, value: null, filled: false }, 'ui-favourites-bank'));
-    plan.push(holdStep('live/hold preset', { kind: 'preset', key: 'drinkWeight', index: 1, value: 40 }, 'ui-preset-bank[data-key="drinkWeight"]'));
+    plan.push(holdStep(HOLD_STEPS[0], { kind: 'favourite', slot: 0, value: null, filled: true }, 'ui-favourites-bank'));
+    plan.push(holdStep(HOLD_STEPS[1], { kind: 'favourite', slot: 1, value: null, filled: false }, 'ui-favourites-bank'));
+    plan.push(holdStep(HOLD_STEPS[2], { kind: 'preset', key: 'drinkWeight', index: 1, value: 40 }, 'ui-preset-bank[data-key="drinkWeight"]'));
     plan.push({
         name: 'live/rating',
         scope: ['ui-dialog'],
@@ -389,6 +391,9 @@ async function findOverlays(page) {
                 for (const item of el.items) if (item?.label) words.push(String(item.label));
             }
             return `${parts.reverse().join(' > ')} | ${words.join(' ').replace(/\s+/g, ' ').slice(0, 300)}`;
+        }).map((name, index, all) => {
+            const repeat = all.slice(0, index).filter((other) => other === name).length;
+            return repeat ? `${name} (${repeat + 1})` : name;
         });
     }, OVERLAY_TAGS);
 }
@@ -407,11 +412,15 @@ async function overlayShown(page, index) {
     return page.evalFn((i) => {
         const el = window.__fitOverlays[i];
         const parent = (n) => n.assignedSlot ?? (n.parentNode?.nodeType === 11 ? n.parentNode.host : n.parentNode);
+        if (!el?.isConnected) return false;
+        if (getComputedStyle(el).visibility === 'hidden') return false;
         for (let n = el; n && n.nodeType === 1; n = parent(n)) {
             const style = getComputedStyle(n);
-            if (style.display === 'none' || style.contentVisibility === 'hidden') return false;
+            if (style.display === 'none' || style.contentVisibility === 'hidden' || style.opacity === '0') return false;
+            const up = n.parentNode;
+            if (!n.assignedSlot && up?.nodeType === 1 && up.shadowRoot) return false;
         }
-        return Boolean(el?.isConnected);
+        return true;
     }, index);
 }
 
@@ -427,7 +436,7 @@ export async function walkApp(page, { geometries = FIT_GEOMETRIES, onResult, sho
         const names = await findOverlays(page);
         const fresh = [];
         names.forEach((name, index) => {
-            if (overlaysMeasured.has(name) || fresh.some((entry) => entry.name === name)) return;
+            if (overlaysMeasured.has(name)) return;
             fresh.push({ name, index, measured: true });
         });
         for (const geometry of geometries) {
@@ -573,9 +582,19 @@ export function textFitSuite(code) {
                 .map((r) => `${r.state} | ${r.overlay} at ${r.geometry.name}`);
             assert.deepEqual(empty, [], 'a dialog or menu opened with no text to measure');
             const overlays = new Set(results.filter((r) => r.overlay).map((r) => r.overlay));
-            const unmeasured = [...overlays].filter((name) => !isAllowedEmpty(name)
-                && !results.some((r) => r.overlay === name && r.shown && r.count > 0));
-            assert.deepEqual(unmeasured, [], 'a dialog or menu was never shown on a screen where it could be measured');
+            const unmeasured = [];
+            for (const name of overlays) {
+                if (isAllowedEmpty(name)) continue;
+                for (const geometry of FIT_GEOMETRIES) {
+                    if (!results.some((r) => r.overlay === name && r.geometry === geometry && r.shown && r.count > 0)) {
+                        unmeasured.push(`${name} at ${geometry.name}`);
+                    }
+                }
+            }
+            assert.deepEqual(unmeasured, [], 'a dialog or menu was never shown with text at a geometry');
+            const holds = HOLD_STEPS.filter((state) => !FIT_GEOMETRIES.every((geometry) => results.some((r) => r.state === state
+                && r.geometry === geometry && /ui-menu#hold-menu \| \S/.test(r.overlay ?? '') && r.shown && r.count > 0)));
+            assert.deepEqual(holds, [], 'a hold menu with items was not measured');
         });
 
         for (const geometry of FIT_GEOMETRIES) {
