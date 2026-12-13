@@ -157,12 +157,7 @@ export function auditTextFit(options = {}) {
         const cuts = [];
         let escape = null;
         const slotOf = texts[0].assignedSlot;
-        let fromSlot = Boolean(slotOf);
-        const nextOut = (a) => {
-            if (fromSlot) { fromSlot = false; return slotOf; }
-            return composedParent(a);
-        };
-        for (let a = el; a && a.nodeType === 1; a = nextOut(a)) {
+        for (let a = slotOf ?? el; a && a.nodeType === 1; a = composedParent(a)) {
             const style = getComputedStyle(a);
             if (style.display === 'contents') continue;
             if (a !== el && escape) {

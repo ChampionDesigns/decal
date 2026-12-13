@@ -119,6 +119,20 @@ test('slotted text is cut by a clipping box inside the shadow tree', async () =>
     assert.ok(found.includes('ellipsis:A label that is far too long'), found.join('\n'));
 });
 
+test('slotted text in a fixed host is still cut by a clipping box inside the shadow tree', async () => {
+    const found = await browser.withPage({ geometry: BENCH }, async (page) => {
+        await page.mount('<div id="host" style="position: fixed; inset-block-start: 10px; inset-inline-start: 10px">A label that is far too long</div>', []);
+        await page.evalFn(() => {
+            const root = document.getElementById('host').attachShadow({ mode: 'open' });
+            root.innerHTML = '<span style="display: block; inline-size: 80px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"><slot></slot></span>';
+        });
+        await page.settle(2);
+        const { findings } = await page.eval(AUDIT);
+        return findings.map((f) => `${f.kind}:${f.text}`);
+    });
+    assert.ok(found.includes('ellipsis:A label that is far too long'), found.join('\n'));
+});
+
 test('the fallback text of an empty slot is measured like any text', async () => {
     const found = await browser.withPage({ geometry: BENCH }, async (page) => {
         await page.mount('<div id="host"></div>', []);

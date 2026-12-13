@@ -480,6 +480,8 @@ export function textFitSuite(code) {
             const blank = results.filter((r) => !r.overlay && r.count === 0).map((r) => `${r.state} at ${r.geometry.name}`);
             assert.deepEqual(blank, [], 'a screen showed no text to measure');
             assert.ok(results.some((r) => r.overlay && r.count > 0), 'no dialog or menu was opened and measured');
+            const shut = results.filter((r) => r.overlay && !r.opened).map((r) => `${r.state} | ${r.overlay} at ${r.geometry.name}`);
+            assert.deepEqual(shut, [], 'a dialog or menu did not open');
         });
 
         for (const geometry of FIT_GEOMETRIES) {
