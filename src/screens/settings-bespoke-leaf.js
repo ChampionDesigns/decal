@@ -1105,6 +1105,7 @@ export class SettingsBespokeLeaf extends UiElement {
     #calView = null;
     #calViewSeen = null;
     #setAsideReply = null;
+    #pluginTyped = 0;
 
     #loadKey = null;
     #saverImages = null;
@@ -1774,6 +1775,9 @@ export class SettingsBespokeLeaf extends UiElement {
         const canManage = this.deps?.skins?.canManage !== false;
         const inHost = this.deps?.skins?.hostSwitch === true;
         const stalled = skins.find((skin) => skin.id === state?.hostStalled) ?? null;
+        const defaultId = state?.defaultId ?? null;
+        const selfId = this.deps?.skins?.selfId ?? null;
+        const servedId = skins.some((skin) => skin.id === selfId) ? selfId : defaultId;
         const stalledNote = stalled
             ? t('Decaid Lab did not open {name}. It still serves the skin you are looking at.', { name: stalled.name })
             : null;
@@ -1808,7 +1812,9 @@ export class SettingsBespokeLeaf extends UiElement {
                     body=${t('The machine has not listed its installed skins.')}
                   ></ui-empty-state>`
                 : html`<ui-card-grid id="skin-grid" columns="2" label=${t('Installed skins')}>
-                    ${skins.map((skin) => this.#skinCard(skin, state.defaultId, switching, canManage || inHost, pending))}
+                    ${skins.map((skin) => this.#skinCard(skin, {
+                        markedId: inHost ? servedId : defaultId, servedId, defaultId, switching, canSwitch: canManage || inHost,
+                    }))}
                   </ui-card-grid>`}
         </section>`;
     }
@@ -1838,9 +1844,10 @@ export class SettingsBespokeLeaf extends UiElement {
         void Promise.resolve(this.theme?.set(chosen)).catch(() => {});
     }
 
-    #skinCard(skin, activeId, switching, canSwitch, pending) {
+    #skinCard(skin, { markedId, servedId, defaultId, switching, canSwitch }) {
         const t = this.#i18n.t;
-        const active = skin.id === activeId;
+        const active = skin.id === markedId;
+        const tag = skin.id === servedId ? t('Active') : skin.id === defaultId ? t('Default') : null;
         const busy = switching === skin.id;
         const body = html`<span class="skin-name">
                 <span class="ui-heading">${skin.name}</span>
@@ -1850,7 +1857,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     ${busy ? html`<span class="ui-microcap">${t('Switching')}</span>` : nothing}
                 </span>
             </span>
-            ${active ? html`<span class="skin-active ui-microcap">${t(pending?.id === skin.id ? 'Default' : 'Active')}</span>` : nothing}`;
+            ${tag ? html`<span class="skin-active ui-microcap">${tag}</span>` : nothing}`;
 
         return active || !canSwitch
             ? html`<ui-card class="skin-card" data-skin=${skin.id} ?data-active=${active}
@@ -1961,7 +1968,8 @@ export class SettingsBespokeLeaf extends UiElement {
             <span></span>
             <span class="device-actions">
 
-                ${skin.id === state?.defaultId || skin.bundled || this.deps?.skins?.canManage === false
+                ${skin.id === state?.defaultId || skin.id === this.deps?.skins?.selfId
+                    || skin.bundled || this.deps?.skins?.canManage === false
                     ? nothing
                     : html`<ui-button
                         class="skin-remove"
@@ -2238,7 +2246,7 @@ export class SettingsBespokeLeaf extends UiElement {
         this.#noticeStep(snapshot);
         const stage = this.#calStage(state);
         const button = this.#walkButton(state, stage);
-        this.#calView = `${stage}/${button.label}`;
+        this.#calView = `${stage}:${button.label}`;
         const limits = this.deps?.limits ?? null;
         const range = limits && limits.calibrationWeight ? limits.calibrationWeight : null;
 
@@ -3248,6 +3256,7 @@ export class SettingsBespokeLeaf extends UiElement {
                         id="plugin-settings-cancel"
                         slot="actions"
                         variant="ghost"
+                        ?disabled=${this._pluginSaving}
                         @click=${() => this.#onPluginCancel(id)}
                     >${t('Cancel')}</ui-button>
                     <ui-button
@@ -3536,6 +3545,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     type=${field.secure ? 'password' : isNumber ? 'number' : 'text'}
                     inputmode=${isNumber ? 'decimal' : nothing}
                     .value=${shown === undefined || shown === null ? '' : String(shown)}
+                    @input=${() => { this.#pluginTyped += 1; }}
                     @change=${(event) => this.#onPluginText(pluginId, field, limits, event.target?.value,
                         event.target?.validity?.badInput === true)}
                 >${isNumber && field.unit
@@ -3576,6 +3586,7 @@ export class SettingsBespokeLeaf extends UiElement {
     }
 
     #setPluginError(pluginId, key, message) {
+        if (key !== null && message !== null) this.deps?.plugins?.unstageSetting?.(pluginId, key);
         const all = { ...(this._pluginFieldErrors ?? {}) };
         const own = key === null ? {} : { ...(all[pluginId] ?? {}) };
         if (key !== null) {
@@ -3602,6 +3613,7 @@ export class SettingsBespokeLeaf extends UiElement {
 
         this._pluginRefused = false;
         this._pluginSaving = true;
+        const typed = this.#pluginTyped;
         let ok = false;
         try {
             ok = await store.commitDraft(pluginId);
@@ -3609,7 +3621,8 @@ export class SettingsBespokeLeaf extends UiElement {
             this._pluginSaving = false;
         }
         this._pluginRefused = !ok;
-        if (ok && close && !store.draftFor(pluginId) && this._pluginSettingsFor === pluginId) {
+        if (ok && close && typed === this.#pluginTyped && !store.draftFor(pluginId)
+            && this._pluginSettingsFor === pluginId) {
             this.#requestPluginClose();
         }
     }

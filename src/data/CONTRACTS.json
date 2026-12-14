@@ -75,6 +75,12 @@
       "convergeTo": null
     },
     {
+      "file": "src/data/rea-sockets.js",
+      "builds": [],
+      "why": "urlFor joins the socket base URL with a channel path handed to it, and adds the leading slash when the path has none. It builds no route of its own: the path always arrives from the caller or from rea-ws-channels.js, so it declares no rows.",
+      "convergeTo": null
+    },
+    {
       "file": "src/data/rea-routes.js",
       "builds": [],
       "why": "buildPath fills `<param>` placeholders from the generated table's own template. The template is the row; nothing is invented at the call site.",
@@ -1716,7 +1722,7 @@
         {
           "kind": "records-only",
           "meaning": "WebUIStorage.setDefaultSkin (webui_storage.dart:442-449) writes the preference and stops. It does NOT re-point the running web server: POST /webui/server/start is what reads _storage.defaultSkin and calls serveFolderAtPath on it.",
-          "action": "switchTo sends this, then stops and starts the server. Sending it alone changes nothing a reload would show."
+          "action": "switchTo sends this and nothing more. The app serves the new default only after its skin server starts again, so the page says the change is pending and offers no reload."
         },
         {
           "kind": "extension-management-token-required",
@@ -1740,15 +1746,13 @@
       "handlerSymbol": "WebUIHandler._handleServerStop",
       "handlerFile": "lib/src/services/webserver/webui_handler.dart",
       "checkedCommit": "a7ac5e4525d57e23b171f7c957d79655eecbc757",
-      "status": "consumed",
-      "consumedBy": [
-        "src/stores/skins-store.js switchTo"
-      ],
+      "status": "recorded",
+      "consumedBy": [],
       "gates": [
         {
           "kind": "self-inflicted",
           "meaning": "this stops the server that is serving the page making the call. The page survives in memory; a reload after a failed start would not.",
-          "action": "switchTo ignores a failed stop (the server may already be down) and REPORTS a failed start, so the page never offers a reload that would land on nothing."
+          "action": "never sent from the page: after a stop the app no longer trusts the page and refuses the start, so a switch would leave no skin served."
         },
         {
           "kind": "extension-management-token-required",
@@ -1772,15 +1776,13 @@
       "handlerSymbol": "WebUIHandler._handleServerStart",
       "handlerFile": "lib/src/services/webserver/webui_handler.dart",
       "checkedCommit": "a7ac5e4525d57e23b171f7c957d79655eecbc757",
-      "status": "consumed",
-      "consumedBy": [
-        "src/stores/skins-store.js switchTo"
-      ],
+      "status": "recorded",
+      "consumedBy": [],
       "gates": [
         {
           "kind": "reads-the-default",
           "meaning": "it serves _storage.defaultSkin.path, so THIS call is what makes a skin switch take effect.",
-          "action": "always sent after PUT /webui/skins/default, and its failure is the one that is reported."
+          "action": "never sent from the page, for the reason on postWebuiServerStop."
         },
         {
           "kind": "extension-management-token-required",

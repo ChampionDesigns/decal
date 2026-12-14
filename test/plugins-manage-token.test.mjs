@@ -66,7 +66,7 @@ function tokenStorage(seed = null) {
     const storage = createStorageRouter({
         backends: { [LAYERS.local]: local, [LAYERS.session]: createMemoryBackend() },
     });
-    if (seed !== null) local.set(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`, seed);
+    if (seed !== null) local.set(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`, { token: seed, host: 'http://test' });
     return { storage, local };
 }
 
@@ -212,10 +212,10 @@ describe('save and remove change the token and ask the app again', () => {
 
         assert.equal(await store.saveToken(`  ${TOKEN}  `), true);
 
-        assert.equal(await local.get(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`), TOKEN);
+        assert.deepEqual(await local.get(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`), { token: TOKEN, host: 'http://test' });
         assert.deepEqual(store.get().token, { saved: true, tail: TOKEN.slice(-4) });
-        assert.equal(probes(transport).length, before + 1, 'one new probe');
-        assert.equal(bearerOf(probes(transport).at(-1)), `Bearer ${TOKEN}`);
+        assert.deepEqual(probes(transport).slice(before).map(bearerOf), [null, `Bearer ${TOKEN}`],
+            'a new check asks without the token first');
         assert.equal(store.get().manage, MANAGE.ALLOWED);
         assert.equal(store.get().manageReason, null);
     });

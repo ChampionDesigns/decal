@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { stripComments } from './lib/source-scan.js';
+import { regexAllowed, stripComments } from './lib/source-scan.js';
 import { PINNED_COMMIT, REA_ROOT, resolveReaCommit } from './lib/rea-source.js';
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -60,8 +60,60 @@ export function buildIndex(table) {
     };
 }
 
+function skipQuoted(code, start) {
+    const quote = code[start];
+    for (let j = start + 1; j < code.length; j += 1) {
+        const ch = code[j];
+        if (ch === '\\') { j += 1; continue; }
+        if (quote === '`' && ch === '$' && code[j + 1] === '{') { j = skipInterpolation(code, j + 2); continue; }
+        if (ch === quote) return j;
+        if (quote !== '`' && ch === '\n') return j;
+    }
+    return code.length;
+}
+
+function regexEnd(code, start) {
+    if (!regexAllowed(code.slice(Math.max(0, start - 24), start))) return -1;
+    let inClass = false;
+    for (let j = start + 1; j < code.length; j += 1) {
+        const ch = code[j];
+        if (ch === '\\') { j += 1; continue; }
+        if (ch === '\n') return -1;
+        if (ch === '[') inClass = true;
+        else if (ch === ']') inClass = false;
+        else if (ch === '/' && !inClass) {
+            let k = j + 1;
+            while (k < code.length && /\s/.test(code[k])) k += 1;
+            return code[k] === '/' ? k : j;
+        }
+    }
+    return -1;
+}
+
+function skipInterpolation(code, start) {
+    let depth = 0;
+    for (let j = start; j < code.length; j += 1) {
+        const ch = code[j];
+        if (ch === '/') { const end = regexEnd(code, j); if (end > 0) j = end; continue; }
+        if (ch === "'" || ch === '"' || ch === '`') { j = skipQuoted(code, j); continue; }
+        if (ch === '{') { depth += 1; continue; }
+        if (ch === '}') { if (depth === 0) return j; depth -= 1; }
+    }
+    return code.length;
+}
+
 export function extractStringLiterals(source) {
     const code = stripComments(source);
+    const out = [];
+    scanLiterals(code, 0, code.length, out);
+    const seen = new Set(out.map((s) => `${s.index}:${s.value}`));
+    for (const s of scanLiteralsByBraceCount(code)) {
+        if (!seen.has(`${s.index}:${s.value}`)) out.push(s);
+    }
+    return out.sort((a, b) => a.index - b.index);
+}
+
+function scanLiteralsByBraceCount(code) {
     const out = [];
     let i = 0;
     while (i < code.length) {
@@ -69,22 +121,56 @@ export function extractStringLiterals(source) {
         if (c !== "'" && c !== '"' && c !== '`') { i += 1; continue; }
         const quote = c;
         let value = '';
+        let text = '';
         let interpolated = false;
         let j = i + 1;
         let depth = 0;
         for (; j < code.length; j += 1) {
             const ch = code[j];
-            if (ch === '\\') { value += code[j + 1] ?? ''; j += 1; continue; }
-            if (quote === '`' && ch === '$' && code[j + 1] === '{') { interpolated = true; depth += 1; j += 1; continue; }
+            if (ch === '\\') { value += code[j + 1] ?? ''; text += code[j + 1] ?? ''; j += 1; continue; }
+            if (quote === '`' && ch === '$' && code[j + 1] === '{') { if (depth === 0) text += '\0'; interpolated = true; depth += 1; j += 1; continue; }
             if (depth > 0) { if (ch === '}') depth -= 1; continue; }
             if (ch === quote) break;
             if (quote !== '`' && ch === '\n') break;
             value += ch;
+            text += ch;
         }
-        out.push({ value, quote, interpolated, index: i });
+        out.push({ value, text, quote, interpolated, index: i });
         i = j + 1;
     }
     return out;
+}
+
+function scanLiterals(code, from, to, out) {
+    let i = from;
+    while (i < to) {
+        const c = code[i];
+        if (c === '/') { const end = regexEnd(code, i); i = end > 0 ? end + 1 : i + 1; continue; }
+        if (c !== "'" && c !== '"' && c !== '`') { i += 1; continue; }
+        const quote = c;
+        let value = '';
+        let text = '';
+        let interpolated = false;
+        let j = i + 1;
+        for (; j < code.length; j += 1) {
+            const ch = code[j];
+            if (ch === '\\') { value += code[j + 1] ?? ''; text += code[j + 1] ?? ''; j += 1; continue; }
+            if (quote === '`' && ch === '$' && code[j + 1] === '{') {
+                interpolated = true;
+                text += '\0';
+                const end = skipInterpolation(code, j + 2);
+                scanLiterals(code, j + 2, end, out);
+                j = end;
+                continue;
+            }
+            if (ch === quote) break;
+            if (quote !== '`' && ch === '\n') break;
+            value += ch;
+            text += ch;
+        }
+        out.push({ value, text, quote, interpolated, index: i });
+        i = j + 1;
+    }
 }
 
 const looksLikeRoute = (v) => /^\/[A-Za-z0-9<{]/.test(v) && !/\s/.test(v) && v.length > 1;
@@ -117,9 +203,13 @@ export function collectRouteIds(source) {
 }
 
 export function collectConstructedPaths(source) {
-    const pathShaped = (v) => v.includes('/') && !/[\n;{]/.test(v) && v.length < 200;
+    const code = stripComments(source);
+    const markup = (s) => /\b(?:html|svg)\s*$/.test(code.slice(Math.max(0, s.index - 8), s.index)) || /^[\s\0]*<(?!\0)/.test(s.text);
+    const removable = (tag) => /^(?:<\/?[A-Za-z][\w-]*(?:\s[^<>/]*[^<>/=\s])?\s*>|<[A-Za-z][\w-]*(?:\s(?:[^<>/]*(?:["']|[^<>/=\s]\s+))?)?\/>)$/.test(tag.replace(/"[^"/]*"|'[^'/]*'/g, '""'));
+    const withoutTags = (t) => t.replace(/(?<!<)\0/g, '').replace(/<\/?[A-Za-z][\w-]*(?:[^<>"']|"[^"]*"|'[^']*')*>/g, (tag) => (removable(tag) ? '' : tag));
+    const pathShaped = (s) => (markup(s) ? withoutTags(s.text) : s.value).includes('/') && !/[\n;{]/.test(s.value) && s.value.length < 200;
     return extractStringLiterals(source)
-        .filter((s) => s.quote === '`' && s.interpolated && pathShaped(s.value))
+        .filter((s) => s.quote === '`' && s.interpolated && pathShaped(s))
         .map((s) => s.value);
 }
 

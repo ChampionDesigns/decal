@@ -15,21 +15,23 @@ const ok = (data) => reaSuccess({ status: 200, data, method: 'GET', url: 'test' 
 
 function app() {
     const calls = [];
+    let chosen = 'decal';
     return {
         calls,
         writes: () => calls.filter((key) => !key.startsWith('GET ')),
         socketUrl: () => 'ws://test',
         url: (path) => `http://test${path}`,
-        async request(path, { method = 'GET' } = {}) {
+        async request(path, { method = 'GET', body = null } = {}) {
             const key = `${method} ${path}`;
             calls.push(key);
+            if (key === 'PUT /webui/skins/default') chosen = body?.skinId ?? chosen;
             if (key === 'GET /webui/skins') {
                 return ok([
                     { id: 'decal', name: 'Decal', version: '0.1.0' },
                     { id: 'other', name: 'Other', version: '1.0.0' },
                 ]);
             }
-            if (key === 'GET /webui/skins/default') return ok({ id: 'decal' });
+            if (key === 'GET /webui/skins/default') return ok({ id: chosen });
             return ok({ success: true });
         },
     };
@@ -152,11 +154,56 @@ describe('a skin switch asks the host first', () => {
         assert.deepEqual(win.asked, ['other'], 'a host that refused is not asked again');
     });
 
-    test('a throw counts as a refusal too', async () => {
+    test('a throw is not a refusal: this tap uses the saved default path, and the next tap asks the app again', async () => {
         const win = hostWindow('throws');
-        const { store } = await storeWith(win, { canManage: false });
+        const { store, transport } = await storeWith(win, { canManage: false });
         assert.equal(await store.switchTo('other'), false);
+        assert.deepEqual(transport.calls, []);
+        assert.equal(store.get().hostDeclined, false);
+        assert.equal(store.hostSwitch, true);
+        await store.switchTo('other');
+        assert.deepEqual(win.asked, ['other', 'other']);
+    });
+
+    test('after the app kept this page, the next tap uses the saved default when a token is held', async () => {
+        const win = hostWindow(true);
+        const { store, transport, timers } = await storeWith(win);
+        await store.switchTo('other');
+        timers.fire();
+        assert.equal(store.get().hostStalled, 'other');
+        assert.equal(store.hostSwitch, false, 'the page shows the saved default path before the tap');
+        assert.equal(await store.switchTo('other'), true);
+        assert.deepEqual(win.asked, ['other'], 'the app is not asked again');
+        assert.deepEqual(transport.writes(), ['PUT /webui/skins/default']);
+        assert.equal(store.get().pending, 'other');
+        assert.equal(store.get().hostDeclined, true);
+        await store.switchTo('decal');
+        assert.deepEqual(win.asked, ['other']);
+    });
+
+    test('a page whose Connection names another app does not ask the app that shows it', async () => {
+        const win = hostWindow(true);
+        win.location = { hostname: '127.0.0.1' };
+        const transport = app();
+        transport.url = (path) => `http://other.test:8080/api/v1${path}`;
+        const store = createSkinsStore({ transport, canManage: true, host: () => win });
+        await store.load();
         assert.equal(store.hostSwitch, false);
+        assert.equal(await store.switchTo('other'), true);
+        assert.deepEqual(win.asked, []);
+        assert.ok(transport.writes().includes('PUT /webui/skins/default'));
+    });
+
+    test('the same app under another loopback name is still asked', async () => {
+        const win = hostWindow(true);
+        win.location = { hostname: 'localhost' };
+        const transport = app();
+        transport.url = (path) => `http://127.0.0.1:8080/api/v1${path}`;
+        const store = createSkinsStore({ transport, canManage: false, host: () => win });
+        await store.load();
+        assert.equal(store.hostSwitch, true);
+        assert.equal(await store.switchTo('other'), true);
+        assert.deepEqual(win.asked, ['other']);
     });
 
     test('the stalled note stays through an update of the skins', async () => {
@@ -194,9 +241,9 @@ describe('a skin switch asks the host first', () => {
         assert.equal(store.get().pending, null);
     });
 
-    test('a second switch clears the note and the first wait', async () => {
+    test('without a token, a second switch asks the app again, and clears the note and the first wait', async () => {
         const win = hostWindow(true);
-        const { store, timers } = await storeWith(win);
+        const { store, timers } = await storeWith(win, { canManage: false });
         await store.switchTo('other');
         timers.fire();
         await store.switchTo('other');

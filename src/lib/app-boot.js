@@ -24,8 +24,8 @@ import { FOLLOW_RESULT, createProfileLibraryStore } from '../stores/profile-libr
 import { PROFILE_VISIBILITY, profileVisibilityOf } from '../data/rea-profile.js';
 import { createScaleTareStore } from '../stores/scale-tare-store.js';
 import { SHOTS_STATUS, SHOT_ORDER, createShotsStore } from '../stores/shots-store.js';
-import { visibilityResume } from './page-resume.js';
-import { PLUGINS_STATUS, createPluginsStore } from '../stores/plugins-store.js';
+import { storageChanges, visibilityResume } from './page-resume.js';
+import { MANAGE_TOKEN_KEY, PLUGINS_STATUS, createPluginsStore } from '../stores/plugins-store.js';
 import { createSettingsStore } from '../stores/settings-store.js';
 import { createCupWarmerStore } from '../stores/cup-warmer.js';
 import { createAppSettingsStore } from '../stores/app-settings-store.js';
@@ -99,6 +99,7 @@ export function createAppBoot({
     backends = null,
     proxyToken = null,
     onResume = null,
+    onStorage = null,
 } = {}) {
     assertRouteTable(routeTable);
     const log = logger && logger.scope ? logger.scope('boot') : logger;
@@ -324,6 +325,7 @@ export function createAppBoot({
     let missedShotProbe = null;
     let missedShotProbedAt = null;
     let unwatchResume = null;
+    let unwatchStorage = null;
 
     const plugins = createPluginsStore({ transport, logger, tokenStore: storage });
 
@@ -725,6 +727,14 @@ export function createAppBoot({
                 const off = onResume(() => { probeMissedShot(); });
                 unwatchResume = typeof off === 'function' ? off : () => {};
             }
+            if (typeof onStorage === 'function' && unwatchStorage === null) {
+                const tokenKey = `${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`;
+                const off = onStorage((key) => {
+                    if (key !== null && key !== tokenKey) return;
+                    Promise.resolve(plugins.reloadToken()).catch(() => {});
+                });
+                unwatchStorage = typeof off === 'function' ? off : () => {};
+            }
 
             /* The plugin listing is read at launch rather than by whichever screen
                happens to want it first. Started, not awaited: the store records its own
@@ -818,6 +828,8 @@ export function createAppBoot({
             unwatchShotState = null;
             if (unwatchResume) unwatchResume();
             unwatchResume = null;
+            if (unwatchStorage) unwatchStorage();
+            unwatchStorage = null;
             live.detachAll();
             weather.detach();
             return boot;
@@ -861,6 +873,7 @@ export function bootFromWindow({ window: win = globalThis, createSocket, ...rest
         proxyToken: proxyTokenOf(win),
         backends: { ...browserBackends(win, others.logger), ...(injected || null) },
         onResume: visibilityResume(win),
+        onStorage: storageChanges(win),
         ...others,
     });
 }

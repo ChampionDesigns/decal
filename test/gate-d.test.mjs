@@ -14,6 +14,7 @@ import {
     collectRouteStrings,
     collectRouteIds,
     collectConstructedPaths,
+    extractStringLiterals,
     checkCoverage,
     checkStaleness,
     checkSource,
@@ -127,6 +128,169 @@ describe('Gate D control — prose is not code', () => {
         assert.deepEqual(collectRouteStrings(control.source), ['/shots']);
         assert.deepEqual(collectRouteIds(control.source).sort(), ['getShots', 'getShotsLatest']);
         assert.deepEqual(collectConstructedPaths(control.source), []);
+    });
+
+    test('a translated text with a named value inside an interpolation is not a constructed path', () => {
+        const source = [
+            'const view = html`<section>',
+            '    ${skin ? html`<p>${t(\'{name} is the default.\', { name: skin.name })}</p>` : nothing}',
+            '    ${skins.map((s) => html`<span class="ui-microcap"></span>`)}</section>`;',
+            'const route = \'/shots\';',
+        ].join('\n');
+        assert.deepEqual(collectConstructedPaths(source), []);
+        assert.deepEqual(collectRouteStrings(source), ['/shots']);
+    });
+
+    test('a template inside an interpolation does not end the outer template', () => {
+        const source = 'const a = html`<i>${ok ? html`<b>${t(\'{n}\', { n })}</b>` : \'}\'}</i>`; const b = \'/shots\';';
+        assert.deepEqual(extractStringLiterals(source).map((s) => s.value),
+            ['<i></i>', '<i>)}</b>', '<b></b>', '{n}', '}', "; const b = '/shots';", '/shots']);
+        assert.deepEqual(collectRouteStrings(source), ['/shots']);
+    });
+
+    test('a path built inside an interpolation is a constructed path, on one line or two', () => {
+        const oneLine = 'const a = html`<a href=${enabled ? `/machine/wakeUp/${id}` : fallback}>Go</a>`;';
+        const twoLines = 'const a = html`<a href=${enabled\n    ? `/machine/wakeUp/${id}` : fallback}>Go</a>`;';
+        assert.deepEqual(collectConstructedPaths(oneLine), ['/machine/wakeUp/']);
+        assert.deepEqual(collectConstructedPaths(twoLines), ['/machine/wakeUp/']);
+        const files = [{ path: 'src/screens/planted.js', source: oneLine }, { path: 'src/screens/planted2.js', source: twoLines }];
+        assert.deepEqual(checkCoverage(files, TABLE).map((v) => [v.rule, v.file]), [
+            ['coverage-constructed-path', 'src/screens/planted.js'],
+            ['coverage-constructed-path', 'src/screens/planted2.js'],
+        ]);
+    });
+
+    test('a route string inside an interpolation is still checked against the table', () => {
+        const source = 'const a = html`<a href=${on ? \'/machine/notARoute\' : nothing}>Go</a>`;';
+        assert.deepEqual(collectRouteStrings(source), ['/machine/notARoute']);
+        assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+            ['coverage-route-string']);
+    });
+
+    test('a closing tag is not a path, but a path in an attribute or in the text still is', () => {
+        assert.deepEqual(collectConstructedPaths('const a = html`<li class="list-note">${t(\'No shots.\')}</li>`;'), []);
+        assert.deepEqual(collectConstructedPaths('const a = html`<em>${n}</em> · ${list}<br/>`;'), []);
+        assert.equal(collectConstructedPaths('const a = html`<a href="/api/v1/shots/${id}">${n}</a>`;').length, 1);
+        assert.equal(collectConstructedPaths('const a = html`<code>/shots/${id}</code>`;').length, 1);
+        assert.equal(collectConstructedPaths('const a = `/shots/${id}`;').length, 1);
+        assert.equal(collectConstructedPaths('const a = html`<a href=${x}/${id}>Go</a>`;').length, 1);
+        assert.deepEqual(collectConstructedPaths('const a = html`<input type="text" ${on} /><img alt="" />`;'), []);
+        assert.deepEqual(collectConstructedPaths('const a = html`<br /><img alt=""/>`;'), []);
+        assert.equal(collectConstructedPaths('const a = html`<a href=${base}machine/${id}>Go</a>`;').length, 1);
+        assert.equal(collectConstructedPaths('const a = html`<a href=machine/${id}>Go</a>`;').length, 1);
+    });
+
+    test('a slash after an equals sign and a space starts a value, not a self-closing tag', () => {
+        const plants = [
+            'const a = html`<a href= /${id}>Go</a>`;',
+            'const a = html`<a href = /${id}>Go</a>`;',
+            'const a = html`<a href=\t/${id}>Go</a>`;',
+            'const a = html`<a class="b" href= /${id}>Go</a>`;',
+            'const a = `<a href= /${id}>`;',
+        ];
+        for (const source of plants) {
+            assert.equal(collectConstructedPaths(source).length, 1, source);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+                ['coverage-constructed-path'], source);
+        }
+        assert.deepEqual(collectConstructedPaths('const a = html`<p>${n}<br/><img alt="${a}" /></p>`;'), []);
+    });
+
+    test('a tag-shaped text in a template that is not markup is kept', () => {
+        const source = 'fetch(`${endpoint}?end=</item>${suffix}`);';
+        assert.deepEqual(collectConstructedPaths(source), ['?end=</item>']);
+        assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+            ['coverage-constructed-path']);
+    });
+
+    for (const source of ['const l = `<${base}/shots>`;', 'fetch(`<${base}/shots>`);']) {
+        test(`a template that starts with an interpolation in angle brackets is not markup: ${source}`, () => {
+            assert.deepEqual(collectConstructedPaths(source), ['</shots>']);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+                ['coverage-constructed-path']);
+        });
+    }
+
+    test('a template in angle brackets with two interpolated segments is kept', () => {
+        assert.deepEqual(collectConstructedPaths('const l = `<${base}/shots/${id}>`;'), ['</shots/>']);
+    });
+
+    const markupPlants = [
+        ['a closing tag inside a quoted attribute value', 'const a = html`<a href="${e}?end=</item>${s}">Go</a>`;', ['<a href="?end=</item>">Go</a>']],
+        ['an interpolation before the angle bracket of an interpolation', 'fetch(`${a}<${b}/shots>`);', ['</shots>']],
+        ['an html tag whose name is an interpolation', 'const a = html`<${a}/y>`;', ['</y>']],
+        ['an svg tag whose name is an interpolation', 'const a = svg`<${a}/y>`;', ['</y>']],
+    ];
+    for (const [shape, source, expected] of markupPlants) {
+        test(`a path is kept in markup: ${shape}`, () => {
+            assert.deepEqual(collectConstructedPaths(source), expected);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+                ['coverage-constructed-path']);
+        });
+    }
+
+    test('tags are still removed next to the shapes that keep a path', () => {
+        for (const source of [
+            'const a = html`<b>${x}</b>`;',
+            'const a = svg`<g>${x}</g>`;',
+            'const a = `${x}</b>`;',
+            'const a = `<b>${x}</b>`;',
+            'const a = `${a}<b>${b}</b>`;',
+            'const a = html`<a href="${e}?end=x" title="a">${n}</a>`;',
+            'const a = html`<a title="${n}">${n}</a><br/>`;',
+        ]) {
+            assert.deepEqual(collectConstructedPaths(source), [], source);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE), [], source);
+        }
+    });
+
+    test('an angle bracket inside a quoted attribute value does not end the tag', () => {
+        assert.deepEqual(collectConstructedPaths('const a = html`${html`<svg><path aria-label="a > b" d="${d}"/></svg>`}`;'), []);
+        assert.equal(collectConstructedPaths('const a = html`<svg><path aria-label="a > b" d="/x/${d}"/></svg>`;').length, 1);
+    });
+
+    test('a slash right after a regex is a division', () => {
+        const source = 'const s = `${/x/ / measure(`/unlisted/${id}`)}`;';
+        assert.deepEqual(collectConstructedPaths(source), ['/unlisted/']);
+    });
+
+    for (const quote of ['"', "'", '`']) {
+        for (const [layout, join] of [['on separate lines', '\n'], ['on one line', ' ']]) {
+            test(`a regex with a ${quote} inside an interpolation does not hide later paths, ${layout}`, () => {
+                const source = [
+                    `function f1() { return html\`<p>\${s.replace(/${quote}/g, '')}</p>\`; }`,
+                    'function f2() { return `/machine/wakeUp/${id}`; }',
+                    "const r = '/api/v1/notARoute';",
+                ].join(join);
+                assert.deepEqual(collectConstructedPaths(source), ['/machine/wakeUp/']);
+                assert.deepEqual(collectRouteStrings(source), ['/api/v1/notARoute']);
+                assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule).sort(),
+                    ['coverage-constructed-path', 'coverage-route-string']);
+            });
+        }
+    }
+
+    test('a regex with a quote does not hide a path later in the same interpolation', () => {
+        const source = "const a = html`<a href=${s.replace(/'/g, '') ? `/machine/wakeUp/${id}` : f}>Go</a>`;";
+        assert.deepEqual(collectConstructedPaths(source), ['/machine/wakeUp/']);
+        assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+            ['coverage-constructed-path']);
+    });
+
+    test('a regex with a quote, a slash or a brace in a class is skipped whole', () => {
+        const source = 'const a = html`<p>${s.replace(/[/\'"`{}]/g, \'\')}</p>`; const b = `/shots/${id}`;';
+        assert.ok(collectConstructedPaths(source).includes('/shots/'));
+    });
+
+    test('a regex with a quote outside a template does not hide a later route string', () => {
+        for (const source of ["const q = /'/g;\nconst r = '/api/v1/notARoute';", "const q = /'/g; const r = '/api/v1/notARoute';"]) {
+            assert.ok(collectRouteStrings(source).includes('/api/v1/notARoute'), source);
+        }
+    });
+
+    test('a division is not read as a regex', () => {
+        const source = "const a = n / 2; const b = '/shots'; const c = (m) / 3; const d = x[0] / 4;";
+        assert.deepEqual(collectRouteStrings(source), ['/shots']);
     });
 
     test('a css tagged template is not a constructed path', () => {

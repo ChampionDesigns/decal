@@ -272,6 +272,7 @@ const refusable = (backend) => Object.freeze({
     },
 });
 const heldWrites = [];
+const heldPluginSettings = [];
 const heldWrite = () => (SERVER.rememberHold
     ? new Promise((resolve) => { heldWrites.push(resolve); })
     : Promise.resolve());
@@ -969,6 +970,7 @@ const SERVER = {
     localWriteRefuse: false,
     readRefuse: false,
     rememberHold: false,
+    pluginSettingsHold: false,
     /**
      * `GET /api/v1/info`, at the shape `tools/rea-fixtures/api__v1__info.json` records
      * which is a REAL capture off a bench tablet, branch and commit included.
@@ -1078,7 +1080,7 @@ function createFixtureTransport() {
          * PARAMETER: the real signature takes one and its single caller here passes none,
          * and a fixture that accepted a query it encoded differently from `reaQuery` would
          * be modelling a shape rather than the behaviour. */
-        url: (path) => `http://fixture${String(path).startsWith('/') ? path : `/${path}`}`,
+        url: (path) => `http://${globalThis.location?.hostname || 'fixture'}${String(path).startsWith('/') ? path : `/${path}`}`,
         onWrite(listener) {
             writeListeners.push(listener);
             return () => {
@@ -1444,6 +1446,7 @@ function createFixtureTransport() {
                     }
                     if (method === 'POST' && /^\/plugins\/[^/]+\/settings$/.test(path)) {
                         const id = path.split('/')[2];
+                        if (SERVER.pluginSettingsHold) await new Promise((resolve) => { heldPluginSettings.push(resolve); });
                         const settled = { ...(SERVER.pluginSettings[id] ?? {}) };
                         for (const [key_, value] of Object.entries(body ?? {})) {
                             /* A SECURE FIELD COMES BACK AS ITS STATE, never as the value
@@ -2030,6 +2033,16 @@ const api = {
         return true;
     },
 
+    installSkin(record) {
+        SERVER.skins.push({ ...record });
+        return true;
+    },
+
+    saveDefaultSkin(id) {
+        SERVER.skinDefault = id;
+        return true;
+    },
+
     /**
      * Say what `GET /account/decent` answers, and re-read through the real store.
      *
@@ -2156,6 +2169,12 @@ const api = {
     seedStored(key, value) { return fixtureStorage.set(key, value); },
     settingValue(key) { return settingsStore.value(key); },
     holdRemembered(on = true) { SERVER.rememberHold = Boolean(on); },
+    holdPluginSettings(on = true) { SERVER.pluginSettingsHold = Boolean(on); },
+    heldPluginSettings: () => heldPluginSettings.length,
+    releasePluginSettings() {
+        while (heldPluginSettings.length) heldPluginSettings.shift()();
+        return true;
+    },
     heldRemembered: () => heldWrites.length,
     releaseRemembered() {
         while (heldWrites.length) heldWrites.pop()();

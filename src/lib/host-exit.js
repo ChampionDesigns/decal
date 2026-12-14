@@ -65,13 +65,13 @@ export function closeApp(win) {
     }
 }
 
-/** Ask the app to show another skin now, and answer whether it said it will. */
+/** Ask the app to show another skin now: true when it said it will, false when it said no, null when the call threw. */
 export function switchSkinInHost(win, skinId) {
     if (typeof skinId !== 'string' || skinId === '') return false;
     if (!hostOffers(win, 'switchSkin')) return false;
     try {
         return win.decentApp.switchSkin(skinId) === true;
     } catch {
-        return false;
+        return null;
     }
 }

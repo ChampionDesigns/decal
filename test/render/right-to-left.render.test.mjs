@@ -32,7 +32,8 @@ async function mountIn(page, code) {
     }), code);
     await page.evalFn(async (saved) => {
         const started = performance.now();
-        while (document.documentElement.lang !== saved && performance.now() - started < 5000) {
+        const shown = () => document.querySelector('app-root')?.shadowRoot?.querySelector('live-screen')?.shadowRoot;
+        while ((document.documentElement.lang !== saved || !shown()) && performance.now() - started < 5000) {
             await new Promise((resolve) => setTimeout(resolve, 10));
         }
     }, code);

@@ -1,7 +1,7 @@
 import { describe, test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createSkinsStore } from '../src/stores/skins-store.js';
+import { createSkinsStore, SKIN_ID } from '../src/stores/skins-store.js';
 import { createPluginsStore, MANAGE_PROBE_PLUGIN_ID } from '../src/stores/plugins-store.js';
 import {
     MANAGE,
@@ -46,6 +46,7 @@ function protectedApp({ protect = true } = {}) {
         skins: [
             { id: 'decal', name: 'Decal', version: '0.1.0', isBundled: false },
             { id: 'other', name: 'Other', version: '1.0.0', isBundled: false },
+            { id: 'third', name: 'Third', version: '2.0.0', isBundled: false },
         ],
         chosen: 'decal',
         serving: 'decal',
@@ -69,8 +70,19 @@ function protectedApp({ protect = true } = {}) {
         async request(path, { method = 'GET', body, headers = null } = {}) {
             const key = `${method} ${path}`;
             calls.push({ key, headers: headers ? { ...headers } : null });
-            if (key === 'GET /webui/skins') return ok(app.skins.map((skin) => ({ ...skin })));
-            if (key === 'GET /webui/skins/default') return ok({ id: app.chosen });
+            if (key === 'GET /webui/skins') {
+                const list = app.skins.map((skin) => ({ ...skin }));
+                const hold = app.holdList?.shift();
+                if (hold) await hold;
+                return ok(list);
+            }
+            if (key === 'GET /webui/skins/default') {
+                const id = app.chosen;
+                const hold = app.holdDefault;
+                app.holdDefault = null;
+                if (hold) await hold;
+                return ok({ id });
+            }
             if (key === 'GET /plugins') return ok([]);
             if (PLUGIN_CHANGES.test(key) || SKIN_CHANGES.some((route) => route.test(key))) {
                 const denial = check(headers);
@@ -85,6 +97,9 @@ function protectedApp({ protect = true } = {}) {
                     app.origin = true;
                 }
                 if (key === 'POST /webui/server/start') app.serving = app.chosen;
+                if (key === 'POST /webui/skins/update' && app.updates) {
+                    app.skins = app.skins.map((skin) => ({ ...skin, version: app.updates[skin.id] ?? skin.version }));
+                }
                 if (key.startsWith('DELETE /webui/skins/')) {
                     const id = decodeURIComponent(path.split('/')[3]);
                     app.skins = app.skins.filter((skin) => skin.id !== id);
@@ -102,7 +117,7 @@ function tokenStorage(seed = null) {
     const storage = createStorageRouter({
         backends: { [LAYERS.local]: local, [LAYERS.session]: createMemoryBackend() },
     });
-    if (seed !== null) local.set(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`, seed);
+    if (seed !== null) local.set(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`, { token: seed, host: 'http://test' });
     return storage;
 }
 
@@ -150,7 +165,7 @@ describe('the skin store sends the management token on skin changes only', () =>
         assert.ok(reads.some((call) => call.key === 'GET /webui/skins'));
         assert.ok(reads.some((call) => call.key === 'GET /webui/skins/default'));
         for (const call of reads) assert.equal(bearerOf(call), null, call.key);
-        assert.deepEqual(skins.skins().map((skin) => skin.id), ['decal']);
+        assert.deepEqual(skins.skins().map((skin) => skin.id), ['decal', 'third']);
     });
 
     test('a token saved in the plugin store goes on the next skin change', async () => {
@@ -166,7 +181,7 @@ describe('the skin store sends the management token on skin changes only', () =>
 
     test('the token object refuses a read route and sends nothing', async () => {
         const transport = protectedApp();
-        const token = createManageToken({ tokenStore: tokenStorage(TOKEN) });
+        const token = createManageToken({ tokenStore: tokenStorage(TOKEN), host: 'http://test' });
         for (const id of ['getWebuiSkins', 'getWebuiSkinsDefault', 'getPlugins', 'getPluginsByIdSettings']) {
             await assert.rejects(token.call(transport, id), /carries no token/);
         }
@@ -182,7 +197,7 @@ describe('an app without protected mode behaves as before', () => {
         assert.equal(skins.manage(), MANAGE.ALLOWED);
         assert.equal(await skins.switchTo('other'), true);
         assert.equal(await skins.updateAll(), true);
-        assert.equal(await skins.remove('decal'), true);
+        assert.equal(await skins.remove('third'), true);
         for (const call of transport.calls) assert.equal(bearerOf(call), null, call.key);
     });
 
@@ -421,7 +436,7 @@ describe('a skin switch leaves the skin server running', () => {
 
     test('the token refuses a server stop or start and sends nothing', async () => {
         const transport = protectedApp();
-        const token = createManageToken({ tokenStore: tokenStorage(TOKEN) });
+        const token = createManageToken({ tokenStore: tokenStorage(TOKEN), host: 'http://test' });
         for (const id of ['postWebuiServerStop', 'postWebuiServerStart']) {
             await assert.rejects(token.call(transport, id), /carries no token/);
         }
@@ -451,7 +466,7 @@ describe('the token goes out only after the app asks for one', () => {
         assert.equal(await plugins.writeSettings('w.reaplugin', { a: 1 }), true);
         assert.equal(await skins.switchTo('other'), true);
         assert.equal(await skins.updateAll(), true);
-        assert.equal(await skins.remove('decal'), true);
+        assert.equal(await skins.remove('third'), true);
         assert.equal(PROBES(transport).length, 2);
         for (const call of transport.calls) assert.equal(bearerOf(call), null, call.key);
     });
@@ -474,17 +489,32 @@ describe('the token goes out only after the app asks for one', () => {
         assert.equal(plugins.get().manageReason, MANAGE_REASON.NO_TOKEN);
     });
 
-    test('an app that turns protection on later asks again, then gets the token', async () => {
+    test('an app that turns protection on later: the refused change asks again, then goes once more with the token', async () => {
         const { transport, plugins } = await stores({ protect: false });
         transport.app.protect = true;
-        assert.equal(await plugins.setEnabled('w.reaplugin', true), false);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        assert.equal(plugins.get().manage, MANAGE.ALLOWED);
         assert.equal(await plugins.setEnabled('w.reaplugin', true), true);
+        assert.equal(plugins.get().manage, MANAGE.ALLOWED);
+        assert.equal(plugins.get().writeError, null);
         const enables = transport.calls.filter((call) => call.key === 'POST /plugins/w.reaplugin/enable');
         assert.deepEqual(enables.map(bearerOf), [null, `Bearer ${TOKEN}`]);
         assert.deepEqual(PROBES(transport).map(bearerOf), [null, null, `Bearer ${TOKEN}`]);
     });
+
+    for (const [name, act, route] of [
+        ['switch', (skins) => skins.switchTo('other'), /^PUT \/webui\/skins\/default$/],
+        ['update', (skins) => skins.updateAll(), /^POST \/webui\/skins\/update$/],
+        ['remove', (skins) => skins.remove('third'), /^DELETE \/webui\/skins\/third$/],
+    ]) {
+        test(`an app that turns protection on later: a skin ${name} goes once more with the token and ends with no refusal`, async () => {
+            const { transport, plugins, skins } = await stores({ protect: false });
+            transport.app.protect = true;
+            assert.equal(await act(skins), true);
+            assert.equal(skins.get().refusal, null);
+            assert.equal(plugins.get().manage, MANAGE.ALLOWED);
+            const sent = transport.calls.filter((call) => route.test(call.key));
+            assert.deepEqual(sent.map(bearerOf), [null, `Bearer ${TOKEN}`]);
+        });
+    }
 });
 
 describe('a late refusal for a token that is no longer current', () => {
@@ -495,7 +525,7 @@ describe('a late refusal for a token that is no longer current', () => {
         const app = { valid: OLD, held: [] };
         const transport = {
             app,
-            url: (path) => path,
+            url: (path) => `http://test${path}`,
             socketUrl: () => 'ws://test',
             async request(path, { method = 'GET', headers = null } = {}) {
                 if (method === 'GET' && path === '/plugins') {
@@ -526,9 +556,13 @@ describe('a late refusal for a token that is no longer current', () => {
         assert.equal(await plugins.saveToken(NEW), true);
         assert.equal(plugins.get().manage, MANAGE.ALLOWED);
         transport.app.held[0]();
-        assert.equal(await write, false);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        assert.equal(transport.app.held.length, 2, 'the change goes once more, with the new token');
+        transport.app.held[1]();
+        assert.equal(await write, true);
         assert.equal(plugins.get().manage, MANAGE.ALLOWED);
         assert.equal(plugins.get().manageReason, null);
+        assert.equal(plugins.get().writeError, null);
         assert.equal(plugins.canManage, true);
     });
 
@@ -543,5 +577,91 @@ describe('a late refusal for a token that is no longer current', () => {
         assert.equal(await write, false);
         assert.equal(plugins.get().manage, MANAGE.REFUSED);
         assert.equal(plugins.get().manageReason, MANAGE_REASON.BAD_TOKEN);
+    });
+});
+
+describe('the skin that this page is cannot be removed', () => {
+    test('the store knows this skin by the id in skin-manifest.json', () => {
+        const manifest = JSON.parse(readFileSync(new URL('../skin-manifest.json', import.meta.url), 'utf8'));
+        assert.equal(SKIN_ID, manifest.id);
+        assert.equal(createSkinsStore({ transport: protectedApp() }).selfId, manifest.id);
+    });
+
+    test('after a switch, the served skin is not the default, and the store still refuses to remove it', async () => {
+        const { transport, skins } = await stores({ protect: false, seed: null });
+        assert.equal(await skins.switchTo('other'), true);
+        assert.equal(skins.get().defaultId, 'other');
+        assert.equal(skins.get().skins.find((skin) => skin.id === 'decal').bundled, false);
+        const before = transport.calls.length;
+        assert.equal(await skins.remove('decal'), false);
+        assert.ok(!transport.calls.slice(before).some((call) => call.key.startsWith('DELETE ')));
+        assert.ok(transport.app.skins.some((skin) => skin.id === 'decal'));
+        assert.equal(await skins.remove('third'), true);
+    });
+});
+
+describe('the pending note follows the default that the app reports', () => {
+    test('a read that finds another default, saved by another client, clears the pending skin', async () => {
+        const { transport, skins } = await stores();
+        assert.equal(await skins.switchTo('other'), true);
+        assert.equal(skins.get().pending, 'other');
+        transport.app.chosen = 'third';
+        await skins.refresh();
+        assert.equal(skins.get().defaultId, 'third');
+        assert.equal(skins.get().pending, null);
+    });
+
+    test('a read that finds the same default keeps the pending skin', async () => {
+        const { skins } = await stores();
+        assert.equal(await skins.switchTo('other'), true);
+        await skins.refresh();
+        assert.equal(skins.get().pending, 'other');
+    });
+
+    test('a read that started before the switch and ends after it changes nothing', async () => {
+        const { transport, skins } = await stores();
+        let release;
+        transport.app.holdDefault = new Promise((resolve) => { release = resolve; });
+        const early = skins.refresh();
+        assert.equal(await skins.switchTo('other'), true);
+        assert.equal(skins.get().defaultId, 'other');
+        assert.equal(skins.get().pending, 'other');
+        release();
+        await early;
+        assert.equal(skins.get().defaultId, 'other');
+        assert.equal(skins.get().pending, 'other');
+    });
+
+    test('an update that a newer read overtakes reports the versions of the newest read', async () => {
+        const { transport, skins } = await stores();
+        const reads = () => transport.calls.filter((call) => call.key === 'GET /webui/skins').length;
+        const settle = () => new Promise((resolve) => { setImmediate(resolve); });
+        const held = [];
+        const hold = () => new Promise((resolve) => { held.push(resolve); });
+        transport.app.updates = { other: '2.0.0' };
+        transport.app.holdList = [hold(), hold()];
+        const before = reads();
+        const updating = skins.updateAll();
+        while (reads() < before + 1) await settle();
+        const removing = skins.remove('third');
+        while (reads() < before + 2) await settle();
+        held[0]();
+        await settle();
+        await settle();
+        assert.equal(skins.get().updateRan, false, 'the update waits for the newest read');
+        held[1]();
+        assert.equal(await updating, true);
+        assert.equal(await removing, true);
+        assert.deepEqual(skins.get().updated, [{ id: 'other', from: '1.0.0', to: '2.0.0' }]);
+        assert.equal(skins.get().updateRan, true);
+        assert.deepEqual(skins.skins().map((skin) => [skin.id, skin.version]), [['decal', '0.1.0'], ['other', '2.0.0']]);
+    });
+
+    test('a switch back to the skin that this page is leaves nothing pending', async () => {
+        const { skins } = await stores();
+        assert.equal(await skins.switchTo('other'), true);
+        assert.equal(await skins.switchTo(SKIN_ID), true);
+        assert.equal(skins.get().defaultId, SKIN_ID);
+        assert.equal(skins.get().pending, null);
     });
 });

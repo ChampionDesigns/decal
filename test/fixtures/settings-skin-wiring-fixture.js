@@ -9,6 +9,7 @@ const [
     { LAYERS, STORAGE_PREFIX },
     { MANAGE_TOKEN_KEY },
     { MANAGE_PROBE_PLUGIN_ID },
+    { reaBaseUrl },
 ] = await Promise.all([
     import('../../src/lib/app-boot.js'),
     import('../../src/screens/settings-model.js'),
@@ -16,6 +17,7 @@ const [
     import('../../src/lib/storage-routes.js'),
     import('../../src/stores/manage-access.js'),
     import('../../src/stores/plugins-store.js'),
+    import('../../src/data/rea-transport.js'),
 ]);
 
 const PROBE = `POST /api/v1/plugins/${encodeURIComponent(MANAGE_PROBE_PLUGIN_ID)}/disable`;
@@ -89,11 +91,13 @@ globalThis.__sw = {
         current?.boot?.destroy?.();
         const server = serverFor(token);
         const local = createMemoryBackend();
-        if (saved !== null) local.set(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`, saved);
+        const location = { hostname: '127.0.0.1', protocol: 'http:' };
+        const host = new URL(reaBaseUrl(location)).origin;
+        if (saved !== null) local.set(`${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`, { token: saved, host });
         const boot = createAppBoot({
             fetch: server.fetchImpl,
             createSocket,
-            location: { hostname: '127.0.0.1', protocol: 'http:' },
+            location,
             backends: { [LAYERS.local]: local },
         });
         const model = settingsModelFor(boot);
