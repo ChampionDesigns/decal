@@ -80,7 +80,8 @@ import { SAVED_IMMEDIATELY_NOTE } from 'src/lib/header-commit.js';
 import { WAKE_CHOICE, wakeChoice, wakeProfileOptions } from 'src/lib/wake-profile.js';
 import { WAKE_PROFILE_KEY } from 'src/stores/wake-profile-store.js';
 import { LIBRARY_STATUS } from 'src/stores/profile-library-store.js';
-import { DESCALE_STEAM_MAX_C, steamCoolEnoughToDescale } from 'src/lib/descale-gate.js';
+import { DESCALE_STEAM_MAX_C } from 'src/lib/descale-gate.js';
+import { COOLDOWN, createSteamCooldown } from 'src/lib/descale-steam-cooldown.js';
 import { DEFAULT_TEMP_UNIT, TEMP_UNIT_KEY, formatTemperature, normaliseUnit } from 'src/lib/temperature.js';
 
 const AUTOMATIC_LANGUAGE = 'auto';
@@ -445,6 +446,8 @@ export class SettingsBespokeLeaf extends UiElement {
         _machineState: { state: true },
         _procedureSeen: { state: true },
         _steamTemperature: { state: true },
+        _cooldown: { state: true },
+        _cooldownNote: { state: true },
 
         /* Internal: the reset was refused. Reported rather than swallowed. */
         _defaultsFailed: { state: true },
@@ -1141,6 +1144,8 @@ export class SettingsBespokeLeaf extends UiElement {
     /** Every store subscription this leaf holds, so `disconnectedCallback` undoes them. */
     #unwatch = [];
 
+    #steamCooldown = null;
+
     #lastUpdatePhase = null;
 
     #calView = null;
@@ -1179,6 +1184,8 @@ export class SettingsBespokeLeaf extends UiElement {
         this._machineState = null;
         this._procedureSeen = null;
         this._steamTemperature = null;
+        this._cooldown = COOLDOWN.IDLE;
+        this._cooldownNote = null;
         this._defaultsFailed = false;
         this._pluginSettingsFor = null;
         this._pluginOpenFailed = false;
@@ -1212,6 +1219,7 @@ export class SettingsBespokeLeaf extends UiElement {
     disconnectedCallback() {
         super.disconnectedCallback?.();
         this.#drop();
+        this.#endSteamCooldown();
 
         this.#stopCapture();
 
@@ -1227,6 +1235,7 @@ export class SettingsBespokeLeaf extends UiElement {
         if (changed.has('deps') || changed.has('theme')) this.#watch();
         if (this.leafId === 'calibration-sensors' && !changed.has('leafId') && !changed.has('deps')) this.#load();
         if (changed.has('leafId') || changed.has('deps')) {
+            this.#endSteamCooldown();
             if (this.leafId !== 'display-screen-saver') this.#saverTiles.clear();
             this.#lastUpdatePhase = null;
             this.#setAsideReply = null;
@@ -1300,9 +1309,13 @@ export class SettingsBespokeLeaf extends UiElement {
                     if (snapshot !== null) this.deps?.sensorCalibration?.observe?.(snapshot);
                     else this.deps?.sensorCalibration?.lapse?.();
                 }
+                this.#steamCooldown?.check();
                 const name = state?.value?.state;
                 const next = typeof name === 'string' && name !== '' ? name : null;
                 if (next === this._machineState) return;
+                if (this._machineState === MACHINE_STATE.DESCALING && next !== null) {
+                    this.#steamCooldown?.restore();
+                }
                 this._machineState = next;
                 if (next === MACHINE_STATE.DESCALING || next === MACHINE_STATE.AIR_PURGE) {
                     this._procedureSeen = next;
@@ -3262,6 +3275,7 @@ export class SettingsBespokeLeaf extends UiElement {
     #descaling() {
         const unit = normaliseUnit(this.deps?.settings?.value?.(TEMP_UNIT_KEY)) ?? DEFAULT_TEMP_UNIT;
         const limit = formatTemperature(DESCALE_STEAM_MAX_C, unit, { decimals: 0 });
+        const cooling = this._cooldown === COOLDOWN.COOLING;
         return this.#machineProcedure({
             id: 'descale',
             state: MACHINE_STATE.DESCALING,
@@ -3281,12 +3295,24 @@ export class SettingsBespokeLeaf extends UiElement {
 
             running: 'The machine is descaling.',
             done: 'The descaling cycle has finished.',
-            hold: steamCoolEnoughToDescale(this._steamTemperature)
-                ? null
+            note: this._cooldownNote === COOLDOWN.TIMEOUT
+                ? Object.freeze({ text: 'The steam heater did not cool down. Try again once it is cold.' })
                 : Object.freeze({
-                    text: 'The steam heater must cool to {limit} or below before descaling. Wait for it to cool, then tap Start again.',
+                    text: 'Start turns the steam heater off. Descaling starts when the steam heater is at {limit} or below.',
                     values: Object.freeze({ limit }),
                 }),
+            waiting: cooling
+                ? Object.freeze({
+                    text: 'Cooling the steam heater: {now} → {limit}',
+                    values: Object.freeze({
+                        now: formatTemperature(this._steamTemperature, unit, { decimals: 0 }),
+                        limit,
+                    }),
+                })
+                : null,
+            refusedHere: this._cooldownNote === COOLDOWN.FAILED,
+            onStart: () => { void this.#startDescaling(); },
+            onStop: () => { this.#steamCooldown?.cancel(); },
             link: Object.freeze({
                 href: DESCALING_INSTRUCTIONS_URL,
                 label: 'Descaling Instruction',
@@ -3326,28 +3352,30 @@ export class SettingsBespokeLeaf extends UiElement {
         id, state, heading, caption, action, confirm, detail, steps,
         running, done, link = null,
         blockedBy = null, blockedReason = null, blockedRemedy = null,
-        hold = null,
+        note = null, waiting = null, refusedHere = false, onStart = null, onStop = null,
     }) {
         const t = this.#i18n.t;
         const store = this.deps?.machineState ?? null;
         const request = store?.get?.() ?? null;
         /* THIS PAGE'S OWN REQUEST, and only this page's. See the note above. */
         const mine = request?.requested === state;
-        const refused = mine && (request.status === REQUEST_STATUS.REFUSED
-            || request.status === REQUEST_STATUS.FAILED);
+        const refused = refusedHere || (mine && (request.status === REQUEST_STATUS.REFUSED
+            || request.status === REQUEST_STATUS.FAILED));
         const sent = mine && request.status === REQUEST_STATUS.SENT;
 
         const machine = this._machineState;
         const isRunning = machine !== null && machine === state;
 
         const finished = !isRunning && this._procedureSeen === state;
-        const held = hold !== null && !isRunning;
-        const blocked = (blockedBy !== null && machine === blockedBy) || held;
+        const blocked = blockedBy !== null && machine === blockedBy;
+        const stoppable = waiting !== null && !isRunning;
+        const shownNote = note !== null && !isRunning && !stoppable ? note : null;
 
         const status = isRunning ? running
-            : (finished ? done
-                : (sent ? 'The machine has been asked to start. It has not reported starting yet.'
-                    : null));
+            : (stoppable ? null
+                : (finished ? done
+                    : (sent ? 'The machine has been asked to start. It has not reported starting yet.'
+                        : null)));
 
         return html`
             <section class="group" id=${id}>
@@ -3356,9 +3384,12 @@ export class SettingsBespokeLeaf extends UiElement {
                     <ui-button
                         id=${`${id}-start`}
                         variant="primary"
-                        ?disabled=${!store || blocked}
-                        @click=${() => { this._confirm = id; }}
-                    >${t(action)}</ui-button>
+                        ?disabled=${!store || (blocked && !stoppable)}
+                        @click=${() => {
+                            if (stoppable) onStop?.();
+                            else this._confirm = id;
+                        }}
+                    >${stoppable ? t('Stop') : t(action)}</ui-button>
                 </div>
                 <p class="ui-caption prose">${t(caption)}</p>
                 <ol class="steps ui-caption">
@@ -3377,9 +3408,17 @@ export class SettingsBespokeLeaf extends UiElement {
                     : nothing}
                 ${blocked
                     ? html`<span id=${`${id}-blocked`} class="ui-caption prose"
-                        >${held
-                            ? t(hold.text, hold.values)
-                            : html`${t(blockedReason)} — ${t(blockedRemedy)}`}</span
+                        >${t(blockedReason)} — ${t(blockedRemedy)}</span
+                    >`
+                    : nothing}
+                ${shownNote
+                    ? html`<span id=${`${id}-note`} class="ui-caption prose"
+                        >${t(shownNote.text, shownNote.values)}</span
+                    >`
+                    : nothing}
+                ${stoppable
+                    ? html`<span id=${`${id}-status`} class="ui-caption prose" role="status"
+                        >${t(waiting.text, waiting.values)}</span
                     >`
                     : nothing}
                 ${status
@@ -3400,7 +3439,14 @@ export class SettingsBespokeLeaf extends UiElement {
                 detail=${detail ? t(detail) : ''}
                 confirm-label=${t(action)}
                 tone="destructive"
-                @confirm=${() => this.#runProcedure(state)}
+                @confirm=${() => {
+                    if (onStart) {
+                        this._confirm = null;
+                        onStart();
+                    } else {
+                        this.#runProcedure(state);
+                    }
+                }}
                 @cancel=${() => { this._confirm = null; }}
                 @open-change=${(event) => { if (event?.detail?.open === false) this._confirm = null; }}
             ></ui-confirm-dialog>
@@ -3409,10 +3455,57 @@ export class SettingsBespokeLeaf extends UiElement {
 
     #runProcedure(state) {
         this._confirm = null;
-        if (state === MACHINE_STATE.DESCALING && !steamCoolEnoughToDescale(this._steamTemperature)) return;
 
         if (this._procedureSeen === state) this._procedureSeen = null;
         Promise.resolve(this.deps?.machineState?.request?.(state)).catch(() => {});
+    }
+
+    #endSteamCooldown() {
+        const cooldown = this.#steamCooldown;
+        this.#steamCooldown = null;
+        if (cooldown) {
+            cooldown.cancel();
+            cooldown.restore();
+        }
+        this._cooldown = COOLDOWN.IDLE;
+        this._cooldownNote = null;
+    }
+
+    async #startDescaling() {
+        const state = MACHINE_STATE.DESCALING;
+        if (this.#steamCooldown?.phase === COOLDOWN.COOLING) return;
+        const cooldown = this.#steamCooldown ?? createSteamCooldown({
+            heater: this.deps?.steamHeater ?? null,
+            reading: () => this._steamTemperature,
+            onChange: (phase) => {
+                if (this.#steamCooldown === cooldown) this._cooldown = phase;
+            },
+        });
+        this.#steamCooldown = cooldown;
+        this._cooldownNote = null;
+        if (this._procedureSeen === state) this._procedureSeen = null;
+        const store = this.deps?.machineState ?? null;
+        if (store?.get?.()?.requested === state) store.clear?.();
+
+        const outcome = await cooldown.start();
+        if (this.#steamCooldown !== cooldown) {
+            cooldown.restore();
+            return;
+        }
+        if (outcome === COOLDOWN.TIMEOUT || outcome === COOLDOWN.FAILED) {
+            this._cooldownNote = outcome;
+            return;
+        }
+        if (outcome !== COOLDOWN.COOL) return;
+
+        try {
+            await store?.request?.(state);
+        } catch {  }
+        const answer = store?.get?.() ?? null;
+        if (this.#steamCooldown === cooldown
+            && !(answer?.requested === state && answer.status === REQUEST_STATUS.SENT)) {
+            cooldown.restore();
+        }
     }
 
     #plugins() {

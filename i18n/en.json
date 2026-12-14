@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "c583635f43a427f487546a4dbf63f77393f6cd80bd86d6fbe4f657151cc5834f",
+  "sourceSha256": "d4f54b67a1449d0bfc2fd6cced0e32dca1c518ec35f254490e15991c010b8062",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -124,6 +124,7 @@
     "Controls scale behaviour when machine sleeps.": "Controls scale behaviour when machine sleeps.",
     "Conversation": "Conversation",
     "Conversation History": "Conversation History",
+    "Cooling the steam heater: {now} → {limit}": "Cooling the steam heater: {now} → {limit}",
     "Copied": "Copied",
     "Copy Shot Summary": "Copy Shot Summary",
     "Copy all": "Copy all",
@@ -642,6 +643,7 @@
     "Start": "Start",
     "Start over": "Start over",
     "Start pressure": "Start pressure",
+    "Start turns the steam heater off. Descaling starts when the steam heater is at {limit} or below.": "Start turns the steam heater off. Descaling starts when the steam heater is at {limit} or below.",
     "Start writing your own skin.": "Start writing your own skin.",
     "State": "State",
     "Steam": "Steam",
@@ -678,6 +680,7 @@
     "Step {n} of {total}": "Step {n} of {total}",
     "Steps": "Steps",
     "Steps Review": "Steps Review",
+    "Stop": "Stop",
     "Stop at": "Stop at",
     "Stop at milk temperature": "Stop at milk temperature",
     "Stop at volume": "Stop at volume",
@@ -750,7 +753,7 @@
     "The save failed. {reason}": "The save failed. {reason}",
     "The server refused the save.": "The server refused the save.",
     "The skin you are using has a newer release.": "The skin you are using has a newer release.",
-    "The steam heater must cool to {limit} or below before descaling. Wait for it to cool, then tap Start again.": "The steam heater must cool to {limit} or below before descaling. Wait for it to cool, then tap Start again.",
+    "The steam heater did not cool down. Try again once it is cold.": "The steam heater did not cool down. Try again once it is cold.",
     "Theme": "Theme",
     "This build cannot install updates itself. Open the release page to get the new version.": "This build cannot install updates itself. Open the release page to get the new version.",
     "This cannot be stopped once it has started.": "This cannot be stopped once it has started.",

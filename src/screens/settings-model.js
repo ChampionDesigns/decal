@@ -25,6 +25,7 @@ import { createDecentSupportStore } from 'src/stores/decent-support-store.js';
 import { createFeedbackStore } from 'src/stores/feedback-store.js';
 import { createScaleConnectStore } from 'src/stores/scale-connect-store.js';
 import { createMachineStateStore } from 'src/stores/machine-state-store.js';
+import { createSteamHeaterSwitch } from 'src/stores/steam-heater-switch.js';
 import { callRoute } from 'src/data/rea-routes.js';
 import { CAPABILITY } from 'src/stores/capabilities-store.js';
 import { FEED } from 'src/stores/live-stores.js';
@@ -128,6 +129,14 @@ function bundleFor(boot) {
         }),
     });
 
+    const steamHeater = createSteamHeaterSwitch({
+        settings,
+        machine: createMachineFieldsPort({ workflow: workflowDoorFor(workflow) }),
+        limits,
+        machineClass,
+        logger,
+    });
+
     const displayFeed = typeof boot.live?.feed === 'function' ? boot.live.feed(FEED.DISPLAY) : null;
     const panel = typeof boot.live?.setWakeLock === 'function'
         ? Object.freeze({
@@ -190,6 +199,7 @@ function bundleFor(boot) {
             feedback,
             scaleConnect,
             machineState,
+            steamHeater,
             cupWarmer,
             de1Settings,
             library: boot.library ?? null,
