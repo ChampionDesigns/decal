@@ -78,8 +78,10 @@ export function previewCalibration(kind, current, reported, measured) {
     return current * (measured / reported);
 }
 
+const STORED_SLACK = 1e-9;
+
 const storedProblem = (target, value) => target?.stored
-    && (value < target.stored.min || value > target.stored.max);
+    && (value < target.stored.min - STORED_SLACK || value > target.stored.max + STORED_SLACK);
 
 export function referenceRange(target, reported, current) {
     if (!target || !Number.isFinite(reported) || !Number.isFinite(current)) return null;

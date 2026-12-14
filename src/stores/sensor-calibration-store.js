@@ -59,6 +59,7 @@ export function createSensorCalibrationStore({
     let repaintedAt = -Infinity;
     let loading = null;
     let sending = false;
+    const seen = new WeakSet();
 
     const publish = (patch) => store.set({ ...store.get(), ...patch, version: store.get().version + 1 });
     const supported = () => machineClass() === 'de1';
@@ -188,8 +189,9 @@ export function createSensorCalibrationStore({
         },
 
         observe(snapshot) {
-            if (!snapshot || snapshot.ok !== true || sending) return;
-            if (samples.length > 0 && samples[samples.length - 1].snapshot === snapshot) return;
+            if (!snapshot || snapshot.ok !== true || seen.has(snapshot)) return;
+            seen.add(snapshot);
+            if (sending) return;
             const at = now();
             samples.push({ at, snapshot });
             windowed(at);

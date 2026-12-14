@@ -206,6 +206,24 @@ describe('the sensor calibration rules', () => {
         assert.equal(pressure.min, 6);
         assert.equal(pressure.max, 8.88);
         assert.equal(referenceRange(TEMPERATURE, 92.5, null), null, 'no stored value, no range');
+        for (const current of [1.1, 0.3, 0.1, 5.4, -9.9, -3.7, 9.9]) {
+            for (const reported of [20.3, 92.3, 92.5, 88.7]) {
+                const r = referenceRange(TEMPERATURE, reported, current);
+                for (const measured of [r.min, r.max]) {
+                    assert.equal(correctionProblem(TEMPERATURE, { current, reported, measured }), null,
+                        `temperature ${current} ${reported} ${measured}`);
+                }
+            }
+        }
+        for (const current of [0.21, 0.97, 1.07, 3.3, 4.99]) {
+            for (const reported of [0.5, 2.3, 6.1, 9.4]) {
+                const r = referenceRange(PRESSURE, reported, current);
+                for (const measured of [r.min, r.max]) {
+                    assert.equal(correctionProblem(PRESSURE, { current, reported, measured }), null,
+                        `pressure ${current} ${reported} ${measured}`);
+                }
+            }
+        }
         for (const [target, reported, current] of [[TEMPERATURE, 92.5, 0], [TEMPERATURE, 92.5, 8], [PRESSURE, 8, 4.5], [PRESSURE, 6.1, 1]]) {
             const r = referenceRange(target, reported, current);
             for (const measured of [r.min, r.max]) {
@@ -289,8 +307,10 @@ describe('the sensor calibration store', () => {
         const pending = h.store.correct('pressure', 6.0);
         assert.equal(h.puts().length, 1, 'the write is out');
         assert.equal(h.store.get().live.pressure ?? null, null, 'the live reading of the old factor is cleared when the write is sent');
-        h.store.observe(frame({ pressure: 6.1 }));
+        const during = frame({ pressure: 6.1 });
+        h.store.observe(during);
         assert.equal((await pending).outcome, SENSOR_OUTCOME.WRITTEN);
+        h.store.observe(during);
         assert.equal(h.store.get().live.pressure ?? null, null);
         assert.equal(h.store.capture('pressure'), null, 'no frame after the write yet');
         h.advance(100);
@@ -318,7 +338,19 @@ describe('the sensor calibration store', () => {
         h.store.observe(one);
         h.store.observe(one);
         h.store.observe(frame({ pressure: 9 }));
+        h.store.observe(one);
         assert.equal(h.store.capture('pressure'), 7.5);
+    });
+
+    test('a frame from before a write that the feed hands over again is not a sample', async () => {
+        const h = harness();
+        await h.store.load();
+        const old = frame({ pressure: 6.1 });
+        h.store.observe(old);
+        h.store.capture('pressure');
+        assert.equal((await h.store.correct('pressure', 6.0)).outcome, SENSOR_OUTCOME.WRITTEN);
+        h.store.observe(old);
+        assert.equal(h.store.capture('pressure'), null);
     });
 
     test('two loads asked at the same time share one set of reads', async () => {
