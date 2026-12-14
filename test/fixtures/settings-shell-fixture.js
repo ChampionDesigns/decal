@@ -56,6 +56,7 @@ const [
     { createMachineInfoStore },
     { createLedStripStore },
     { createCalibrationStore },
+    { createSensorCalibrationStore },
     { createSkinsStore },
     { createMachineFieldsPort, presenceDoorFor, cupWarmerDoorFor, machineInfoDoorFor },
     { createThemeController },
@@ -89,6 +90,7 @@ const [
     import('../../src/stores/machine-info-store.js'),
     import('../../src/stores/led-strip-store.js'),
     import('../../src/stores/calibration-store.js'),
+    import('../../src/stores/sensor-calibration-store.js'),
     import('../../src/stores/skins-store.js'),
     import('../../src/stores/machine-fields-port.js'),
     import('../../src/lib/theme.js'),
@@ -171,21 +173,24 @@ let themeRoot = null;
  *
  * WHAT THE LEAF READS OFF A FEED IS `state.value.state` — the address layer's reading of
  * one `/ws/v1/machine/snapshot` frame (`readMachineSnapshot`), which is a `{ok, state,
- * substate, …ten channels}` object. The maintenance pages read one of those channels,
- * the steam heater temperature, so what is modelled here is the state NAME, that one
- * channel and the `ok` flag beside them, and nothing else is invented: a fixture frame
- * carrying ten fabricated readings would be a machine nobody has.
+ * substate, …ten channels}` object. The maintenance pages read the steam heater
+ * temperature, and the sensor calibration page reads the readings a test arms with
+ * `machineReadings(...)`, so what is modelled here is the state NAME, those channels and
+ * the `ok` flag beside them, and nothing else is invented: a fixture frame carrying ten
+ * fabricated readings would be a machine nobody has.
  *
  * `null` WHEN THE MACHINE HAS SAID NOTHING, which is what a feed with no frame answers and
  * is a different thing from a machine reporting `idle`. A frame held after its source went
  * away carries the feed's own `stale` status, as the real feed store does. */
 const machineFeedListeners = new Set();
 const machineFeedState = () => {
-    if (SERVER.machineFrame === null && SERVER.steamFrame === null) return null;
-    const value = { ok: true, state: SERVER.machineFrame };
+    if (SERVER.machineFrame === null && SERVER.steamFrame === null && SERVER.machineReadings === null) {
+        return null;
+    }
+    const value = { ok: true, state: SERVER.machineFrame, ...(SERVER.machineReadings ?? {}) };
     if (SERVER.steamFrame !== null) value.steamTemperature = SERVER.steamFrame.celsius;
     const stale = SERVER.steamFrame?.stale === true;
-    return { status: stale ? 'stale' : 'live', receivedAt: 1, value };
+    return { status: stale ? FEED_STATUS.STALE : FEED_STATUS.LIVE, receivedAt: 1, value };
 };
 const publishMachineFeed = () => {
     for (const listener of [...machineFeedListeners]) {
@@ -370,6 +375,10 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         now: () => Date.now() + SERVER.calibrationClock,
     });
     const machineInfo = createMachineInfoStore({ transport });
+    const sensorCalibration = createSensorCalibrationStore({
+        transport,
+        machineClass: () => capabilities.machineClass(),
+    });
     /* THE EIGHT THAT CAME WITH THE 24 AUG 2026 SETTINGS PASS. Real stores over the same
      * fixture transport, exactly as the four above — a fixture that faked them would
      * prove the fixture renders rather than that the leaves read. */
@@ -441,6 +450,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         machineInfo,
         led,
         calibration,
+        sensorCalibration,
         skins,
         presence,
         plugins,
@@ -963,6 +973,12 @@ const SERVER = {
      * known". `machineState(...)` arms it.
      */
     machineFrame: null,
+    machineReadings: null,
+    sensorCal: {
+        temperature: { current: 0, factory: 0 },
+        pressure: { current: 1, factory: 1 },
+    },
+    sensorCalPuts: [],
     /**
      * THE STEAM HEATER TEMPERATURE THE SNAPSHOT CARRIES, as `{ celsius, stale }`, or null
      * for "no frame has carried one". `steamTemperature(...)` arms it.
@@ -1188,6 +1204,34 @@ function createFixtureTransport() {
                 case 'POST /machine/ledStrip/reset':
                     SERVER.ledResets += 1;
                     return ok(JSON.parse(JSON.stringify(SERVER.led)));
+
+                case 'GET /machine/calibration/temperature':
+                case 'GET /machine/calibration/pressure': {
+                    const target = path.split('/').pop();
+                    const source = query?.source ?? 'current';
+                    const offset = target === 'temperature';
+                    return ok({
+                        target,
+                        source,
+                        de1ReportedValue: offset ? 0 : 1,
+                        measuredValue: SERVER.sensorCal[target][source === 'factory' ? 'factory' : 'current'],
+                    });
+                }
+
+                case 'PUT /machine/calibration/temperature':
+                case 'PUT /machine/calibration/pressure': {
+                    const target = path.split('/').pop();
+                    const reported = body?.de1ReportedValue;
+                    const measured = body?.measuredValue;
+                    const inRange = (v) => typeof v === 'number' && Number.isFinite(v) && v >= -32768 && v < 32768;
+                    if (!inRange(reported) || !inRange(measured)) return fail(400, { error: 'calibration values must be finite and in range' });
+                    SERVER.sensorCalPuts.push({ target, ...body });
+                    const entry = SERVER.sensorCal[target];
+                    entry.current = target === 'temperature'
+                        ? entry.current + (measured - reported)
+                        : entry.current * (measured / reported);
+                    return reaSuccess({ status: 202, data: null, method, url: 'fixture' });
+                }
 
                 case 'GET /machine/scaleCalibration':
                     if (SERVER.calibrationLater) {
@@ -1924,6 +1968,26 @@ const api = {
      * not a state change — so a driver that only pressed Start could never see a running
      * or a finished sentence, which is exactly how both went missing.
      */
+    async machineReadings(readings) {
+        SERVER.machineReadings = readings === null || readings === undefined ? null : { ...readings };
+        publishMachineFeed();
+        await settle();
+        return true;
+    },
+
+    sensorCalibration(values) {
+        if (values) {
+            for (const [target, entry] of Object.entries(values)) {
+                SERVER.sensorCal[target] = { ...SERVER.sensorCal[target], ...entry };
+            }
+        }
+        return {
+            values: JSON.parse(JSON.stringify(SERVER.sensorCal)),
+            puts: SERVER.sensorCalPuts.map((put) => ({ ...put })),
+            wire: SERVER.wire.filter((key) => key.includes('/machine/calibration/')),
+        };
+    },
+
     async machineState(state) {
         SERVER.machineFrame = state === null || state === undefined ? null : String(state);
         publishMachineFeed();

@@ -44,6 +44,7 @@ export const BESPOKE_LEAVES = Object.freeze({
     'updates-skin-app': 'update list — the progress track lives here',
     'units-language-select-language': 'auto-fill tile grid',
     'calibration-load-cells': 'wizard column + step chips',
+    'calibration-sensors': 'one block per sensor: the stored and factory values, a capture of the machine reading, a reference entry and a confirmed write',
     'accessories-lighting': 'two-column, with the LED live preview',
     'updates-firmware-update': 'catalog + install — a Latest button over `recommendedArtifactId`, a file picker, and the flash progress',
 

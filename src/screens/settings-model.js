@@ -12,6 +12,7 @@ import {
 import { createMachineInfoStore } from 'src/stores/machine-info-store.js';
 import { createLedStripStore } from 'src/stores/led-strip-store.js';
 import { createCalibrationStore } from 'src/stores/calibration-store.js';
+import { createSensorCalibrationStore } from 'src/stores/sensor-calibration-store.js';
 import { createSkinsStore } from 'src/stores/skins-store.js';
 import { createFirmwareStore } from 'src/stores/firmware-store.js';
 import { createAppInfoStore } from 'src/stores/app-info-store.js';
@@ -87,7 +88,10 @@ function bundleFor(boot) {
     const machineInfo = transport ? createMachineInfoStore({ transport, logger }) : null;
     const led = transport ? createLedStripStore({ transport, logger }) : null;
     const calibration = transport ? createCalibrationStore({ transport, logger }) : null;
-    boot?.onMachineForget?.(() => calibration?.forget());
+    const sensorCalibration = transport
+        ? createSensorCalibrationStore({ transport, logger, machineClass })
+        : null;
+    boot?.onMachineForget?.(() => { calibration?.forget(); sensorCalibration?.forget(); });
     const firmware = transport ? createFirmwareStore({ transport, logger }) : null;
     const appInfo = transport ? createAppInfoStore({ transport, logger }) : null;
     const app = boot.appSettings ?? (transport ? createAppSettingsStore({ transport, logger }) : null);
@@ -173,6 +177,7 @@ function bundleFor(boot) {
             machineInfo,
             led,
             calibration,
+            sensorCalibration,
             skins,
             firmware,
             appInfo,

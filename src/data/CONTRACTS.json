@@ -2007,6 +2007,95 @@
       ]
     },
     {
+      "id": "getMachineCalibrationByTarget",
+      "path": "/api/v1/machine/calibration/{target}",
+      "route": "/machine/calibration/<target>",
+      "verb": "GET",
+      "requestFields": {
+        "query": [
+          "source"
+        ],
+        "body": null
+      },
+      "responseShape": "200 {target, source, de1ReportedValue: number, measuredValue: number} (de1handler.dart:642-671); 400 {error} for a target that is not flow, pressure or temperature, or a source that is not current or factory; 504 {error} when the machine sends no matching A012 frame within calibrationTimeout = 4 s (unified_de1.calibration.dart:41-53 throws EndpointUnavailableException, which _mapDe1WriteErrors maps to 504 at de1handler.dart:778-779); 500 {error} with no machine connected, otherwise 500 {error, st}. withDe1 does not enter the write governor, so the 409 and 503 branches cannot fire here.",
+      "handlerSymbol": "De1Handler.addRoutes (inline GET /api/v1/machine/calibration/<target>)",
+      "handlerFile": "lib/src/services/webserver/de1handler.dart",
+      "checkedCommit": "a83ab5a877ac99e6436c33dcbc4e92017b9f251e",
+      "status": "consumed",
+      "consumedBy": [
+        "src/stores/sensor-calibration-store.js readOne() — the Sensors page in Settings, Calibration"
+      ],
+      "gates": [
+        {
+          "kind": "measured-value-is-the-stored-value",
+          "meaning": "a DE1 answers a current read with de1ReportedValue 1.0 and measuredValue equal to the stored pressure or flow factor, and with de1ReportedValue 0.0 and measuredValue equal to the stored temperature offset; a factory read answers the same from the factory defaults",
+          "action": "read measuredValue only, and only when target equals the target that was asked for. Treat any other body as absent."
+        },
+        {
+          "kind": "de1-only",
+          "meaning": "Bengle extends UnifiedDe1 and does not override readCalibration, and no capability names sensor calibration. A Bengle does not answer the A012 read with the asked target, so the read ends in a 504 after 4 s",
+          "action": "call the route only when the machine class is de1 (an empty capability list). Never call it on a Bengle or when the class is not known."
+        }
+      ],
+      "retires": [],
+      "notes": [
+        "Reads are serialised in the app by _calibrationQueue (unified_de1.calibration.dart:10). The store also reads the targets one after the other: current, then factory, for temperature and pressure. It never reads flow (see the flow-is-stored-not-applied gate of the PUT row)."
+      ]
+    },
+    {
+      "id": "putMachineCalibrationByTarget",
+      "path": "/api/v1/machine/calibration/{target}",
+      "route": "/machine/calibration/<target>",
+      "verb": "PUT",
+      "requestFields": {
+        "query": [],
+        "body": {
+          "de1ReportedValue": "number — required, finite, in [-32768, 32768) (De1CalibrationCodec.minValue and maxValueExclusive); for flow and pressure it must not round to 0 at a resolution of 1/65536 (De1Calibration.validateForWrite, de1_interface.dart:322-333)",
+          "measuredValue": "number — required, finite, in [-32768, 32768)",
+          "$cap": "read with readBoundedRequestBodyString at smallRequestBodyBytes and smallRequestBodyTimeout; over either bound requestBodyReadMiddleware answers 413 or 408"
+        }
+      },
+      "responseShape": "202 with a null body (jsonAccepted) when the BLE write of the A012 frame is acknowledged (unified_de1.dart writeCalibration completes on the write response, not on a notification); 400 {error} for an unknown target, a body that is not a JSON object, a value that is not a finite number, a value outside [-32768, 32768), or an ArgumentError from validateForWrite (de1handler.dart:673-735); 408 and 413 from the bounded read; 503 {error:'Machine write queue is full'|'Machine operation refused'|'Machine unavailable', message}; 504 {error} on a BLE or endpoint timeout; 500 {error} with no machine connected, otherwise 500 {error, st}.",
+      "handlerSymbol": "De1Handler.addRoutes (inline PUT /api/v1/machine/calibration/<target>)",
+      "handlerFile": "lib/src/services/webserver/de1handler.dart",
+      "checkedCommit": "a83ab5a877ac99e6436c33dcbc4e92017b9f251e",
+      "status": "consumed",
+      "consumedBy": [
+        "src/stores/sensor-calibration-store.js put() through correct() and resetToFactory() — the Sensors page in Settings, Calibration"
+      ],
+      "gates": [
+        {
+          "kind": "a-write-is-a-correction",
+          "meaning": "the DE1 firmware applies the pair as a correction: pressure and flow factor *= measuredValue / de1ReportedValue, temperature offset += measuredValue - de1ReportedValue. It writes flash on every write",
+          "action": "send the reading that the user captured as de1ReportedValue and the reference as measuredValue. For a reset, send the stored value as de1ReportedValue and the factory value as measuredValue, read just before the write. One write for one confirm."
+        },
+        {
+          "kind": "de1-only",
+          "meaning": "a Bengle main firmware ignores an A012 write, and the app still answers 202, so a 202 does not prove a change on a Bengle",
+          "action": "send the write only when the machine class is de1. Read the target again after every 202."
+        },
+        {
+          "kind": "null-body-202",
+          "meaning": "jsonAccepted() with no data sends an empty body with a JSON content type",
+          "action": "rea-transport.js maps an empty body on an ok status to data:null. Nothing reads the body of this reply."
+        },
+        {
+          "kind": "the-machine-clamps-what-it-stores",
+          "meaning": "the DE1 firmware clamps each stored value to the limits of its model parameter: CalPressure 0.2 to 5.0, CalGlobalTempOffset -10 to +10 degrees C (CalFlow 0.5 to 3.0). The app does not check these limits, so a write past one answers 202 and the machine keeps the limit, not the value that was asked for",
+          "action": "refuse a correction whose result is outside the stored limits of its target (SENSOR_TARGETS stored in src/lib/sensor-calibration.js), and keep the reference entry inside the range that gives a result within them."
+        },
+        {
+          "kind": "flow-is-stored-not-applied",
+          "meaning": "the DE1 firmware stores the flow factor (CalFlow) but no code applies it to the flow reading, so a flow write changes nothing that the user sees, and a repeated write moves the stored factor to its limit",
+          "action": "never read or write the flow target. Flow estimation is set through POST /machine/calibration instead."
+        }
+      ],
+      "retires": [],
+      "notes": [
+        "The store refuses, before it calls, any pair that the handler would refuse with a 400: a value that is not finite, outside [-32768, 32768), or a pressure de1ReportedValue that encodes as 0. It also keeps the pressure ratio inside 0.75 to 1.33, a band that is tighter than the app range."
+      ]
+    },
+    {
       "id": "postMachineFirmware",
       "path": "/api/v1/machine/firmware",
       "route": "/machine/firmware",
