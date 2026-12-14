@@ -5,7 +5,7 @@ Companion to `EXCLUDED.md` (the REST dead surface), for this layer's socket half
 every omission is written down with a reason and a citation.
 
 Everything below was checked against ReaPrime **as written** at
-`a7ac5e4525d57e23b171f7c957d79655eecbc757`
+`a83ab5a877ac99e6436c33dcbc4e92017b9f251e`
 (the pinned ReaPrime checkout, read-only). Old-skin line numbers are from the previous
 skin's modules and go soft the moment anything moves — **re-anchor by symbol**.
 
@@ -14,10 +14,10 @@ wrong or no longer holds, recorded next to the row.
 
 ---
 
-## The five sockets ReaPrime serves and this skin does not open
+## The six sockets ReaPrime serves and this skin does not open
 
 Not consumed, deliberately: `/ws/v1/machine/raw`, `/ws/v1/logs`,
-`/ws/v1/webview/logs`, `/ws/v1/grinder/snapshot` and `/ws/v1/scales/<id>/snapshot`. They are absent from `rea-ws-channels.js` on purpose — a table of
+`/ws/v1/webview/logs`, `/ws/v1/grinder/snapshot`, `/ws/v1/scales/<id>/snapshot` and `/ws/v1/app/events`. They are absent from `rea-ws-channels.js` on purpose — a table of
 channels is a table of things we open — so this is the only place they are named.
 
 | Not opened | Why | Citation |
@@ -26,13 +26,14 @@ channels is a table of things we open — so this is the only place they are nam
 | `/ws/v1/logs` | ReaPrime's own log stream. A skin that renders the server's logs is a diagnostic tool, and the diagnostic tool exists already (ReaPrime's settings screens). Nothing in the Decal inventory shows them. | `settings_handler.dart` `_handleLogsRequest` |
 | `/ws/v1/webview/logs` | **Worth knowing about even unconsumed.** This is the socket ReaPrime uses to capture the *webview's own* console — the skin does not read it, the skin FEEDS it, which is why the logger binds to `console.*`. Skin logs are recoverable server-side for free over `GET /api/v1/webview/logs`; there is nothing to subscribe to. | `webview_logs_handler.dart` `_handleWebSocketLogs` |
 | `/ws/v1/grinder/snapshot` | The connected grinder's state. No Decal screen shows a grinder, so nothing reads it. A grinder screen opens it as a new channel row. | `grinder_handler.dart:18-21` |
-| `/ws/v1/scales/<id>/snapshot` | One scale's snapshot, addressed by device id, for a second scale beside the preferred one. Decal shows one scale and reads it off `/ws/v1/scale/snapshot`. | `scale_handler.dart:90` `_handleAddressedSnapshot` |
+| `/ws/v1/scales/<id>/snapshot` | One scale's snapshot, addressed by device id, for a second scale beside the preferred one. Decal shows one scale and reads it off `/ws/v1/scale/snapshot`. | `scale_handler.dart:96` `_handleAddressedSnapshot` |
+| `/ws/v1/app/events` | App events in one envelope: `workflow.snapshot`, `workflow.updated`, `webui.server.ready` and `webui.server.stopped`. Decal reads the workflow through `GET /api/v1/workflow` and its own writes. It learns of a skin switch when the page changes, so it needs no server event for it. | `app_events_handler.dart` `AppEventsHandler.path`; `app_events_service.dart` `AppEventNames` |
 
-Consequence worth stating once: **`assets/api/websocket_v1.yml` documents fifteen
-channels, and fifteen is ten plus five.** `rea-ws-channels.js` carries the ten (with
+Consequence worth stating once: **`assets/api/websocket_v1.yml` documents sixteen
+channels, and sixteen is ten plus six.** `rea-ws-channels.js` carries the ten (with
 `SensorSnapshot` and `Plugins` in their templated forms) and this section carries the
 remainder, so every socket ReaPrime publishes is either consumed or excluded on the record.
-Nothing is unaccounted for, and a sixteenth appearing upstream shows up as a channel in
+Nothing is unaccounted for, and a seventeenth appearing upstream shows up as a channel in
 neither list.
 
 ## Connectors that do not port

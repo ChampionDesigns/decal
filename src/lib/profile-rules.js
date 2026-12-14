@@ -311,15 +311,27 @@ export async function saveFavouriteAssignments(storage, assignments, {
     return { ok: marked, saved: true, marked, retryable: !marked };
 }
 
-/** Read the rail and the marker. Absent is absent — neither is invented. */
+/** Read the rail and the marker. Absent is absent, and a failed read is neither. */
 export async function loadFavouriteAssignments(storage, { count = FAVOURITE_SLOT_COUNT } = {}) {
-    const stored = await storage.get(FAVOURITES_KEY);
-    const seeded = await storage.get(FAVOURITES_SEEDED_KEY);
-    const usable = stored && typeof stored === 'object' && !Array.isArray(stored);
+    const keys = new Set([FAVOURITES_KEY, FAVOURITES_SEEDED_KEY]);
+    let failed = false;
+    const stop = typeof storage.onReadFailure === 'function'
+        ? storage.onReadFailure((event) => { if (keys.has(event?.key)) failed = true; })
+        : null;
+    let stored;
+    let seeded;
+    try {
+        stored = await storage.get(FAVOURITES_KEY);
+        seeded = await storage.get(FAVOURITES_SEEDED_KEY);
+    } finally {
+        if (typeof stop === 'function') stop();
+    }
+    const usable = !failed && stored && typeof stored === 'object' && !Array.isArray(stored);
     return {
         assignments: usable ? stored : emptyAssignments(count),
         stored: usable ? stored : null,
-        seeded: seeded === true,
+        seeded: !failed && seeded === true,
+        failed,
     };
 }
 

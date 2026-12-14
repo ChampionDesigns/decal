@@ -166,7 +166,7 @@ const scriptedFetch = async (input, init = {}) => {
     const kvMatch = /^\/api\/v1\/store\/decal\/(.+)$/.exec(url.pathname);
     if (kvMatch) {
         const name = decodeURIComponent(kvMatch[1]);
-        if (method === 'GET') return kv.has(name) ? json(kv.get(name)) : json({ error: 'absent' }, 404);
+        if (method === 'GET') return kv.has(name) ? json(kv.get(name)) : json(null);
         if (method === 'POST' || method === 'PUT') { kv.set(name, body); return json({ ok: true }); }
         if (method === 'DELETE') { kv.delete(name); return json({ ok: true }); }
     }

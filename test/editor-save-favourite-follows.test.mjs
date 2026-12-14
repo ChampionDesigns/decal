@@ -136,6 +136,7 @@ async function until(check, rounds = 200) {
 
 async function saveFromEditor({
     records, slot0, slots = null, openId, savedProfile, failVisibility = [], between = null,
+    logger = undefined,
 }) {
     const fetchImpl = profileServer(records, { failVisibility });
     const kv = countingKv({ [FAVOURITES_KEY]: slots ?? { 0: slot0 }, [FAVOURITES_SEEDED_KEY]: true });
@@ -146,6 +147,7 @@ async function saveFromEditor({
         importModule: async () => ({}),
         wait: async () => {},
         backends: { [LAYERS.kv]: kv },
+        logger,
     });
     await boot.library.load();
     kv.writes.length = 0;
@@ -340,5 +342,36 @@ describe('one record holds at most one favourite slot', () => {
         assert.equal(run.fetchImpl.held.get('bundled-b').visibility, 'visible');
         assert.deepEqual([run.assignments[0], run.assignments[1]], ['copy-c', 'bundled-b']);
         assert.equal(run.favouriteWrites.length, 0);
+    });
+});
+
+describe('a save while the stored rail cannot be read', () => {
+    test('the warning names the save and no slot, and nothing is written', async () => {
+        const lines = [];
+        const logger = {
+            scope() { return logger; },
+            debug() {}, info() {},
+            warn(message) { lines.push(String(message)); },
+            error(message) { lines.push(String(message)); },
+        };
+        const run = await saveFromEditor({
+            records: [PARENT, OLDER_CHILD, NEWER_CHILD],
+            slot0: 'parent-p',
+            openId: 'parent-p',
+            savedProfile: recipe('Extractamundo Dos!', 7),
+            logger,
+            between(kv) {
+                const get = kv.get.bind(kv);
+                kv.get = (key) => {
+                    if (key === FAVOURITES_KEY) throw new Error('KV read failed: 503');
+                    return get(key);
+                };
+            },
+        });
+        assert.equal(run.favouriteWrites.length, 0, 'the rail was not written');
+        const note = lines.find((line) => line.includes('no slot follows the save'));
+        assert.ok(note, `no unread-rail warning in: ${lines.join(' | ')}`);
+        assert.ok(note.includes(run.savedId), 'the warning names the saved record');
+        assert.ok(!lines.some((line) => line.includes('undefined')), 'no warning prints undefined');
     });
 });

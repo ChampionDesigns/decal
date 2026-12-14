@@ -89,7 +89,7 @@ describe('the registry matches ReaPrime at the pinned commit', () => {
 
     test('the KV list is conditional only with full=1', () => {
         const source = read(`${WEBSERVER}/kv_store_handler.dart`);
-        assert.match(source, /queryParameters\['full'\] == '1'\)\s*\{\s*return jsonOkConditional/);
+        assert.match(source, /queryParameters\['full'\] == '1'\)\s*\{\s*return _coordinatedRead\([^;]*\(all\) => jsonOkConditional\(req, all\),/);
     });
 });
 

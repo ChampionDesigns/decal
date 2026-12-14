@@ -13,9 +13,9 @@ import { hasLimit, MACHINE_CLASSES } from './machine-limits.js';
 export const R2_INTERIM = Object.freeze({
     upstream: 'R2',
     landed: false,
-    checkedCommit: 'a7ac5e4525d57e23b171f7c957d79655eecbc757',
+    checkedCommit: 'a83ab5a877ac99e6436c33dcbc4e92017b9f251e',
     basis: 'no route registered at the pin matches limit/range/bound/envelope/constraint '
-        + 'across the 156 registrations in lib/src/services/webserver/*.dart, and the three '
+        + 'across the 161 registrations in lib/src/services/webserver/*.dart, and the three '
         + 'nearest candidates all refuse: capabilities answers feature names with no numbers, '
         + 'calibration answers measured values rather than a permitted range, and grinder/info '
         + 'describes the connected grinder rather than a bound on any machine or profile field',
