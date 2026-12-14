@@ -308,6 +308,52 @@ describe('a replayed payload after a connect is not a new reading', () => {
         assert.equal(store.get().ageMinutes, 0);
     });
 
+    test('a replay of a beat that the store missed is taken at its stated age', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        store.detach();
+        clock.advance(2.4 * MINUTE);
+        store.attach();
+        sockets.send(reading({ ageMinutes: 12 }));
+        assert.equal(store.get().ageMinutes, 12);
+    });
+
+    test('a new fetch with the same fields as the first frame after a reconnect is taken as new', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        clock.advance(25 * MINUTE);
+        sockets.reopen();
+        sockets.send(reading({ ageMinutes: 0 }));
+        assert.equal(store.get().ageMinutes, 0);
+    });
+
+    test('a socket that reopens often with the same payload with no age still hides it after two hours', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: null }));
+        for (let i = 0; i < 150; i += 1) {
+            clock.advance(50 * 1000);
+            sockets.reopen();
+            sockets.send(reading({ ageMinutes: null }));
+        }
+        assert.equal(weatherState(store.get()), WEATHER_STATE.HIDDEN);
+    });
+
+    test('a socket that reopens often with the same payload with an age still hides it after two hours', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        for (let i = 0; i < 140; i += 1) {
+            clock.advance(50 * 1000);
+            sockets.reopen();
+            sockets.send(reading({ ageMinutes: 10 }));
+        }
+        assert.equal(weatherState(store.get()), WEATHER_STATE.HIDDEN);
+        assert.equal(store.get().ageMinutes, 126);
+    });
+
     test('detach lets the signal listener go', () => {
         const { sockets, store } = rig();
         store.attach();

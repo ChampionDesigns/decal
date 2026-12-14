@@ -8,7 +8,7 @@ import {
     MAX_AGE_MINUTES, CORNER_PERIODS, MODAL_PERIODS, WEATHER_STATE, WET_THRESHOLD,
     weatherState, windowOf, wetIndex, unitsOf, markFor, conditionWord, hoursOf, rangeOf,
     canSetWeatherPlace, cornerTakesFoot,
-    sameReading,
+    sameFrame,
 } from '../src/lib/weather-model.js';
 
 const period = (over = {}) => ({
@@ -231,21 +231,22 @@ describe('who holds the Live foot corner: the weather or the shot actions', () =
     });
 });
 
-describe('sameReading tells a copy of a reading from a new one', () => {
-    test('two copies that differ only in age are the same reading', () => {
-        assert.equal(sameReading(reading({ ageMinutes: 3 }), reading({ ageMinutes: 40 })), true);
-        assert.equal(sameReading(reading({ ageMinutes: null }), reading()), true);
+describe('sameFrame tells a copy of a frame from a new one', () => {
+    test('two copies with the same fields, in any key order, are the same frame', () => {
+        const { place, ...rest } = reading();
+        assert.equal(sameFrame(reading(), { ...rest, place }), true);
+        assert.equal(sameFrame(reading({ ageMinutes: null }), reading({ ageMinutes: null })), true);
     });
 
-    test('a change in any other field, nested ones too, is a new reading', () => {
-        assert.equal(sameReading(reading(), reading({ temperature: 21.5 })), false);
-        assert.equal(sameReading(reading({ observedAt: '2026-01-02T10:30' }), reading({ observedAt: '2026-01-02T10:45' })), false);
-        assert.equal(sameReading(reading({ periods: [{ probability: 10 }] }), reading({ periods: [{ probability: 20 }] })), false);
-        assert.equal(sameReading(reading(), { ...reading(), extra: 1 }), false);
+    test('a change in any field, the age and nested fields too, is a new frame', () => {
+        assert.equal(sameFrame(reading({ ageMinutes: 3 }), reading({ ageMinutes: 4 })), false);
+        assert.equal(sameFrame(reading(), reading({ temperature: 21.5 })), false);
+        assert.equal(sameFrame(reading({ periods: [{ probability: 10 }] }), reading({ periods: [{ probability: 20 }] })), false);
+        assert.equal(sameFrame(reading(), { ...reading(), extra: 1 }), false);
     });
 
-    test('anything that is not an object is never the same reading', () => {
-        assert.equal(sameReading(null, reading()), false);
-        assert.equal(sameReading(reading(), 'reading'), false);
+    test('anything that is not an object is never the same frame', () => {
+        assert.equal(sameFrame(null, reading()), false);
+        assert.equal(sameFrame(reading(), 'reading'), false);
     });
 });

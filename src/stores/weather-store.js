@@ -3,7 +3,7 @@
  */
 
 import { createStore } from './store.js';
-import { MAX_AGE_MINUTES, WEATHER_ENDPOINT, WEATHER_PLUGIN_ID, sameReading } from '../lib/weather-model.js';
+import { MAX_AGE_MINUTES, WEATHER_ENDPOINT, WEATHER_PLUGIN_ID, sameFrame } from '../lib/weather-model.js';
 import { WS_CHANNELS, pluginEndpointPath } from '../data/rea-ws-channels.js';
 import { WS_SIGNAL } from '../data/rea-sockets.js';
 
@@ -71,10 +71,9 @@ export function createWeatherStore({
             : null;
         const replay = afterConnect;
         afterConnect = false;
-        const known = replay && last && sameReading(last.frame, frame) ? ageNow(last) : null;
-        if (known !== null && known > (stated ?? 0)) {
-            last = { ...last, frame };
-            store.set(stated === null ? frame : { ...frame, ageMinutes: known });
+        if (replay && last && sameFrame(last.frame, frame)) {
+            const known = ageNow(last);
+            store.set(known > (stated ?? 0) ? { ...frame, ageMinutes: known } : frame);
         } else {
             last = { frame, age: stated ?? 0, arrived: now() };
             store.set(frame);
