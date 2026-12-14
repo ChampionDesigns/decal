@@ -3384,7 +3384,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     <ui-button
                         id=${`${id}-start`}
                         variant="primary"
-                        ?disabled=${!store || (blocked && !stoppable)}
+                        ?disabled=${!store || (blocked && !stoppable) || (onStart !== null && isRunning)}
                         @click=${() => {
                             if (stoppable) onStop?.();
                             else this._confirm = id;

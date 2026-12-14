@@ -263,4 +263,89 @@ describe('the steam heater cools down before descaling', () => {
         await outcome;
         assert.deepEqual([...new Set(h.changes)], [COOLDOWN.COOLING, COOLDOWN.COOL]);
     });
+
+    test('with no heater door, a new start reads the steam heater again', async () => {
+        const time = clock();
+        const state = { celsius: 40 };
+        const cooldown = createSteamCooldown({
+            heater: null, reading: () => state.celsius,
+            now: time.now, setTimer: time.setTimer, clearTimer: time.clearTimer,
+        });
+        assert.equal(await cooldown.start(), COOLDOWN.COOL);
+        state.celsius = 150;
+        const again = cooldown.start();
+        await flush();
+        assert.equal(cooldown.phase, COOLDOWN.COOLING, 'a hot heater waits on the second start too');
+        state.celsius = 50;
+        cooldown.check();
+        assert.equal(await again, COOLDOWN.COOL);
+    });
+
+    test('Start, Stop and Start again during the off write make one off write', async () => {
+        const calls = [];
+        let isOn = true;
+        let release;
+        const gate = new Promise((resolve) => { release = resolve; });
+        const heater = {
+            async turnOffIfOn() {
+                calls.push('read');
+                if (!isOn) return 'already off';
+                calls.push('off');
+                await gate;
+                isOn = false;
+                return 'off';
+            },
+            async turnOn() {
+                calls.push('on');
+                isOn = true;
+                return true;
+            },
+        };
+        const time = clock();
+        const cooldown = createSteamCooldown({
+            heater, reading: () => 90,
+            now: time.now, setTimer: time.setTimer, clearTimer: time.clearTimer,
+        });
+        const first = cooldown.start();
+        await flush();
+        cooldown.cancel();
+        const second = cooldown.start();
+        await flush();
+        release();
+        assert.equal(await first, COOLDOWN.CANCELLED);
+        await flush();
+        assert.equal(cooldown.phase, COOLDOWN.COOLING);
+        assert.deepEqual(calls.filter((call) => call !== 'read'), ['off'], 'the new run takes over the heater it found off');
+        assert.equal(isOn, false);
+        assert.equal(cooldown.turnedOff, true);
+        cooldown.cancel();
+        assert.equal(await second, COOLDOWN.CANCELLED);
+        await flush();
+        assert.deepEqual(calls.filter((call) => call !== 'read'), ['off', 'on']);
+        assert.equal(isOn, true);
+    });
+
+    for (const [label, refuse] of [
+        ['refuses', async () => false],
+        ['throws', async () => { throw new Error('no machine'); }],
+    ]) {
+        test(`an on write that ${label} leaves the heater marked off, and the next restore tries again`, async () => {
+            const h = harness({ celsius: 30 });
+            const turnOn = h.heater.turnOn;
+            h.heater.turnOn = async () => {
+                h.heater.calls.push('on');
+                return refuse();
+            };
+            assert.equal(await h.cooldown.start(), COOLDOWN.COOL);
+            h.cooldown.restore();
+            await flush();
+            assert.equal(h.cooldown.turnedOff, true);
+            h.heater.turnOn = turnOn;
+            h.cooldown.restore();
+            await flush();
+            assert.equal(h.cooldown.turnedOff, false);
+            assert.equal(h.heater.on, true);
+            assert.equal(h.onWrites(), 2);
+        });
+    }
 });

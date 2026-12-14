@@ -3208,7 +3208,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                             await writesAre(before, { requests: [], steam: [0, 160] }, 'Stop turns it back on');
                         });
 
-                        test('a running cycle shows no note about starting one', async () => {
+                        test('a running cycle shows no note about starting one, and Start waits for it to end', async () => {
                             await steamIs(null);
                             await revisit('maintenance-machine-descaling');
                             await machineIs('descaling');
@@ -3217,6 +3217,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                             assert.match(view.status ?? '', /descaling/i);
                             assert.equal(view.note, null);
                             assert.equal(view.blocked, null);
+                            assert.equal(view.startDisabled, true, 'a second start could turn the heater on during the cycle');
                         });
 
                         test('a hot steam heater does not block Transport Mode or turn the heater off', async () => {

@@ -29,6 +29,13 @@ export function createSteamCooldown({
     let timer = null;
     let settle = null;
     let pending = null;
+    let writes = Promise.resolve();
+
+    const serial = (write) => {
+        const next = writes.then(write);
+        writes = next.catch(() => {});
+        return next;
+    };
 
     const announce = () => {
         try { onChange(phase); } catch {  }
@@ -52,9 +59,11 @@ export function createSteamCooldown({
     const restore = () => {
         if (!turnedOff) return;
         turnedOff = false;
-        Promise.resolve()
-            .then(() => heater?.turnOn?.())
-            .catch(() => {});
+        serial(() => heater?.turnOn?.())
+            .then((on) => on !== false, () => false)
+            .then((on) => {
+                if (!on) turnedOff = true;
+            });
     };
 
     const check = () => {
@@ -82,17 +91,18 @@ export function createSteamCooldown({
         phase = COOLDOWN.COOLING;
         announce();
         pending = (async () => {
+            await null;
             let answer = 'already off';
             if (heater && typeof heater.turnOffIfOn === 'function') {
                 try {
-                    answer = await heater.turnOffIfOn();
+                    answer = await serial(() => heater.turnOffIfOn());
                 } catch {
                     answer = 'failed';
                 }
             }
             if (answer === 'off') turnedOff = true;
             if (mine !== run) {
-                restore();
+                if (phase !== COOLDOWN.COOLING) restore();
                 return COOLDOWN.CANCELLED;
             }
             if (answer === 'failed') {
