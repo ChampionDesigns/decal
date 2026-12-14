@@ -186,7 +186,11 @@ export function createWakeProfileStore({
         const taken = mark !== undefined ? mark : await readMark();
         if (token !== generation || stopped) return;
         mark = undefined;
-        await runWake(token, taken ?? null);
+        try {
+            await runWake(token, taken ?? null);
+        } finally {
+            if (live(token)) await writeMark(null);
+        }
     }
 
     const live = (token) => token === generation && !stopped;
@@ -280,11 +284,7 @@ export function createWakeProfileStore({
             return;
         }
         if (!live(token)) return;
-        try {
-            await loadClaimed(token, profileId, taken);
-        } finally {
-            if (live(token)) await writeMark(null);
-        }
+        await loadClaimed(token, profileId, taken);
     }
 
     async function loadClaimed(token, firstId, taken) {

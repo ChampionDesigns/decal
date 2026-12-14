@@ -668,6 +668,36 @@ describe('the sleep mark across pages', () => {
         assert.equal(await server.kv.get(WAKE_MARK_KEY), undefined);
     });
 
+    for (const how of ['no wake profile is set', 'the machine wakes straight into use']) {
+        test(`a wake that loads nothing because ${how} still clears the stored mark`, async () => {
+            const clock = fakeClock();
+            const server = fakeDecaid();
+            const first = page(server, clock, { id: 'page-a' });
+            if (how.startsWith('no wake')) {
+                await asleep(first, clock);
+                first.feed.emit('idle');
+            } else {
+                await choose(first, WAKE.id);
+                await asleep(first, clock);
+                first.feed.emit('espresso');
+            }
+            await clock.advance(WAKE_SETTLE_LIMIT_MS);
+            assert.deepEqual(server.writes, []);
+            assert.equal(await server.kv.get(WAKE_MARK_KEY), undefined);
+            first.wake.stop();
+
+            server.workflow = { ...server.workflow, profile: structuredClone(OTHER.profile) };
+            const later = page(server, clock, { id: 'page-b' });
+            await choose(later, WAKE.id);
+            later.feed.emit('sleeping');
+            await clock.flush();
+            later.feed.emit('idle');
+            await clock.advance(WAKE_SETTLE_LIMIT_MS);
+            assert.equal(server.loads(), 1, 'a mark from an earlier sleep does not stop this load');
+            assert.equal(later.wake.get().status, WAKE_STATUS.LOADED);
+        });
+    }
+
     test('a sleep during a slow mark read at wake keeps the new mark', async () => {
         const clock = fakeClock();
         const server = fakeDecaid();
