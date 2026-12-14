@@ -24,7 +24,7 @@
       "handlerSymbol": "De1Handler._handleSnapshot",
       "handlerFile": "lib/src/services/webserver/de1handler.dart",
       "checkedCommit": "a83ab5a877ac99e6436c33dcbc4e92017b9f251e",
-      "evidence": "`app.get('/ws/v1/machine/snapshot', admittedWebSocketHandler(_handleSnapshot))` (de1handler.dart:199-202) — still an unconditional GET, and the wrapper only takes an admission slot before delegating: admission_control.dart:168 builds `(webSocketHandlerBuilder ?? sws.webSocketHandler)(…)` with no builder passed, and :204-206 returns that handler's response verbatim. shelf_web_socket is 3.0.0, sha256 3632775c… in pubspec.lock at 8fee86dd and the last, and its web_socket_handler.dart:41-44 -> :117-118 -> :136-148 still answers a request with no `upgrade` token 404 text/html 'Only WebSocket connections are supported.' The recorded 226 bytes ARE that page, ending `</html>\\n    `. Serving it 200 application/json, as the mock did, turns a recorded truth into a manufactured one. NOTE the derivation now spans two files: the 404 comes from admission_control.dart (new at 8fee86dd, `part` at webserver_service.dart:137), not from de1handler.dart. The wrapper also gives this route one answer it never had — 429 {error:'client_admission_limit'} or 503 {error:'global_admission_limit'}, retry-after 1, above 32 concurrent or 32 accepted per second from one client, 128 globally (admission_control.dart:115-121, :216-225). That is a limit, not a shape, and no recording of it exists. The pipeline's other layers pass this path through untouched: the API admission middleware acts only on /api/ paths (admission_control.dart:123-129), and the extension-management auth gates no machine route (extension_management_auth.dart:32-73)."
+      "evidence": "`app.get('/ws/v1/machine/snapshot', admittedWebSocketHandler(_handleSnapshot))` (de1handler.dart:199-202) — still an unconditional GET, and the wrapper only takes an admission slot before delegating: admission_control.dart:168 builds `(webSocketHandlerBuilder ?? sws.webSocketHandler)(…)` with no builder passed, and :204-206 returns that handler's response verbatim. shelf_web_socket is 3.0.0, sha256 3632775c… in pubspec.lock at 8fee86dd and the last, and its web_socket_handler.dart:41-44 -> :117-118 -> :136-148 still answers a request with no `upgrade` token 404 text/html 'Only WebSocket connections are supported.' The recorded 226 bytes ARE that page, ending `</html>\\n    `. Serving it 200 application/json, as the mock did, turns a recorded truth into a manufactured one. NOTE the derivation now spans two files: the 404 comes from admission_control.dart (new at 8fee86dd, `part` at webserver_service.dart:150), not from de1handler.dart. The wrapper also gives this route one answer it never had — 429 {error:'client_admission_limit'} or 503 {error:'global_admission_limit'}, retry-after 1, above 32 concurrent or 32 accepted per second from one client, 128 globally (admission_control.dart:115-121, :216-225). That is a limit, not a shape, and no recording of it exists. The pipeline's other layers pass this path through untouched: the API admission middleware acts only on /api/ paths (admission_control.dart:123-129), and the extension-management auth gates no machine route (extension_management_auth.dart:161-183)."
     },
     {
       "fixture": "ws__v1__machine__shotSettings.json",
@@ -63,7 +63,7 @@
       "handlerSymbol": "De1Handler._handleWaterLevels",
       "handlerFile": "lib/src/services/webserver/de1handler.dart",
       "checkedCommit": "a83ab5a877ac99e6436c33dcbc4e92017b9f251e",
-      "evidence": "`app.get('/ws/v1/machine/waterLevels', admittedWebSocketHandler(_handleWaterLevels))` (de1handler.dart:207-210); the wrapper delegates to `sws.webSocketHandler` (admission_control.dart:168 — a file new at 42f67f69, `part` at webserver_service.dart:137) and returns its answer unchanged (:222-224), so the recorded body is the same 404 page shelf_web_socket 3.0.0 (sha256 3632775c…, unchanged across the pin move) emits from web_socket_handler.dart:136-148. Byte-identical to ws__v1__machine__snapshot.json. Same caveat as that entry: the wrapper adds a 429/503 admission answer this route never gave before (admission_control.dart:115-121, :216-225), unrecorded."
+      "evidence": "`app.get('/ws/v1/machine/waterLevels', admittedWebSocketHandler(_handleWaterLevels))` (de1handler.dart:207-210); the wrapper delegates to `sws.webSocketHandler` (admission_control.dart:168 — a file new at 42f67f69, `part` at webserver_service.dart:150) and returns its answer unchanged (:222-224), so the recorded body is the same 404 page shelf_web_socket 3.0.0 (sha256 3632775c…, unchanged across the pin move) emits from web_socket_handler.dart:136-148. Byte-identical to ws__v1__machine__snapshot.json. Same caveat as that entry: the wrapper adds a 429/503 admission answer this route never gave before (admission_control.dart:115-121, :216-225), unrecorded."
     },
     {
       "fixture": "ws__v1__devices.json",
@@ -76,7 +76,7 @@
       "handlerSymbol": "DevicesHandler._handleDevicesSocket",
       "handlerFile": "lib/src/services/webserver/devices_handler.dart",
       "checkedCommit": "a83ab5a877ac99e6436c33dcbc4e92017b9f251e",
-      "evidence": "`app.get('/ws/v1/devices', admittedWebSocketHandler(_handleDevicesSocket))` (devices_handler.dart:290); the wrapper (admission_control.dart:145) delegates to the same `sws.webSocketHandler` (:168) and returns its response verbatim (:204-206), so the recorded body is the same 404 page."
+      "evidence": "`app.get('/ws/v1/devices', admittedWebSocketHandler(_handleDevicesSocket))` (devices_handler.dart:294); the wrapper (admission_control.dart:145) delegates to the same `sws.webSocketHandler` (:168) and returns its response verbatim (:204-206), so the recorded body is the same 404 page."
     },
     {
       "fixture": "ws__v1__display.json",
@@ -102,7 +102,7 @@
       "handlerSymbol": "ScaleHandler._handleSnapshot",
       "handlerFile": "lib/src/services/webserver/scale_handler.dart",
       "checkedCommit": "a83ab5a877ac99e6436c33dcbc4e92017b9f251e",
-      "evidence": "`app.get('/ws/v1/scale/snapshot', admittedWebSocketHandler(_handleSnapshot))` (scale_handler.dart:88); the wrapper delegates to `sws.webSocketHandler` (admission_control.dart:168, a file new at 42f67f69) and returns its answer unchanged (:204-206), so the recorded body is the same 404 page from shelf_web_socket 3.0.0 (sha256 3632775c…, unchanged across the pin move), web_socket_handler.dart:136-148. Byte-identical to ws__v1__machine__snapshot.json. ScaleHandler._handleSnapshot is unchanged (old 75-140 == new 77-142, byte for byte). Same caveat: the wrapper adds an unrecorded 429/503 admission answer (admission_control.dart:115-121, :216-225)."
+      "evidence": "`app.get('/ws/v1/scale/snapshot', admittedWebSocketHandler(_handleSnapshot))` (scale_handler.dart:94); the wrapper delegates to `sws.webSocketHandler` (admission_control.dart:168, a file new at 42f67f69) and returns its answer unchanged (:204-206), so the recorded body is the same 404 page from shelf_web_socket 3.0.0 (sha256 3632775c…, unchanged across the pin move), web_socket_handler.dart:136-148. Byte-identical to ws__v1__machine__snapshot.json. ScaleHandler._handleSnapshot is unchanged (old 75-140 == new 77-142, byte for byte). Same caveat: the wrapper adds an unrecorded 429/503 admission answer (admission_control.dart:115-121, :216-225)."
     },
     {
       "fixture": "ws__v1__update.json",
@@ -233,7 +233,7 @@
       "handlerSymbol": "SettingsHandler GET /api/v1/settings",
       "handlerFile": "lib/src/services/webserver/settings_handler.dart",
       "checkedCommit": "a83ab5a877ac99e6436c33dcbc4e92017b9f251e",
-      "evidence": "settings_handler.dart:47 writes preferredGrinderDeviceId in every getSettings answer; settings_controller.dart:46 and :97 type it String?, so it is null when no grinder is set.",
+      "evidence": "settings_handler.dart:47 writes preferredGrinderDeviceId in every getSettings answer; settings_controller.dart:51 and :107 type it String?, so it is null when no grinder is set.",
       "observed": "The recording was taken off an older ReaPrime and has no preferredGrinderDeviceId key; the other 23 keys are present.",
       "transform": "Add preferredGrinderDeviceId: null only when the key is absent. Nothing else is changed, and the bytes on disk stay as recorded.",
       "implementedIn": [
