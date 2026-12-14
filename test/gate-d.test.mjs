@@ -215,6 +215,40 @@ describe('Gate D control — prose is not code', () => {
         assert.deepEqual(collectConstructedPaths('const l = `<${base}/shots/${id}>`;'), ['</shots/>']);
     });
 
+    const markupPlants = [
+        ['a closing tag inside a quoted attribute value', 'const a = html`<a href="${e}?end=</item>${s}">Go</a>`;', ['<a href="?end=</item>">Go</a>']],
+        ['an interpolation before the angle bracket of an interpolation', 'fetch(`${a}<${b}/shots>`);', ['</shots>']],
+        ['an html tag whose name is an interpolation', 'const a = html`<${a}/y>`;', ['</y>']],
+        ['an svg tag whose name is an interpolation', 'const a = svg`<${a}/y>`;', ['</y>']],
+    ];
+    for (const [shape, source, expected] of markupPlants) {
+        test(`a path is kept in markup: ${shape}`, () => {
+            assert.deepEqual(collectConstructedPaths(source), expected);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+                ['coverage-constructed-path']);
+        });
+    }
+
+    test('tags are still removed next to the shapes that keep a path', () => {
+        for (const source of [
+            'const a = html`<b>${x}</b>`;',
+            'const a = svg`<g>${x}</g>`;',
+            'const a = `${x}</b>`;',
+            'const a = `<b>${x}</b>`;',
+            'const a = `${a}<b>${b}</b>`;',
+            'const a = html`<a href="${e}?end=x" title="a">${n}</a>`;',
+            'const a = html`<a title="${n}">${n}</a><br/>`;',
+        ]) {
+            assert.deepEqual(collectConstructedPaths(source), [], source);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE), [], source);
+        }
+    });
+
+    test('an angle bracket inside a quoted attribute value does not end the tag', () => {
+        assert.deepEqual(collectConstructedPaths('const a = html`${html`<svg><path aria-label="a > b" d="${d}"/></svg>`}`;'), []);
+        assert.equal(collectConstructedPaths('const a = html`<svg><path aria-label="a > b" d="/x/${d}"/></svg>`;').length, 1);
+    });
+
     test('a slash right after a regex is a division', () => {
         const source = 'const s = `${/x/ / measure(`/unlisted/${id}`)}`;';
         assert.deepEqual(collectConstructedPaths(source), ['/unlisted/']);

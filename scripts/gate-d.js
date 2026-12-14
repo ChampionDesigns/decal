@@ -121,19 +121,21 @@ function scanLiteralsByBraceCount(code) {
         if (c !== "'" && c !== '"' && c !== '`') { i += 1; continue; }
         const quote = c;
         let value = '';
+        let text = '';
         let interpolated = false;
         let j = i + 1;
         let depth = 0;
         for (; j < code.length; j += 1) {
             const ch = code[j];
-            if (ch === '\\') { value += code[j + 1] ?? ''; j += 1; continue; }
-            if (quote === '`' && ch === '$' && code[j + 1] === '{') { interpolated = true; depth += 1; j += 1; continue; }
+            if (ch === '\\') { value += code[j + 1] ?? ''; text += code[j + 1] ?? ''; j += 1; continue; }
+            if (quote === '`' && ch === '$' && code[j + 1] === '{') { if (depth === 0) text += '\0'; interpolated = true; depth += 1; j += 1; continue; }
             if (depth > 0) { if (ch === '}') depth -= 1; continue; }
             if (ch === quote) break;
             if (quote !== '`' && ch === '\n') break;
             value += ch;
+            text += ch;
         }
-        out.push({ value, quote, interpolated, index: i });
+        out.push({ value, text, quote, interpolated, index: i });
         i = j + 1;
     }
     return out;
@@ -147,13 +149,15 @@ function scanLiterals(code, from, to, out) {
         if (c !== "'" && c !== '"' && c !== '`') { i += 1; continue; }
         const quote = c;
         let value = '';
+        let text = '';
         let interpolated = false;
         let j = i + 1;
         for (; j < code.length; j += 1) {
             const ch = code[j];
-            if (ch === '\\') { value += code[j + 1] ?? ''; j += 1; continue; }
+            if (ch === '\\') { value += code[j + 1] ?? ''; text += code[j + 1] ?? ''; j += 1; continue; }
             if (quote === '`' && ch === '$' && code[j + 1] === '{') {
                 interpolated = true;
+                text += '\0';
                 const end = skipInterpolation(code, j + 2);
                 scanLiterals(code, j + 2, end, out);
                 j = end;
@@ -162,8 +166,9 @@ function scanLiterals(code, from, to, out) {
             if (ch === quote) break;
             if (quote !== '`' && ch === '\n') break;
             value += ch;
+            text += ch;
         }
-        out.push({ value, quote, interpolated, index: i });
+        out.push({ value, text, quote, interpolated, index: i });
         i = j + 1;
     }
 }
@@ -199,9 +204,10 @@ export function collectRouteIds(source) {
 
 export function collectConstructedPaths(source) {
     const code = stripComments(source);
-    const markup = (s) => /\b(?:html|svg)\s*$/.test(code.slice(Math.max(0, s.index - 8), s.index)) || (s.value.trimStart().startsWith('<') && !/^\s*<\$\{/.test(code.slice(s.index + 1, s.index + 80)));
-    const withoutTags = (v) => v.replace(/<\/?[A-Za-z][\w-]*(?:\s[^<>/]*[^<>/=\s])?\s*>|<[A-Za-z][\w-]*(?:\s(?:[^<>/]*(?:["']|[^<>/=\s]\s+))?)?\/>/g, '');
-    const pathShaped = (s) => (markup(s) ? withoutTags(s.value) : s.value).includes('/') && !/[\n;{]/.test(s.value) && s.value.length < 200;
+    const markup = (s) => /\b(?:html|svg)\s*$/.test(code.slice(Math.max(0, s.index - 8), s.index)) || /^[\s\0]*<(?!\0)/.test(s.text);
+    const removable = (tag) => /^(?:<\/?[A-Za-z][\w-]*(?:\s[^<>/]*[^<>/=\s])?\s*>|<[A-Za-z][\w-]*(?:\s(?:[^<>/]*(?:["']|[^<>/=\s]\s+))?)?\/>)$/.test(tag.replace(/"[^"/]*"|'[^'/]*'/g, '""'));
+    const withoutTags = (t) => t.replace(/(?<!<)\0/g, '').replace(/<\/?[A-Za-z][\w-]*(?:[^<>"']|"[^"]*"|'[^']*')*>/g, (tag) => (removable(tag) ? '' : tag));
+    const pathShaped = (s) => (markup(s) ? withoutTags(s.text) : s.value).includes('/') && !/[\n;{]/.test(s.value) && s.value.length < 200;
     return extractStringLiterals(source)
         .filter((s) => s.quote === '`' && s.interpolated && pathShaped(s))
         .map((s) => s.value);
