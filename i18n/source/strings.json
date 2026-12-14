@@ -1224,6 +1224,7 @@
     {"key":"Profile list not read","note":"Settings, Sleep and wake: the Profile on wake list shows this in place of the chosen profile when the profile library could not be read."},
     {"key":"The chosen profile is not in the library. Nothing loads on wake until you choose another.","note":"Settings, Sleep and wake: a note under Profile on wake when the chosen profile was deleted or hidden."},
     {"key":"The wake profile did not load","note":"Live screen: the headline of the note that shows when the machine woke and the chosen wake profile could not be loaded."},
-    {"key":"{name} did not load after {count} tries. The machine keeps the profile it had.","note":"Live screen: the text of the wake profile note. {name} is the profile name. {count} is the number of tries, a whole number."}
+    {"key":"{name} did not load after {count} tries. The machine keeps the profile it had.","note":"Live screen: the text of the wake profile note. {name} is the profile name. {count} is the number of tries, a whole number."},
+    {"key":"{name} reached the machine, but the app did not take it after {count} tries. The app still shows the profile it had.","note":"Live screen: the text of the wake profile note when the machine got the profile but the app did not save it as its current profile. {name} is the profile name. {count} is the number of tries, a whole number."}
   ]
 }

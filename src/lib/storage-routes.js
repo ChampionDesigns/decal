@@ -139,8 +139,8 @@ export const STORAGE_ROUTES = deepFreeze({
         why: 'Which page loads the wake profile for this wake, so two pages open on one machine load it once.',
     },
     wakeSleepMark: {
-        layer: LAYERS.session, scope: SCOPES.ephemeral, status: STATUSES.v1,
-        why: 'The profile the workflow held when the machine went to sleep, so a reload during sleep does not lose it.',
+        layer: LAYERS.kv, scope: SCOPES.machine, status: STATUSES.v1,
+        why: 'The profile the workflow held when the machine went to sleep. It describes the machine, so a page opened during sleep decides the wake with the same mark as the page that saw the sleep.',
     },
 
     steamStopMode: {

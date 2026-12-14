@@ -730,6 +730,29 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(await page.evalFn(() => window.__h.q('live-screen >>> live-refusal').getAttribute('kind')), null);
             }));
 
+        test('a wake profile that reached the machine but not the app says that the app keeps its profile', () =>
+            mounted(async (page) => {
+                await page.evalFn(() => window.__live.failWake('Turbo shot', 3, true));
+                await page.settle(4);
+                const shown = await bannerPicture(page);
+                assert.equal(shown.kind, 'wake');
+                assert.match(shown.headline, /The wake profile did not load/);
+                assert.equal(shown.message,
+                    'Turbo shot reached the machine, but the app did not take it after 3 tries. The app still shows the profile it had.');
+            }));
+
+        test('a wake profile that the app took but the machine did not get shows the undelivered note', () =>
+            mounted(async (page) => {
+                await page.evalFn((frame) => window.__live.pushDevices(frame), FRAMES.ready);
+                await page.settle(3);
+                assert.equal(await armWith(page, NO_MACHINE), 'failed');
+                await page.evalFn(() => window.__live.undeliverWake('Turbo shot'));
+                await page.settle(4);
+                const shown = await bannerPicture(page);
+                assert.equal(shown.kind, 'undelivered', 'no wake note hides it');
+                assert.match(shown.message, /sent it again/);
+            }));
+
         test('one Dismiss clears a wake note and the workflow write note under it', () =>
             mounted(async (page) => {
                 await page.settle(3);

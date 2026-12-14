@@ -35,6 +35,7 @@ export const WAKE_STATUS = Object.freeze({
     WAITING: 'waiting',
     LOADING: 'loading',
     LOADED: 'loaded',
+    UNDELIVERED: 'undelivered',
     SKIPPED: 'skipped',
     MISSING: 'missing',
     FAILED: 'failed',
@@ -56,6 +57,7 @@ const EMPTY_STATE = Object.freeze({
     title: null,
     attempts: 0,
     reason: null,
+    reached: false,
     at: null,
 });
 
@@ -172,6 +174,10 @@ export function createWakeProfileStore({
         }
         if (token !== generation) return;
         mark = sleepMarkOf(held);
+        if (firstFrame) {
+            say('info', 'no page stored a sleep mark; this page takes the workflow it finds and stores nothing');
+            return;
+        }
         await writeMark(mark);
     }
 
@@ -180,8 +186,6 @@ export function createWakeProfileStore({
         const taken = mark !== undefined ? mark : await readMark();
         if (token !== generation || stopped) return;
         mark = undefined;
-        await writeMark(null);
-        if (token !== generation || stopped) return;
         await runWake(token, taken ?? null);
     }
 
@@ -237,8 +241,15 @@ export function createWakeProfileStore({
         return workflowHoldsRecord(state.workflow, record);
     }
 
+    function workflowTook(result, record) {
+        if (!result || result.status !== ARM_STATUS.FAILED) return false;
+        const state = workflow.get();
+        if (!state || state.writeError) return false;
+        return workflowHoldsRecord(state.workflow, record);
+    }
+
     async function runWake(token, taken) {
-        let profileId = await chosenId();
+        const profileId = await chosenId();
         if (!live(token)) return;
         if (profileId === null) {
             say('info', 'the machine woke; no wake profile is set');
@@ -269,8 +280,17 @@ export function createWakeProfileStore({
             return;
         }
         if (!live(token)) return;
+        try {
+            await loadClaimed(token, profileId, taken);
+        } finally {
+            if (live(token)) await writeMark(null);
+        }
+    }
 
+    async function loadClaimed(token, firstId, taken) {
+        let profileId = firstId;
         let title = null;
+        let reached = false;
         for (let attempt = 1; attempt <= WAKE_LOAD_ATTEMPTS; attempt += 1) {
             const ready = await waitForRest(WAKE_SETTLE_LIMIT_MS);
             if (!live(token)) return;
@@ -336,9 +356,15 @@ export function createWakeProfileStore({
                 }
                 if (result && result.status === ARM_STATUS.REFUSED) {
                     say('warn', `the machine refused the wake profile ${profileId}`);
-                    publish({ status: WAKE_STATUS.FAILED, profileId, title, attempts: attempt });
+                    publish({ status: WAKE_STATUS.FAILED, profileId, title, attempts: attempt, reached });
                     return;
                 }
+                if (workflowTook(result, record)) {
+                    say('warn', `the workflow holds the wake profile ${profileId}, but the machine was not sent it`);
+                    publish({ status: WAKE_STATUS.UNDELIVERED, profileId, title, attempts: attempt });
+                    return;
+                }
+                if (result && result.status === ARM_STATUS.ARMED) reached = true;
             }
             say('warn', `the wake load failed (attempt ${attempt} of ${WAKE_LOAD_ATTEMPTS})`);
             if (attempt < WAKE_LOAD_ATTEMPTS) {
@@ -346,7 +372,7 @@ export function createWakeProfileStore({
                 if (!live(token)) return;
             }
         }
-        publish({ status: WAKE_STATUS.FAILED, profileId, title, attempts: WAKE_LOAD_ATTEMPTS });
+        publish({ status: WAKE_STATUS.FAILED, profileId, title, attempts: WAKE_LOAD_ATTEMPTS, reached });
     }
 
     function onFrame(state) {

@@ -146,11 +146,11 @@ describe('the wake rules', () => {
         assert.equal(workflowHoldsRecord(null, WAKE), false);
     });
 
-    test('the choice is machine-scoped and the mark lives one visit', () => {
-        assert.equal(STORAGE_ROUTES[WAKE_PROFILE_KEY].layer, LAYERS.kv);
-        assert.equal(STORAGE_ROUTES[WAKE_PROFILE_KEY].scope, SCOPES.machine);
-        assert.equal(STORAGE_ROUTES[WAKE_CLAIM_KEY].layer, LAYERS.kv);
-        assert.equal(STORAGE_ROUTES[WAKE_MARK_KEY].layer, LAYERS.session);
+    test('the choice, the claim and the sleep mark are machine-scoped', () => {
+        for (const key of [WAKE_PROFILE_KEY, WAKE_CLAIM_KEY, WAKE_MARK_KEY]) {
+            assert.equal(STORAGE_ROUTES[key].layer, LAYERS.kv, key);
+            assert.equal(STORAGE_ROUTES[key].scope, SCOPES.machine, key);
+        }
     });
 });
 
@@ -270,7 +270,7 @@ function page(server, clock, { feed = machineFeed(), session = createMemoryBacke
         machine: feed, settings, storage, library, workflow, now: clock.now, later: clock.later, pageId: id,
     });
     wake.start();
-    return { feed, storage, workflow, library, settings, wake, session, offers };
+    return { feed, storage, workflow, arm, library, settings, wake, session, offers };
 }
 
 async function choose(p, id) {
@@ -594,6 +594,188 @@ describe('loading the wake profile', () => {
         await clock.advance(WAKE_SETTLE_LIMIT_MS);
         assert.deepEqual(server.writes, []);
         assert.equal(clock.pending(), 0);
+    });
+});
+
+describe('the sleep mark across pages', () => {
+    test('a page opened during sleep keeps a profile chosen after another page saw the sleep', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const first = page(server, clock, { id: 'page-a' });
+        await choose(first, WAKE.id);
+        await asleep(first, clock);
+        server.workflow = { ...server.workflow, profile: structuredClone(OTHER.profile) };
+        first.wake.stop();
+
+        const later = page(server, clock, { id: 'page-b' });
+        later.feed.emit('sleeping');
+        await clock.flush();
+        later.feed.emit('idle');
+        await clock.advance(WAKE_SETTLE_LIMIT_MS);
+        assert.deepEqual(server.writes, []);
+        assert.equal(later.wake.get().status, WAKE_STATUS.SKIPPED);
+        assert.equal(later.wake.get().reason, WAKE_SKIP.CHOSEN_WHILE_ASLEEP);
+    });
+
+    for (const order of ['the page that saw the sleep wakes first', 'the page opened during sleep wakes first']) {
+        test(`two pages keep a profile chosen during sleep, when ${order}`, async () => {
+            const clock = fakeClock();
+            const server = fakeDecaid();
+            const saw = page(server, clock, { id: 'page-a' });
+            await choose(saw, WAKE.id);
+            await asleep(saw, clock);
+            server.workflow = { ...server.workflow, profile: structuredClone(OTHER.profile) };
+            const opened = page(server, clock, { id: 'page-b' });
+            opened.feed.emit('sleeping');
+            await clock.flush();
+
+            const [first, second] = order.startsWith('the page that saw') ? [saw, opened] : [opened, saw];
+            first.feed.emit('idle');
+            await clock.flush();
+            second.feed.emit('idle');
+            await clock.advance(WAKE_SETTLE_LIMIT_MS);
+
+            assert.deepEqual(server.writes, []);
+            assert.equal(server.workflow.profile.title, OTHER.profile.title);
+            const reasons = [saw, opened].map((p) => p.wake.get().reason);
+            for (const p of [saw, opened]) assert.equal(p.wake.get().status, WAKE_STATUS.SKIPPED);
+            assert.ok(reasons.includes(WAKE_SKIP.CHOSEN_WHILE_ASLEEP), reasons.join(', '));
+            for (const reason of reasons) {
+                assert.ok([WAKE_SKIP.CHOSEN_WHILE_ASLEEP, WAKE_SKIP.OTHER_PAGE].includes(reason), reason);
+            }
+        });
+    }
+
+    test('a page opened during sleep with no stored mark does not store one', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const p = page(server, clock);
+        p.feed.emit('sleeping');
+        await clock.advance(1000);
+        assert.equal(await server.kv.get(WAKE_MARK_KEY), undefined);
+    });
+
+    test('the page that sees the sleep stores the mark, and the wake decision clears it', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        await asleep(p, clock);
+        assert.equal(await server.kv.get(WAKE_MARK_KEY), sleepMarkOf(WORKFLOW));
+        p.feed.emit('idle');
+        await clock.advance(WAKE_SETTLED_MS);
+        assert.equal(server.loads(), 1);
+        assert.equal(await server.kv.get(WAKE_MARK_KEY), undefined);
+    });
+
+    test('a sleep during a slow mark read at wake keeps the new mark', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const shared = server.kv;
+        let hold = null;
+        let failMark = false;
+        server.kv = {
+            ...shared,
+            get(key) {
+                if (key === WAKE_MARK_KEY && failMark) throw new Error('link lost');
+                if (key === WAKE_MARK_KEY && hold) return hold.then(() => shared.get(key));
+                return shared.get(key);
+            },
+            set: (key, value) => shared.set(key, value),
+            remove: (key) => shared.remove(key),
+        };
+        let release = null;
+        hold = new Promise((resolve) => { release = resolve; });
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        p.feed.emit('sleeping');
+        await clock.flush();
+        p.feed.emit('idle');
+        await clock.flush();
+        p.feed.emit('sleeping');
+        await clock.flush();
+        hold = null;
+        release();
+        await clock.advance(1000);
+
+        server.workflow = { ...server.workflow, profile: structuredClone(OTHER.profile) };
+        failMark = true;
+        p.feed.emit('idle');
+        await clock.advance(WAKE_SETTLE_LIMIT_MS);
+        assert.deepEqual(server.writes, [], 'the mark taken at the second sleep still decides');
+        assert.equal(p.wake.get().reason, WAKE_SKIP.CHOSEN_WHILE_ASLEEP);
+    });
+});
+
+describe('a wake load that half fails', () => {
+    test('a workflow that took the profile ends the load, and the machine is left to the undelivered note', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid({ armAnswer: { ok: false, kind: 'http', status: 500, message: 'boom', problem: null } });
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        await asleep(p, clock);
+        p.feed.emit('idle');
+        await clock.advance(WAKE_SETTLE_LIMIT_MS);
+        assert.deepEqual(server.writes.map((w) => w.route), ['postMachineProfile', 'putWorkflow']);
+        assert.equal(server.workflow.profile.title, WAKE.profile.title);
+        assert.equal(p.wake.get().status, WAKE_STATUS.UNDELIVERED);
+        assert.equal(p.wake.failure(), null, 'no wake note hides the undelivered note');
+        assert.equal(p.arm.get().status, 'failed', 'the arm store holds the failed send for the Live note');
+    });
+
+    test('a profile that reached the machine but not the workflow is tried again, and the note says so', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const before = server.workflow.profile.title;
+        server.transport = ((make) => () => {
+            const inner = make();
+            return {
+                request: async (q, options = {}) => {
+                    if ((options.method ?? 'GET') === 'PUT' && q === '/workflow') {
+                        server.writes.push({ route: 'putWorkflow', body: options.body });
+                        return { ok: false, kind: 'http', status: 500, message: 'boom', problem: null };
+                    }
+                    return inner.request(q, options);
+                },
+            };
+        })(server.transport);
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        await asleep(p, clock);
+        p.feed.emit('idle');
+        await clock.advance(WAKE_SETTLE_LIMIT_MS);
+        assert.deepEqual(server.writes.map((w) => w.route), [
+            'postMachineProfile', 'putWorkflow',
+            'postMachineProfile', 'putWorkflow',
+            'postMachineProfile', 'putWorkflow',
+        ]);
+        assert.equal(server.workflow.profile.title, before);
+        assert.equal(p.wake.get().status, WAKE_STATUS.FAILED);
+        assert.equal(p.wake.failure().reached, true);
+    });
+
+    test('a load that reached nothing says the machine keeps its profile', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid({ armAnswer: { ok: false, kind: 'http', status: 500, message: 'boom', problem: null } });
+        server.transport = ((make) => () => {
+            const inner = make();
+            return {
+                request: async (q, options = {}) => {
+                    if ((options.method ?? 'GET') === 'PUT' && q === '/workflow') {
+                        server.writes.push({ route: 'putWorkflow', body: options.body });
+                        return { ok: false, kind: 'http', status: 500, message: 'boom', problem: null };
+                    }
+                    return inner.request(q, options);
+                },
+            };
+        })(server.transport);
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        await asleep(p, clock);
+        p.feed.emit('idle');
+        await clock.advance(WAKE_SETTLE_LIMIT_MS);
+        assert.equal(p.wake.get().status, WAKE_STATUS.FAILED);
+        assert.equal(p.wake.failure().reached, false);
     });
 });
 

@@ -99,6 +99,8 @@ const WAKE_FAILED = 'The wake profile did not load';
 
 const WAKE_FAILED_WHY = '{name} did not load after {count} tries. The machine keeps the profile it had.';
 
+const WAKE_REACHED_WHY = '{name} reached the machine, but the app did not take it after {count} tries. The app still shows the profile it had.';
+
 const PRESET_ROWS = Object.freeze({
     drinkWeight: 'drinkOutPresets',
     steamFlow: 'steamFlowPresets',
@@ -523,7 +525,8 @@ export class LiveWiring {
             return Object.freeze({
                 kind: 'wake',
                 error: t(WAKE_FAILED),
-                message: t(WAKE_FAILED_WHY, { name: wake.title || wake.profileId || '', count: wake.attempts }),
+                message: t(wake.reached ? WAKE_REACHED_WHY : WAKE_FAILED_WHY,
+                    { name: wake.title || wake.profileId || '', count: wake.attempts }),
             });
         }
         const write = this.workflow ? this.workflow.writeError : null;

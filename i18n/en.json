@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "fc2a31705f6c197d1dc374fcccd62e6f53b105c4808ff85f2debad126cdf5c94",
+  "sourceSha256": "276e9836f86aed287ddb80f07d9f9eb65445e4409c1c6c4e75ee98e9894f9f22",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1229,6 +1229,7 @@
     "Profile list not read": "Profile list not read",
     "The chosen profile is not in the library. Nothing loads on wake until you choose another.": "The chosen profile is not in the library. Nothing loads on wake until you choose another.",
     "The wake profile did not load": "The wake profile did not load",
-    "{name} did not load after {count} tries. The machine keeps the profile it had.": "{name} did not load after {count} tries. The machine keeps the profile it had."
+    "{name} did not load after {count} tries. The machine keeps the profile it had.": "{name} did not load after {count} tries. The machine keeps the profile it had.",
+    "{name} reached the machine, but the app did not take it after {count} tries. The app still shows the profile it had.": "{name} reached the machine, but the app did not take it after {count} tries. The app still shows the profile it had."
   }
 }

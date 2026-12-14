@@ -463,8 +463,13 @@ const api = {
         return state.status;
     },
 
-    failWake(title, attempts) {
-        wakeState.set({ status: 'failed', profileId: 'profile-wake', title, attempts });
+    failWake(title, attempts, reached = false) {
+        wakeState.set({ status: 'failed', profileId: 'profile-wake', title, attempts, reached });
+        return true;
+    },
+
+    undeliverWake(title) {
+        wakeState.set({ status: 'undelivered', profileId: 'profile-wake', title, attempts: 1, reached: false });
         return true;
     },
 
