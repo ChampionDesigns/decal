@@ -48,6 +48,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 }));
         }
 
+        test('a shot that a DE1 ended, read while a Bengle is connected, shows no stop line',
+            () => staged(geometry, { first: 'ended', machineClass: 'bengle', madeOn: 'de1' }, async (page) => {
+                await page.evalFn(() => window.__stop.show('live'));
+                await page.settle(8);
+                assert.equal(await page.evalFn(() => window.__stop.liveShot()), 'shot-ended');
+                assert.equal(await page.evalFn(() => window.__stop.liveStop()), null);
+            }));
+
         for (const first of ['none', 'unknown']) {
             test(`a ${first} shot shows no stop line at all`,
                 () => staged(geometry, { first }, async (page) => {

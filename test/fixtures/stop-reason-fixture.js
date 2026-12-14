@@ -60,6 +60,11 @@ const sample = (index) => ({
     volume: index * 2,
 });
 
+const MACHINES = Object.freeze({
+    de1: Object.freeze({ provenanceStatus: 'captured', model: 'DE1Pro' }),
+    bengle: Object.freeze({ provenanceStatus: 'captured', model: 'Bengle' }),
+});
+
 const MEASUREMENTS = Array.from({ length: 12 }, (unused, index) => sample(index));
 
 const shot = (id, stopReason) => {
@@ -138,10 +143,11 @@ const lineOf = (node, frame) => (node ? {
 } : null);
 
 const api = {
-    async mount({ first = 'weight', machineClass = 'de1', late = false } = {}) {
+    async mount({ first = 'weight', machineClass = 'de1', madeOn = machineClass, late = false } = {}) {
         const order = [SHOTS[first], ...Object.values(SHOTS).filter((s) => s !== SHOTS[first])];
         stored = order.map((record, index) => ({
             ...record,
+            workflow: { ...record.workflow, machine: MACHINES[madeOn] },
             timestamp: `2026-09-09T08:${String(50 - index * 10).padStart(2, '0')}:00.000`,
         }));
         capabilities = machineClass === 'bengle' ? ['cupWarmer'] : [];

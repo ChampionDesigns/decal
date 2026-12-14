@@ -372,6 +372,13 @@ function shapingReportInactive(record) {
     return report?.source === 'inactive' || report?.sourceCode === INACTIVE_SOURCE_CODE;
 }
 
+const DE1_MODEL_PREFIX = 'DE1';
+
+export function shotRanOnDe1Machine(record) {
+    const model = record?.workflow?.machine?.model;
+    return typeof model === 'string' && model.startsWith(DE1_MODEL_PREFIX);
+}
+
 export function shotRanDe1Emulation(record) {
     return shotRanAsDe1(record) || record?.workflow?.machine?.de1Emulation === true
         || de1EmulationOf(record?.workflow?.profile) || shapingReportInactive(record);

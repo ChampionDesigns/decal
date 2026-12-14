@@ -1,5 +1,7 @@
-import { shotTargetWeight } from './puck-fit.js';
+import { shotRanOnDe1Machine, shotTargetWeight } from './puck-fit.js';
 import { profileTotals } from './profile-totals.js';
+import { shotRanAsDe1 } from './de1-emulation.js';
+import { machineClassFromModel } from './firmware-image.js';
 
 export const STOP_REASON = Object.freeze({
     TARGET_WEIGHT: 'targetWeight',
@@ -56,11 +58,24 @@ const STOP_TEXT = Object.freeze({
 
 const MACHINE_CLASSES = Object.freeze(['de1', 'bengle']);
 
+function shotMachineClass(shot) {
+    const machine = shot.workflow && typeof shot.workflow === 'object' ? shot.workflow.machine : null;
+    const report = machine ? machine.nativeShaping : null;
+    const bengle = shotRanAsDe1(shot)
+        || machine?.de1Emulation === true
+        || (Boolean(report) && typeof report === 'object')
+        || machineClassFromModel(machine?.model) === 'bengle';
+    const de1 = shotRanOnDe1Machine(shot);
+    if (bengle === de1) return null;
+    return bengle ? 'bengle' : 'de1';
+}
+
 export function shotStopText(shot, derivation, machineClass) {
     const recorded = shot && typeof shot === 'object' ? shot.stopReason : null;
     if (typeof recorded !== 'string' || recorded === '') return null;
     const read = derivation && derivation.ok === true ? derivation : null;
-    if (recorded === MACHINE_ENDED && (!read || !MACHINE_CLASSES.includes(machineClass))) return null;
+    if (recorded === MACHINE_ENDED
+        && (!read || !MACHINE_CLASSES.includes(machineClass) || shotMachineClass(shot) !== machineClass)) return null;
     const scalars = read ? read.scalars : null;
     const profile = shot.workflow && typeof shot.workflow === 'object' ? shot.workflow.profile : null;
     const reason = shotStopReason(recorded, {

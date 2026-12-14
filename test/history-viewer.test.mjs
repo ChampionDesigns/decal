@@ -627,6 +627,12 @@ describe('the typed failure reaches a screen VERBATIM', () => {
 });
 
 describe('the record of a chosen shot outlives the page it was chosen on', () => {
+    const MADE_ON_DE1 = {
+        ...SHORT,
+        workflow: { ...SHORT.workflow, machine: { ...SHORT.workflow.machine, provenanceStatus: 'captured', model: 'DE1Pro' } },
+    };
+    const SERVED = new Map([...RECORDS, [SHORT.id, MADE_ON_DE1]]);
+
     function pagedStage() {
         const transport = {
             request: async (route, options = {}) => {
@@ -635,7 +641,7 @@ describe('the record of a chosen shot outlives the page it was chosen on', () =>
                     const data = offset > 0 ? { ...PAGE, items: [], offset } : PAGE;
                     return { ok: true, status: 200, data, notModified: false };
                 }
-                const record = RECORDS.get(route.slice('/shots/'.length));
+                const record = SERVED.get(route.slice('/shots/'.length));
                 return record
                     ? { ok: true, status: 200, data: record, notModified: false }
                     : { ok: false, status: 404, message: 'no recording', data: null };
