@@ -418,8 +418,21 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
     themeRoot.setAttribute('data-theme', 'dark');
     theme = createThemeController({ root: themeRoot, storage });
 
+    const libraryRecords = SERVER.profiles.map((record) => Object.freeze({ ...record }));
+    const libraryState = Object.freeze({
+        status: 'ready',
+        records: Object.freeze(libraryRecords),
+        listable: Object.freeze(libraryRecords.filter((record) => record.visibility === 'visible')),
+    });
+    const library = {
+        get: () => libraryState,
+        subscribe: (listener) => { listener(libraryState); return () => {}; },
+        load: async () => libraryState,
+    };
+
     bespoke = {
         settings,
+        library,
         machineInfo,
         led,
         calibration,
@@ -699,6 +712,11 @@ const CAL_IDLE = {
 };
 
 const SERVER = {
+    profiles: [
+        { id: 'profile-turbo', visibility: 'visible', profile: { title: 'Turbo shot' } },
+        { id: 'profile-classic', visibility: 'visible', profile: { title: 'Classic' } },
+        { id: 'profile-hidden', visibility: 'hidden', profile: { title: 'Old blend' } },
+    ],
     capabilitiesFail: true,
     capabilities: [...SERVED_CAPABILITIES],
     machineInfo: { version: '282', model: 'Bengle', serialNumber: '888888', GHC: true },
@@ -2167,6 +2185,7 @@ const api = {
     refuseReads(on = true) { SERVER.readRefuse = Boolean(on); },
     reread(key) { return settingsStore.load(key); },
     seedStored(key, value) { return fixtureStorage.set(key, value); },
+    readStored(key) { return fixtureStorage.get(key); },
     settingValue(key) { return settingsStore.value(key); },
     holdRemembered(on = true) { SERVER.rememberHold = Boolean(on); },
     holdPluginSettings(on = true) { SERVER.pluginSettingsHold = Boolean(on); },

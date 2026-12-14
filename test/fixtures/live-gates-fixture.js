@@ -242,6 +242,13 @@ if (shotPage) {
     }
 }
 
+const wakeState = createStore({ status: 'idle', profileId: null, title: null, attempts: 0 }, { label: 'wakeProfile' });
+const wakeProfile = {
+    subscribe: (listener) => wakeState.subscribe(listener),
+    get: () => wakeState.get(),
+    clearFailure: () => { if (wakeState.get().status === 'failed') wakeState.set({ status: 'idle', profileId: null, title: null, attempts: 0 }); },
+};
+
 const boot = {
     live: { feed: (name) => feeds[name] },
     devices: {
@@ -262,6 +269,7 @@ const boot = {
      * read it: the screen that wants the answer asks. */
     plugins,
     storage,
+    wakeProfile,
 };
 
 /* ---------------------------------------------------------------------------
@@ -453,6 +461,31 @@ const api = {
     async armProfile(profile = { title: 'Test profile', steps: [] }) {
         const state = await arm.arm(profile);
         return state.status;
+    },
+
+    failWake(title, attempts, reached = false) {
+        wakeState.set({ status: 'failed', profileId: 'profile-wake', title, attempts, reached });
+        return true;
+    },
+
+    undeliverWake(title) {
+        wakeState.set({ status: 'undelivered', profileId: 'profile-wake', title, attempts: 1, reached: false });
+        return true;
+    },
+
+    wakeStatus() { return wakeState.get().status; },
+
+    async failWorkflowWrite() {
+        const prior = answers.get('/workflow');
+        answers.set('/workflow', (options) => {
+            if (options.method === 'PUT') {
+                return { ok: false, kind: 'http', status: 400, message: 'PUT /workflow -> 400', problem: { message: 'Refused' } };
+            }
+            if (typeof prior === 'function') return prior(options);
+            return prior ?? { ok: false, kind: 'http', status: 500, message: 'no machine', problem: { e: 'no de1' } };
+        });
+        await workflow.apply({ context: { targetYield: 40 } });
+        return Boolean(workflow.get().writeError);
     },
 
     /** The arm state, flattened — the refusal is three strings, so it travels as three. */

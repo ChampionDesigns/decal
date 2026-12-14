@@ -187,6 +187,7 @@ function bundleFor(boot) {
             machineState,
             cupWarmer,
             de1Settings,
+            library: boot.library ?? null,
             limits: typeof limits === 'function' ? limits() : limits,
             languages: AVAILABLE_LANGUAGES,
             defaultLanguage: DEFAULT_LANGUAGE,

@@ -28,6 +28,7 @@ import { storageChanges, visibilityResume } from './page-resume.js';
 import { MANAGE_TOKEN_KEY, PLUGINS_STATUS, createPluginsStore } from '../stores/plugins-store.js';
 import { createSettingsStore } from '../stores/settings-store.js';
 import { createCupWarmerStore } from '../stores/cup-warmer.js';
+import { WAKE_PROFILE_KEY, createWakeProfileStore } from '../stores/wake-profile-store.js';
 import { createAppSettingsStore } from '../stores/app-settings-store.js';
 import { createStore } from '../stores/store.js';
 import { createReaKvBackend } from '../data/rea-kv-backend.js';
@@ -256,6 +257,7 @@ export function createAppBoot({
     async function adoptSavedProfile(savedId, supersededIds, follow) {
         try {
             await followSave(savedId, supersededIds, follow);
+            if (follow.visible) await followWakeProfile(savedId, supersededIds);
             await library.refresh();
 
             const saved = library.recordFor(savedId);
@@ -283,6 +285,17 @@ export function createAppBoot({
             note('warn', 'profile editor: the listing could not be re-read after a save — '
                 + `${error && error.message}`);
         }
+    }
+
+    async function followWakeProfile(savedId, supersededIds) {
+        const read = await settings.load(WAKE_PROFILE_KEY);
+        if (read.failed) return;
+        const held = read.value;
+        if (typeof held !== 'string' || held === savedId || !supersededIds.includes(held)) return;
+        const moved = await settings.set(WAKE_PROFILE_KEY, savedId);
+        note(moved.ok ? 'info' : 'warn', moved.ok
+            ? `profile editor: the wake profile follows the save (${held} -> ${savedId})`
+            : `profile editor: the wake profile did not follow the save of ${savedId}`);
     }
 
     async function followSave(savedId, supersededIds, { visible, hidden }) {
@@ -332,6 +345,16 @@ export function createAppBoot({
     const plugins = createPluginsStore({ transport, logger, tokenStore: storage });
 
     const settings = createSettingsStore({ storage, capabilities, logger: logger ?? undefined });
+    const wakeProfile = createWakeProfileStore({
+        machine: live.feed(FEED.MACHINE),
+        settings,
+        storage,
+        library,
+        workflow,
+        logger,
+        now: clock,
+        later,
+    });
     const cupWarmer = createCupWarmerStore({
         routes: api,
         readCapabilities: () => capabilities.entries(),
@@ -706,6 +729,8 @@ export function createAppBoot({
         /** The settings store, over that router. One per app, for the same reason —
          *  and the screensaver is the second reader that proves it had to be. */
         settings,
+        /** Loads the chosen profile when the machine wakes. */
+        wakeProfile,
         routes: routeTable,
 
         get state() { return store.get(); },
@@ -725,6 +750,7 @@ export function createAppBoot({
             weather.attach();
             watchConnection();
             watchShotState();
+            wakeProfile.start();
             if (typeof onResume === 'function' && unwatchResume === null) {
                 const off = onResume(() => { probeMissedShot(); });
                 unwatchResume = typeof off === 'function' ? off : () => {};
@@ -842,6 +868,7 @@ export function createAppBoot({
             newCapabilityRound();
             detachNumericHistory();
             boot.stop();
+            wakeProfile.stop();
             capabilities.stop();
             machineInfo.stop();
             workflow.stop();

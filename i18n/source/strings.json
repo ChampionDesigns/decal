@@ -1216,6 +1216,15 @@
     {"key":"Stopped at target volume","note":"Live foot and History data page: one line under a finished shot that says why the shot ended. The shot stopped when the machine had poured the target volume of water."},
     {"key":"Profile ended","note":"Live foot and History data page: one line under a finished shot that says why the shot ended. The machine ran the last step of the profile to its end."},
     {"key":"Stopped by hand","note":"Live foot and History data page: one line under a finished shot that says why the shot ended. A person stopped the shot, with the stop button or from another app."},
-    {"key":"Stopped by a machine error","note":"Live foot and History data page: one line under a finished shot that says why the shot ended. The machine reported a fault and stopped the shot."}
+    {"key":"Stopped by a machine error","note":"Live foot and History data page: one line under a finished shot that says why the shot ended. The machine reported a fault and stopped the shot."},
+    {"key":"Profile on wake","note":"Settings, Sleep and wake: the label of the list that picks one profile for the machine to load each time it wakes."},
+    {"key":"When the machine wakes, it loads this profile. A profile you chose while it slept stays.","note":"Settings, Sleep and wake: the caption under Profile on wake. If the person picks a profile while the machine sleeps, the wake load does not replace it."},
+    {"key":"Missing profile","note":"Settings, Sleep and wake: the Profile on wake list shows this in place of a chosen profile that is no longer in the library."},
+    {"key":"Loading profiles","note":"Settings, Sleep and wake: the Profile on wake list shows this while the profile library is not yet read."},
+    {"key":"Profile list not read","note":"Settings, Sleep and wake: the Profile on wake list shows this in place of the chosen profile when the profile library could not be read."},
+    {"key":"The chosen profile is not in the library. Nothing loads on wake until you choose another.","note":"Settings, Sleep and wake: a note under Profile on wake when the chosen profile was deleted or hidden."},
+    {"key":"The wake profile did not load","note":"Live screen: the headline of the note that shows when the machine woke and the chosen wake profile could not be loaded."},
+    {"key":"{name} did not load after {count} tries. The machine keeps the profile it had.","note":"Live screen: the text of the wake profile note. {name} is the profile name. {count} is the number of tries, a whole number."},
+    {"key":"{name} reached the machine, but the app did not take it after {count} tries. The app still shows the profile it had.","note":"Live screen: the text of the wake profile note when the machine got the profile but the app did not save it as its current profile. {name} is the profile name. {count} is the number of tries, a whole number."}
   ]
 }

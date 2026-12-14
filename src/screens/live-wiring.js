@@ -35,6 +35,7 @@ import { ARM_STATUS } from 'src/stores/profile-arm-store.js';
 import { ASSIGN_RESULT } from 'src/stores/profile-library-store.js';
 import { REQUEST_STATUS } from 'src/stores/machine-state-store.js';
 import { TARE_STATUS } from 'src/stores/scale-tare-store.js';
+import { WAKE_STATUS } from 'src/stores/wake-profile-store.js';
 import { connectionSurface } from 'src/lib/connection-surface.js';
 import { SAVED_SHOT } from 'src/lib/app-boot.js';
 import { logger } from 'src/lib/logger.js';
@@ -94,6 +95,12 @@ const ARM_NO_MACHINE = 'No machine is connected. It is saved, and will be sent a
 
 const ARM_RETRYING = 'It is saved, and the machine will be sent it again.';
 
+const WAKE_FAILED = 'The wake profile did not load';
+
+const WAKE_FAILED_WHY = '{name} did not load after {count} tries. The machine keeps the profile it had.';
+
+const WAKE_REACHED_WHY = '{name} reached the machine, but the app did not take it after {count} tries. The app still shows the profile it had.';
+
 const PRESET_ROWS = Object.freeze({
     drinkWeight: 'drinkOutPresets',
     steamFlow: 'steamFlowPresets',
@@ -120,7 +127,7 @@ function bank(held, rowName = 'preset bank') {
 const WATCHED_STORES = Object.freeze([
     'capabilities', 'machineInfo', 'arm', 'workflow', 'library', 'shotHistory', 'cupWarmer',
     'appSettings', 'plugins', 'savedShot', 'shotProfile', 'scaleTare',
-    'weather',
+    'weather', 'wakeProfile',
 ]);
 
 export const STALENESS_TICK_MS = 500;
@@ -155,6 +162,8 @@ export class LiveWiring {
         this.shotHistory = null;
         /** The cup warmer's frame — the header's Warmer control reads it. */
         this.cupWarmer = null;
+        /** The wake profile load, off the wake profile store. */
+        this.wakeProfile = null;
         /** ReaPrime's own preferences document, whole. The rail reads ONE field of it —
          *  `stopHotWaterAtWeight`, which is what ends a hot-water pour. */
         this.appSettings = null;
@@ -511,6 +520,15 @@ export class LiveWiring {
 
     get refusal() {
         if (this.#favouriteRefusal) return this.#favouriteRefusal;
+        const wake = this.wakeProfile ?? null;
+        if (wake && wake.status === WAKE_STATUS.FAILED) {
+            return Object.freeze({
+                kind: 'wake',
+                error: t(WAKE_FAILED),
+                message: t(wake.reached ? WAKE_REACHED_WHY : WAKE_FAILED_WHY,
+                    { name: wake.title || wake.profileId || '', count: wake.attempts }),
+            });
+        }
         const write = this.workflow ? this.workflow.writeError : null;
         if (write) {
             const problem = write.problem && typeof write.problem === 'object' ? write.problem : null;
@@ -1036,6 +1054,8 @@ export class LiveWiring {
     };
 
     #onRefusalDismiss = () => {
+        const wake = this.boot?.wakeProfile;
+        if (wake && typeof wake.clearFailure === 'function') wake.clearFailure();
         const arm = this.boot?.arm;
         if (arm && typeof arm.clear === 'function') arm.clear();
         const workflow = this.boot?.workflow;
@@ -1190,6 +1210,7 @@ export class LiveWiring {
         this.library = null;
         this.shotHistory = null;
         this.cupWarmer = null;
+        this.wakeProfile = null;
         this.appSettings = null;
         this.plugins = null;
         this.scale = null;

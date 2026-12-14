@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "9e8e673a6504f87610cb4312ef25e8e0945182702b704b2eccb0541aa8b4b602",
+  "sourceSha256": "276e9836f86aed287ddb80f07d9f9eb65445e4409c1c6c4e75ee98e9894f9f22",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1221,6 +1221,15 @@
     "Stopped at target volume": "Stopped at target volume",
     "Profile ended": "Profile ended",
     "Stopped by hand": "Stopped by hand",
-    "Stopped by a machine error": "Stopped by a machine error"
+    "Stopped by a machine error": "Stopped by a machine error",
+    "Profile on wake": "Profile on wake",
+    "When the machine wakes, it loads this profile. A profile you chose while it slept stays.": "When the machine wakes, it loads this profile. A profile you chose while it slept stays.",
+    "Missing profile": "Missing profile",
+    "Loading profiles": "Loading profiles",
+    "Profile list not read": "Profile list not read",
+    "The chosen profile is not in the library. Nothing loads on wake until you choose another.": "The chosen profile is not in the library. Nothing loads on wake until you choose another.",
+    "The wake profile did not load": "The wake profile did not load",
+    "{name} did not load after {count} tries. The machine keeps the profile it had.": "{name} did not load after {count} tries. The machine keeps the profile it had.",
+    "{name} reached the machine, but the app did not take it after {count} tries. The app still shows the profile it had.": "{name} reached the machine, but the app did not take it after {count} tries. The app still shows the profile it had."
   }
 }

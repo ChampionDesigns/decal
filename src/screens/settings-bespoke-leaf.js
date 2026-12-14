@@ -72,6 +72,9 @@ import { clockTime, clockTimeFromMinutes, normaliseClockFormat } from 'src/lib/w
 import { parseTime24 } from 'src/lib/time-picker-core.js';
 
 import { SAVED_IMMEDIATELY_NOTE } from 'src/lib/header-commit.js';
+import { WAKE_CHOICE, wakeChoice, wakeProfileOptions } from 'src/lib/wake-profile.js';
+import { WAKE_PROFILE_KEY } from 'src/stores/wake-profile-store.js';
+import { LIBRARY_STATUS } from 'src/stores/profile-library-store.js';
 
 const AUTOMATIC_LANGUAGE = 'auto';
 
@@ -428,6 +431,7 @@ export class SettingsBespokeLeaf extends UiElement {
         _nightEdit: { state: true },
 
         _scheduleRefused: { state: true },
+        _wakeRefused: { state: true },
         _pluginRefused: { state: true },
         _pluginFieldErrors: { state: true },
         _pluginSaving: { state: true },
@@ -1142,6 +1146,7 @@ export class SettingsBespokeLeaf extends UiElement {
         this._support = null;
         this._supportIncomplete = false;
         this._scheduleRefused = false;
+        this._wakeRefused = false;
         this._pluginRefused = false;
         this._pluginFieldErrors = {};
         this._pluginSaving = false;
@@ -1261,9 +1266,15 @@ export class SettingsBespokeLeaf extends UiElement {
             const store = this.deps?.[name];
             if (store && typeof store.subscribe === 'function') this.#unwatch.push(store.subscribe(bump));
         }
+        const library = this.deps?.library;
+        if (library && typeof library.subscribe === 'function') {
+            this.#unwatch.push(library.subscribe(() => {
+                if (this.leafId === 'machine-sleep-wake-schedules') bump();
+            }));
+        }
         const settings = this.deps?.settings;
         if (settings && typeof settings.subscribe === 'function') {
-            for (const key of ['theme', 'language', 'lastBrightness', 'keyboardBindings', 'screensaverImages', 'screensaverType']) {
+            for (const key of ['theme', 'language', 'lastBrightness', 'keyboardBindings', 'screensaverImages', 'screensaverType', WAKE_PROFILE_KEY]) {
                 try { this.#unwatch.push(settings.subscribe(key, bump)); } catch {  }
             }
         }
@@ -1320,6 +1331,10 @@ export class SettingsBespokeLeaf extends UiElement {
                 if (this.#allowed('wakeSchedule')) go(deps.presence?.load());
 
                 go(deps.settings?.load('clockFormat'));
+                if (this.#allowed('wakeSchedule')) {
+                    go(deps.settings?.load(WAKE_PROFILE_KEY));
+                    if (deps.library?.get?.()?.status !== LIBRARY_STATUS.READY) go(deps.library?.load?.());
+                }
                 break;
             case 'display-screen-saver':
                 this.#bindSaverImages();
@@ -1566,7 +1581,8 @@ export class SettingsBespokeLeaf extends UiElement {
                 id="presence-unavailable"
                 heading=${t('Sleep and wake settings are not available')}
                 body=${t('The machine has not answered for its presence settings. They arrive once it is connected.')}
-            ></ui-empty-state>`;
+            ></ui-empty-state>
+            ${this.#wakeProfile()}`;
         }
 
         return html`
@@ -1592,8 +1608,60 @@ export class SettingsBespokeLeaf extends UiElement {
                     : nothing}
             </section>
 
+            ${this.#wakeProfile()}
+
             ${this.#scheduleDialog()}
         `;
+    }
+
+    #wakeProfile() {
+        const t = this.#i18n.t;
+        const settings = this.deps?.settings ?? null;
+        if (!settings) return nothing;
+        const held = settings.storedValue?.(WAKE_PROFILE_KEY);
+        const chosen = typeof held === 'string' ? held : '';
+        const library = this.deps?.library?.get?.() ?? null;
+        const listed = library?.status === LIBRARY_STATUS.READY;
+        const choice = wakeChoice(chosen, library?.records ?? null, { listed });
+
+        const options = [{ value: '', label: t('Off') }, ...wakeProfileOptions(listed ? library.listable : [])];
+        if (chosen !== '' && !options.some((option) => option.value === chosen)) {
+            options.push({
+                value: chosen,
+                label: choice.status === WAKE_CHOICE.MISSING ? t('Missing profile')
+                    : library?.status === LIBRARY_STATUS.FAILED ? t('Profile list not read') : t('Loading profiles'),
+            });
+        }
+
+        return html`<section class="group" id="wake-profile">
+            <div class="form-row">
+                <div class="sw-label">
+                    <span class="ui-heading">${t('Profile on wake')}</span>
+                    <span class="ui-caption">${t('When the machine wakes, it loads this profile. A profile you chose while it slept stays.')}</span>
+                </div>
+                <ui-select
+                    id="wake-profile-select"
+                    label=${t('Profile on wake')}
+                    .options=${options}
+                    value=${chosen}
+                    @change=${(event) => this.#pickWakeProfile(event.detail?.value)}
+                ></ui-select>
+            </div>
+            ${choice.status === WAKE_CHOICE.MISSING
+                ? html`<p id="wake-profile-missing" class="ui-caption prose" role="status"
+                    >${t('The chosen profile is not in the library. Nothing loads on wake until you choose another.')}</p>`
+                : nothing}
+            ${this._wakeRefused ? this.#refusal('wake-profile-refusal', 'That change was not saved.') : nothing}
+        </section>`;
+    }
+
+    #pickWakeProfile(id) {
+        if (typeof id !== 'string') return;
+        const settings = this.deps?.settings;
+        const write = id === '' ? settings?.remove?.(WAKE_PROFILE_KEY) : settings?.set?.(WAKE_PROFILE_KEY, id);
+        void Promise.resolve(write)
+            .then((result) => { this._wakeRefused = result?.ok === false; })
+            .catch(() => { this._wakeRefused = true; });
     }
 
     /** One served schedule. The row opens the editor; the switch and Delete act at once. */
