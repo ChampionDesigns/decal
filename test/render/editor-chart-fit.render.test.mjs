@@ -95,6 +95,8 @@ const fitsOf = async (page) => decodeExact(JSON.parse(await page.evalFn(() => JS
 const timedClick = async (page, selector, rootExpr, settleExpr) => {
     await page.evalFn((rootSource, settleSource) => {
         const root = (0, eval)(rootSource);
+        const id = (window.__timingId ?? 0) + 1;
+        window.__timingId = id;
         window.__timing = null;
         let delay = null;
         let frames = 0;
@@ -114,6 +116,7 @@ const timedClick = async (page, selector, rootExpr, settleExpr) => {
             const at = event.timeStamp;
             (0, eval)(settleSource).then(() => {
                 settled = true;
+                if (window.__timingId !== id) return;
                 window.__timing = { delay, frames, done: performance.now() - at };
             });
         };
@@ -275,7 +278,7 @@ test('the shaping preview keeps its runs until the fit, the grind or the block c
 
 const TAB = `app-root >>> ${editorTab(0)}`;
 const afterEffect = (done, el) => `(async () => {
-    while (!(${done})) await new Promise((r) => setTimeout(r));
+    for (let i = 0; i < 600 && !(${done}); i++) await new Promise((r) => requestAnimationFrame(r));
     await ${el}.updateComplete;
 })()`;
 const SCREEN = ['__ux.screen().shadowRoot', afterEffect('__ux.screen().tab === "steps"', '__ux.screen()')];
@@ -319,6 +322,7 @@ test('a Cancel, a second pick and a tab switch during the fit', async (t) => {
         });
 
         await t.test('a tab switch with no fit acts within one frame', async () => {
+            assert.equal(await page.evalFn(() => __ux.chart()._fitting), false);
             try {
                 const timing = await timedClick(page, TAB, ...SCREEN);
                 report(t, 'tab switch with no fit', timing);
