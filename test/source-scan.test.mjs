@@ -72,11 +72,21 @@ describe('strings', () => {
     });
 
     for (const regex of ['/\\(/', '/\\)/', '/\\[/', '/\\]/', '/\\{/', '/\\}/', '/[(]/', '/[)]/']) {
-        test(`a stray bracket from ${regex} read as a division does not end the interpolation early or late`, () => {
-            const source = `const t = \`<p>\${a.map((x) => { for await (const y of z) ${regex}.test(y); return x; })}</p>\`; const p = \`/v1/\${id}/x\`;`;
+        test(`a stray bracket from ${regex} after a word does not end the interpolation early or late`, () => {
+            const source = `const t = \`<p>\${a.map((x) => { z ${regex}.test(y); return x; })}</p>\`; const p = \`/v1/\${id}/x\`;`;
             assert.deepEqual(textOf(strings(source)), ['<p>', '</p>', '/v1/', '/x']);
             assert.deepEqual(regexLiterals(source), []);
         });
+    }
+
+    for (const head of ['for await (const y of z)', 'export default', 'class A extends']) {
+        for (const regex of ['/{/', '/a{/', '/x\\//', '/[(]/']) {
+            test(`a regex after ${head} is a regex: ${regex}`, () => {
+                const source = `const t = \`<p>\${a.map((x) => { ${head} ${regex}.test(y); return x; })}</p>\`; const p = \`/v1/\${id}/x\`;`;
+                assert.deepEqual(textOf(strings(source)), ['<p>', '</p>', '/v1/', '/x']);
+                assert.deepEqual(regexLiterals(source).map(([from, to]) => source.slice(from, to + 1)), [regex]);
+            });
+        }
     }
 });
 

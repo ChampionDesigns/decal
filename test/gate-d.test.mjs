@@ -382,10 +382,20 @@ describe('the literal scanner — a slash, a quote or a line end is read as the 
         ['a close parenthesis in a class', '/[)]/'],
     ];
     for (const [shape, regex] of strayPlants) {
-        test(`a later constructed path is still found: ${shape} in a regex read as a division inside an interpolation`, () => {
-            const source = `const t = html\`<p>\${a.map((x) => { for await (const y of z) ${regex}.test(y); return x; })}</p>\`; const p = \`/v1/\${id}/x\`;`;
+        test(`a later constructed path is still found: ${shape} after a slash read as a division inside an interpolation`, () => {
+            const source = `const t = html\`<p>\${a.map((x) => { z ${regex}.test(y); return x; })}</p>\`; const p = \`/v1/\${id}/x\`;`;
             assert.deepEqual(collectConstructedPaths(source), ['/v1//x']);
         });
+    }
+
+    for (const head of ['for await (const y of z)', 'export default', 'class A extends']) {
+        for (const regex of ['/{/', '/a{/', '/x\\//', "/'/"]) {
+            test(`a later path and route string are still found: ${regex} after ${head}`, () => {
+                const source = `const t = html\`<p>\${a.map((x) => { ${head} ${regex}.test(y); return x; })}</p>\`; const p = \`/v1/\${id}/x\`; ${route}`;
+                assert.deepEqual(collectConstructedPaths(source), ['/v1//x']);
+                assert.deepEqual(collectRouteStrings(source), ['/api/v1/notARoute']);
+            });
+        }
     }
 });
 

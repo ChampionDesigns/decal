@@ -7,7 +7,7 @@
  * three readings of that same pass.
  */
 
-const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'case', 'do', 'else', 'yield', 'await', 'throw']);
+const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'case', 'do', 'else', 'yield', 'await', 'throw', 'default', 'extends']);
 const CONTROL_WORDS = new Set(['if', 'while', 'for', 'with']);
 const BLOCK_AFTER_WORD = new Set(['else', 'do', 'try', 'finally']);
 
@@ -57,6 +57,7 @@ function scan(source, { dropStrings = false } = {}) {
     let start = 0;
     let inClass = false;
     let prev = { kind: 'none', end: 0 };
+    let before = prev;
     const brackets = [];
 
     const lines = [0];
@@ -77,7 +78,8 @@ function scan(source, { dropStrings = false } = {}) {
     const literal = (kind, end) => {
         if (end > start) literals.push({ line: lineAt(start), text: source.slice(start, end), kind });
     };
-    const token = (kind, text, i, extra = {}) => { prev = { kind, text, end: i + 1, ...extra }; };
+    const token = (kind, text, i, extra = {}) => { before = prev; prev = { kind, text, end: i + 1, ...extra }; };
+    const isWord = (t, text) => t.kind === 'word' && !t.dot && t.text === text;
     const escape = (i) => {
         if (!dropStrings) out += source.slice(i, i + 2);
         return i + 1;
@@ -104,7 +106,7 @@ function scan(source, { dropStrings = false } = {}) {
                 i = end;
                 continue;
             }
-            if (c === '(') { brackets.push({ open: c, control: prev.kind === 'word' && !prev.dot && CONTROL_WORDS.has(prev.text) }); token('punct', c, i); continue; }
+            if (c === '(') { brackets.push({ open: c, control: (prev.kind === 'word' && !prev.dot && CONTROL_WORDS.has(prev.text)) || (isWord(prev, 'await') && isWord(before, 'for')) }); token('punct', c, i); continue; }
             if (c === '[') { brackets.push({ open: c }); token('punct', c, i); continue; }
             if (c === '{') { brackets.push({ open: c, block: opensBlock(prev) }); token('punct', c, i); continue; }
             if (c === ')' || c === ']' || c === '}') {
