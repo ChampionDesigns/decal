@@ -15,6 +15,22 @@ export const WEATHER_ENDPOINT = 'weather';
 
 export const MAX_AGE_MINUTES = 120;
 
+function sameValue(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    const keys = Object.keys(a);
+    if (keys.length !== Object.keys(b).length) return false;
+    return keys.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameValue(a[k], b[k]));
+}
+
+export function sameReading(a, b) {
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    const { ageMinutes: _a, ...restA } = a;
+    const { ageMinutes: _b, ...restB } = b;
+    return sameValue(restA, restB);
+}
+
 export const CORNER_PERIODS = 2;
 export const MODAL_PERIODS = 3;
 
