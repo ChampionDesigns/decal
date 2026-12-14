@@ -8,6 +8,7 @@ import { createSettingsLeafModel } from '../src/stores/settings-leaf-model.js';
 import { SETTINGS_ROWS } from '../src/lib/settings-leaves.js';
 import { limitsFor } from '../src/lib/machine-limits.js';
 import { createSteamHeaterSwitch } from '../src/stores/steam-heater-switch.js';
+import { COOLDOWN, createSteamCooldown } from '../src/lib/descale-steam-cooldown.js';
 
 function recordingBackend() {
     const data = new Map();
@@ -21,7 +22,9 @@ function recordingBackend() {
     };
 }
 
-function harness({ steam = 150, refuse = false, machineClass = 'de1' } = {}) {
+function harness({
+    steam = 150, refuse = false, machineClass = 'de1', readFails = false, omitTarget = false, offDelay = null,
+} = {}) {
     const kv = recordingBackend();
     const storage = createStorageRouter({
         backends: {
@@ -33,11 +36,16 @@ function harness({ steam = 150, refuse = false, machineClass = 'de1' } = {}) {
     });
     const settings = createSettingsStore({ storage, capabilities: { capability: () => 'present' } });
     const document_ = { steamTargetTemperature: steam, steamFlow: 1.2, steamDuration: 45 };
+    if (omitTarget) delete document_.steamTargetTemperature;
     const written = [];
     const machine = {
-        read: async () => ({ ...document_ }),
+        read: async () => {
+            if (readFails) throw new Error('read failed');
+            return { ...document_ };
+        },
         write: async (patch) => {
             written.push({ ...patch });
+            if (offDelay && patch.steamTargetTemperature === 0) await offDelay();
             if (refuse) return false;
             Object.assign(document_, patch);
             return true;
@@ -79,6 +87,78 @@ describe('the descale page turns the steam heater off and on through the steam s
     test('a refused off write says so', async () => {
         const h = harness({ refuse: true });
         assert.equal(await h.heater.turnOffIfOn(), 'failed');
+    });
+
+    test('a machine read that throws is a failure, not an off heater', async () => {
+        const h = harness({ readFails: true });
+        assert.equal(await h.heater.turnOffIfOn(), 'failed');
+        assert.deepEqual(h.written, []);
+    });
+
+    test('a machine answer with no steam target is a failure, not an off heater', async () => {
+        const h = harness({ omitTarget: true });
+        assert.equal(await h.heater.turnOffIfOn(), 'failed');
+        assert.deepEqual(h.written, []);
+    });
+
+    test('a newer claim takes over the off heater, and the older claim cannot turn it on', async () => {
+        let release;
+        const gate = new Promise((resolve) => { release = resolve; });
+        const h = harness({ offDelay: () => gate });
+        const first = h.heater.claim();
+        const second = h.heater.claim();
+        const firstOff = first.turnOffIfOn();
+        const secondOff = second.turnOffIfOn();
+        const firstOn = firstOff.then(() => first.turnOn());
+        release();
+        assert.equal(await firstOff, 'off');
+        assert.equal(await secondOff, 'off', 'the second claim owns the heater that the first turned off');
+        await firstOn;
+        assert.deepEqual(h.written, [{ steamTargetTemperature: 0 }], 'one off write and no on write');
+        assert.equal(h.document_.steamTargetTemperature, 0);
+        assert.equal(await second.turnOn(), true);
+        assert.deepEqual(h.written, [{ steamTargetTemperature: 0 }, { steamTargetTemperature: 150 }]);
+    });
+
+    test('a cool-down that ends during its off write leaves the heater off for the next cool-down', async () => {
+        let release;
+        const gate = new Promise((resolve) => { release = resolve; });
+        let slow = true;
+        const h = harness({ offDelay: () => (slow ? gate : null) });
+        const reading = { celsius: 45 };
+        const make = () => createSteamCooldown({
+            heater: h.heater,
+            reading: () => reading.celsius,
+            setTimer: () => null,
+            clearTimer: () => {},
+        });
+        const first = make();
+        const firstDone = first.start();
+        await new Promise((resolve) => setImmediate(resolve));
+        first.cancel();
+        first.restore();
+        slow = false;
+        const second = make();
+        const secondDone = second.start();
+        release();
+        assert.equal(await firstDone, COOLDOWN.CANCELLED);
+        assert.equal(await secondDone, COOLDOWN.COOL);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(h.written, [{ steamTargetTemperature: 0 }], 'one off write, and no on write while the second runs');
+        assert.equal(h.document_.steamTargetTemperature, 0, 'the heater is off at COOL');
+        assert.equal(second.turnedOff, true, 'the second cool-down owns the off heater');
+        second.restore();
+        await new Promise((resolve) => setImmediate(resolve));
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(h.written, [{ steamTargetTemperature: 0 }, { steamTargetTemperature: 150 }]);
+    });
+
+    test('a claim that did not turn the heater off does not turn it on', async () => {
+        const h = harness({ steam: 0 });
+        const claim = h.heater.claim();
+        assert.equal(await claim.turnOffIfOn(), 'already off');
+        assert.equal(await claim.turnOn(), true);
+        assert.deepEqual(h.written, []);
     });
 
     test('the same steam switch row as the Steam page, with the same remembered key', () => {

@@ -448,6 +448,7 @@ export class SettingsBespokeLeaf extends UiElement {
         _steamTemperature: { state: true },
         _cooldown: { state: true },
         _cooldownNote: { state: true },
+        _descaleAsked: { state: true },
 
         /* Internal: the reset was refused. Reported rather than swallowed. */
         _defaultsFailed: { state: true },
@@ -1186,6 +1187,7 @@ export class SettingsBespokeLeaf extends UiElement {
         this._steamTemperature = null;
         this._cooldown = COOLDOWN.IDLE;
         this._cooldownNote = null;
+        this._descaleAsked = false;
         this._defaultsFailed = false;
         this._pluginSettingsFor = null;
         this._pluginOpenFailed = false;
@@ -1313,6 +1315,7 @@ export class SettingsBespokeLeaf extends UiElement {
                 const name = state?.value?.state;
                 const next = typeof name === 'string' && name !== '' ? name : null;
                 if (next === this._machineState) return;
+                if (next === MACHINE_STATE.DESCALING) this._descaleAsked = false;
                 if (this._machineState === MACHINE_STATE.DESCALING && next !== null) {
                     this.#steamCooldown?.restore();
                 }
@@ -3311,6 +3314,7 @@ export class SettingsBespokeLeaf extends UiElement {
                 })
                 : null,
             refusedHere: this._cooldownNote === COOLDOWN.FAILED,
+            asked: this._descaleAsked,
             onStart: () => { void this.#startDescaling(); },
             onStop: () => { this.#steamCooldown?.cancel(); },
             link: Object.freeze({
@@ -3352,7 +3356,7 @@ export class SettingsBespokeLeaf extends UiElement {
         id, state, heading, caption, action, confirm, detail, steps,
         running, done, link = null,
         blockedBy = null, blockedReason = null, blockedRemedy = null,
-        note = null, waiting = null, refusedHere = false, onStart = null, onStop = null,
+        note = null, waiting = null, refusedHere = false, asked = false, onStart = null, onStop = null,
     }) {
         const t = this.#i18n.t;
         const store = this.deps?.machineState ?? null;
@@ -3384,7 +3388,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     <ui-button
                         id=${`${id}-start`}
                         variant="primary"
-                        ?disabled=${!store || (blocked && !stoppable) || (onStart !== null && isRunning)}
+                        ?disabled=${!store || (blocked && !stoppable) || (onStart !== null && (isRunning || asked))}
                         @click=${() => {
                             if (stoppable) onStop?.();
                             else this._confirm = id;
@@ -3469,11 +3473,12 @@ export class SettingsBespokeLeaf extends UiElement {
         }
         this._cooldown = COOLDOWN.IDLE;
         this._cooldownNote = null;
+        this._descaleAsked = false;
     }
 
     async #startDescaling() {
         const state = MACHINE_STATE.DESCALING;
-        if (this.#steamCooldown?.phase === COOLDOWN.COOLING) return;
+        if (this.#steamCooldown?.phase === COOLDOWN.COOLING || this._descaleAsked) return;
         const cooldown = this.#steamCooldown ?? createSteamCooldown({
             heater: this.deps?.steamHeater ?? null,
             reading: () => this._steamTemperature,
@@ -3498,12 +3503,14 @@ export class SettingsBespokeLeaf extends UiElement {
         }
         if (outcome !== COOLDOWN.COOL) return;
 
+        this._descaleAsked = true;
         try {
             await store?.request?.(state);
         } catch {  }
         const answer = store?.get?.() ?? null;
         if (this.#steamCooldown === cooldown
             && !(answer?.requested === state && answer.status === REQUEST_STATUS.SENT)) {
+            this._descaleAsked = false;
             cooldown.restore();
         }
     }

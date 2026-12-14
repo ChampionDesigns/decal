@@ -3059,6 +3059,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
                             await steamIs(75);
                             await viewShows('the progress follows the reading', 'status', /75°C → 60°C/);
                             assert.deepEqual((await since(before)).requests, [], 'no request at 75 °C');
+                            await steamIs(60.5);
+                            await new Promise((r) => setTimeout(r, 1200));
+                            assert.deepEqual((await since(before)).requests, [], 'no request at 60.5 °C');
                             await steamIs(60);
                             await writesAre(before, { requests: ['descaling'], steam: [0] },
                                 'exactly one descaling request at 60 °C');
@@ -3108,6 +3111,71 @@ for (const geometry of GATE_A_GEOMETRIES) {
                             await new Promise((r) => setTimeout(r, 200));
                             assert.deepEqual(await since(before), { requests: [], steam: [0, 160] },
                                 'a heater that cools after Stop starts nothing');
+                        });
+
+                        test('Start stays off while the machine has not yet reported the cycle it was asked for', async () => {
+                            await steamIs(30);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: ['descaling'], steam: [0] }, 'off, then descaling');
+                            const asked = await descaleView();
+                            assert.equal(asked.action, 'Start');
+                            assert.equal(asked.startDisabled, true, 'no second start while the first is not answered');
+                            await page.evalFn(() => { window.__settings.refuseStateRequests(true); return true; });
+                            try {
+                                await page.evalFn(async () => {
+                                    const root = window.__settings.bespokeEl().shadowRoot;
+                                    root.getElementById('descale-start').click();
+                                    await new Promise((r) => setTimeout(r, 0));
+                                    root.getElementById('descale-confirm')
+                                        ?.dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+                                    await new Promise((r) => setTimeout(r, 40));
+                                    return true;
+                                });
+                                await page.settle();
+                                await new Promise((r) => setTimeout(r, 300));
+                                assert.deepEqual(await since(before), { requests: ['descaling'], steam: [0] },
+                                    'one request, and the heater stays off for the cycle');
+                            } finally {
+                                await page.evalFn(() => { window.__settings.refuseStateRequests(false); return true; });
+                            }
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] }, 'on after the cycle');
+                            assert.equal((await descaleView()).startDisabled, false, 'Start comes back after the cycle');
+                        });
+
+                        test('leaving the page during the off write and starting again keeps the heater off', async () => {
+                            await steamIs(30);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await page.evalFn(() => window.__settings.holdSteamOffWrite());
+                            try {
+                                await startProcedure('descale');
+                                await show('maintenance', 'maintenance-transport-mode');
+                                await show('maintenance', 'maintenance-machine-descaling');
+                                await page.evalFn(() => {
+                                    window.__settings.bespokeEl().shadowRoot.getElementById('descale-start').click();
+                                    return true;
+                                });
+                                await page.settle();
+                                await page.evalFn(async () => {
+                                    const root = window.__settings.bespokeEl().shadowRoot;
+                                    root.getElementById('descale-confirm')
+                                        .dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+                                    await new Promise((r) => setTimeout(r, 40));
+                                    return true;
+                                });
+                            } finally {
+                                await page.evalFn(() => window.__settings.releaseSteamOffWrite());
+                            }
+                            await writesAre(before, { requests: ['descaling'], steam: [0] },
+                                'one off write, then descaling, with the heater still off');
+                            await new Promise((r) => setTimeout(r, 300));
+                            assert.deepEqual(await since(before), { requests: ['descaling'], steam: [0] },
+                                'no on write during the cycle');
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] }, 'on after the cycle');
                         });
 
                         test('a start the machine refuses turns the heater back on', async () => {

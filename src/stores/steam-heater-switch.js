@@ -22,24 +22,66 @@ export function createSteamHeaterSwitch({
         return saved.ok === true || (saved.reason === COMMIT_REFUSAL.MEMORY_NOT_SAVED && saved.wrote > 0);
     };
 
-    return Object.freeze({
-        async turnOffIfOn() {
-            const model = await open();
-            try {
-                if (!(Number(model.machineValue(STEAM_SWITCH.field)) > 0)) return 'already off';
-                return (await write(model, false)) ? 'off' : 'failed';
-            } finally {
-                model.destroy();
+    let writes = Promise.resolve();
+    let held = false;
+    let owner = null;
+
+    const serial = (step) => {
+        const next = writes.then(step);
+        writes = next.catch(() => {});
+        return next;
+    };
+
+    const turnOffFor = (claim) => serial(async () => {
+        const model = await open();
+        try {
+            const raw = model.machineValue(STEAM_SWITCH.field);
+            const value = raw === null || raw === undefined || raw === '' ? NaN : Number(raw);
+            if (!Number.isFinite(value)) return 'failed';
+            if (!(value > 0)) {
+                if (!held) return 'already off';
+                owner = claim;
+                return 'off';
             }
+            if (!(await write(model, false))) return 'failed';
+            held = true;
+            owner = claim;
+            return 'off';
+        } finally {
+            model.destroy();
+        }
+    });
+
+    const turnOnFor = (claim) => serial(async () => {
+        if (claim !== null && (!held || owner !== claim)) return true;
+        const model = await open();
+        try {
+            const on = await write(model, true);
+            if (on) {
+                held = false;
+                owner = null;
+            }
+            return on;
+        } finally {
+            model.destroy();
+        }
+    });
+
+    return Object.freeze({
+        claim() {
+            const claim = {};
+            return Object.freeze({
+                turnOffIfOn: () => turnOffFor(claim),
+                turnOn: () => turnOnFor(claim),
+            });
         },
 
-        async turnOn() {
-            const model = await open();
-            try {
-                return await write(model, true);
-            } finally {
-                model.destroy();
-            }
+        turnOffIfOn() {
+            return turnOffFor(null);
+        },
+
+        turnOn() {
+            return turnOnFor(null);
         },
     });
 }

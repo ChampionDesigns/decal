@@ -591,6 +591,11 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
          * or the refusal case silently stops being tested the day a row moves. */
         write: async (patch) => {
             if (SERVER.settingsRefuse) return false;
+            if (SERVER.steamOffHold && patch.steamTargetTemperature === 0) {
+                const hold = SERVER.steamOffHold;
+                SERVER.steamOffHold = null;
+                await hold.promise;
+            }
             SERVER.workflowWrites += 1;
             SERVER.workflowPatches.push({ ...patch });
             Object.assign(MACHINE_WORKFLOW, patch);
@@ -1081,6 +1086,8 @@ const SERVER = {
     /** Make the machine settings door refuse, so a commit can fail. */
     settingsRefuse: false,
     stateRefuse: false,
+    steamOffHold: null,
+    steamOffHeld: null,
     workflowWrites: 0,
     workflowPatches: [],
     wire: [],
@@ -2282,6 +2289,19 @@ const api = {
     /** Make the next machine write fail, or let it succeed again. */
     refuseWrites(on = true) { SERVER.settingsRefuse = Boolean(on); },
     refuseStateRequests(on = true) { SERVER.stateRefuse = Boolean(on); },
+    holdSteamOffWrite() {
+        let release;
+        const promise = new Promise((resolve) => { release = resolve; });
+        SERVER.steamOffHold = { promise };
+        SERVER.steamOffHeld = release;
+        return true;
+    },
+    releaseSteamOffWrite() {
+        const release = SERVER.steamOffHeld;
+        SERVER.steamOffHeld = null;
+        release?.();
+        return true;
+    },
     async steamTarget(celsius) {
         MACHINE_WORKFLOW.steamTargetTemperature = celsius;
         await model.loadMachine();

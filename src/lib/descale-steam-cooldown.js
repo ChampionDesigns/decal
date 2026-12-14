@@ -22,6 +22,7 @@ export function createSteamCooldown({
     timeoutMs = STEAM_COOLDOWN_TIMEOUT_MS,
     tickMs = STEAM_COOLDOWN_TICK_MS,
 } = {}) {
+    const heaterClaim = typeof heater?.claim === 'function' ? heater.claim() : heater;
     let phase = COOLDOWN.IDLE;
     let turnedOff = false;
     let run = 0;
@@ -59,7 +60,7 @@ export function createSteamCooldown({
     const restore = () => {
         if (!turnedOff) return;
         turnedOff = false;
-        serial(() => heater?.turnOn?.())
+        serial(() => heaterClaim?.turnOn?.())
             .then((on) => on !== false, () => false)
             .then((on) => {
                 if (!on) turnedOff = true;
@@ -93,9 +94,9 @@ export function createSteamCooldown({
         pending = (async () => {
             await null;
             let answer = 'already off';
-            if (heater && typeof heater.turnOffIfOn === 'function') {
+            if (heaterClaim && typeof heaterClaim.turnOffIfOn === 'function') {
                 try {
-                    answer = await serial(() => heater.turnOffIfOn());
+                    answer = await serial(() => heaterClaim.turnOffIfOn());
                 } catch {
                     answer = 'failed';
                 }
