@@ -476,14 +476,13 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 { path: '/api/v1/settings', method: 'GET' },
                 { path: '/api/v1/machine/cupWarmer', method: 'GET' },
                 { path: '/api/v1/workflow', method: 'GET' },
-                { path: '/api/v1/store/decal/favouriteProfiles', method: 'GET' },
                 /* The last two are the racing pair, listed in sorted order — see the
                  * note above the assertion. */
                 { path: '/api/v1/machine/cupWarmer/preheat', method: 'GET' },
                 /* THE PLUGIN LISTING, ASKED BY THE SCREEN THAT READS IT — see the note on
                  * `RACING` above. One request, one reader, and it is `<live-wiring>`. */
                 { path: '/api/v1/store/decal/drinkOutPresets', method: 'GET' },
-                { path: '/api/v1/store/decal/favouriteProfiles', method: 'POST' },
+                { path: '/api/v1/store/decal/favouriteProfiles', method: 'GET' },
                 { path: '/api/v1/store/decal/favouriteProfilesSeeded', method: 'GET' },
                 { path: '/api/v1/store/decal/steamFlowPresets', method: 'GET' },
                 { path: '/api/v1/store/decal/tempUnit', method: 'GET' },

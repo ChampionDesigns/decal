@@ -298,6 +298,8 @@ export function createAppBoot({
         } else if (followed.result === FOLLOW_RESULT.CLEARED) {
             note('info', `profile editor: favourite slot ${slot} cleared — ${savedId} already has a slot `
                 + `and the save hid ${from}`);
+        } else if (followed.result === FOLLOW_RESULT.FAILED && slot === null) {
+            note('warn', `profile editor: the favourite rail could not be read, so no slot follows the save of ${savedId}`);
         } else if (followed.result === FOLLOW_RESULT.FAILED) {
             note('warn', `profile editor: favourite slot ${slot} did not follow the save `
                 + `(${from} -> ${savedId}): ${followed.result}`);

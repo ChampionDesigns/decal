@@ -349,8 +349,16 @@ export function createProfileLibraryStore({
             ? profile.title : null;
     }
 
+    let favouritesUnread = false;
+
     async function readFavourites(listable, all) {
         const held = await loadFavouriteAssignments(storage, { count: FAVOURITE_SLOT_COUNT });
+        favouritesUnread = held.failed;
+        if (held.failed) {
+            log.warn('the favourite rail could not be read — nothing is seeded, healed or written '
+                + 'until a read succeeds');
+            return Object.freeze({ assignments: Object.freeze({ ...held.assignments }), seeded: false });
+        }
         if (!shouldAutoPopulate(held)) {
             const heal = healFavouriteAssignments(held.assignments, all, { count: FAVOURITE_SLOT_COUNT });
             if (heal.healed) {
@@ -688,6 +696,19 @@ export function createProfileLibraryStore({
                 log.info(`setFavourite: refused — ${id} is already on slot ${held}`);
                 return ended(ASSIGN_RESULT.REFUSED_DUPLICATE, { held });
             }
+            if (favouritesUnread) {
+                const fresh = await readFavourites(store.get().listable, store.get().records);
+                if (favouritesUnread) {
+                    log.warn('setFavourite: refused — the stored rail still cannot be read');
+                    return ended(ASSIGN_RESULT.FAILED);
+                }
+                patch({ favourites: fresh });
+                const again = api.favouriteSlotHolding(id);
+                if (again !== null) {
+                    log.info(`setFavourite: refused — ${id} is already on slot ${again}`);
+                    return ended(ASSIGN_RESULT.REFUSED_DUPLICATE, { held: again });
+                }
+            }
             const current = store.get().favourites;
             const heal = healFavouriteAssignments(
                 current.assignments, store.get().records, { count: FAVOURITE_SLOT_COUNT },
@@ -718,6 +739,10 @@ export function createProfileLibraryStore({
             });
             if (!savedId) return ended(FOLLOW_RESULT.NONE);
             const held = await loadFavouriteAssignments(storage, { count: FAVOURITE_SLOT_COUNT });
+            if (held.failed) {
+                log.warn('the favourite follow step could not read the stored rail — nothing is written');
+                return ended(FOLLOW_RESULT.FAILED);
+            }
             const stored = { ...held.assignments };
             const slotOf = (id) => {
                 for (let slot = 0; slot < FAVOURITE_SLOT_COUNT; slot += 1) {
@@ -761,6 +786,7 @@ export function createProfileLibraryStore({
         },
 
         async healFavourites() {
+            if (favouritesUnread) return [];
             const current = store.get().favourites;
             const heal = healFavouriteAssignments(
                 current.assignments, store.get().records, { count: FAVOURITE_SLOT_COUNT },

@@ -84,7 +84,7 @@ const scriptedFetch = async (input, init = {}) => {
     const url = new URL(href, globalThis.location.href);
     const method = (init.method || 'GET').toUpperCase();
     if (/^\/api\/v1\/store\/decal\//.test(url.pathname)) {
-        return method === 'GET' ? json({ error: 'absent' }, 404) : json({ ok: true });
+        return method === 'GET' ? json(null) : json({ ok: true });
     }
     if (method === 'GET' && url.pathname === '/api/v1/machine/capabilities') {
         return capabilities === null ? json({ error: 'no answer' }, 503) : json({ capabilities });
