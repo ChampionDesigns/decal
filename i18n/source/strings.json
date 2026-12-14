@@ -745,6 +745,7 @@
     {"key":"The save failed. {reason}","note":"Editor: the save did not land and there was no status, but the server said why."},
     {"key":"The server refused the save.","note":"Editor: a typed 400 that carried no message of its own — the fallback, never the usual case."},
     {"key":"The skin you are using has a newer release."},
+    {"key":"The steam heater must cool to {limit} or below before descaling. Wait for it to cool, then tap Start again.","note":"Machine Descaling page: shown under the Start button while the steam heater is too hot, or while its temperature is not known. {limit} is the already-formatted temperature with its unit, for example \"60°C\" or \"140°F\". Start is the label of the button above."},
     {"key":"Theme"},
     {"key":"This build cannot install updates itself. Open the release page to get the new version.","note":"Updates › Skin / App: `installable` is false on every platform but Android."},
     {"key":"This cannot be stopped once it has started.","note":"Maintenance › Machine Descaling, the confirmation body. Descaling ONLY — the carried comment is the source."},

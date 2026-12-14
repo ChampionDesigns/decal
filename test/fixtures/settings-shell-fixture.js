@@ -171,17 +171,22 @@ let themeRoot = null;
  *
  * WHAT THE LEAF READS OFF A FEED IS `state.value.state` — the address layer's reading of
  * one `/ws/v1/machine/snapshot` frame (`readMachineSnapshot`), which is a `{ok, state,
- * substate, …ten channels}` object. Not one of those channels is drawn on a maintenance
- * page, so what is modelled here is the state NAME and the `ok` flag beside it, and
- * nothing else is invented: a fixture frame carrying ten fabricated readings would be a
- * machine nobody has, on a page that never shows one.
+ * substate, …ten channels}` object. The maintenance pages read one of those channels,
+ * the steam heater temperature, so what is modelled here is the state NAME, that one
+ * channel and the `ok` flag beside them, and nothing else is invented: a fixture frame
+ * carrying ten fabricated readings would be a machine nobody has.
  *
  * `null` WHEN THE MACHINE HAS SAID NOTHING, which is what a feed with no frame answers and
- * is a different thing from a machine reporting `idle`. */
+ * is a different thing from a machine reporting `idle`. A frame held after its source went
+ * away carries the feed's own `stale` status, as the real feed store does. */
 const machineFeedListeners = new Set();
-const machineFeedState = () => (SERVER.machineFrame === null
-    ? null
-    : { value: { ok: true, state: SERVER.machineFrame } });
+const machineFeedState = () => {
+    if (SERVER.machineFrame === null && SERVER.steamFrame === null) return null;
+    const value = { ok: true, state: SERVER.machineFrame };
+    if (SERVER.steamFrame !== null) value.steamTemperature = SERVER.steamFrame.celsius;
+    const stale = SERVER.steamFrame?.stale === true;
+    return { status: stale ? 'stale' : 'live', receivedAt: 1, value };
+};
 const publishMachineFeed = () => {
     for (const listener of [...machineFeedListeners]) {
         try { listener(machineFeedState()); } catch { /* a subscriber's own problem */ }
@@ -958,6 +963,11 @@ const SERVER = {
      * known". `machineState(...)` arms it.
      */
     machineFrame: null,
+    /**
+     * THE STEAM HEATER TEMPERATURE THE SNAPSHOT CARRIES, as `{ celsius, stale }`, or null
+     * for "no frame has carried one". `steamTemperature(...)` arms it.
+     */
+    steamFrame: null,
     /**
      * THE LAST `/ws/v1/update` FRAME, RAW, or null for "the socket has said nothing".
      *
@@ -1916,6 +1926,19 @@ const api = {
      */
     async machineState(state) {
         SERVER.machineFrame = state === null || state === undefined ? null : String(state);
+        publishMachineFeed();
+        await settle();
+        return true;
+    },
+
+    /**
+     * Say what the steam heater reads, in °C, or `null` for a snapshot that carries no
+     * reading. `stale` holds the reading and marks the feed's source gone.
+     */
+    async steamTemperature(celsius, { stale = false } = {}) {
+        SERVER.steamFrame = celsius === null || celsius === undefined
+            ? null
+            : { celsius, stale: stale === true };
         publishMachineFeed();
         await settle();
         return true;

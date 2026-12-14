@@ -75,6 +75,8 @@ import { SAVED_IMMEDIATELY_NOTE } from 'src/lib/header-commit.js';
 import { WAKE_CHOICE, wakeChoice, wakeProfileOptions } from 'src/lib/wake-profile.js';
 import { WAKE_PROFILE_KEY } from 'src/stores/wake-profile-store.js';
 import { LIBRARY_STATUS } from 'src/stores/profile-library-store.js';
+import { DESCALE_STEAM_MAX_C, steamCoolEnoughToDescale } from 'src/lib/descale-gate.js';
+import { DEFAULT_TEMP_UNIT, TEMP_UNIT_KEY, formatTemperature, normaliseUnit } from 'src/lib/temperature.js';
 
 const AUTOMATIC_LANGUAGE = 'auto';
 
@@ -408,6 +410,7 @@ export class SettingsBespokeLeaf extends UiElement {
 
         _machineState: { state: true },
         _procedureSeen: { state: true },
+        _steamTemperature: { state: true },
 
         /* Internal: the reset was refused. Reported rather than swallowed. */
         _defaultsFailed: { state: true },
@@ -1139,6 +1142,7 @@ export class SettingsBespokeLeaf extends UiElement {
 
         this._machineState = null;
         this._procedureSeen = null;
+        this._steamTemperature = null;
         this._defaultsFailed = false;
         this._pluginSettingsFor = null;
         this._pluginOpenFailed = false;
@@ -1248,6 +1252,11 @@ export class SettingsBespokeLeaf extends UiElement {
         const machineFeed = this.deps?.machineFeed;
         if (machineFeed && typeof machineFeed.subscribe === 'function') {
             this.#unwatch.push(machineFeed.subscribe((state) => {
+                const snapshot = freshnessOf(state) === READING_FRESHNESS.FRESH ? valueOf(state) : null;
+                const steam = snapshot?.ok === true && hasReading(snapshot.steamTemperature)
+                    ? snapshot.steamTemperature
+                    : null;
+                if (steam !== this._steamTemperature) this._steamTemperature = steam;
                 const name = state?.value?.state;
                 const next = typeof name === 'string' && name !== '' ? name : null;
                 if (next === this._machineState) return;
@@ -1274,7 +1283,7 @@ export class SettingsBespokeLeaf extends UiElement {
         }
         const settings = this.deps?.settings;
         if (settings && typeof settings.subscribe === 'function') {
-            for (const key of ['theme', 'language', 'lastBrightness', 'keyboardBindings', 'screensaverImages', 'screensaverType', WAKE_PROFILE_KEY]) {
+            for (const key of ['theme', 'language', 'lastBrightness', 'keyboardBindings', 'screensaverImages', 'screensaverType', WAKE_PROFILE_KEY, TEMP_UNIT_KEY]) {
                 try { this.#unwatch.push(settings.subscribe(key, bump)); } catch {  }
             }
         }
@@ -2957,6 +2966,8 @@ export class SettingsBespokeLeaf extends UiElement {
     };
 
     #descaling() {
+        const unit = normaliseUnit(this.deps?.settings?.value?.(TEMP_UNIT_KEY)) ?? DEFAULT_TEMP_UNIT;
+        const limit = formatTemperature(DESCALE_STEAM_MAX_C, unit, { decimals: 0 });
         return this.#machineProcedure({
             id: 'descale',
             state: MACHINE_STATE.DESCALING,
@@ -2976,6 +2987,12 @@ export class SettingsBespokeLeaf extends UiElement {
 
             running: 'The machine is descaling.',
             done: 'The descaling cycle has finished.',
+            hold: steamCoolEnoughToDescale(this._steamTemperature)
+                ? null
+                : Object.freeze({
+                    text: 'The steam heater must cool to {limit} or below before descaling. Wait for it to cool, then tap Start again.',
+                    values: Object.freeze({ limit }),
+                }),
             link: Object.freeze({
                 href: DESCALING_INSTRUCTIONS_URL,
                 label: 'Descaling Instruction',
@@ -3015,6 +3032,7 @@ export class SettingsBespokeLeaf extends UiElement {
         id, state, heading, caption, action, confirm, detail, steps,
         running, done, link = null,
         blockedBy = null, blockedReason = null, blockedRemedy = null,
+        hold = null,
     }) {
         const t = this.#i18n.t;
         const store = this.deps?.machineState ?? null;
@@ -3029,7 +3047,8 @@ export class SettingsBespokeLeaf extends UiElement {
         const isRunning = machine !== null && machine === state;
 
         const finished = !isRunning && this._procedureSeen === state;
-        const blocked = blockedBy !== null && machine === blockedBy;
+        const held = hold !== null && !isRunning;
+        const blocked = (blockedBy !== null && machine === blockedBy) || held;
 
         const status = isRunning ? running
             : (finished ? done
@@ -3064,7 +3083,9 @@ export class SettingsBespokeLeaf extends UiElement {
                     : nothing}
                 ${blocked
                     ? html`<span id=${`${id}-blocked`} class="ui-caption prose"
-                        >${t(blockedReason)} — ${t(blockedRemedy)}</span
+                        >${held
+                            ? t(hold.text, hold.values)
+                            : html`${t(blockedReason)} — ${t(blockedRemedy)}`}</span
                     >`
                     : nothing}
                 ${status
@@ -3094,6 +3115,7 @@ export class SettingsBespokeLeaf extends UiElement {
 
     #runProcedure(state) {
         this._confirm = null;
+        if (state === MACHINE_STATE.DESCALING && !steamCoolEnoughToDescale(this._steamTemperature)) return;
 
         if (this._procedureSeen === state) this._procedureSeen = null;
         Promise.resolve(this.deps?.machineState?.request?.(state)).catch(() => {});
