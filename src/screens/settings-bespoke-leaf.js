@@ -1225,6 +1225,7 @@ export class SettingsBespokeLeaf extends UiElement {
             if (this.#calView !== null) this.renderRoot?.getElementById?.('cal-primary')?.scrollIntoView?.({ block: 'nearest' });
         }
         if (changed.has('deps') || changed.has('theme')) this.#watch();
+        if (this.leafId === 'calibration-sensors' && !changed.has('leafId') && !changed.has('deps')) this.#load();
         if (changed.has('leafId') || changed.has('deps')) {
             if (this.leafId !== 'display-screen-saver') this.#saverTiles.clear();
             this.#lastUpdatePhase = null;
@@ -1295,8 +1296,9 @@ export class SettingsBespokeLeaf extends UiElement {
                     ? snapshot.steamTemperature
                     : null;
                 if (steam !== this._steamTemperature) this._steamTemperature = steam;
-                if (this.leafId === 'calibration-sensors' && snapshot !== null) {
-                    this.deps?.sensorCalibration?.observe?.(snapshot);
+                if (this.leafId === 'calibration-sensors') {
+                    if (snapshot !== null) this.deps?.sensorCalibration?.observe?.(snapshot);
+                    else this.deps?.sensorCalibration?.lapse?.();
                 }
                 const name = state?.value?.state;
                 const next = typeof name === 'string' && name !== '' ? name : null;
@@ -1344,7 +1346,7 @@ export class SettingsBespokeLeaf extends UiElement {
 
         const capability = LEAF_CAPABILITY[this.leafId] ?? null;
         const sensors = this.leafId === 'calibration-sensors'
-            ? `|${deps.sensorCalibration?.supported?.() ? 'machine' : 'none'}`
+            ? `|${deps.sensorCalibration?.supported?.() ? 'machine' : 'none'}|${deps.sensorCalibration?.get?.()?.generation ?? 0}`
             : '';
         const key = `${this.leafId}|${capability && !this.#allowed(capability) ? 'closed' : 'open'}${sensors}`;
         if (key === this.#loadKey) return;
@@ -2595,16 +2597,30 @@ export class SettingsBespokeLeaf extends UiElement {
     }
 
     #askSensor(id, action, measured) {
-        this.deps?.sensorCalibration?.clearResult?.();
-        this._sensorAsk = Object.freeze({ id, action, measured });
+        const store = this.deps?.sensorCalibration;
+        const snapshot = store?.get?.() ?? null;
+        const entry = snapshot?.targets?.[id] ?? null;
+        if (!entry) return;
+        store.clearResult?.();
+        this._sensorAsk = Object.freeze({
+            id,
+            action,
+            measured,
+            shown: Object.freeze({
+                generation: snapshot.generation,
+                current: entry.current,
+                factory: entry.factory,
+                captured: entry.captured,
+            }),
+        });
         this._confirm = 'sensor';
     }
 
     #sensorConfirm(store, snapshot) {
         const t = this.#i18n.t;
-        const ask = this._sensorAsk;
+        const ask = this._sensorAsk?.shown?.generation === snapshot.generation ? this._sensorAsk : null;
         const target = ask ? sensorTarget(ask.id) : null;
-        const entry = target ? snapshot.targets?.[target.id] ?? null : null;
+        const entry = target ? ask.shown : null;
         let question = '';
         let detail = '';
         let label = '';
@@ -2643,8 +2659,8 @@ export class SettingsBespokeLeaf extends UiElement {
         this._sensorAsk = null;
         if (!ask || !store) return;
         const run = ask.action === 'reset'
-            ? store.resetToFactory(ask.id)
-            : store.correct(ask.id, ask.measured);
+            ? store.resetToFactory(ask.id, ask.shown)
+            : store.correct(ask.id, ask.measured, ask.shown);
         if (ask.action === 'correct') {
             const { [ask.id]: _dropped, ...rest } = this._sensorRef ?? {};
             this._sensorRef = rest;

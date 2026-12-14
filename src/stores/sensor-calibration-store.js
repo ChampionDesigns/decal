@@ -6,7 +6,7 @@ import { callRoute } from '../data/rea-routes.js';
 import { createStore } from './store.js';
 import {
     SENSOR_TARGETS, SAMPLE_WINDOW_MS, averageReadings, correctionBody, readCalibrationValue,
-    readingOf, resetBody, sensorTarget,
+    readingOf, resetBody, sameCalibration, sensorTarget,
 } from '../lib/sensor-calibration.js';
 
 const NOOP_LOGGER = Object.freeze({ debug() {}, info() {}, warn() {}, error() {} });
@@ -33,7 +33,8 @@ const emptyTarget = () => Object.freeze({
     load: SENSOR_LOAD.NOT_LOADED, current: null, factory: null, captured: null,
 });
 
-const emptyState = () => ({
+const emptyState = (generation = 0) => ({
+    generation,
     targets: Object.freeze(Object.fromEntries(SENSOR_TARGETS.map((t) => [t.id, emptyTarget()]))),
     live: Object.freeze({}),
     writing: null,
@@ -125,7 +126,7 @@ export function createSensorCalibrationStore({
         try {
             const outcome = await run(target, asOf);
             if (asOf !== epoch) return Object.freeze({ ok: false, outcome: SENSOR_OUTCOME.FAILED });
-            if (outcome === SENSOR_OUTCOME.WRITTEN) {
+            if (outcome === SENSOR_OUTCOME.WRITTEN || outcome === SENSOR_OUTCOME.FAILED) {
                 patchTarget(id, { captured: null });
                 await readTarget(id, asOf);
             }
@@ -133,6 +134,12 @@ export function createSensorCalibrationStore({
         } finally {
             if (asOf === epoch) publish({ writing: null });
         }
+    }
+
+    function matches(values, shown, keys) {
+        if (!values) return false;
+        if (Number.isInteger(shown.generation) && shown.generation !== store.get().generation) return false;
+        return keys.every((key) => sameCalibration(values[key], shown[key]));
     }
 
     function finish(id, outcome) {
@@ -195,9 +202,10 @@ export function createSensorCalibrationStore({
             patchTarget(id, { captured: null });
         },
 
-        correct(id, measured) {
+        correct(id, measured, shown = null) {
             return guarded(id, async (target, asOf) => {
                 const entry = store.get().targets[id];
+                if (shown && !matches(entry, shown, ['current', 'captured'])) return SENSOR_OUTCOME.INVALID;
                 const body = correctionBody(target, {
                     current: entry.current, reported: entry.captured, measured,
                 });
@@ -206,14 +214,23 @@ export function createSensorCalibrationStore({
             });
         },
 
-        resetToFactory(id) {
+        resetToFactory(id, shown = null) {
             return guarded(id, async (target, asOf) => {
                 const fresh = await readTarget(id, asOf);
                 if (asOf !== epoch) return SENSOR_OUTCOME.FAILED;
+                if (shown && !matches(fresh, shown, ['current', 'factory'])) return SENSOR_OUTCOME.INVALID;
                 const body = resetBody(target, fresh ?? {});
                 if (body === null) return SENSOR_OUTCOME.INVALID;
                 return put(id, body, asOf);
             });
+        },
+
+        lapse() {
+            samples = [];
+            repaintedAt = -Infinity;
+            const live = store.get().live;
+            if (Object.values(live).every((value) => value === null || value === undefined)) return store.get();
+            return publish({ live: Object.freeze(Object.fromEntries(SENSOR_TARGETS.map((t) => [t.id, null]))) });
         },
 
         clearResult() {
@@ -225,7 +242,7 @@ export function createSensorCalibrationStore({
             epoch += 1;
             samples = [];
             repaintedAt = -Infinity;
-            store.set(emptyState());
+            store.set(emptyState(store.get().generation + 1));
         },
 
         stop() {

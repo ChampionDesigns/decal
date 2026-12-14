@@ -30,8 +30,11 @@ function fakeMachine({
     factory = { flow: 1, pressure: 1, temperature: 0 },
     failReads = false,
     putStatus = null,
+    appliedThenStatus = null,
 } = {}) {
-    const machine = { current: { ...current }, factory: { ...factory }, calls: [], failReads, putStatus };
+    const machine = {
+        current: { ...current }, factory: { ...factory }, calls: [], failReads, putStatus, appliedThenStatus,
+    };
     machine.fetch = async (url, init = {}) => {
         const method = init.method ?? 'GET';
         const parsed = new URL(url);
@@ -58,6 +61,7 @@ function fakeMachine({
         if (target !== 'temperature' && Math.round(rep * 65536) === 0) return reply({ error: 'zero' }, 400);
         if (target === 'temperature') machine.current[target] += meas - rep;
         else machine.current[target] *= meas / rep;
+        if (machine.appliedThenStatus) return reply({ error: 'timeout' }, machine.appliedThenStatus);
         return reply(null, 202);
     };
     return machine;
@@ -342,7 +346,62 @@ describe('the sensor calibration store', () => {
             assert.equal(h.store.get().result.outcome, outcome);
             assert.equal(h.store.get().targets.flow.current, 1);
             assert.equal(h.store.get().writing, null);
+            assert.equal(h.store.get().targets.flow.captured, status === 400 ? 2 : null,
+                'a refused write keeps the capture, a failed one spends it');
         }
+    });
+
+    test('a write that failed after the machine took it cannot be sent a second time', async () => {
+        const h = harness({ appliedThenStatus: 504 });
+        await h.store.load();
+        h.store.observe(frame({ flow: 2 }));
+        h.store.capture('flow');
+        const first = await h.store.correct('flow', 2.2);
+        assert.equal(first.outcome, SENSOR_OUTCOME.FAILED);
+        assert.ok(Math.abs(h.store.get().targets.flow.current - 1.1) < 1e-9, 'the page read the target again');
+        assert.equal(h.store.get().targets.flow.captured, null);
+        const again = await h.store.correct('flow', 2.2);
+        assert.equal(again.outcome, SENSOR_OUTCOME.INVALID);
+        assert.equal(h.puts().length, 1);
+    });
+
+    test('a confirm whose values changed before the write sends nothing', async () => {
+        const h = harness({ current: { flow: 1, pressure: 1.05, temperature: 0 } });
+        await h.store.load();
+        h.machine.current.pressure = 1.1;
+        const reset = await h.store.resetToFactory('pressure', { current: 1.05, factory: 1 });
+        assert.equal(reset.outcome, SENSOR_OUTCOME.INVALID);
+        assert.equal(h.puts().length, 0);
+
+        h.store.observe(frame({ pressure: 6 }));
+        h.store.capture('pressure');
+        const correct = await h.store.correct('pressure', 6.3, { current: 1.05, captured: 6 });
+        assert.equal(correct.outcome, SENSOR_OUTCOME.INVALID);
+        assert.equal(h.puts().length, 0);
+        const shown = { current: 1.1, captured: 6 };
+        const sent = await h.store.correct('pressure', 6.3, shown);
+        assert.equal(sent.outcome, SENSOR_OUTCOME.WRITTEN);
+        assert.equal(h.puts().length, 1);
+    });
+
+    test('a confirm shown before a machine forget sends nothing after it', async () => {
+        const h = harness({ current: { flow: 1, pressure: 1.05, temperature: 0 } });
+        await h.store.load();
+        const shown = { generation: h.store.get().generation, current: 1.05, factory: 1 };
+        h.store.forget();
+        await h.store.load();
+        const reset = await h.store.resetToFactory('pressure', shown);
+        assert.equal(reset.outcome, SENSOR_OUTCOME.INVALID);
+        assert.equal(h.puts().length, 0);
+    });
+
+    test('a feed that lapses clears the live reading and the samples', () => {
+        const h = harness();
+        h.store.observe(frame({ pressure: 6 }));
+        assert.equal(h.store.get().live.pressure, 6);
+        h.store.lapse();
+        assert.equal(h.store.get().live.pressure, null);
+        assert.equal(h.store.capture('pressure'), null);
     });
 
     test('forget clears the values and the samples', async () => {

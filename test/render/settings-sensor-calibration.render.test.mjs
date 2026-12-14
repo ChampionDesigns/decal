@@ -215,6 +215,45 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(seen.pressure.reset.disabled, true);
         });
 
+        test('a machine forget closes an open confirm and the page reads the machine again', async () => {
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+            await click('sensor-pressure-capture');
+            await click('sensor-pressure-calibrate');
+            const before = await view();
+            const reads = before.server.wire.length;
+            const open = await page.evalFn(async () => {
+                const leaf = window.__settings.bespokeEl();
+                const was = leaf.shadowRoot.getElementById('sensor-confirm').open === true;
+                window.__settings.stores().sensorCalibration.forget();
+                for (let i = 0; i < 20; i += 1) {
+                    await new Promise((r) => setTimeout(r, 30));
+                    await leaf.updateComplete;
+                    if (window.__settings.stores().sensorCalibration.get().targets.flow.load === 'ready') break;
+                }
+                const el = leaf.shadowRoot.getElementById('sensor-confirm');
+                el.dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+                await new Promise((r) => setTimeout(r, 60));
+                return { was, now: el.open === true };
+            });
+            assert.deepEqual(open, { was: true, now: false });
+            const seen = await view();
+            assert.equal(seen.server.wire.length - reads, 6, 'one read of each sensor, current and factory');
+            assert.equal(seen.server.puts.length, 2, 'the confirm from before the forget sent nothing');
+            assert.equal(seen.pressure.current, '1.0000');
+        });
+
+        test('a feed that stops clears the machine reading', async () => {
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+            assert.match((await view()).pressure.live, /^6\.10 /);
+            await page.evalFn(() => window.__settings.machineReadings(null));
+            await page.settle();
+            const seen = await view();
+            assert.equal(seen.pressure.live, '—');
+            assert.equal(seen.pressure.capture.disabled, true);
+        });
+
         test('the page fits the pane and does not scroll sideways', async () => {
             const seen = await view();
             assert.ok(seen.width > 0 && seen.width <= seen.paneWidth + 0.51,
