@@ -205,8 +205,10 @@ export function collectConstructedPaths(source) {
     const code = stripComments(source);
     const markup = (s) => /\b(?:html|svg)\s*$/.test(code.slice(Math.max(0, s.index - 8), s.index)) || /^[\s\0]*<(?!\0)/.test(s.text);
     const removable = (tag) => /^(?:<\/?[A-Za-z][\w-]*(?:\s[^<>/]*[^<>/=\s])?\s*>|<[A-Za-z][\w-]*(?:\s(?:[^<>/]*(?:["']|[^<>/=\s]\s+))?)?\/>)$/.test(tag.replace(/"[^"/]*"|'[^'/]*'/g, '""'));
-    const withoutTags = (t) => t.replace(/(?<!<)\0/g, '').replace(/<\/?[A-Za-z][\w-]*(?:[^<>"']|"[^"]*"|'[^']*')*>/g, (tag) => (removable(tag) ? '' : tag));
-    const pathShaped = (s) => (markup(s) ? withoutTags(s.text) : s.value).includes('/') && !/[\n;{]/.test(s.value) && s.value.length < 200;
+    const tags = /(<\/?[A-Za-z][\w-]*(?:[^<>"']|"[^"]*"|'[^']*')*>)/;
+    const withoutSeparators = (t) => t.split(tags).map((part, k) => (k % 2 ? part : part.replace(/(^|\s)\/(?=[\s\0]|$)/g, '$1').replace(/\0\/(?=\s|$)/g, '\0'))).join('');
+    const withoutTags = (t) => t.replace(/(?<!<)\0/g, '').replace(new RegExp(tags.source, 'g'), (tag) => (removable(tag) ? '' : tag));
+    const pathShaped = (s) => (markup(s) ? withoutTags(withoutSeparators(s.text)) : s.value).includes('/') && !/[\n;{]/.test(s.value) && s.value.length < 200;
     return extractStringLiterals(source)
         .filter((s) => s.quote === '`' && s.interpolated && pathShaped(s))
         .map((s) => s.value);

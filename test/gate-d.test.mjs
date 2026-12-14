@@ -317,7 +317,6 @@ describe('the literal scanner — a slash, a quote or a line end is read as the 
         ['a regex with a quote after a return and an em space', `function f() { return\u2003/'/.test(s); } ${route}`],
         ['a regex with a quote after a typeof and an ideographic space', `const t = typeof\u3000/'/; ${route}`],
         ['a regex with a quote after a return', `function f() { return /'/.test(s); }\n${route}`],
-        ['a regex with a quote after a return', `function f() { return /'/.test(s); }\n${route}`],
         ['a line comment that ends at a bare carriage return', `// note \`\r${route}`],
         ['a line comment that ends at a line separator', `// note \` ${route}`],
     ];
@@ -362,6 +361,37 @@ describe('the literal scanner — a slash, a quote or a line end is read as the 
         assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
             ['coverage-constructed-path']);
     });
+});
+
+describe('markup — a slash between values in the text is a separator, a slash in an address is a path', () => {
+    for (const source of [
+        'const label = html`${html`<span>/${max}</span>`}`;',
+        'const label = html`<span>/${max}</span>`;',
+        'const label = html`<span class="of">${n} / ${max}</span>`;',
+    ]) {
+        test(`a separator in the text is not a constructed path: ${source}`, () => {
+            assert.deepEqual(collectConstructedPaths(source), []);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE), []);
+        });
+    }
+
+    for (const source of [
+        'const a = html`${html`<a href=${base}/${id}>Go</a>`}`;',
+        'const a = html`<a href="${base}/${id}">Go</a>`;',
+        'const a = html`${html`<code>/shots/${id}</code>`}`;',
+        'const a = html`<code>${base}/shots</code>`;',
+        'const a = html`<span>/${max}</span><a href=${base}/${id}>Go</a>`;',
+        'const a = html`<p>${n}/${max}<br/></p>`;',
+        'const a = html`<p>${a}/${b}/${c}</p>`;',
+        'const a = html`<br/>${base}/${f}`;',
+        'const a = html`<script>load("${base}/${f}")</script>`;',
+    ]) {
+        test(`an address in markup is still a constructed path: ${source}`, () => {
+            assert.equal(collectConstructedPaths(source).length, 1);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+                ['coverage-constructed-path']);
+        });
+    }
 });
 
 describe('Gate D over this repo', () => {
