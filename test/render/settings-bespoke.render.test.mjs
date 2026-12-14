@@ -2936,8 +2936,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.match(blocked.blocked, /stop button/i,
                     'the remedy is stated, or the block is just another dead end');
 
+                await page.evalFn(() => window.__settings.steamTemperature(40).then(() => true));
                 await show('maintenance', 'maintenance-machine-descaling');
                 const descale = await reportOf('descale');
+                await page.evalFn(() => window.__settings.steamTemperature(null).then(() => true));
                 assert.equal(descale.startDisabled, false, 'a descale starts from a full tank');
                 assert.equal(descale.blocked, null);
 
@@ -2950,6 +2952,128 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await startProcedure('air-purge');
                 assert.deepEqual(await stateRequestsSince(before), ['airPurge'],
                     'a page that is no longer blocked asks for the state it always meant to');
+            });
+
+            describe('descaling waits for the steam heater to cool', () => {
+                const steamIs = async (celsius, options) => {
+                    await page.evalFn((c, o) => window.__settings.steamTemperature(c, o).then(() => true),
+                        celsius, options ?? {});
+                    await page.settle();
+                };
+                const serveDefault = () => page.evalFn(async () => {
+                    const { SERVED_CAPABILITIES } = await import('/src/stores/capabilities-store.js');
+                    await window.__settings.capabilities(SERVED_CAPABILITIES);
+                    return true;
+                });
+                const machineClass = () => page.evalFn(() => window.__settings.stores().machineClass());
+                const descaleRequestsAfterStart = async () => {
+                    const before = await page.evalFn(() => window.__settings.server().stateRequests);
+                    await startProcedure('descale');
+                    return stateRequestsSince(before);
+                };
+
+                for (const machine of [
+                    { name: 'a DE1', served: [], cls: 'de1' },
+                    { name: 'a Bengle', served: ['scaleCalibration'], cls: 'bengle' },
+                ]) {
+                    describe(`on ${machine.name}`, () => {
+                        before(async () => {
+                            await serve(machine.served);
+                            await machineIs('idle');
+                        });
+                        after(async () => {
+                            await steamIs(null);
+                            await machineIs(null);
+                            await serveDefault();
+                        });
+
+                        test('a steam heater above 60 °C blocks Start and sends nothing', async () => {
+                            assert.equal(await machineClass(), machine.cls);
+                            for (const celsius of [60.5, 140]) {
+                                await steamIs(celsius);
+                                await revisit('maintenance-machine-descaling');
+                                const report = await reportOf('descale');
+                                assert.equal(report.startDisabled, true, `${celsius} °C must not offer Start`);
+                                assert.match(report.blocked ?? '', /steam heater must cool to 60°C or below/i);
+                                assert.match(report.blocked ?? '', /wait for it to cool/i);
+                                assert.deepEqual(await descaleRequestsAfterStart(), [],
+                                    `no state request reaches the machine at ${celsius} °C`);
+                            }
+                        });
+
+                        test('a steam heater at or below 60 °C starts descaling as before', async () => {
+                            for (const celsius of [60, 25]) {
+                                await steamIs(celsius);
+                                await revisit('maintenance-machine-descaling');
+                                const report = await reportOf('descale');
+                                assert.equal(report.startDisabled, false, `${celsius} °C offers Start`);
+                                assert.equal(report.blocked, null);
+                                assert.deepEqual(await descaleRequestsAfterStart(), ['descaling'],
+                                    `the page asks for descaling once at ${celsius} °C`);
+                            }
+                        });
+
+                        test('no steam heater reading blocks Start and sends nothing', async () => {
+                            for (const [label, celsius, options] of [
+                                ['no reading', null, {}],
+                                ['a held reading from a feed that went stale', 25, { stale: true }],
+                            ]) {
+                                await steamIs(celsius, options);
+                                await revisit('maintenance-machine-descaling');
+                                const report = await reportOf('descale');
+                                assert.equal(report.startDisabled, true, `${label} must not offer Start`);
+                                assert.match(report.blocked ?? '', /steam heater must cool to 60°C or below/i,
+                                    `${label} shows the same note`);
+                                assert.deepEqual(await descaleRequestsAfterStart(), [],
+                                    `no state request reaches the machine with ${label}`);
+                            }
+                        });
+
+                        test('a steam heater that heats up while the confirm is open sends nothing', async () => {
+                            await steamIs(30);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await page.evalFn(() => window.__settings.server().stateRequests);
+                            await page.evalFn(async () => {
+                                window.__settings.bespokeEl().shadowRoot.getElementById('descale-start').click();
+                                await new Promise((r) => setTimeout(r, 0));
+                                return true;
+                            });
+                            await steamIs(90);
+                            await page.evalFn(async () => {
+                                window.__settings.bespokeEl().shadowRoot.getElementById('descale-confirm')
+                                    .dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+                                await new Promise((r) => setTimeout(r, 40));
+                                return true;
+                            });
+                            await page.settle();
+                            assert.deepEqual(await stateRequestsSince(before), []);
+                        });
+
+                        test('a hot steam heater does not block Transport Mode', async () => {
+                            await steamIs(140);
+                            await revisit('maintenance-transport-mode');
+                            const report = await reportOf('air-purge');
+                            assert.equal(report.startDisabled, false);
+                            assert.equal(report.blocked, null);
+                            const before = await page.evalFn(() => window.__settings.server().stateRequests);
+                            await startProcedure('air-purge');
+                            assert.deepEqual(await stateRequestsSince(before), ['airPurge']);
+                        });
+                    });
+                }
+
+                test('the note gives the limit in the temperature unit the reader chose', async () => {
+                    await steamIs(90);
+                    await page.evalFn(() => window.__settings.stores().settings.set('tempUnit', 'F').then(() => true));
+                    try {
+                        await revisit('maintenance-machine-descaling');
+                        const report = await reportOf('descale');
+                        assert.match(report.blocked ?? '', /must cool to 140°F or below/);
+                    } finally {
+                        await page.evalFn(() => window.__settings.stores().settings.remove('tempUnit').then(() => true));
+                        await steamIs(null);
+                    }
+                });
             });
         });
 

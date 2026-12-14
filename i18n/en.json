@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "276e9836f86aed287ddb80f07d9f9eb65445e4409c1c6c4e75ee98e9894f9f22",
+  "sourceSha256": "62c45cd2aa275ca6d87f529aba31be3cae7110528873fbcd3f6b6f4d34c5fccb",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -750,6 +750,7 @@
     "The save failed. {reason}": "The save failed. {reason}",
     "The server refused the save.": "The server refused the save.",
     "The skin you are using has a newer release.": "The skin you are using has a newer release.",
+    "The steam heater must cool to {limit} or below before descaling. Wait for it to cool, then tap Start again.": "The steam heater must cool to {limit} or below before descaling. Wait for it to cool, then tap Start again.",
     "Theme": "Theme",
     "This build cannot install updates itself. Open the release page to get the new version.": "This build cannot install updates itself. Open the release page to get the new version.",
     "This cannot be stopped once it has started.": "This cannot be stopped once it has started.",
