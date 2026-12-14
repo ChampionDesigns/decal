@@ -80,6 +80,18 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assertShown(await page.evalFn(() => window.__stop.historyStop('a')), 'Profile ended');
             }));
 
+        test('a machine class that arrives after the page is drawn shows the line it allows',
+            () => staged(geometry, { first: 'weight', late: true }, async (page) => {
+                await page.evalFn(() => window.__stop.show('history'));
+                await page.settle(8);
+                await page.evalFn(() => window.__stop.pick('a', 'shot-ended'));
+                await page.settle(8);
+                assert.equal(await page.evalFn(() => window.__stop.historyStop('a')), null);
+                assert.equal(await page.evalFn(() => window.__stop.answerCapabilities()), 'de1');
+                await page.settle(8);
+                assertShown(await page.evalFn(() => window.__stop.historyStop('a')), 'Profile ended');
+            }));
+
         test('a shot with no reason, or one this build does not know, shows no stop line',
             () => staged(geometry, { first: 'weight' }, async (page) => {
                 await page.evalFn(() => window.__stop.show('history'));

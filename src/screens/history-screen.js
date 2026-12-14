@@ -158,6 +158,8 @@ export class HistoryScreen extends UiElement {
     #store = null;
     /** The boot the viewer was built from, so it is built once and not per update. */
     #bootUsed = null;
+    #capabilitiesUsed = null;
+    #capabilitiesWatch = null;
 
     #unitBootUsed = null;
     /** Whether this mounting has chosen its opening shot. See `#seedNewest`. */
@@ -206,7 +208,21 @@ export class HistoryScreen extends UiElement {
         /* The pairing S10 is the absence of. The store keeps its records — another
          * viewer may hold them — and only this screen's subscription goes. */
         this.#viewer?.stop();
+        this.#capabilitiesWatch?.();
+        this.#capabilitiesWatch = null;
+        this.#capabilitiesUsed = null;
         super.disconnectedCallback();
+    }
+
+    #watchCapabilities() {
+        const capabilities = this.isConnected ? this.boot?.capabilities ?? null : null;
+        if (capabilities === this.#capabilitiesUsed) return;
+        this.#capabilitiesWatch?.();
+        this.#capabilitiesWatch = null;
+        this.#capabilitiesUsed = capabilities;
+        if (capabilities && typeof capabilities.subscribe === 'function') {
+            this.#capabilitiesWatch = capabilities.subscribe(() => this.requestUpdate());
+        }
     }
 
     #openViewer() {
@@ -240,6 +256,7 @@ export class HistoryScreen extends UiElement {
     willUpdate(changed) {
         super.willUpdate?.(changed);
         this.#openViewer();
+        this.#watchCapabilities();
         this.#loadTempUnit();
         this.#syncFromViewer();
     }

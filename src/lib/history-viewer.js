@@ -100,6 +100,8 @@ export class HistoryViewer {
 
     shotOf(id) {
         if (!id) return null;
+        const record = typeof this.#store.recordOf === 'function' ? this.#store.recordOf(id) : null;
+        if (record) return record;
         const items = Array.isArray(this.state.items) ? this.state.items : [];
         return items.find((item) => item && item.id === id) ?? null;
     }

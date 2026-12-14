@@ -138,7 +138,7 @@ const lineOf = (node, frame) => (node ? {
 } : null);
 
 const api = {
-    async mount({ first = 'weight', machineClass = 'de1' } = {}) {
+    async mount({ first = 'weight', machineClass = 'de1', late = false } = {}) {
         const order = [SHOTS[first], ...Object.values(SHOTS).filter((s) => s !== SHOTS[first])];
         stored = order.map((record, index) => ({
             ...record,
@@ -150,7 +150,7 @@ const api = {
             createSocket,
             location: { hostname: '127.0.0.1', protocol: 'http:', port: '8080' },
         });
-        await boot.capabilities.load();
+        if (!late) await boot.capabilities.load();
         await boot.shotHistory.readPage({ limit: 20, offset: 0 });
         await boot.shotHistory.loadShot(stored[0].id);
         await boot.workflow.load();
@@ -179,6 +179,14 @@ const api = {
         await screen.updateComplete;
         await data.updateComplete;
         return id;
+    },
+
+    async answerCapabilities() {
+        await boot.capabilities.load();
+        await sleep(120);
+        await screen.updateComplete;
+        await screen.shadowRoot.querySelector('history-data-page')?.updateComplete;
+        return boot.capabilities.machineClass();
     },
 
     liveStop() {
