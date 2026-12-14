@@ -1,0 +1,226 @@
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
+
+const MODULES = ['/test/fixtures/settings-shell-fixture.js'];
+const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>';
+
+const READINGS = Object.freeze({
+    pressure: 6.1, targetPressure: 9,
+    flow: 2.2, targetFlow: 4,
+    groupTemperature: 92.5, targetGroupTemperature: 94,
+});
+
+let browser;
+before(async () => { browser = await launch(); });
+after(async () => { await browser?.close(); });
+
+for (const geometry of GATE_A_GEOMETRIES) {
+    describe(`the Sensors calibration page @ ${geometry.name} (${geometry.width}x${geometry.height})`, () => {
+        let page;
+
+        before(async () => {
+            page = await browser.newPage({ geometry });
+            await page.mount(STAGE, MODULES);
+            await page.evalFn(() => window.__settings.mount({ canManage: true }).then(() => true));
+            assert.deepEqual(page.pageErrors, [], 'the screen must mount without throwing');
+        });
+
+        after(async () => { await page?.close(); });
+
+        const serve = async (entries) => {
+            await page.evalFn((e) => window.__settings.capabilities(e).then(() => true), entries);
+            await page.settle();
+        };
+
+        const show = async () => {
+            await page.evalFn(async () => {
+                await window.__settings.selectCategory('calibration');
+                await window.__settings.selectLeaf('calibration-sensors');
+                return true;
+            });
+            await page.settle();
+        };
+
+        const view = () => page.evalFn(() => {
+            const screen = window.__settings.screen();
+            const leaf = window.__settings.bespokeEl();
+            const root = leaf?.shadowRoot ?? null;
+            const text = (id) => root?.getElementById(id)?.textContent?.trim() ?? null;
+            const button = (id) => {
+                const el = root?.getElementById(id);
+                return el ? { disabled: el.disabled === true } : null;
+            };
+            const pane = screen.shadowRoot.getElementById('leaf-pane');
+            const stepper = root?.getElementById('sensor-pressure-reference') ?? null;
+            const box = leaf?.getBoundingClientRect();
+            return {
+                selected: screen.leafId,
+                listed: [...screen.shadowRoot.querySelectorAll('ui-nav-row, ui-subnav-row')]
+                    .some((row) => row.dataset.id === 'calibration-sensors'),
+                empty: Boolean(root?.getElementById('sensor-empty')),
+                blocks: root ? [...root.querySelectorAll('section[id^="sensor-"]')].map((el) => el.id) : [],
+                pressure: {
+                    current: text('sensor-pressure-current'),
+                    factory: text('sensor-pressure-factory'),
+                    live: text('sensor-pressure-live'),
+                    captured: text('sensor-pressure-captured'),
+                    preview: text('sensor-pressure-preview'),
+                    status: text('sensor-pressure-status'),
+                    capture: button('sensor-pressure-capture'),
+                    calibrate: button('sensor-pressure-calibrate'),
+                    reset: button('sensor-pressure-reset'),
+                },
+                temperatureLive: text('sensor-temperature-live'),
+                temperatureCurrent: text('sensor-temperature-current'),
+                stepper: stepper ? { min: stepper.min, max: stepper.max, step: stepper.step, value: stepper.value } : null,
+                width: box ? box.width : 0,
+                paneWidth: pane ? pane.getBoundingClientRect().width : 0,
+                scrollsInline: pane ? pane.scrollWidth > pane.clientWidth + 1 : false,
+                server: window.__settings.sensorCalibration(),
+            };
+        });
+
+        const click = (id) => page.evalFn(async (target) => {
+            const leaf = window.__settings.bespokeEl();
+            leaf.shadowRoot.getElementById(target).click();
+            await new Promise((r) => setTimeout(r, 60));
+            await leaf.updateComplete;
+            return true;
+        }, id);
+
+        const dialog = (answer) => page.evalFn(async (which) => {
+            const leaf = window.__settings.bespokeEl();
+            const el = leaf.shadowRoot.getElementById('sensor-confirm');
+            const asked = {
+                open: el?.open === true,
+                tone: el?.getAttribute('tone') ?? null,
+                question: el?.question ?? '',
+                detail: el?.detail ?? '',
+            };
+            if (el && which) {
+                el.dispatchEvent(new CustomEvent(which, { bubbles: true, composed: true }));
+                for (let i = 0; i < 20; i += 1) {
+                    await new Promise((r) => setTimeout(r, 30));
+                    if (window.__settings.stores().sensorCalibration.get().writing === null) break;
+                }
+                await leaf.updateComplete;
+            }
+            return asked;
+        }, answer);
+
+        test('with the machine class not known, the page says it is not available and reads nothing', async () => {
+            await serve(null);
+            await show();
+            const seen = await view();
+            assert.equal(seen.listed, true, 'an unknown class hides no leaf');
+            assert.equal(seen.empty, true);
+            assert.deepEqual(seen.server.wire, []);
+        });
+
+        test('on a Bengle the page is not offered and no calibration request goes out', async () => {
+            await serve(['ledStrip']);
+            await show();
+            const seen = await view();
+            assert.equal(seen.listed, false);
+            assert.notEqual(seen.selected, 'calibration-sensors');
+            assert.deepEqual(seen.server.wire, []);
+        });
+
+        test('on a DE1 the page reads each sensor, current and factory, and shows the factors', async () => {
+            await serve([]);
+            await show();
+            const seen = await view();
+            assert.equal(seen.listed, true);
+            assert.equal(seen.empty, false);
+            assert.deepEqual(seen.blocks.filter((id) => /^sensor-(temperature|pressure|flow)$/.test(id)),
+                ['sensor-temperature', 'sensor-pressure', 'sensor-flow']);
+            assert.deepEqual(seen.server.wire, [
+                'GET /machine/calibration/temperature', 'GET /machine/calibration/temperature',
+                'GET /machine/calibration/pressure', 'GET /machine/calibration/pressure',
+                'GET /machine/calibration/flow', 'GET /machine/calibration/flow',
+            ]);
+            assert.equal(seen.pressure.current, '1.0000');
+            assert.equal(seen.pressure.factory, '1.0000');
+            assert.match(seen.temperatureCurrent, /^\+0\.00 /);
+            assert.equal(seen.pressure.capture.disabled, true, 'no reading, nothing to capture');
+            assert.equal(seen.pressure.calibrate.disabled, true);
+            assert.equal(seen.pressure.reset.disabled, true, 'the stored value is the factory value');
+        });
+
+        test('the page shows the machine reading, not the setpoint', async () => {
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+            const seen = await view();
+            assert.match(seen.pressure.live, /^6\.10 /);
+            assert.match(seen.temperatureLive, /^92\.5 /);
+            assert.equal(seen.pressure.capture.disabled, false);
+        });
+
+        test('a capture offers a reference inside the band and previews the new factor', async () => {
+            await click('sensor-pressure-capture');
+            const seen = await view();
+            assert.match(seen.pressure.captured, /^6\.10 /);
+            assert.deepEqual(seen.stepper, { min: 4.58, max: 8.11, step: 0.01, value: 6.1 });
+            assert.equal(seen.pressure.preview, '1.0000 becomes 1.0000');
+
+            await page.evalFn(async () => {
+                const leaf = window.__settings.bespokeEl();
+                leaf.shadowRoot.getElementById('sensor-pressure-reference')
+                    .dispatchEvent(new CustomEvent('change', { detail: { value: 6.4 }, bubbles: true, composed: true }));
+                await leaf.updateComplete;
+                return true;
+            });
+            const typed = await view();
+            assert.equal(typed.pressure.preview, '1.0000 becomes 1.0492');
+            assert.equal(typed.pressure.calibrate.disabled, false);
+        });
+
+        test('Calibrate asks first, with the current and the new factor, and Cancel sends nothing', async () => {
+            await click('sensor-pressure-calibrate');
+            const asked = await dialog('cancel');
+            assert.equal(asked.open, true);
+            assert.equal(asked.tone, 'destructive');
+            assert.match(asked.detail, /1\.0000/);
+            assert.match(asked.detail, /1\.0492/);
+            const seen = await view();
+            assert.deepEqual(seen.server.puts, []);
+        });
+
+        test('one confirm sends one write with the captured reading and the reference', async () => {
+            await click('sensor-pressure-calibrate');
+            await dialog('confirm');
+            const seen = await view();
+            assert.deepEqual(seen.server.puts, [{ target: 'pressure', de1ReportedValue: 6.1, measuredValue: 6.4 }]);
+            assert.equal(seen.pressure.current, '1.0492', 'the page read the target again');
+            assert.equal(seen.pressure.captured, '—', 'a capture is spent by its write');
+            assert.equal(seen.pressure.status, 'The machine took the new value.');
+            assert.equal(seen.pressure.reset.disabled, false);
+        });
+
+        test('Reset to factory asks first, then writes the stored value against the factory value', async () => {
+            await click('sensor-pressure-reset');
+            const asked = await dialog('confirm');
+            assert.equal(asked.open, true);
+            assert.match(asked.detail, /1\.0492/);
+            assert.match(asked.detail, /1\.0000/);
+            const seen = await view();
+            assert.equal(seen.server.puts.length, 2);
+            const reset = seen.server.puts[1];
+            assert.equal(reset.target, 'pressure');
+            assert.equal(reset.measuredValue, 1);
+            assert.ok(Math.abs(reset.de1ReportedValue - 6.4 / 6.1) < 1e-9);
+            assert.equal(seen.pressure.current, '1.0000');
+            assert.equal(seen.pressure.reset.disabled, true);
+        });
+
+        test('the page fits the pane and does not scroll sideways', async () => {
+            const seen = await view();
+            assert.ok(seen.width > 0 && seen.width <= seen.paneWidth + 0.51,
+                `page ${seen.width} wider than pane ${seen.paneWidth}`);
+            assert.equal(seen.scrollsInline, false);
+            assert.deepEqual(page.pageErrors, []);
+        });
+    });
+}

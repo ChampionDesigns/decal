@@ -25,10 +25,10 @@ const SOURCE = readFileSync(
 );
 
 describe('the settings tree', () => {
-    test('ten categories and thirty-two leaves', () => {
+    test('ten categories and thirty-three leaves', () => {
         assert.equal(SETTINGS_TREE.length, 10);
-        assert.equal(allLeaves().length, 32,
-            '37 before three merges took it to 32');
+        assert.equal(allLeaves().length, 33,
+            '37 before three merges took it to 32, and the Sensors page took it to 33');
     });
 
     test('every id is unique and every leaf is reachable from exactly one category', () => {
@@ -61,16 +61,17 @@ describe('the settings tree', () => {
 
     test('a leaf row carries a name, an id, and at most the machines it belongs to', () => {
         const ALLOWED = ['id', 'machines', 'name'];
-        let withMachines = 0;
+        const withMachines = [];
         for (const leaf of allLeaves()) {
             const keys = Object.keys(leaf).sort();
             assert.ok(keys.every((k) => ALLOWED.includes(k)),
                 `${leaf.id} carries a key the tree does not define: ${keys}`);
             assert.ok(keys.includes('id') && keys.includes('name'), `${leaf.id} lacks id or name`);
-            if (keys.includes('machines')) withMachines += 1;
+            if (keys.includes('machines')) withMachines.push([leaf.id, [...leaf.machines]]);
         }
-        assert.equal(withMachines, 0,
-            'no leaf is machine-dependent since the flow-multiplier gate moved to its rows');
+        assert.deepEqual(withMachines, [['calibration-sensors', ['de1']]],
+            'only the Sensors page depends on the machine: the app answers its route on a DE1 only. '
+            + 'The flow-multiplier gate moved to its rows');
     });
 
     describe('the machine-class gate is one rule, whatever level it is asked at', () => {
@@ -105,11 +106,15 @@ describe('the settings tree', () => {
             }
         });
 
-        test('every leaf is on every machine, which is what leavesFor now reports', () => {
+        test('every leaf but Sensors is on every machine, and Sensors hides only on a Bengle', () => {
             for (const category of SETTINGS_TREE) {
                 for (const cls of ['bengle', 'de1', null]) {
-                    assert.equal(leavesFor(category, cls).length, category.leaves.length,
-                        `${category.id} hides a leaf on ${cls}`);
+                    const hidden = category.leaves
+                        .filter((leaf) => !leavesFor(category, cls).includes(leaf))
+                        .map((leaf) => leaf.id);
+                    assert.deepEqual(hidden, cls === 'bengle' && category.id === 'calibration'
+                        ? ['calibration-sensors']
+                        : [], `${category.id} on ${cls}`);
                 }
             }
         });

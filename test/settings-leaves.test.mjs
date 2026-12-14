@@ -112,17 +112,17 @@ const rowById = (model, leaf, id) => model.allRows(leaf).find((view) => view.id 
 describe('the registry accounts for every leaf exactly once', () => {
     const leafIds = new Set(allLeaves().map((leaf) => leaf.id));
 
-    test('thirty-two leaves, TWENTY bespoke, twelve classified primitive', () => {
+    test('thirty-three leaves, TWENTY-ONE bespoke, twelve classified primitive', () => {
 
-        assert.equal(leafIds.size, 32, 'the nav model holds 32 leaves');
+        assert.equal(leafIds.size, 33, 'the nav model holds 33 leaves');
 
-        assert.equal(Object.keys(BESPOKE_LEAVES).length, 20,
+        assert.equal(Object.keys(BESPOKE_LEAVES).length, 21,
             'the spec measured nine; the firmware leaf is the tenth '
             + 'and ten more landed the same day on "lets fix all the settings pages then now" — '
             + 'every one of them a door with nobody walking through it, not one needing a route '
             + 'the generated table did not already carry; the twenty-first reversed the F3/Q1 '
             + 'screen law, and the cup warmer left again on 26 Aug when a door turned its four '
-            + 'hand-drawn controls into four registry rows');
+            + 'hand-drawn controls into four registry rows; the Sensors page is the twenty-first again');
         const primitive = [...leafIds].filter((id) => leafKind(id) === LEAF_KIND.PRIMITIVE);
         assert.equal(primitive.length, 12,
             'the CLASSIFICATION, as a number: leafKind() is NOT-in-BESPOKE_LEAVES, so this counts '

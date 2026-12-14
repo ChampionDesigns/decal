@@ -39,6 +39,7 @@ export const SETTINGS_TREE = Object.freeze([
         leaves: Object.freeze([
             Object.freeze({ id: 'calibration-load-cells', name: 'Load Cells' }),
             Object.freeze({ id: 'calibration-flow-multiplier', name: 'Flow Multiplier' }),
+            Object.freeze({ id: 'calibration-sensors', name: 'Sensors', machines: Object.freeze(['de1']) }),
             Object.freeze({ id: 'calibration-hardware', name: 'Hardware' }),
             Object.freeze({ id: 'calibration-default-load-settings', name: 'Default Load Settings' }),
         ]),

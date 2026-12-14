@@ -41,6 +41,11 @@ import {
     CAL_STEP, CAL_LOAD, CAL_REFUSAL, CAL_STATUS_NONE, CAL_COMMAND, CAL_COMMAND_PHASE, isCalibrationInProgress,
 } from 'src/stores/calibration-store.js';
 import { KEEP_AWAKE_RANGE, PRESENCE_STATUS } from 'src/stores/presence-store.js';
+import { SENSOR_LOAD, SENSOR_OUTCOME } from 'src/stores/sensor-calibration-store.js';
+import {
+    CORRECTION_PROBLEM, SENSOR_KIND, SENSOR_TARGETS, correctionProblem, formatCalibration, formatReading,
+    previewCalibration, referenceRange, resetProblem, sensorTarget,
+} from 'src/lib/sensor-calibration.js';
 import { MANAGE, MANAGE_REASON, PLUGINS_STATUS, VISUALIZER_PLUGIN_ID, pluginHasSettings, settingFields } from 'src/stores/plugins-store.js';
 import { ACCOUNT_STATUS } from 'src/stores/decent-account-store.js';
 import { SUPPORT_STATUS, SUPPORT_REFUSAL, SEND_STATUS } from 'src/stores/decent-support-store.js';
@@ -195,6 +200,32 @@ const LEAF_CAPABILITY = Object.freeze({
     'machine-sleep-wake-schedules': 'wakeSchedule',
     'calibration-load-cells': 'scaleCalibration',
     'accessories-lighting': 'ledStrip',
+});
+
+const SENSOR_CAPTION = Object.freeze({
+    temperature: 'Put a reference thermometer in the water at the group. When both read steadily, capture the machine reading and enter what the thermometer reads. The machine adds the difference to its temperature offset.',
+    pressure: 'Run water through a reference pressure gauge. When the pressure is steady, capture the machine reading and enter what the gauge reads. The machine multiplies its pressure factor by the ratio.',
+    flow: 'Run water into a cup on a scale. When the flow is steady, capture the machine reading and enter the flow that the scale shows, in ml/s. The machine multiplies its flow factor by the ratio.',
+});
+
+const SENSOR_PROBLEM_TEXT = Object.freeze({
+    [CORRECTION_PROBLEM.NO_CURRENT]: 'The machine did not report the stored value.',
+    [CORRECTION_PROBLEM.NO_CAPTURE]: 'Capture a machine reading first.',
+    [CORRECTION_PROBLEM.NO_REFERENCE]: 'Enter the reference value.',
+    [CORRECTION_PROBLEM.OUT_OF_WIRE]: 'The result is outside the range that the app accepts.',
+    [CORRECTION_PROBLEM.NOT_RUNNING]: 'The captured reading is zero. Run water, then capture again.',
+    [CORRECTION_PROBLEM.ZERO_REFERENCE]: 'The reference value cannot be zero.',
+    [CORRECTION_PROBLEM.OUT_OF_BAND]: 'The reference is too far from the machine reading. Check the reference.',
+    [CORRECTION_PROBLEM.AT_FACTORY]: 'The stored value is the factory value.',
+});
+
+const SENSOR_RESULT_TEXT = Object.freeze({
+    [SENSOR_OUTCOME.WRITTEN]: 'The machine took the new value.',
+    [SENSOR_OUTCOME.REFUSED]: 'The app refused the value. Nothing changed.',
+    [SENSOR_OUTCOME.FAILED]: 'The write did not finish. Read the values again before you try again.',
+    [SENSOR_OUTCOME.UNSUPPORTED]: 'Sensor calibration works only on a DE1.',
+    [SENSOR_OUTCOME.BUSY]: 'Another write is in progress.',
+    [SENSOR_OUTCOME.INVALID]: 'Nothing was sent. The values changed. Check them again.',
 });
 
 const MACHINE_INFO_UNITS = Object.freeze({ voltage: 'V', tankTemp: '\u00B0C' });
@@ -407,6 +438,9 @@ export class SettingsBespokeLeaf extends UiElement {
 
         /* Internal: which irreversible procedure is waiting on a confirmation, by id. */
         _confirm: { state: true },
+
+        _sensorRef: { state: true },
+        _sensorAsk: { state: true },
 
         _machineState: { state: true },
         _procedureSeen: { state: true },
@@ -1139,6 +1173,8 @@ export class SettingsBespokeLeaf extends UiElement {
         this._schedule = null;
         this._typing = null;
         this._confirm = null;
+        this._sensorRef = {};
+        this._sensorAsk = null;
 
         this._machineState = null;
         this._procedureSeen = null;
@@ -1197,6 +1233,8 @@ export class SettingsBespokeLeaf extends UiElement {
 
             this._schedule = null;
             this._confirm = null;
+            this._sensorRef = {};
+            this._sensorAsk = null;
 
             this._flashPending = null;
             this._flashRejected = null;
@@ -1257,6 +1295,9 @@ export class SettingsBespokeLeaf extends UiElement {
                     ? snapshot.steamTemperature
                     : null;
                 if (steam !== this._steamTemperature) this._steamTemperature = steam;
+                if (this.leafId === 'calibration-sensors' && snapshot !== null) {
+                    this.deps?.sensorCalibration?.observe?.(snapshot);
+                }
                 const name = state?.value?.state;
                 const next = typeof name === 'string' && name !== '' ? name : null;
                 if (next === this._machineState) return;
@@ -1271,7 +1312,7 @@ export class SettingsBespokeLeaf extends UiElement {
         if (updateFeed && typeof updateFeed.subscribe === 'function') {
             this.#unwatch.push(updateFeed.subscribe(bump));
         }
-        for (const name of ['machineInfo', 'led', 'calibration', 'skins', 'firmware', 'appInfo', 'presence', 'plugins', 'account', 'support', 'feedback', 'scaleConnect', 'app', 'machineState']) {
+        for (const name of ['machineInfo', 'led', 'calibration', 'sensorCalibration', 'skins', 'firmware', 'appInfo', 'presence', 'plugins', 'account', 'support', 'feedback', 'scaleConnect', 'app', 'machineState']) {
             const store = this.deps?.[name];
             if (store && typeof store.subscribe === 'function') this.#unwatch.push(store.subscribe(bump));
         }
@@ -1302,7 +1343,10 @@ export class SettingsBespokeLeaf extends UiElement {
         if (!deps || !this.leafId) return;
 
         const capability = LEAF_CAPABILITY[this.leafId] ?? null;
-        const key = `${this.leafId}|${capability && !this.#allowed(capability) ? 'closed' : 'open'}`;
+        const sensors = this.leafId === 'calibration-sensors'
+            ? `|${deps.sensorCalibration?.supported?.() ? 'machine' : 'none'}`
+            : '';
+        const key = `${this.leafId}|${capability && !this.#allowed(capability) ? 'closed' : 'open'}${sensors}`;
         if (key === this.#loadKey) return;
         this.#loadKey = key;
 
@@ -1330,6 +1374,9 @@ export class SettingsBespokeLeaf extends UiElement {
                 break;
             case 'calibration-load-cells':
                 if (this.#allowed('scaleCalibration')) go(deps.calibration?.read());
+                break;
+            case 'calibration-sensors':
+                if (deps.sensorCalibration?.supported?.()) go(deps.sensorCalibration.load());
                 break;
             case 'updates-firmware-update':
                 go(deps.firmware?.load());
@@ -1433,6 +1480,8 @@ export class SettingsBespokeLeaf extends UiElement {
                 level: 1,
             };
         }
+        const sensor = this.#sensorField(id);
+        if (sensor) return sensor;
         const field = BESPOKE_NUMBER_FIELDS[id];
         if (!field) return null;
         return {
@@ -1468,7 +1517,9 @@ export class SettingsBespokeLeaf extends UiElement {
         switch (id) {
             case 'schedule-keep-awake': this.#onScheduleKeepAwake(detail); break;
             case 'cal-weight': this._weight = value; break;
-            default: break;
+            default:
+                if (this.#sensorField(id)) this.#setSensorRef(id.slice('sensor-'.length, -'-reference'.length), value);
+                break;
         }
     };
 
@@ -1486,6 +1537,7 @@ export class SettingsBespokeLeaf extends UiElement {
             case 'updates-skin-app': return this.#skinApp();
             case 'units-language-select-language': return this.#language();
             case 'calibration-load-cells': return this.#loadCells();
+            case 'calibration-sensors': return this.#sensors();
             case 'display-screen-saver': return this.#screenSaver();
             case 'accessories-lighting': return this.#lighting();
             case 'updates-firmware-update': return this.#firmware();
@@ -2379,6 +2431,225 @@ export class SettingsBespokeLeaf extends UiElement {
                 </div>
             </section>
         </ui-wizard-column>`;
+    }
+
+    #sensors() {
+        const t = this.#i18n.t;
+        const store = this.deps?.sensorCalibration ?? null;
+        if (!store || !store.supported?.()) {
+            return html`<ui-empty-state
+                id="sensor-empty"
+                heading=${t('Sensor calibration is not available')}
+                body=${t('This page works only with a DE1. The machine did not report that it is a DE1.')}
+            ></ui-empty-state>`;
+        }
+        const snapshot = store.get();
+        return html`
+            <section class="group" id="sensor-intro">
+                <div class="fact-head">
+                    <h3 class="ui-heading">${t('Sensor calibration')}</h3>
+                    <ui-button
+                        id="sensor-reload"
+                        ?disabled=${snapshot.writing !== null}
+                        @click=${() => { Promise.resolve(store.load()).catch(() => {}); }}
+                    >${t('Read again')}</ui-button>
+                </div>
+                <p class="ui-caption prose">${t('A write changes how the machine reads a sensor, and the machine keeps it. Use a reference instrument that you trust. Reset to factory puts the value back to what the machine shipped with.')}</p>
+            </section>
+            ${SENSOR_TARGETS.map((target) => this.#sensorBlock(store, snapshot, target))}
+            ${this.#sensorConfirm(store, snapshot)}
+        `;
+    }
+
+    #sensorBlock(store, snapshot, target) {
+        const t = this.#i18n.t;
+        const id = target.id;
+        const entry = snapshot.targets?.[id] ?? null;
+        const writing = snapshot.writing !== null;
+        const live = snapshot.live?.[id] ?? null;
+        const captured = entry?.captured ?? null;
+        const range = Number.isFinite(captured) ? referenceRange(target, captured) : null;
+        const measured = this.#sensorReference(target, captured);
+        const values = { current: entry?.current ?? null, reported: captured, measured };
+        const problem = correctionProblem(target, values);
+        const next = problem === null
+            ? previewCalibration(target.kind, values.current, captured, measured)
+            : null;
+        const reset = resetProblem(target, { current: entry?.current ?? null, factory: entry?.factory ?? null });
+        const result = snapshot.result?.target === id ? snapshot.result.outcome : null;
+        const unit = unitLabel(target.unit);
+        const reading = (value) => (Number.isFinite(value) ? `${formatReading(target, value)} ${unit}` : '—');
+        const factor = (value) => (target.kind === SENSOR_KIND.OFFSET && Number.isFinite(value)
+            ? `${formatCalibration(target.kind, value)} ${unit}`
+            : formatCalibration(target.kind, value));
+        const status = entry?.load === SENSOR_LOAD.LOADING ? t('Reading the machine.')
+            : (entry?.load === SENSOR_LOAD.UNAVAILABLE ? t('The machine did not answer.')
+                : (snapshot.writing === id ? t('Writing to the machine.') : ''));
+
+        return html`
+            <section class="group" id=${`sensor-${id}`} data-load=${entry?.load ?? SENSOR_LOAD.NOT_LOADED}>
+                <div class="fact-head">
+                    <h3 class="ui-heading">${t(target.heading)}</h3>
+                    <ui-button
+                        id=${`sensor-${id}-reset`}
+                        ?disabled=${writing || reset !== null}
+                        @click=${() => this.#askSensor(id, 'reset', null)}
+                    >${t('Reset to factory')}</ui-button>
+                </div>
+                <p class="ui-caption prose">${t(SENSOR_CAPTION[id])}</p>
+                <dl class="facts">
+                    <div class="fact" data-term="current">
+                        <dt class="ui-body">${t(target.kind === SENSOR_KIND.OFFSET ? 'Offset now' : 'Factor now')}</dt>
+                        <dd class="ui-body ui-numeric" id=${`sensor-${id}-current`}>${factor(entry?.current)}</dd>
+                    </div>
+                    <div class="fact" data-term="factory">
+                        <dt class="ui-body">${t('Factory value')}</dt>
+                        <dd class="ui-body ui-numeric" id=${`sensor-${id}-factory`}>${factor(entry?.factory)}</dd>
+                    </div>
+                    <div class="fact" data-term="live">
+                        <dt class="ui-body">${t('Machine reading')}</dt>
+                        <dd class="ui-body ui-numeric" id=${`sensor-${id}-live`}>${reading(live)}</dd>
+                    </div>
+                    <div class="fact" data-term="captured">
+                        <dt class="ui-body">${t('Captured reading')}</dt>
+                        <dd class="ui-body ui-numeric" id=${`sensor-${id}-captured`}>${reading(captured)}</dd>
+                    </div>
+                </dl>
+                ${range
+                    ? html`<ui-stepper
+                        id=${`sensor-${id}-reference`}
+                        editable
+                        .value=${measured}
+                        .min=${range.min}
+                        .max=${range.max}
+                        .step=${range.step}
+                        unit=${unit}
+                        label=${t('Reference value')}
+                        @change=${(event) => this.#setSensorRef(id, event.detail?.value)}
+                        @edit=${this.#onNumberEdit}
+                      ></ui-stepper>`
+                    : nothing}
+                <p class="ui-caption" id=${`sensor-${id}-preview`}>${next !== null
+                    ? t('{current} becomes {next}', { current: factor(values.current), next: factor(next) })
+                    : t(SENSOR_PROBLEM_TEXT[problem] ?? '')}</p>
+                <p class="ui-caption" id=${`sensor-${id}-status`} role="status">${result
+                    ? t(SENSOR_RESULT_TEXT[result] ?? '')
+                    : status}</p>
+                <div class="actions">
+                    <ui-button
+                        id=${`sensor-${id}-capture`}
+                        ?disabled=${writing || !Number.isFinite(live)}
+                        @click=${() => this.#captureSensor(id)}
+                    >${t('Capture reading')}</ui-button>
+                    <ui-button
+                        id=${`sensor-${id}-calibrate`}
+                        variant="primary"
+                        ?disabled=${writing || problem !== null}
+                        @click=${() => this.#askSensor(id, 'correct', measured)}
+                    >${t('Calibrate')}</ui-button>
+                </div>
+            </section>`;
+    }
+
+    #sensorReference(target, captured) {
+        const typed = this._sensorRef?.[target.id];
+        if (Number.isFinite(typed)) return typed;
+        if (!Number.isFinite(captured)) return null;
+        const range = referenceRange(target, captured);
+        if (!range) return null;
+        const rounded = Number(formatReading(target, captured));
+        return Math.min(range.max, Math.max(range.min, rounded));
+    }
+
+    #sensorField(id) {
+        if (typeof id !== 'string' || !id.startsWith('sensor-') || !id.endsWith('-reference')) return null;
+        const target = sensorTarget(id.slice('sensor-'.length, -'-reference'.length));
+        const captured = this.deps?.sensorCalibration?.get?.()?.targets?.[target?.id]?.captured ?? null;
+        const range = target && Number.isFinite(captured) ? referenceRange(target, captured) : null;
+        if (!range) return null;
+        const key = `sensor-${target.id}`;
+        return {
+            heading: 'Reference value',
+            limits: { [key]: range },
+            key,
+            range,
+            value: this.#sensorReference(target, captured),
+            level: 1,
+        };
+    }
+
+    #setSensorRef(id, value) {
+        const target = sensorTarget(id);
+        if (!target || !Number.isFinite(value)) return;
+        this.deps?.sensorCalibration?.clearResult?.();
+        this._sensorRef = { ...this._sensorRef, [id]: value };
+    }
+
+    #captureSensor(id) {
+        const store = this.deps?.sensorCalibration;
+        if (!store) return;
+        store.clearResult?.();
+        const { [id]: _dropped, ...rest } = this._sensorRef ?? {};
+        this._sensorRef = rest;
+        store.capture(id);
+    }
+
+    #askSensor(id, action, measured) {
+        this.deps?.sensorCalibration?.clearResult?.();
+        this._sensorAsk = Object.freeze({ id, action, measured });
+        this._confirm = 'sensor';
+    }
+
+    #sensorConfirm(store, snapshot) {
+        const t = this.#i18n.t;
+        const ask = this._sensorAsk;
+        const target = ask ? sensorTarget(ask.id) : null;
+        const entry = target ? snapshot.targets?.[target.id] ?? null : null;
+        let question = '';
+        let detail = '';
+        let label = '';
+        if (target && entry) {
+            const unit = unitLabel(target.unit);
+            const factor = (value) => (target.kind === SENSOR_KIND.OFFSET && Number.isFinite(value)
+                ? `${formatCalibration(target.kind, value)} ${unit}`
+                : formatCalibration(target.kind, value));
+            const next = ask.action === 'reset'
+                ? entry.factory
+                : previewCalibration(target.kind, entry.current, entry.captured, ask.measured);
+            question = ask.action === 'reset'
+                ? t('Reset the {sensor} calibration to factory?', { sensor: t(target.heading) })
+                : t('Write the new {sensor} calibration?', { sensor: t(target.heading) });
+            detail = t('Now: {current}. After the write: {next}.', { current: factor(entry.current), next: factor(next) });
+            label = ask.action === 'reset' ? t('Reset to factory') : t('Calibrate');
+        }
+        return html`<ui-confirm-dialog
+            id="sensor-confirm"
+            .open=${this._confirm === 'sensor' && target !== null}
+            question=${question}
+            detail=${detail}
+            confirm-label=${label}
+            tone="destructive"
+            @confirm=${() => this.#runSensor(store)}
+            @cancel=${() => { this._confirm = null; this._sensorAsk = null; }}
+            @open-change=${(event) => {
+                if (event?.detail?.open === false) { this._confirm = null; this._sensorAsk = null; }
+            }}
+        ></ui-confirm-dialog>`;
+    }
+
+    #runSensor(store) {
+        const ask = this._sensorAsk;
+        this._confirm = null;
+        this._sensorAsk = null;
+        if (!ask || !store) return;
+        const run = ask.action === 'reset'
+            ? store.resetToFactory(ask.id)
+            : store.correct(ask.id, ask.measured);
+        if (ask.action === 'correct') {
+            const { [ask.id]: _dropped, ...rest } = this._sensorRef ?? {};
+            this._sensorRef = rest;
+        }
+        Promise.resolve(run).catch(() => {});
     }
 
     #calStage(state) {

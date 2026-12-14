@@ -1,0 +1,239 @@
+/**
+ * DE1 sensor calibration over GET and PUT /machine/calibration/<target>.
+ */
+
+import { callRoute } from '../data/rea-routes.js';
+import { createStore } from './store.js';
+import {
+    SENSOR_TARGETS, SAMPLE_WINDOW_MS, averageReadings, correctionBody, readCalibrationValue,
+    readingOf, resetBody, sensorTarget,
+} from '../lib/sensor-calibration.js';
+
+const NOOP_LOGGER = Object.freeze({ debug() {}, info() {}, warn() {}, error() {} });
+
+export const SENSOR_LOAD = Object.freeze({
+    NOT_LOADED: 'notLoaded',
+    LOADING: 'loading',
+    READY: 'ready',
+    UNAVAILABLE: 'unavailable',
+});
+
+export const SENSOR_OUTCOME = Object.freeze({
+    WRITTEN: 'written',
+    REFUSED: 'refused',
+    FAILED: 'failed',
+    UNSUPPORTED: 'unsupported',
+    BUSY: 'busy',
+    INVALID: 'invalid',
+});
+
+const LIVE_REPAINT_MS = 1000;
+
+const emptyTarget = () => Object.freeze({
+    load: SENSOR_LOAD.NOT_LOADED, current: null, factory: null, captured: null,
+});
+
+const emptyState = () => ({
+    targets: Object.freeze(Object.fromEntries(SENSOR_TARGETS.map((t) => [t.id, emptyTarget()]))),
+    live: Object.freeze({}),
+    writing: null,
+    result: null,
+    version: 0,
+});
+
+export function createSensorCalibrationStore({
+    transport,
+    machineClass = () => null,
+    logger = NOOP_LOGGER,
+    now = () => Date.now(),
+} = {}) {
+    if (!transport || typeof transport.request !== 'function') {
+        throw new Error('createSensorCalibrationStore: a transport must be injected (see createReaTransport)');
+    }
+    const log = logger.scope ? logger.scope('sensor-calibration') : logger;
+    const store = createStore(emptyState(), { label: 'sensor-calibration', logger: log, freeze: false });
+
+    let epoch = 0;
+    let samples = [];
+    let repaintedAt = -Infinity;
+    let loading = null;
+
+    const publish = (patch) => store.set({ ...store.get(), ...patch, version: store.get().version + 1 });
+    const supported = () => machineClass() === 'de1';
+
+    function patchTarget(id, patch) {
+        const targets = store.get().targets;
+        return publish({
+            targets: Object.freeze({ ...targets, [id]: Object.freeze({ ...targets[id], ...patch }) }),
+        });
+    }
+
+    async function readOne(id, source) {
+        const result = await callRoute(transport, 'getMachineCalibrationByTarget', {
+            params: { target: id },
+            query: { source },
+        });
+        if (!result.ok) {
+            log.info(`sensor calibration read ${id} ${source}: ${result.status ?? 'no status'}`);
+            return null;
+        }
+        return readCalibrationValue(result.data, id);
+    }
+
+    async function readTarget(id, asOf) {
+        patchTarget(id, { load: SENSOR_LOAD.LOADING });
+        const current = await readOne(id, 'current');
+        const factory = current === null ? null : await readOne(id, 'factory');
+        if (asOf !== epoch) return null;
+        patchTarget(id, {
+            load: current === null ? SENSOR_LOAD.UNAVAILABLE : SENSOR_LOAD.READY,
+            current,
+            factory,
+        });
+        return { current, factory };
+    }
+
+    function windowed(at) {
+        samples = samples.filter((sample) => at - sample.at <= SAMPLE_WINDOW_MS && sample.at <= at);
+        return samples;
+    }
+
+    function liveAt(at) {
+        const kept = windowed(at);
+        const latest = kept.length ? kept[kept.length - 1].snapshot : null;
+        return Object.freeze(Object.fromEntries(SENSOR_TARGETS.map((t) => [t.id, readingOf(t, latest)])));
+    }
+
+    async function put(id, body, asOf) {
+        const result = await callRoute(transport, 'putMachineCalibrationByTarget', {
+            params: { target: id },
+            body,
+        });
+        if (asOf !== epoch) return SENSOR_OUTCOME.FAILED;
+        if (result.ok) return SENSOR_OUTCOME.WRITTEN;
+        log.warn(`sensor calibration write ${id} refused: ${result.status ?? 'no status'}`);
+        return result.status === 400 ? SENSOR_OUTCOME.REFUSED : SENSOR_OUTCOME.FAILED;
+    }
+
+    async function guarded(id, run) {
+        const target = sensorTarget(id);
+        if (!target) return finish(id, SENSOR_OUTCOME.INVALID);
+        if (!supported()) return finish(id, SENSOR_OUTCOME.UNSUPPORTED);
+        if (store.get().writing !== null) return Object.freeze({ ok: false, outcome: SENSOR_OUTCOME.BUSY });
+        const asOf = epoch;
+        publish({ writing: id, result: null });
+        try {
+            const outcome = await run(target, asOf);
+            if (asOf !== epoch) return Object.freeze({ ok: false, outcome: SENSOR_OUTCOME.FAILED });
+            if (outcome === SENSOR_OUTCOME.WRITTEN) {
+                patchTarget(id, { captured: null });
+                await readTarget(id, asOf);
+            }
+            return finish(id, outcome);
+        } finally {
+            if (asOf === epoch) publish({ writing: null });
+        }
+    }
+
+    function finish(id, outcome) {
+        publish({ result: Object.freeze({ target: id, outcome }) });
+        return Object.freeze({ ok: outcome === SENSOR_OUTCOME.WRITTEN, outcome });
+    }
+
+    const api = {
+        subscribe: (listener) => store.subscribe(listener),
+        get: () => store.get(),
+        supported,
+
+        load() {
+            if (!supported()) return Promise.resolve(store.get());
+            if (loading !== null && loading.epoch === epoch) return loading.promise;
+            const asOf = epoch;
+            const promise = (async () => {
+                try {
+                    for (const target of SENSOR_TARGETS) {
+                        await readTarget(target.id, asOf);
+                        if (asOf !== epoch) break;
+                    }
+                    return store.get();
+                } finally {
+                    if (loading?.promise === promise) loading = null;
+                }
+            })();
+            loading = { epoch: asOf, promise };
+            return promise;
+        },
+
+        observe(snapshot) {
+            if (!snapshot || snapshot.ok !== true) return;
+            const at = now();
+            samples.push({ at, snapshot });
+            windowed(at);
+            if (at - repaintedAt < LIVE_REPAINT_MS) return;
+            repaintedAt = at;
+            publish({ live: liveAt(at) });
+        },
+
+        reading(id, at = now()) {
+            const target = sensorTarget(id);
+            if (!target) return null;
+            return averageReadings(
+                windowed(at).map((sample) => ({ at: sample.at, value: readingOf(target, sample.snapshot) })),
+                at,
+            );
+        },
+
+        capture(id) {
+            const value = api.reading(id);
+            if (!sensorTarget(id)) return null;
+            patchTarget(id, { captured: value });
+            return value;
+        },
+
+        clearCapture(id) {
+            if (!sensorTarget(id)) return;
+            patchTarget(id, { captured: null });
+        },
+
+        correct(id, measured) {
+            return guarded(id, async (target, asOf) => {
+                const entry = store.get().targets[id];
+                const body = correctionBody(target, {
+                    current: entry.current, reported: entry.captured, measured,
+                });
+                if (body === null) return SENSOR_OUTCOME.INVALID;
+                return put(id, body, asOf);
+            });
+        },
+
+        resetToFactory(id) {
+            return guarded(id, async (target, asOf) => {
+                const fresh = await readTarget(id, asOf);
+                if (asOf !== epoch) return SENSOR_OUTCOME.FAILED;
+                const body = resetBody(target, fresh ?? {});
+                if (body === null) return SENSOR_OUTCOME.INVALID;
+                return put(id, body, asOf);
+            });
+        },
+
+        clearResult() {
+            if (store.get().result === null) return store.get();
+            return publish({ result: null });
+        },
+
+        forget() {
+            epoch += 1;
+            samples = [];
+            repaintedAt = -Infinity;
+            store.set(emptyState());
+        },
+
+        stop() {
+            epoch += 1;
+            samples = [];
+            store.destroy();
+        },
+    };
+
+    return api;
+}
