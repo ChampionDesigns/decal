@@ -2450,6 +2450,76 @@ for (const geometry of GATE_A_GEOMETRIES) {
             });
         });
 
+        describe('the profile on wake is one machine key, off until chosen', () => {
+            const wakeSelect = () => page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot;
+                const select = root.getElementById('wake-profile-select');
+                const missing = root.getElementById('wake-profile-missing');
+                return {
+                    options: [...select.shadowRoot.querySelectorAll('option')].map((o) => o.value),
+                    labels: [...select.shadowRoot.querySelectorAll('option')].map((o) => o.textContent.trim()),
+                    value: select.value,
+                    label: select.getAttribute('label'),
+                    height: select.getBoundingClientRect().height,
+                    missing: missing ? missing.textContent.trim() : null,
+                };
+            });
+            const pick = (value) => page.evalFn(async (v) => {
+                const select = window.__settings.bespokeEl().shadowRoot.getElementById('wake-profile-select');
+                select.dispatchEvent(new CustomEvent('change', { detail: { value: v }, bubbles: true, composed: true }));
+                await new Promise((r) => setTimeout(r, 0));
+                return (await window.__settings.readStored('wakeProfileId')) ?? null;
+            }, value);
+
+            test('the list is Off, then the visible profiles by name, and Off is chosen', async () => {
+                await serve(['wakeSchedule']);
+                await show('machine', 'machine-sleep-wake-schedules');
+                const shown = await wakeSelect();
+                assert.deepEqual(shown.options, ['', 'profile-classic', 'profile-turbo'],
+                    'a hidden profile is not offered');
+                assert.deepEqual(shown.labels, ['Off', 'Classic', 'Turbo shot']);
+                assert.equal(shown.value, '', 'nothing is stored, so nothing loads on wake');
+                assert.equal(shown.label, 'Profile on wake');
+                assert.ok(shown.height > 0, 'the list is drawn');
+                assert.equal(shown.missing, null);
+            });
+
+            test('choosing writes the one key, and Off removes it', async () => {
+                await serve(['wakeSchedule']);
+                await show('machine', 'machine-sleep-wake-schedules');
+                assert.equal(await pick('profile-turbo'), 'profile-turbo');
+                await page.settle();
+                assert.equal((await wakeSelect()).value, 'profile-turbo');
+                assert.equal(await pick(''), null);
+                await page.settle();
+                assert.equal((await wakeSelect()).value, '');
+            });
+
+            test('a chosen profile that is no longer listed is shown as missing', async () => {
+                await serve(['wakeSchedule']);
+                await page.evalFn(() => window.__settings.seedStored('wakeProfileId', 'profile-hidden'));
+                await page.evalFn(() => window.__settings.reread('wakeProfileId'));
+                await show('machine', 'machine-sleep-wake-schedules');
+                const shown = await wakeSelect();
+                assert.equal(shown.value, 'profile-hidden');
+                assert.equal(shown.labels[shown.options.indexOf('profile-hidden')], 'Missing profile');
+                assert.match(shown.missing ?? '', /not in the library/);
+                assert.equal(await pick(''), null);
+                await page.settle();
+                assert.equal((await wakeSelect()).missing, null);
+            });
+
+            test('with no wake scheduling the section is not drawn', async () => {
+                await serve([]);
+                await show('machine', 'machine-sleep-wake-schedules');
+                const drawn = await page.evalFn(() => {
+                    const bespoke = window.__settings.bespokeEl();
+                    return Boolean(bespoke?.shadowRoot?.getElementById('wake-profile-select'));
+                });
+                assert.equal(drawn, false);
+            });
+        });
+
         describe('a tap on a bespoke stepper number opens the keypad', () => {
             /** Press the stepper's value cell the way a finger does, and report the pad. */
             const tapNumber = (p, stepperId) => p.evalFn(async (id) => {
