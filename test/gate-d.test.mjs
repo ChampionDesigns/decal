@@ -372,6 +372,21 @@ describe('the literal scanner — a slash, a quote or a line end is read as the 
             }
         });
     }
+
+    const strayPlants = [
+        ['an open parenthesis', '/\\(/'],
+        ['a close parenthesis', '/\\)/'],
+        ['an open bracket', '/\\[/'],
+        ['a close bracket', '/\\]/'],
+        ['an open parenthesis in a class', '/[(]/'],
+        ['a close parenthesis in a class', '/[)]/'],
+    ];
+    for (const [shape, regex] of strayPlants) {
+        test(`a later constructed path is still found: ${shape} in a regex read as a division inside an interpolation`, () => {
+            const source = `const t = html\`<p>\${a.map((x) => { for await (const y of z) ${regex}.test(y); return x; })}</p>\`; const p = \`/v1/\${id}/x\`;`;
+            assert.deepEqual(collectConstructedPaths(source), ['/v1//x']);
+        });
+    }
 });
 
 describe('markup — a slash between values in the text is a separator, a slash in an address is a path', () => {

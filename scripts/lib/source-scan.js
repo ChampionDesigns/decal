@@ -15,6 +15,16 @@ const isLineEnd = (c) => c === '\n' || c === '\r' || c === '\u2028' || c === '\u
 const isSpace = (c) => /\s/.test(c);
 const isWordChar = (c) => /[A-Za-z0-9_$\\]/.test(c) || (c > '\u007f' && !isSpace(c));
 
+const OPENER = { ')': '(', ']': '[' };
+
+function closeBracket(brackets, c) {
+    if (c === '}') {
+        while (brackets.length > 0 && brackets.at(-1).open !== '{' && brackets.at(-1).open !== '${') brackets.pop();
+        return brackets.pop();
+    }
+    return brackets.at(-1)?.open === OPENER[c] ? brackets.pop() : undefined;
+}
+
 /** Whether a slash after the token `prev` opens a regex literal rather than dividing. */
 function regexAllowed(prev) {
     if (prev.kind === 'none') return true;
@@ -86,15 +96,19 @@ function scan(source, { dropStrings = false } = {}) {
             if (c === '`') { state = '`'; start = i + 1; continue; }
             if (c === "'" || c === '"') { state = c; start = i + 1; continue; }
             if (isWordChar(c)) {
-                if (prev.kind === 'word' && prev.end === i) prev = { ...prev, text: prev.text + c, end: i + 1 };
-                else token('word', c, i, { dot: prev.kind === 'punct' && (prev.text === '.' || prev.text === '?.') });
+                const end = c === '\\' && next !== undefined && !isLineEnd(next) ? i + 1 : i;
+                const text = source.slice(i, end + 1);
+                out += source.slice(i + 1, end + 1);
+                if (prev.kind === 'word' && prev.end === i) prev = { ...prev, text: prev.text + text, end: end + 1 };
+                else token('word', text, end, { dot: prev.kind === 'punct' && (prev.text === '.' || prev.text === '?.') });
+                i = end;
                 continue;
             }
             if (c === '(') { brackets.push({ open: c, control: prev.kind === 'word' && !prev.dot && CONTROL_WORDS.has(prev.text) }); token('punct', c, i); continue; }
             if (c === '[') { brackets.push({ open: c }); token('punct', c, i); continue; }
             if (c === '{') { brackets.push({ open: c, block: opensBlock(prev) }); token('punct', c, i); continue; }
             if (c === ')' || c === ']' || c === '}') {
-                const top = brackets.pop();
+                const top = closeBracket(brackets, c);
                 if (c === '}' && top && top.open === '${') { state = '`'; start = i + 1; continue; }
                 const regexAfter = c === ')' ? Boolean(top && top.control) : c === '}' ? (top ? Boolean(top.block) : true) : false;
                 token('close', c, i, { regexAfter });

@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { comments, strings, stripComments } from '../scripts/lib/source-scan.js';
+import { comments, regexLiterals, strings, stripComments } from '../scripts/lib/source-scan.js';
 
 const textOf = (units) => units.map((u) => u.text);
 
@@ -70,6 +70,14 @@ describe('strings', () => {
         const units = strings("const a = 'it\\'s here';\nconst b = \"and here\";\n");
         assert.deepEqual(textOf(units), ["it\\'s here", 'and here']);
     });
+
+    for (const regex of ['/\\(/', '/\\)/', '/\\[/', '/\\]/', '/\\{/', '/\\}/', '/[(]/', '/[)]/']) {
+        test(`a stray bracket from ${regex} read as a division does not end the interpolation early or late`, () => {
+            const source = `const t = \`<p>\${a.map((x) => { for await (const y of z) ${regex}.test(y); return x; })}</p>\`; const p = \`/v1/\${id}/x\`;`;
+            assert.deepEqual(textOf(strings(source)), ['<p>', '</p>', '/v1/', '/x']);
+            assert.deepEqual(regexLiterals(source), []);
+        });
+    }
 });
 
 describe('stripComments', () => {
