@@ -1211,6 +1211,11 @@
     {"key":"{name} is now the default skin. Decaid Lab opens it when it starts its skin server again, for example after the app restarts. Until then, it serves the skin you are looking at.","note":"Display › Skin: shown after the app saved the skin the user tapped as the default. {name} is the skin name."},
     {"key":"Default","note":"Display › Skin: tag on the tile of the skin that is saved as the default but not served yet."},
     {"key":"Tap a skin to open it. Decaid Lab switches to it at once.","note":"Display › Skin: line above the skin tiles when the app can switch skins itself. A tap makes the app show that skin in place of this one."},
-    {"key":"Decaid Lab did not open {name}. It still serves the skin you are looking at.","note":"Display › Skin: shown when the app accepted a switch but this page is still on screen after the wait. {name} is the skin name."}
+    {"key":"Decaid Lab did not open {name}. It still serves the skin you are looking at.","note":"Display › Skin: shown when the app accepted a switch but this page is still on screen after the wait. {name} is the skin name."},
+    {"key":"Stopped at target weight","note":"Live foot and History data page: one line under a finished shot that says why the shot ended. The shot stopped when the cup reached the target weight."},
+    {"key":"Stopped at target volume","note":"Live foot and History data page: one line under a finished shot that says why the shot ended. The shot stopped when the machine had poured the target volume of water."},
+    {"key":"Profile ended","note":"Live foot and History data page: one line under a finished shot that says why the shot ended. The machine ran the last step of the profile to its end."},
+    {"key":"Stopped by hand","note":"Live foot and History data page: one line under a finished shot that says why the shot ended. A person stopped the shot, with the stop button or from another app."},
+    {"key":"Stopped by a machine error","note":"Live foot and History data page: one line under a finished shot that says why the shot ended. The machine reported a fault and stopped the shot."}
   ]
 }

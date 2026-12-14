@@ -10,7 +10,7 @@ import { CUP_WARMER_STATUS, isWarmerOn } from 'src/stores/cup-warmer.js';
 import { isNoReading } from 'src/data/reading.js';
 import { createLiveGates } from 'src/screens/live-gates.js';
 import { dimStateFor, liveDim } from 'src/screens/live-dimming.js';
-import { r2MachineLimits } from 'src/data/adapters-r.js';
+import { machineClassFromServedSet, r2MachineLimits } from 'src/data/adapters-r.js';
 import {
     isRunning, stateForKey, DEFAULT_PRESETS, MACHINE_KEYS, STOP_STATE,
     steamStopFrom, waterStopFrom, armValueFor,
@@ -255,6 +255,7 @@ export class LiveWiring {
         this.#foldTare(now);
 
         this.host.limits = r2MachineLimits(this.capabilities ? this.capabilities.entries : null).value;
+        this.host.machineClass = machineClassFromServedSet(this.capabilities ? this.capabilities.entries : null);
         const targets = this.workflow ? this.workflow.targets : Object.freeze({});
         this.host.targets = targets;
 

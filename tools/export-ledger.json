@@ -10,7 +10,7 @@
     "fitWorkerCount": "src/lib/puck-fit-runner.js: the number of workers for a fit, the start count capped by the cores; startFit uses it as the default of workerCount. test/puck-fit-runner.test.mjs checks it.",
     "hostEntryUrl": "src/lib/host-exit.js: the address of the host's stable entry point for a location. No screen in src/ calls it: a skin change no longer reloads the page, because the app serves the new skin only after its skin server starts again. test/host-exit.test.mjs checks it.",
     "reconnectDelay": "src/data/reconnect-policy.js: the wait before the next reconnect, for a policy and a failure count; attachReconnectPolicy calls it before each retry. test/reconnect-policy.test.mjs checks the growth, the cap and the jitter.",
-    "shotStopReason": "src/lib/stop-reason.js: why a shot ended, from its recorded reason and its numbers, in the same words for each machine. No screen in src/ shows a stop reason yet. test/stop-reason.test.mjs checks it.",
+    "shotStopReason": "src/lib/stop-reason.js: why a shot ended, from its recorded reason and its numbers, in the same words for each machine. shotStopText in the same module calls it, and the Live foot and the History data page show the words of that answer. test/stop-reason.test.mjs checks it.",
     "tclList": "src/lib/tcl-profile.js: the words of a Tcl list, with Tcl quoting and backslash rules; profileFromTcl reads the file and each step with it. test/tcl-profile.test.mjs checks braces, quotes and backslashes.",
     "expandSimpleShot": "src/lib/tcl-profile.js: the steps that de1app builds from the settings of a simple pressure or flow profile; profileFromTcl calls it. test/tcl-profile.test.mjs checks each step against the bundled de1app profiles."
   },

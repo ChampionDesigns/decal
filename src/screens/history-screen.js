@@ -16,6 +16,7 @@ import { SHOTS_STATUS, createShotsStore } from 'src/stores/shots-store.js';
 import { DEFAULT_TEMP_UNIT, normaliseUnit } from 'src/lib/temperature.js';
 import { ROUTES, hashFor, routeIdFromHash } from 'src/lib/app-routes.js';
 import { focusForEntry } from 'src/lib/input-modality.js';
+import { shotStopText } from 'src/lib/stop-reason.js';
 
 import 'src/screens/history-header.js';
 
@@ -352,6 +353,8 @@ export class HistoryScreen extends UiElement {
                 .derivationB=${viewer.derivationB}
                 .failure=${viewer.failure}
                 .rows=${viewer.rows}
+                .stopA=${this.#stopOf(viewer, viewer.shotA, viewer.derivationA)}
+                .stopB=${this.#stopOf(viewer, viewer.shotB, viewer.derivationB)}
                 .listWindow=${this.#window()}
                 shot-a=${this.shotA}
                 shot-b=${this.shotB}
@@ -359,6 +362,11 @@ export class HistoryScreen extends UiElement {
                 @page-change=${this.#onPageTurn}
             ></history-data-page>
         `;
+    }
+
+    #stopOf(viewer, id, derivation) {
+        const machineClass = this.boot?.capabilities?.machineClass?.() ?? null;
+        return shotStopText(viewer.shotOf(id), derivation, machineClass);
     }
 
     #renderPicker(region, slotId, name, value, options) {
