@@ -3047,7 +3047,8 @@ export class SettingsBespokeLeaf extends UiElement {
         const isRunning = machine !== null && machine === state;
 
         const finished = !isRunning && this._procedureSeen === state;
-        const blocked = (blockedBy !== null && machine === blockedBy) || hold !== null;
+        const held = hold !== null && !isRunning;
+        const blocked = (blockedBy !== null && machine === blockedBy) || held;
 
         const status = isRunning ? running
             : (finished ? done
@@ -3082,7 +3083,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     : nothing}
                 ${blocked
                     ? html`<span id=${`${id}-blocked`} class="ui-caption prose"
-                        >${hold !== null
+                        >${held
                             ? t(hold.text, hold.values)
                             : html`${t(blockedReason)} — ${t(blockedRemedy)}`}</span
                     >`

@@ -3047,6 +3047,20 @@ for (const geometry of GATE_A_GEOMETRIES) {
                             });
                             await page.settle();
                             assert.deepEqual(await stateRequestsSince(before), []);
+                            const report = await reportOf('descale');
+                            assert.equal(report.startDisabled, true);
+                            assert.match(report.blocked ?? '', /steam heater must cool to 60°C or below/i,
+                                'the page says why nothing started');
+                        });
+
+                        test('a running cycle shows no note about starting one', async () => {
+                            await steamIs(null);
+                            await revisit('maintenance-machine-descaling');
+                            await machineIs('descaling');
+                            const report = await reportOf('descale');
+                            await machineIs('idle');
+                            assert.match(report.status ?? '', /descaling/i);
+                            assert.equal(report.blocked, null);
                         });
 
                         test('a hot steam heater does not block Transport Mode', async () => {
