@@ -9,14 +9,12 @@ export const SENSOR_TARGETS = Object.freeze([
     Object.freeze({
         id: 'temperature', kind: SENSOR_KIND.OFFSET, readingKey: 'groupTemperature',
         unit: '°C', step: 0.1, heading: 'Temperature',
+        stored: Object.freeze({ min: -10, max: 10 }),
     }),
     Object.freeze({
         id: 'pressure', kind: SENSOR_KIND.RATIO, readingKey: 'pressure',
         unit: 'bar', step: 0.01, heading: 'Pressure',
-    }),
-    Object.freeze({
-        id: 'flow', kind: SENSOR_KIND.RATIO, readingKey: 'flow',
-        unit: 'ml/s', step: 0.01, heading: 'Flow',
+        stored: Object.freeze({ min: 0.2, max: 5 }),
     }),
 ]);
 
@@ -36,6 +34,7 @@ export const CORRECTION_PROBLEM = Object.freeze({
     NOT_RUNNING: 'notRunning',
     ZERO_REFERENCE: 'zeroReference',
     OUT_OF_BAND: 'outOfBand',
+    OUT_OF_MACHINE: 'outOfMachine',
     AT_FACTORY: 'atFactory',
 });
 
@@ -79,15 +78,23 @@ export function previewCalibration(kind, current, reported, measured) {
     return current * (measured / reported);
 }
 
-export function referenceRange(target, reported) {
-    if (!target || !Number.isFinite(reported)) return null;
+const storedProblem = (target, value) => target?.stored
+    && (value < target.stored.min || value > target.stored.max);
+
+export function referenceRange(target, reported, current) {
+    if (!target || !Number.isFinite(reported) || !Number.isFinite(current)) return null;
     let low = WIRE_MIN;
     let high = WIRE_MAX_EXCLUSIVE - 1 / WIRE_SCALE;
+    const narrow = (a, b) => {
+        low = Math.max(low, Math.min(a, b));
+        high = Math.min(high, Math.max(a, b));
+    };
     if (target.kind === SENSOR_KIND.RATIO) {
-        if (encodesZero(reported)) return null;
-        const ends = [reported * RATIO_BAND.min, reported * RATIO_BAND.max];
-        low = Math.max(low, Math.min(...ends));
-        high = Math.min(high, Math.max(...ends));
+        if (encodesZero(reported) || encodesZero(current)) return null;
+        narrow(reported * RATIO_BAND.min, reported * RATIO_BAND.max);
+        narrow(reported * (target.stored.min / current), reported * (target.stored.max / current));
+    } else {
+        narrow(reported + (target.stored.min - current), reported + (target.stored.max - current));
     }
     const decimals = String(target.step).split('.')[1]?.length ?? 0;
     const round = (value) => Number(value.toFixed(decimals));
@@ -110,6 +117,7 @@ export function correctionProblem(target, { current, reported, measured } = {}) 
     }
     const next = previewCalibration(target?.kind, current, reported, measured);
     if (!inWire(next)) return CORRECTION_PROBLEM.OUT_OF_WIRE;
+    if (storedProblem(target, next)) return CORRECTION_PROBLEM.OUT_OF_MACHINE;
     return null;
 }
 

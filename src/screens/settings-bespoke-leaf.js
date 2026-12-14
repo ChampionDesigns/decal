@@ -205,7 +205,6 @@ const LEAF_CAPABILITY = Object.freeze({
 const SENSOR_CAPTION = Object.freeze({
     temperature: 'Put a reference thermometer in the water at the group. When both read steadily, capture the machine reading and enter what the thermometer reads. The machine adds the difference to its temperature offset.',
     pressure: 'Run water through a reference pressure gauge. When the pressure is steady, capture the machine reading and enter what the gauge reads. The machine multiplies its pressure factor by the ratio.',
-    flow: 'Run water into a cup on a scale. When the flow is steady, capture the machine reading and enter the flow that the scale shows, in ml/s. The machine multiplies its flow factor by the ratio.',
 });
 
 const SENSOR_PROBLEM_TEXT = Object.freeze({
@@ -216,6 +215,7 @@ const SENSOR_PROBLEM_TEXT = Object.freeze({
     [CORRECTION_PROBLEM.NOT_RUNNING]: 'The captured reading is zero. Run water, then capture again.',
     [CORRECTION_PROBLEM.ZERO_REFERENCE]: 'The reference value cannot be zero.',
     [CORRECTION_PROBLEM.OUT_OF_BAND]: 'The reference is too far from the machine reading. Check the reference.',
+    [CORRECTION_PROBLEM.OUT_OF_MACHINE]: 'The result is outside the range that the machine stores. Check the reference.',
     [CORRECTION_PROBLEM.AT_FACTORY]: 'The stored value is the factory value.',
 });
 
@@ -2470,8 +2470,8 @@ export class SettingsBespokeLeaf extends UiElement {
         const writing = snapshot.writing !== null;
         const live = snapshot.live?.[id] ?? null;
         const captured = entry?.captured ?? null;
-        const range = Number.isFinite(captured) ? referenceRange(target, captured) : null;
-        const measured = this.#sensorReference(target, captured);
+        const range = Number.isFinite(captured) ? referenceRange(target, captured, entry?.current ?? null) : null;
+        const measured = this.#sensorReference(target);
         const values = { current: entry?.current ?? null, reported: captured, measured };
         const problem = correctionProblem(target, values);
         const next = problem === null
@@ -2521,7 +2521,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     ? html`<ui-stepper
                         id=${`sensor-${id}-reference`}
                         editable
-                        .value=${measured}
+                        .value=${measured ?? this.#sensorStart(target, captured, range)}
                         .min=${range.min}
                         .max=${range.max}
                         .step=${range.step}
@@ -2553,12 +2553,13 @@ export class SettingsBespokeLeaf extends UiElement {
             </section>`;
     }
 
-    #sensorReference(target, captured) {
+    #sensorReference(target) {
         const typed = this._sensorRef?.[target.id];
-        if (Number.isFinite(typed)) return typed;
-        if (!Number.isFinite(captured)) return null;
-        const range = referenceRange(target, captured);
-        if (!range) return null;
+        return Number.isFinite(typed) ? typed : null;
+    }
+
+    #sensorStart(target, captured, range) {
+        if (!range || !Number.isFinite(captured)) return null;
         const rounded = Number(formatReading(target, captured));
         return Math.min(range.max, Math.max(range.min, rounded));
     }
@@ -2566,8 +2567,9 @@ export class SettingsBespokeLeaf extends UiElement {
     #sensorField(id) {
         if (typeof id !== 'string' || !id.startsWith('sensor-') || !id.endsWith('-reference')) return null;
         const target = sensorTarget(id.slice('sensor-'.length, -'-reference'.length));
-        const captured = this.deps?.sensorCalibration?.get?.()?.targets?.[target?.id]?.captured ?? null;
-        const range = target && Number.isFinite(captured) ? referenceRange(target, captured) : null;
+        const entry = this.deps?.sensorCalibration?.get?.()?.targets?.[target?.id] ?? null;
+        const captured = entry?.captured ?? null;
+        const range = target && Number.isFinite(captured) ? referenceRange(target, captured, entry?.current ?? null) : null;
         if (!range) return null;
         const key = `sensor-${target.id}`;
         return {
@@ -2575,7 +2577,7 @@ export class SettingsBespokeLeaf extends UiElement {
             limits: { [key]: range },
             key,
             range,
-            value: this.#sensorReference(target, captured),
+            value: this.#sensorReference(target) ?? this.#sensorStart(target, captured, range),
             level: 1,
         };
     }
@@ -2600,7 +2602,12 @@ export class SettingsBespokeLeaf extends UiElement {
         const store = this.deps?.sensorCalibration;
         const snapshot = store?.get?.() ?? null;
         const entry = snapshot?.targets?.[id] ?? null;
-        if (!entry) return;
+        const target = sensorTarget(id);
+        if (!entry || !target || snapshot.writing !== null) return;
+        const problem = action === 'reset'
+            ? resetProblem(target, { current: entry.current, factory: entry.factory })
+            : correctionProblem(target, { current: entry.current, reported: entry.captured, measured });
+        if (problem !== null) return;
         store.clearResult?.();
         this._sensorAsk = Object.freeze({
             id,

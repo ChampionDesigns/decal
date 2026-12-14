@@ -58,6 +58,7 @@ export function createSensorCalibrationStore({
     let samples = [];
     let repaintedAt = -Infinity;
     let loading = null;
+    let sending = false;
 
     const publish = (patch) => store.set({ ...store.get(), ...patch, version: store.get().version + 1 });
     const supported = () => machineClass() === 'de1';
@@ -105,11 +106,26 @@ export function createSensorCalibrationStore({
         return Object.freeze(Object.fromEntries(SENSOR_TARGETS.map((t) => [t.id, readingOf(t, latest)])));
     }
 
+    function dropSamples() {
+        samples = [];
+        repaintedAt = -Infinity;
+        const live = store.get().live;
+        if (Object.values(live).every((value) => value === null || value === undefined)) return store.get();
+        return publish({ live: Object.freeze(Object.fromEntries(SENSOR_TARGETS.map((t) => [t.id, null]))) });
+    }
+
     async function put(id, body, asOf) {
-        const result = await callRoute(transport, 'putMachineCalibrationByTarget', {
-            params: { target: id },
-            body,
-        });
+        dropSamples();
+        sending = true;
+        let result;
+        try {
+            result = await callRoute(transport, 'putMachineCalibrationByTarget', {
+                params: { target: id },
+                body,
+            });
+        } finally {
+            sending = false;
+        }
         if (asOf !== epoch) return SENSOR_OUTCOME.FAILED;
         if (result.ok) return SENSOR_OUTCOME.WRITTEN;
         log.warn(`sensor calibration write ${id} refused: ${result.status ?? 'no status'}`);
@@ -172,7 +188,8 @@ export function createSensorCalibrationStore({
         },
 
         observe(snapshot) {
-            if (!snapshot || snapshot.ok !== true) return;
+            if (!snapshot || snapshot.ok !== true || sending) return;
+            if (samples.length > 0 && samples[samples.length - 1].snapshot === snapshot) return;
             const at = now();
             samples.push({ at, snapshot });
             windowed(at);
@@ -226,11 +243,7 @@ export function createSensorCalibrationStore({
         },
 
         lapse() {
-            samples = [];
-            repaintedAt = -Infinity;
-            const live = store.get().live;
-            if (Object.values(live).every((value) => value === null || value === undefined)) return store.get();
-            return publish({ live: Object.freeze(Object.fromEntries(SENSOR_TARGETS.map((t) => [t.id, null]))) });
+            return dropSamples();
         },
 
         clearResult() {

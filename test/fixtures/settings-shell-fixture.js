@@ -977,7 +977,6 @@ const SERVER = {
     sensorCal: {
         temperature: { current: 0, factory: 0 },
         pressure: { current: 1, factory: 1 },
-        flow: { current: 1, factory: 1 },
     },
     sensorCalPuts: [],
     /**
@@ -1207,8 +1206,7 @@ function createFixtureTransport() {
                     return ok(JSON.parse(JSON.stringify(SERVER.led)));
 
                 case 'GET /machine/calibration/temperature':
-                case 'GET /machine/calibration/pressure':
-                case 'GET /machine/calibration/flow': {
+                case 'GET /machine/calibration/pressure': {
                     const target = path.split('/').pop();
                     const source = query?.source ?? 'current';
                     const offset = target === 'temperature';
@@ -1221,8 +1219,7 @@ function createFixtureTransport() {
                 }
 
                 case 'PUT /machine/calibration/temperature':
-                case 'PUT /machine/calibration/pressure':
-                case 'PUT /machine/calibration/flow': {
+                case 'PUT /machine/calibration/pressure': {
                     const target = path.split('/').pop();
                     const reported = body?.de1ReportedValue;
                     const measured = body?.measuredValue;

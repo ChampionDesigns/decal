@@ -53,7 +53,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 return el ? { disabled: el.disabled === true } : null;
             };
             const pane = screen.shadowRoot.getElementById('leaf-pane');
-            const stepper = root?.getElementById('sensor-pressure-reference') ?? null;
+            const stepperOf = (id) => {
+                const el = root?.getElementById(id) ?? null;
+                return el ? { min: el.min, max: el.max, step: el.step, value: el.value } : null;
+            };
             const box = leaf?.getBoundingClientRect();
             return {
                 selected: screen.leafId,
@@ -74,7 +77,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 },
                 temperatureLive: text('sensor-temperature-live'),
                 temperatureCurrent: text('sensor-temperature-current'),
-                stepper: stepper ? { min: stepper.min, max: stepper.max, step: stepper.step, value: stepper.value } : null,
+                temperature: {
+                    captured: text('sensor-temperature-captured'),
+                    preview: text('sensor-temperature-preview'),
+                    calibrate: button('sensor-temperature-calibrate'),
+                },
+                stepper: stepperOf('sensor-pressure-reference'),
+                temperatureStepper: stepperOf('sensor-temperature-reference'),
+                confirmOpen: root?.getElementById('sensor-confirm')?.open === true,
                 width: box ? box.width : 0,
                 paneWidth: pane ? pane.getBoundingClientRect().width : 0,
                 scrollsInline: pane ? pane.scrollWidth > pane.clientWidth + 1 : false,
@@ -89,6 +99,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await leaf.updateComplete;
             return true;
         }, id);
+
+        const enter = (id, value) => page.evalFn(async (target, typed) => {
+            const leaf = window.__settings.bespokeEl();
+            leaf.shadowRoot.getElementById(target)
+                .dispatchEvent(new CustomEvent('change', { detail: { value: typed }, bubbles: true, composed: true }));
+            await leaf.updateComplete;
+            return true;
+        }, id, value);
 
         const dialog = (answer) => page.evalFn(async (which) => {
             const leaf = window.__settings.bespokeEl();
@@ -128,18 +146,17 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual(seen.server.wire, []);
         });
 
-        test('on a DE1 the page reads each sensor, current and factory, and shows the factors', async () => {
+        test('on a DE1 the page reads temperature and pressure, current and factory, and shows the factors', async () => {
             await serve([]);
             await show();
             const seen = await view();
             assert.equal(seen.listed, true);
             assert.equal(seen.empty, false);
             assert.deepEqual(seen.blocks.filter((id) => /^sensor-(temperature|pressure|flow)$/.test(id)),
-                ['sensor-temperature', 'sensor-pressure', 'sensor-flow']);
+                ['sensor-temperature', 'sensor-pressure'], 'no flow block');
             assert.deepEqual(seen.server.wire, [
                 'GET /machine/calibration/temperature', 'GET /machine/calibration/temperature',
                 'GET /machine/calibration/pressure', 'GET /machine/calibration/pressure',
-                'GET /machine/calibration/flow', 'GET /machine/calibration/flow',
             ]);
             assert.equal(seen.pressure.current, '1.0000');
             assert.equal(seen.pressure.factory, '1.0000');
@@ -158,20 +175,19 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(seen.pressure.capture.disabled, false);
         });
 
-        test('a capture offers a reference inside the band and previews the new factor', async () => {
+        test('a capture offers a reference inside the band, and Calibrate waits for the user to enter one', async () => {
             await click('sensor-pressure-capture');
             const seen = await view();
             assert.match(seen.pressure.captured, /^6\.10 /);
             assert.deepEqual(seen.stepper, { min: 4.58, max: 8.11, step: 0.01, value: 6.1 });
-            assert.equal(seen.pressure.preview, '1.0000 becomes 1.0000');
+            assert.equal(seen.pressure.preview, 'Enter the reference value.');
+            assert.equal(seen.pressure.calibrate.disabled, true, 'the captured reading is not a reference');
+            await click('sensor-pressure-calibrate');
+            const untouched = await view();
+            assert.equal(untouched.confirmOpen, false);
+            assert.deepEqual(untouched.server.puts, []);
 
-            await page.evalFn(async () => {
-                const leaf = window.__settings.bespokeEl();
-                leaf.shadowRoot.getElementById('sensor-pressure-reference')
-                    .dispatchEvent(new CustomEvent('change', { detail: { value: 6.4 }, bubbles: true, composed: true }));
-                await leaf.updateComplete;
-                return true;
-            });
+            await enter('sensor-pressure-reference', 6.4);
             const typed = await view();
             assert.equal(typed.pressure.preview, '1.0000 becomes 1.0492');
             assert.equal(typed.pressure.calibrate.disabled, false);
@@ -219,6 +235,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
             await page.settle();
             await click('sensor-pressure-capture');
+            await enter('sensor-pressure-reference', 6.2);
             await click('sensor-pressure-calibrate');
             const before = await view();
             const reads = before.server.wire.length;
@@ -229,7 +246,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 for (let i = 0; i < 20; i += 1) {
                     await new Promise((r) => setTimeout(r, 30));
                     await leaf.updateComplete;
-                    if (window.__settings.stores().sensorCalibration.get().targets.flow.load === 'ready') break;
+                    if (window.__settings.stores().sensorCalibration.get().targets.pressure.load === 'ready') break;
                 }
                 const el = leaf.shadowRoot.getElementById('sensor-confirm');
                 el.dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
@@ -238,9 +255,27 @@ for (const geometry of GATE_A_GEOMETRIES) {
             });
             assert.deepEqual(open, { was: true, now: false });
             const seen = await view();
-            assert.equal(seen.server.wire.length - reads, 6, 'one read of each sensor, current and factory');
+            assert.equal(seen.server.wire.length - reads, 4, 'one read of each sensor, current and factory');
             assert.equal(seen.server.puts.length, 2, 'the confirm from before the forget sent nothing');
             assert.equal(seen.pressure.current, '1.0000');
+        });
+
+        test('a temperature reference that the machine would clamp cannot be sent', async () => {
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+            await click('sensor-temperature-capture');
+            const seen = await view();
+            assert.match(seen.temperature.captured, /^92\.5 /);
+            assert.deepEqual(seen.temperatureStepper, { min: 82.5, max: 102.5, step: 0.1, value: 92.5 });
+            await enter('sensor-temperature-reference', 9.25);
+            const typo = await view();
+            assert.equal(typo.temperature.preview, 'The result is outside the range that the machine stores. Check the reference.');
+            assert.equal(typo.temperature.calibrate.disabled, true);
+            const puts = typo.server.puts.length;
+            await click('sensor-temperature-calibrate');
+            const after = await view();
+            assert.equal(after.confirmOpen, false);
+            assert.equal(after.server.puts.length, puts);
         });
 
         test('a feed that stops clears the machine reading', async () => {

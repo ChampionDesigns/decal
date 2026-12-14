@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "24cc492109b2b6162b3b1f32e43f3137e56de351c6aa89d8f0d151a4452356b2",
+  "sourceSha256": "c583635f43a427f487546a4dbf63f77393f6cd80bd86d6fbe4f657151cc5834f",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1240,7 +1240,6 @@
     "This page works only with a DE1. The machine did not report that it is a DE1.": "This page works only with a DE1. The machine did not report that it is a DE1.",
     "Put a reference thermometer in the water at the group. When both read steadily, capture the machine reading and enter what the thermometer reads. The machine adds the difference to its temperature offset.": "Put a reference thermometer in the water at the group. When both read steadily, capture the machine reading and enter what the thermometer reads. The machine adds the difference to its temperature offset.",
     "Run water through a reference pressure gauge. When the pressure is steady, capture the machine reading and enter what the gauge reads. The machine multiplies its pressure factor by the ratio.": "Run water through a reference pressure gauge. When the pressure is steady, capture the machine reading and enter what the gauge reads. The machine multiplies its pressure factor by the ratio.",
-    "Run water into a cup on a scale. When the flow is steady, capture the machine reading and enter the flow that the scale shows, in ml/s. The machine multiplies its flow factor by the ratio.": "Run water into a cup on a scale. When the flow is steady, capture the machine reading and enter the flow that the scale shows, in ml/s. The machine multiplies its flow factor by the ratio.",
     "Offset now": "Offset now",
     "Factor now": "Factor now",
     "Factory value": "Factory value",
@@ -1257,6 +1256,7 @@
     "The captured reading is zero. Run water, then capture again.": "The captured reading is zero. Run water, then capture again.",
     "The reference value cannot be zero.": "The reference value cannot be zero.",
     "The reference is too far from the machine reading. Check the reference.": "The reference is too far from the machine reading. Check the reference.",
+    "The result is outside the range that the machine stores. Check the reference.": "The result is outside the range that the machine stores. Check the reference.",
     "The stored value is the factory value.": "The stored value is the factory value.",
     "Reading the machine.": "Reading the machine.",
     "The machine did not answer.": "The machine did not answer.",
