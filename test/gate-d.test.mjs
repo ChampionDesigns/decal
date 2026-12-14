@@ -441,7 +441,7 @@ describe('handler-body gates, re-read at the pin', () => {
 
     test('KV: a missing key is 200-with-null, never 404 (settled here)', () => {
         const src = dart('lib/src/services/webserver/kv_store_handler.dart');
-        assert.match(src, /return jsonOk\(await store\.get\(namespace: namespace, key: key\)\);/);
+        assert.match(src, /\(\) => store\.get\(namespace: namespace, key: key\),\s*jsonOk,/);
         assert.ok(!/jsonNotFound/.test(src), 'this handler has no 404 path at all');
         assert.ok(gateKinds('getStoreByNamespaceByKey').includes('settled-by-this-table'));
     });

@@ -6,7 +6,7 @@ it is knowledge worth deriving, because a copy has no way to notice when the fac
 
 | file | what it is |
 |---|---|
-| `rea-routes.generated.js` | **generated** — the complete documented surface: 155 REST rows over 112 paths, 13 socket channels. Do not edit. |
+| `rea-routes.generated.js` | **generated** — the complete documented surface: 174 REST rows over 128 paths, 16 socket channels. Do not edit. |
 | `rea-routes.js` | hand-written — lookup, spelling, and the five call helpers the stores actually call (each row names its consumer file, and a test reads that file for the call). Everything else in the table is reached with `callRoute`. |
 | `../../scripts/generate-rea-routes.js` | the generator, with the named exceptions. |
 | `../../scripts/lib/yaml-subset.js` | the YAML reader it stands on — a refusing subset, no npm. |
@@ -52,7 +52,7 @@ Retired for want of a caller, each reachable by id through `callRoute`: `sensors
 ## Three rows do not match the document, deliberately
 
 The handler body is the authority — not `rest_v1.yml`, not any
-JSDoc. Where they disagree at `a7ac5e45`, the generator applies a **named exception** and
+JSDoc. Where they disagree at `a83ab5a8`, the generator applies a **named exception** and
 the table states the handler's truth. Each exception carries its handler evidence, and each
 **hard-fails the generator the moment the document is fixed**, so it deletes itself instead of
 rotting. All three are upstream asks; none is worked around at a call site.
@@ -60,7 +60,7 @@ rotting. All three are upstream asks; none is worked around at a call site.
 | exception | the document says | the handler does | evidence |
 |---|---|---|---|
 | `shots-orderBy-not-read` | `GET /shots` takes `orderBy` | reads `order` only; `orderBy` occurs in no handler | `shots_handler.dart` `_getShots` :93, :109 |
-| `plugins-passthrough-any-method` | `/plugins/{id}/{endpoint}` is GET-only | `app.all`, dispatching on `req.method`, body forwarded verbatim | `plugins_handler.dart:141`, `:392` |
+| `plugins-passthrough-any-method` | `/plugins/{id}/{endpoint}` is GET-only | `app.all`, dispatching on `req.method`, body forwarded verbatim | `plugins_handler.dart:200`, `:454` |
 | `account-proxy-query-passthrough` | the support proxy GET takes no query | relays the raw query string to the upstream URI | `account_proxy_handler.dart:25`, `DecentProxyService._buildUri` |
 
 A fourth exception, `sensors-list-key-is-id`, **was found by this repo's own contract

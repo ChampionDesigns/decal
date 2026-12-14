@@ -160,12 +160,15 @@ describe('the two real specs', () => {
         // (manifest, scale/info, scales/{id}/tare, six under grinder) and one removed
         // (machine/stopAtWeight, with its three schemas). 107 -> 109 schemas at the 2f831b54
         // re-pin: NativeShaping and NativeShapingReport.
-        assert.equal(Object.keys(rest.paths).length, 120);
-        assert.equal(Object.keys(rest.components.schemas).length, 110);
+        assert.equal(Object.keys(rest.paths).length, 128);
+        assert.equal(Object.keys(rest.components.schemas).length, 127);
         assert.ok(rest.components.schemas.ShotListItem);
         assert.ok(rest.components.schemas.NativeShaping);
         assert.ok(rest.components.schemas.NativeShapingReport);
-        for (const p of ['/api/v1/manifest', '/api/v1/scale/info', '/api/v1/scales/{id}/tare', '/api/v1/grinder/info']) {
+        assert.ok(rest.components.schemas.StoreError);
+        assert.ok(rest.components.schemas.DeferredImportStatus);
+        for (const p of ['/api/v1/manifest', '/api/v1/scale/info', '/api/v1/scales/{id}/tare', '/api/v1/grinder/info',
+            '/api/v1/machine/firmware/check', '/api/v1/data/import/{id}']) {
             assert.ok(rest.paths[p], p);
         }
         assert.equal(rest.paths['/api/v1/machine/stopAtWeight'], undefined);
@@ -173,8 +176,9 @@ describe('the two real specs', () => {
 
     test('websocket_v1.yml parses to the expected shape', () => {
         assert.equal(ws.asyncapi, '3.1.0');
-        assert.equal(Object.keys(ws.channels).length, 15);
-        assert.equal(Object.keys(ws.operations).length, 19);
+        assert.equal(Object.keys(ws.channels).length, 16);
+        assert.equal(Object.keys(ws.operations).length, 20);
+        assert.ok(ws.channels.AppEvents);
         assert.ok(ws.channels.GrinderSnapshot);
         assert.ok(ws.channels.ScaleSnapshotById);
     });
