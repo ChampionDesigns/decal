@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "26ae541eb517381c6d614d566f4f864015cb3c31260b1a7e44179098baea42c3",
+  "sourceSha256": "9e8e673a6504f87610cb4312ef25e8e0945182702b704b2eccb0541aa8b4b602",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1216,6 +1216,11 @@
     "{name} is now the default skin. Decaid Lab opens it when it starts its skin server again, for example after the app restarts. Until then, it serves the skin you are looking at.": "{name} is now the default skin. Decaid Lab opens it when it starts its skin server again, for example after the app restarts. Until then, it serves the skin you are looking at.",
     "Default": "Default",
     "Tap a skin to open it. Decaid Lab switches to it at once.": "Tap a skin to open it. Decaid Lab switches to it at once.",
-    "Decaid Lab did not open {name}. It still serves the skin you are looking at.": "Decaid Lab did not open {name}. It still serves the skin you are looking at."
+    "Decaid Lab did not open {name}. It still serves the skin you are looking at.": "Decaid Lab did not open {name}. It still serves the skin you are looking at.",
+    "Stopped at target weight": "Stopped at target weight",
+    "Stopped at target volume": "Stopped at target volume",
+    "Profile ended": "Profile ended",
+    "Stopped by hand": "Stopped by hand",
+    "Stopped by a machine error": "Stopped by a machine error"
   }
 }

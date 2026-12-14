@@ -10,6 +10,7 @@ import { typeRoles } from 'src/components/type-roles.js';
 import { ChartFeed } from 'src/lib/chart-feed.js';
 import { CLOCK_TICK_MS, DEFAULT_CLOCK_FORMAT, wallClock } from 'src/lib/wall-clock.js';
 import { ratioText, scalarText, shotClock, shotGrind, shotName } from 'src/lib/shot-summary.js';
+import { shotStopText } from 'src/lib/stop-reason.js';
 import { hasReading } from 'src/data/reading.js';
 import { readShotAnnotations } from 'src/data/rea-shot-record.js';
 import { I18nController } from 'src/lib/i18n.js';
@@ -235,6 +236,7 @@ export class LiveScreen extends UiElement {
 
         /** The R2 limits table. No range is read from anywhere else. */
         limits: { attribute: false },
+        machineClass: { attribute: false },
 
         /** limit key -> the machine's current target. A key with no value is a control
          *  with nothing to show, and it renders as an absence rather than as a zero. */
@@ -658,6 +660,14 @@ export class LiveScreen extends UiElement {
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
             line-height: 1.25;
+        }
+
+        .foot-shot .shot-stop {
+            color: var(--ui-muted);
+            font-size: var(--ui-text-md);
+            line-height: 1.25;
+            white-space: normal;
+            overflow-wrap: anywhere;
         }
 
         .shot-charge {
@@ -1389,6 +1399,7 @@ export class LiveScreen extends UiElement {
         const shot = this.storedShot;
         const clock = shotClock(shot ? shot.timestamp : null);
         const title = shot ? shotName(shot) : '';
+        const stop = shotStopText(shot, this.storedDerivation, this.machineClass);
         const dose = this.#bandDerivation && this.#bandDerivation.ok
             ? this.#bandDerivation.scalars.dose : null;
         return html`
@@ -1404,7 +1415,8 @@ export class LiveScreen extends UiElement {
                                 })}</span>
                             </p>
                         </div>
-                        ${title ? html`<p class="shot-profile">${title}</p>` : nothing}`
+                        ${title ? html`<p class="shot-profile">${title}</p>` : nothing}
+                        ${stop ? html`<p id="shot-stop" class="shot-stop">${t(stop)}</p>` : nothing}`
                     : nothing}
                 <div class="shot-nav">
                     <ui-icon-button id="shot-older" size="md"

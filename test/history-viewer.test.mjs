@@ -21,6 +21,7 @@ import { deriveFromRecord, shiftSeriesX } from '../src/lib/shot-derivation.js';
 import { ALIGNMENT_OFFSET_LIMIT_S, ALIGNMENT_SLOT } from '../src/lib/alignment-offset.js';
 import { abChannelSpecs, abRecords, COMPARISON_ALPHA, COMPARISON_DASH } from '../src/lib/history-series.js';
 import { FLOW_TOP_CHANNELS } from '../src/lib/history-series.js';
+import { shotStopText } from '../src/lib/stop-reason.js';
 
 const REPO = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const fixture = (name) => JSON.parse(readFileSync(path.join(REPO, 'tools/rea-fixtures', name), 'utf8'));
@@ -621,6 +622,56 @@ describe('the typed failure reaches a screen VERBATIM', () => {
         assert.deepEqual(failureRefusal(viewer.failure), {
             heading: 'busy', body: 'The machine answered 503.',
         });
+        viewer.stop();
+    });
+});
+
+describe('the record of a chosen shot outlives the page it was chosen on', () => {
+    const MADE_ON_DE1 = {
+        ...SHORT,
+        workflow: { ...SHORT.workflow, machine: { ...SHORT.workflow.machine, provenanceStatus: 'captured', model: 'DE1Pro' } },
+    };
+    const SERVED = new Map([...RECORDS, [SHORT.id, MADE_ON_DE1]]);
+
+    function pagedStage() {
+        const transport = {
+            request: async (route, options = {}) => {
+                if (route === '/shots') {
+                    const offset = Number(options.query?.offset ?? 0);
+                    const data = offset > 0 ? { ...PAGE, items: [], offset } : PAGE;
+                    return { ok: true, status: 200, data, notModified: false };
+                }
+                const record = SERVED.get(route.slice('/shots/'.length));
+                return record
+                    ? { ok: true, status: 200, data: record, notModified: false }
+                    : { ok: false, status: 404, message: 'no recording', data: null };
+            },
+        };
+        const store = createShotsStore({ transport });
+        const viewer = new HistoryViewer({ store, host: { requestUpdate() {} } });
+        return { store, viewer };
+    }
+
+    test('a page that does not list the shot still gives its record and its stop words', async () => {
+        const { store, viewer } = pagedStage();
+        await viewer.start();
+        await viewer.select('a', SHORT.id);
+        assert.equal(viewer.shotOf(SHORT.id)?.id, SHORT.id);
+        const before = shotStopText(viewer.shotOf(SHORT.id), viewer.derivationA, 'de1');
+        assert.equal(before, 'Profile ended');
+
+        await store.readPage({ limit: HISTORY_PAGE_SIZE, offset: HISTORY_PAGE_SIZE });
+        assert.equal(store.get().items.some((item) => item.id === SHORT.id), false, 'the page must not list it');
+        assert.equal(viewer.shotOf(SHORT.id)?.id, SHORT.id);
+        assert.equal(shotStopText(viewer.shotOf(SHORT.id), viewer.derivationA, 'de1'), before);
+        viewer.stop();
+    });
+
+    test('an id that the store never loaded and no page lists gives no record', async () => {
+        const { viewer } = pagedStage();
+        await viewer.start();
+        assert.equal(viewer.shotOf('not-a-shot'), null);
+        assert.equal(viewer.shotOf(null), null);
         viewer.stop();
     });
 });
