@@ -735,6 +735,70 @@ describe('the sleep mark across pages', () => {
         assert.deepEqual(server.writes, [], 'the mark taken at the second sleep still decides');
         assert.equal(p.wake.get().reason, WAKE_SKIP.CHOSEN_WHILE_ASLEEP);
     });
+
+    test('a sleep while the wake waits on the claim read keeps the new mark', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const shared = server.kv;
+        let hold = null;
+        server.kv = {
+            ...shared,
+            get(key) {
+                if (key === WAKE_CLAIM_KEY && hold) return hold.then(() => shared.get(key));
+                return shared.get(key);
+            },
+            set: (key, value) => shared.set(key, value),
+            remove: (key) => shared.remove(key),
+        };
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        await asleep(p, clock);
+        let release = null;
+        hold = new Promise((resolve) => { release = resolve; });
+        p.feed.emit('idle');
+        await clock.advance(WAKE_SETTLED_MS);
+        p.feed.emit('sleeping');
+        await clock.advance(1000);
+        assert.equal(await shared.get(WAKE_MARK_KEY), sleepMarkOf(WORKFLOW));
+        hold = null;
+        release();
+        await clock.advance(1000);
+        assert.equal(await shared.get(WAKE_MARK_KEY), sleepMarkOf(WORKFLOW), 'the old wake does not clear the new mark');
+        assert.equal(server.loads(), 0);
+    });
+
+    for (const [order, kept] of [['the page opened first', true], ['the page opened later', false]]) {
+        test(`with no page that saw the sleep, a choice made during sleep is ${kept ? 'kept' : 'replaced'} when ${order} wins the wake claim`, async () => {
+            const clock = fakeClock();
+            const server = fakeDecaid();
+            const early = page(server, clock, { id: 'page-a' });
+            await choose(early, WAKE.id);
+            early.feed.emit('sleeping');
+            await clock.flush();
+            server.workflow = { ...server.workflow, profile: structuredClone(OTHER.profile) };
+            const late = page(server, clock, { id: 'page-b' });
+            late.feed.emit('sleeping');
+            await clock.flush();
+
+            const [first, second] = kept ? [early, late] : [late, early];
+            first.feed.emit('idle');
+            await clock.flush();
+            second.feed.emit('idle');
+            await clock.advance(WAKE_SETTLE_LIMIT_MS);
+
+            assert.equal(first.wake.get().status, kept ? WAKE_STATUS.SKIPPED : WAKE_STATUS.LOADED);
+            assert.equal(second.wake.get().status, WAKE_STATUS.SKIPPED);
+            assert.equal(second.wake.get().reason, WAKE_SKIP.OTHER_PAGE);
+            if (kept) {
+                assert.equal(first.wake.get().reason, WAKE_SKIP.CHOSEN_WHILE_ASLEEP);
+                assert.deepEqual(server.writes, []);
+                assert.equal(server.workflow.profile.title, OTHER.profile.title);
+            } else {
+                assert.equal(server.loads(), 1);
+                assert.equal(server.workflow.profile.title, WAKE.profile.title);
+            }
+        });
+    }
 });
 
 describe('a wake load that half fails', () => {
