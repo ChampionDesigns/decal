@@ -361,6 +361,17 @@ describe('the literal scanner — a slash, a quote or a line end is read as the 
         assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
             ['coverage-constructed-path']);
     });
+
+    for (const [name, sep] of [['line separator', '\u2028'], ['paragraph separator', '\u2029']]) {
+        test(`a raw ${name} inside a quoted string does not end the string`, () => {
+            for (const q of ["'", '"']) {
+                const string = `const s = ${q}a${sep}b${q}; `;
+                assert.deepEqual(collectConstructedPaths(`${string}const p = \`/v1/\${id}/x\`;`), ['/v1//x']);
+                assert.deepEqual(collectRouteStrings(`${string}${route}`), ['/api/v1/notARoute']);
+                assert.deepEqual(extractStringLiterals(`${string}${route}`).map((s) => s.value), [`a${sep}b`, '/api/v1/notARoute']);
+            }
+        });
+    }
 });
 
 describe('markup — a slash between values in the text is a separator, a slash in an address is a path', () => {

@@ -61,6 +61,7 @@ export function buildIndex(table) {
 }
 
 const isLineEnd = (c) => c === '\n' || c === '\r' || c === '\u2028' || c === '\u2029';
+const endsString = (c) => c === '\n' || c === '\r';
 const plain = (c) => (c === '\0' ? '\ufffd' : c);
 
 function escapeEnd(code, j) {
@@ -81,7 +82,7 @@ function skipQuoted(code, start, regexes) {
         if (ch === '\\') { j = escapeEnd(code, j); continue; }
         if (quote === '`' && ch === '$' && code[j + 1] === '{') { j = skipInterpolation(code, j + 2, regexes); continue; }
         if (ch === quote) return j;
-        if (quote !== '`' && isLineEnd(ch)) return j;
+        if (quote !== '`' && endsString(ch)) return j;
     }
     return code.length;
 }
@@ -130,7 +131,7 @@ function scanLiteralsByBraceCount(code, regexes) {
             if (quote === '`' && ch === '$' && code[j + 1] === '{') { if (depth === 0) text += '\0'; interpolated = true; depth += 1; j += 1; continue; }
             if (depth > 0) { if (ch === '}') depth -= 1; continue; }
             if (ch === quote) break;
-            if (quote !== '`' && isLineEnd(ch)) break;
+            if (quote !== '`' && endsString(ch)) break;
             value += ch;
             text += plain(ch);
         }
@@ -163,7 +164,7 @@ function scanLiterals(code, from, to, out, regexes) {
                 continue;
             }
             if (ch === quote) break;
-            if (quote !== '`' && isLineEnd(ch)) break;
+            if (quote !== '`' && endsString(ch)) break;
             value += ch;
             text += plain(ch);
         }
