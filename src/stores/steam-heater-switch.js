@@ -39,13 +39,15 @@ export function createSteamHeaterSwitch({
             const value = raw === null || raw === undefined || raw === '' ? NaN : Number(raw);
             if (!Number.isFinite(value)) return 'failed';
             if (!(value > 0)) {
-                if (!held) return 'already off';
+                if (!held || claim === null) return 'already off';
                 owner = claim;
                 return 'off';
             }
             if (!(await write(model, false))) return 'failed';
-            held = true;
-            owner = claim;
+            if (claim !== null) {
+                held = true;
+                owner = claim;
+            }
             return 'off';
         } finally {
             model.destroy();

@@ -153,6 +153,15 @@ describe('the descale page turns the steam heater off and on through the steam s
         assert.deepEqual(h.written, [{ steamTargetTemperature: 0 }, { steamTargetTemperature: 150 }]);
     });
 
+    test('a call with no claim does not take an off heater from the claim that turned it off', async () => {
+        const h = harness();
+        const claim = h.heater.claim();
+        assert.equal(await claim.turnOffIfOn(), 'off');
+        assert.equal(await h.heater.turnOffIfOn(), 'already off');
+        assert.equal(await claim.turnOn(), true);
+        assert.deepEqual(h.written, [{ steamTargetTemperature: 0 }, { steamTargetTemperature: 150 }]);
+    });
+
     test('a claim that did not turn the heater off does not turn it on', async () => {
         const h = harness({ steam: 0 });
         const claim = h.heater.claim();
