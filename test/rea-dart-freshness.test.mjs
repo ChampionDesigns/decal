@@ -16,7 +16,7 @@ import {
     CONNECTION_ERROR_SEVERITY,
     SCAN_SCOPED_ERROR_KINDS,
 } from '../src/data/rea-devices.js';
-import { SERVED_CAPABILITIES } from '../src/stores/capabilities-store.js';
+import { SERVED_CAPABILITIES, CONDITIONAL_CAPABILITIES } from '../src/stores/capabilities-store.js';
 
 const CONNECTION_MANAGER = 'lib/src/controllers/connection_manager.dart';
 const SCAN_REPORT = 'lib/src/models/scan_report.dart';
@@ -130,6 +130,15 @@ describe('capabilities-store.js — the seven the handler actually adds', () => 
     test('SERVED_CAPABILITIES is what de1handler.dart adds, in handler order', () => {
         assert.deepEqual([...SERVED_CAPABILITIES], servedCapabilities(read(DE1_HANDLER)),
             'the served list has moved upstream. unknownEntries() answers from this copy.');
+    });
+
+    test('CONDITIONAL_CAPABILITIES is what the capabilities handler adds one by one', () => {
+        const source = read(DE1_HANDLER);
+        const at = source.indexOf("app.get('/api/v1/machine/capabilities'");
+        const end = source.indexOf("jsonOk({'capabilities'", at);
+        assert.ok(at > 0 && end > at, 'the capabilities handler no longer answers with jsonOk');
+        const added = [...source.slice(at, end).matchAll(/caps\.add\('([A-Za-z0-9_]+)'\)/g)].map((m) => m[1]);
+        assert.deepEqual([...CONDITIONAL_CAPABILITIES], added);
     });
 
     test('the check reads the handler, not a second copy of the list in a test', () => {

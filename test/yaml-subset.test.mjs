@@ -160,15 +160,17 @@ describe('the two real specs', () => {
         // (manifest, scale/info, scales/{id}/tare, six under grinder) and one removed
         // (machine/stopAtWeight, with its three schemas). 107 -> 109 schemas at the 2f831b54
         // re-pin: NativeShaping and NativeShapingReport.
-        assert.equal(Object.keys(rest.paths).length, 128);
-        assert.equal(Object.keys(rest.components.schemas).length, 127);
+        assert.equal(Object.keys(rest.paths).length, 129);
+        assert.equal(Object.keys(rest.components.schemas).length, 130);
         assert.ok(rest.components.schemas.ShotListItem);
         assert.ok(rest.components.schemas.NativeShaping);
         assert.ok(rest.components.schemas.NativeShapingReport);
         assert.ok(rest.components.schemas.StoreError);
         assert.ok(rest.components.schemas.DeferredImportStatus);
+        assert.ok(rest.components.schemas.PistonPurgeState);
+        assert.ok(rest.components.schemas.PistonPurgeStatus);
         for (const p of ['/api/v1/manifest', '/api/v1/scale/info', '/api/v1/scales/{id}/tare', '/api/v1/grinder/info',
-            '/api/v1/machine/firmware/check', '/api/v1/data/import/{id}']) {
+            '/api/v1/machine/firmware/check', '/api/v1/data/import/{id}', '/api/v1/machine/pistonPurge']) {
             assert.ok(rest.paths[p], p);
         }
         assert.equal(rest.paths['/api/v1/machine/stopAtWeight'], undefined);
@@ -176,11 +178,12 @@ describe('the two real specs', () => {
 
     test('websocket_v1.yml parses to the expected shape', () => {
         assert.equal(ws.asyncapi, '3.1.0');
-        assert.equal(Object.keys(ws.channels).length, 16);
-        assert.equal(Object.keys(ws.operations).length, 20);
+        assert.equal(Object.keys(ws.channels).length, 17);
+        assert.equal(Object.keys(ws.operations).length, 21);
         assert.ok(ws.channels.AppEvents);
         assert.ok(ws.channels.GrinderSnapshot);
         assert.ok(ws.channels.ScaleSnapshotById);
+        assert.ok(ws.channels.PistonPurge);
     });
 
     test('a deep value survives the walk intact', () => {
@@ -191,10 +194,10 @@ describe('the two real specs', () => {
     test('the long multi-line flow enum is read whole', () => {
         const states = rest.components.schemas.MachineState.enum;
         assert.ok(Array.isArray(states));
-        assert.equal(states.length, 21);
+        assert.equal(states.length, 22);
         assert.equal(states[0], 'booting');
         assert.equal(states[3], 'schedIdle');
-        assert.equal(states[states.length - 1], 'fwUpgrade');
+        assert.equal(states[states.length - 1], 'pistonPurge');
         assert.ok(states.every((s) => typeof s === 'string'));
     });
 

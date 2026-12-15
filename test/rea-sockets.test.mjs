@@ -376,9 +376,9 @@ describe('send: no queue, no invented delivery', () => {
 });
 
 describe('the channel table', () => {
-    test('there are ten channels and the five unconsumed ones are absent', () => {
+    test('there are eleven channels and the six unconsumed ones are absent', () => {
         const paths = Object.values(WS_CHANNELS).map((c) => c.path);
-        assert.equal(paths.length, 10);
+        assert.equal(paths.length, 11);
         for (const excluded of ['/ws/v1/machine/raw', '/ws/v1/logs', '/ws/v1/webview/logs',
             '/ws/v1/grinder/snapshot', '/ws/v1/scales/<id>/snapshot', '/ws/v1/app/events']) {
             assert.equal(paths.includes(excluded), false, `${excluded} is deliberately not consumed`);

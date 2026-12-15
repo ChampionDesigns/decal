@@ -6,7 +6,7 @@ it is knowledge worth deriving, because a copy has no way to notice when the fac
 
 | file | what it is |
 |---|---|
-| `rea-routes.generated.js` | **generated** — the complete documented surface: 174 REST rows over 128 paths, 16 socket channels. Do not edit. |
+| `rea-routes.generated.js` | **generated** — the complete documented surface: 176 REST rows over 129 paths, 17 socket channels. Do not edit. |
 | `rea-routes.js` | hand-written — lookup, spelling, and the five call helpers the stores actually call (each row names its consumer file, and a test reads that file for the call). Everything else in the table is reached with `callRoute`. |
 | `../../scripts/generate-rea-routes.js` | the generator, with the named exceptions. |
 | `../../scripts/lib/yaml-subset.js` | the YAML reader it stands on — a refusing subset, no npm. |

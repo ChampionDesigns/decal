@@ -1204,11 +1204,11 @@ def check_write_frames(table: dict) -> tuple[list[dict], int]:
 
 
 def check_socket_frames(table: dict, canary: str | None = None) -> tuple[list[dict], dict]:
-    """the contract check, for the ten socket rows — CLOSED, by opening the sockets.
+    """the contract check, for the eleven socket rows — CLOSED, by opening the sockets.
 
     WHAT WAVE 0b LEFT OPEN, in its own words: "the contract check is closed for REST and open
     for sockets", because `mock_rea` spoke no WebSocket and the socket rows therefore had
-    no instrument at all. This is that instrument. It starts the mock, performs ten real
+    no instrument at all. This is that instrument. It starts the mock, performs eleven real
     handshakes, reads what actually comes down each wire, and holds it to
     `ws_frames.SPECS` — which is the socket rows' `carries` column made checkable.
 
@@ -1310,6 +1310,9 @@ def check_socket_frames(table: dict, canary: str | None = None) -> tuple[list[di
         "shotSettings": {"steamSetting": 0, "targetSteamTemp": 160, "targetSteamDuration": 45,
                          "targetHotWaterTemp": 98, "targetHotWaterVolume": 240,
                          "targetHotWaterDuration": 30, "targetShotVolume": 0, "groupTemp": 92.0},
+        "pistonPurge": {"supported": True, "status": {
+            "purgeRequired": True, "cause": "transport", "causeCode": 1, "stage": None,
+            "stageCode": 0, "lastResult": "none", "lastResultCode": 0, "raw": 257}},
         "sensors": "derived",
         "canary": canary,
     })
