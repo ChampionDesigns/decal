@@ -3418,7 +3418,7 @@ export class SettingsBespokeLeaf extends UiElement {
                 </ol>
                 ${purge.needed && !active
                     ? html`<span id="piston-purge-needed" class="ui-caption prose"
-                        >${t('The pump needs a Piston Purge before the next drink')}${cause ? html` — ${t(cause)}` : nothing}</span
+                        >${t('The pump needs a Piston Purge')}${cause ? html` — ${t(cause)}` : nothing}</span
                     >`
                     : nothing}
                 ${phase === PURGE_PHASE.RUNNING || phase === PURGE_PHASE.FINISHING

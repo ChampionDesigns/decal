@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "0f6dbeddf51969c5662855bb2cd5bbfe300435fdd11734bfd1b3ec276b6a0061",
+  "sourceSha256": "6299aafc24c377fed72e2bc66acb2115c7af6f4517d69fbfab0f490e5321ff7d",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1278,7 +1278,7 @@
     "Moves water through both pump pistons to clear the air from the pump. Run it when the machine asks for it. It takes about 3 min. Before you begin:": "Moves water through both pump pistons to clear the air from the pump. Run it when the machine asks for it. It takes about 3 min. Before you begin:",
     "Fill the water tank.": "Fill the water tank.",
     "Leave the machine idle until the purge ends.": "Leave the machine idle until the purge ends.",
-    "The pump needs a Piston Purge before the next drink": "The pump needs a Piston Purge before the next drink",
+    "The pump needs a Piston Purge": "The pump needs a Piston Purge",
     "Start a Piston Purge?": "Start a Piston Purge?",
     "The water tank must have water. The purge takes about 3 min.": "The water tank must have water. The purge takes about 3 min.",
     "The machine is getting ready for the Piston Purge.": "The machine is getting ready for the Piston Purge.",

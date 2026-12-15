@@ -1273,7 +1273,7 @@
     {"key":"Moves water through both pump pistons to clear the air from the pump. Run it when the machine asks for it. It takes about 3 min. Before you begin:","note":"Settings, Maintenance, Piston Purge page: description above the steps. \"min\" is the unit symbol for minutes."},
     {"key":"Fill the water tank.","note":"Settings, Maintenance, Piston Purge page: first step before a purge."},
     {"key":"Leave the machine idle until the purge ends.","note":"Settings, Maintenance, Piston Purge page: second step before a purge."},
-    {"key":"The pump needs a Piston Purge before the next drink","note":"Live screen banner and Settings, Piston Purge page: the machine will not make a drink until the purge is done. A cause sentence can follow it."},
+    {"key":"The pump needs a Piston Purge","note":"Live screen banner and Settings, Piston Purge page: the machine will not make a drink until the purge is done. Keep it to one short line; the reason goes in the body below it, and a cause sentence can follow it."},
     {"key":"Start a Piston Purge?","note":"Settings, Maintenance, Piston Purge page: confirm question."},
     {"key":"The water tank must have water. The purge takes about 3 min.","note":"Settings, Maintenance, Piston Purge page: confirm detail. \"min\" is the unit symbol for minutes."},
     {"key":"The machine is getting ready for the Piston Purge.","note":"Settings, Maintenance, Piston Purge page: status while the machine prepares the pump before the purge starts."},

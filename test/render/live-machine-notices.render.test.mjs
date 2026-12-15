@@ -7,8 +7,9 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
+import { launch, BENCH, GATE_A_GEOMETRIES } from '../harness/index.js';
 import { WebSocketClient } from '../harness/ws.js';
+import { fitStage } from './app-fit-stage.mjs';
 
 const REPO = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 
@@ -349,7 +350,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             mounted(async (page) => {
                 const shown = await purge(page, PURGE_NEEDED);
                 assert.equal(shown.notice, 'purgeNeeded');
-                assert.equal(shown.slotted, 'The pump needs a Piston Purge before the next drink');
+                assert.equal(shown.slotted, 'The pump needs a Piston Purge');
                 assert.equal(shown.cause, 'Cause: Transport Mode.');
                 assert.equal(shown.remedy,
                     'Run the Piston Purge in Settings, under Maintenance. The drink buttons stay off until it is done.');
@@ -431,3 +432,52 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }));
     });
 }
+
+describe(`live notices with the app fit @ ${BENCH.name} (${BENCH.width}x${BENCH.height})`, () => {
+    const fitted = (fn) => browser.withPage({ geometry: BENCH }, async (page) => {
+        await page.mount(STAGE, MODULES);
+        const fit = await fitStage(page);
+        assert.ok(fit.scale < 1, `the bench fit draws the design smaller: ${fit.scale}`);
+        await page.evalFn(() => window.__live.mount());
+        await page.settle(6);
+        assert.deepEqual(page.pageErrors, [], 'the screen must mount with its stores attached');
+        await page.evalFn((frame) => window.__live.pushDevices(frame), READY);
+        await settleHold(page);
+        return fn(page);
+    });
+
+    const layerFits = (page) => page.evalFn(() => {
+        const root = window.__h.q('live-screen').shadowRoot;
+        const layer = root.querySelector('.notice-layer');
+        const banner = root.querySelector('#machine-notice');
+        return {
+            notice: banner ? banner.getAttribute('data-notice') : null,
+            scrollHeight: layer.scrollHeight,
+            clientHeight: layer.clientHeight,
+        };
+    });
+
+    test('the Piston Purge prompt fits its layer with no scroll', () =>
+        fitted(async (page) => {
+            assert.equal(await page.evalFn((s) => window.__live.pushRestingMachine(s), RESTING), true);
+            await page.settle(4);
+            assert.equal(await page.evalFn((f) => window.__live.pushPistonPurge(f), PURGE_NEEDED), true);
+            await page.settle(4);
+            const shown = await layerFits(page);
+            assert.equal(shown.notice, 'purgeNeeded');
+            assert.ok(shown.clientHeight > 0);
+            assert.ok(shown.scrollHeight <= shown.clientHeight,
+                `the layer scrolls: ${shown.scrollHeight} > ${shown.clientHeight}`);
+        }));
+
+    test('the front switch notice fits its layer with no scroll', () =>
+        fitted(async (page) => {
+            assert.equal(await page.evalFn((s) => window.__live.pushRestingMachine(s), FRONT_SWITCH), true);
+            await page.settle(4);
+            const shown = await layerFits(page);
+            assert.equal(shown.notice, 'frontSwitch');
+            assert.ok(shown.clientHeight > 0);
+            assert.ok(shown.scrollHeight <= shown.clientHeight,
+                `the layer scrolls: ${shown.scrollHeight} > ${shown.clientHeight}`);
+        }));
+});

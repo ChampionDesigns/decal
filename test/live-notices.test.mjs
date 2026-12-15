@@ -208,7 +208,7 @@ describe('the Piston Purge prompt and the drink lock', () => {
 
     test('the prompt words name the purge and where to run it', () => {
         const words = MACHINE_NOTICE_WORDS[NOTICE.PURGE_NEEDED];
-        assert.equal(words.headline, 'The pump needs a Piston Purge before the next drink');
+        assert.equal(words.headline, 'The pump needs a Piston Purge');
         assert.match(words.remedy, /Settings/);
         assert.match(words.remedy, /Maintenance/);
         assert.equal(words.chipTone, 'attention');

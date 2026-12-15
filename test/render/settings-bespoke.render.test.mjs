@@ -3431,7 +3431,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(shown.section, true);
                 assert.equal(shown.action, 'Start');
                 assert.equal(shown.needed,
-                    'The pump needs a Piston Purge before the next drink — Cause: Transport Mode.');
+                    'The pump needs a Piston Purge — Cause: Transport Mode.');
                 assert.match(shown.steps.join(' '), /water tank/i);
                 await press();
                 const asked = await view();

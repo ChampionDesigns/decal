@@ -26,7 +26,7 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
         bannerTone: 'water',
     }),
     [NOTICE.PURGE_NEEDED]: Object.freeze({
-        headline: 'The pump needs a Piston Purge before the next drink',
+        headline: 'The pump needs a Piston Purge',
         remedy: 'Run the Piston Purge in Settings, under Maintenance. The drink buttons stay off until it is done.',
         status: 'Piston Purge needed',
         chipTone: 'attention',
