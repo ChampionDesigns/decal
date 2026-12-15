@@ -60,7 +60,7 @@ beside it in `rea-address.js`; painting nowhere near it.
 | `rea-cache.js` | the TTL primitive (a **named payoff** is required to construct one) and the register of the only two caches allowed to exist. |
 | `rea-de1-settings.js` | those two caches wired to their routes, with write-through invalidation of **both** on any successful write. |
 | `rea-profile.js` | the ONE profile sanitizer, and the refusal philosophy: send it, let ReaPrime return the typed 400, surface the message intact. |
-| `rea-routes.generated.js` | **generated** from `rest_v1.yml` + `websocket_v1.yml` by `scripts/generate-rea-routes.js` — the complete documented surface, 174 REST rows and 16 channels. Do not edit. |
+| `rea-routes.generated.js` | **generated** from `rest_v1.yml` + `websocket_v1.yml` by `scripts/generate-rea-routes.js` — the complete documented surface, 176 REST rows and 17 channels. Do not edit. |
 | `rea-routes.js` | lookup and spelling over that table, plus the five call helpers the stores actually call. Table complete, helpers demand-driven **and consumer-checked** — see `ROUTES.md`. |
 | `ROUTES.md` | the route layer's own doc: the split, the three named exceptions and what was checked rather than assumed. |
 | `EXCLUDED.md` | **what was deliberately not built**, with a reason and a citation each. Read it before adding anything to this directory. |

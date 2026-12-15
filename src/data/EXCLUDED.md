@@ -10,7 +10,7 @@ reviewer sees what was written, not what was left out — so the omissions are w
 here with a reason and a citation each.
 
 Everything below was checked against ReaPrime **as written** at
-`a83ab5a877ac99e6436c33dcbc4e92017b9f251e`
+`1be297a406da7355a037ade7d5a29cc737e17c44`
 (the pinned ReaPrime checkout, read-only). Old-skin line numbers are from that module and
 go soft the moment anything moves — **re-anchor by symbol**.
 

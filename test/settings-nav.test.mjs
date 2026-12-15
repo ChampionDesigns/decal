@@ -25,10 +25,10 @@ const SOURCE = readFileSync(
 );
 
 describe('the settings tree', () => {
-    test('ten categories and thirty-three leaves', () => {
+    test('ten categories and thirty-four leaves', () => {
         assert.equal(SETTINGS_TREE.length, 10);
-        assert.equal(allLeaves().length, 33,
-            '37 before three merges took it to 32, and the Sensors page took it to 33');
+        assert.equal(allLeaves().length, 34,
+            '37 before three merges took it to 32, the Sensors page took it to 33, and the Piston Purge page to 34');
     });
 
     test('every id is unique and every leaf is reachable from exactly one category', () => {

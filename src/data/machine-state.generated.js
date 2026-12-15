@@ -2,8 +2,8 @@
 //
 //   generator: scripts/generate-machine-state.js
 //   source:    lib/src/models/device/machine.dart (ReaPrime)
-//   commit:    a83ab5a877ac99e6436c33dcbc4e92017b9f251e
-//   sha256:    2932f00c231a34e0ca67ce18949dd7d02d47df350030c6ebe96c3dd603521057
+//   commit:    1be297a406da7355a037ade7d5a29cc737e17c44
+//   sha256:    b3c58c9df652d12f76e6fd3cf4eb7cabcb44294b707a1eaee22bac122d612f63
 //
 // Regenerate with `node scripts/generate-machine-state.js`; `--check` fails on a stale
 // artifact and test/machine-state-freshness.test.mjs runs that check.
@@ -35,6 +35,7 @@ export const MACHINE_STATES = Object.freeze([
     'needsWater',
     'error',
     'fwUpgrade',
+    'pistonPurge',
 ]);
 
 /** The same members by symbolic name. Generated, so it cannot drift from the enum. */
@@ -60,6 +61,7 @@ export const MACHINE_STATE = Object.freeze({
     NEEDS_WATER: 'needsWater',
     ERROR: 'error',
     FW_UPGRADE: 'fwUpgrade',
+    PISTON_PURGE: 'pistonPurge',
 });
 
 /** ReaPrime `enum MachineSubstate` — every member, in declaration order. */
@@ -100,6 +102,21 @@ export const MACHINE_SUBSTATES = Object.freeze([
     'errorFrontSwitchOff',
     'errorPumpFault',
     'errorPumpSilent',
+    'pumpPurgeNeeded',
+    'pistonPurgeCheck',
+    'pistonPurgeOpen',
+    'pistonPurgeFill',
+    'pistonPurgeFast',
+    'pistonPurgeBottom',
+    'pistonPurgeRetractM1',
+    'pistonPurgeWalkM1',
+    'pistonPurgeSeatM1',
+    'pistonPurgeRetractM2',
+    'pistonPurgeWalkM2',
+    'pistonPurgeSeatM2',
+    'pistonPurgeRetractSlow',
+    'pistonPurgeFlush',
+    'pistonPurgeDone',
 ]);
 
 /** The same members by symbolic name. Generated, so it cannot drift from the enum. */
@@ -140,11 +157,26 @@ export const MACHINE_SUBSTATE = Object.freeze({
     ERROR_FRONT_SWITCH_OFF: 'errorFrontSwitchOff',
     ERROR_PUMP_FAULT: 'errorPumpFault',
     ERROR_PUMP_SILENT: 'errorPumpSilent',
+    PUMP_PURGE_NEEDED: 'pumpPurgeNeeded',
+    PISTON_PURGE_CHECK: 'pistonPurgeCheck',
+    PISTON_PURGE_OPEN: 'pistonPurgeOpen',
+    PISTON_PURGE_FILL: 'pistonPurgeFill',
+    PISTON_PURGE_FAST: 'pistonPurgeFast',
+    PISTON_PURGE_BOTTOM: 'pistonPurgeBottom',
+    PISTON_PURGE_RETRACT_M1: 'pistonPurgeRetractM1',
+    PISTON_PURGE_WALK_M1: 'pistonPurgeWalkM1',
+    PISTON_PURGE_SEAT_M1: 'pistonPurgeSeatM1',
+    PISTON_PURGE_RETRACT_M2: 'pistonPurgeRetractM2',
+    PISTON_PURGE_WALK_M2: 'pistonPurgeWalkM2',
+    PISTON_PURGE_SEAT_M2: 'pistonPurgeSeatM2',
+    PISTON_PURGE_RETRACT_SLOW: 'pistonPurgeRetractSlow',
+    PISTON_PURGE_FLUSH: 'pistonPurgeFlush',
+    PISTON_PURGE_DONE: 'pistonPurgeDone',
 });
 
 /** Provenance, asserted by the freshness test rather than trusted. */
 export const MACHINE_STATE_SOURCE = Object.freeze({
     file: 'lib/src/models/device/machine.dart',
-    commit: 'a83ab5a877ac99e6436c33dcbc4e92017b9f251e',
-    sha256: '2932f00c231a34e0ca67ce18949dd7d02d47df350030c6ebe96c3dd603521057',
+    commit: '1be297a406da7355a037ade7d5a29cc737e17c44',
+    sha256: 'b3c58c9df652d12f76e6fd3cf4eb7cabcb44294b707a1eaee22bac122d612f63',
 });

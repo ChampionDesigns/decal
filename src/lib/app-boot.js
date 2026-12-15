@@ -6,6 +6,8 @@ import { createReaTransport, reaBaseUrl, reaSocketBase, DEFAULT_TIMEOUT_MS } fro
 import { REA_ERROR, ReaError, reaFailure } from '../data/rea-errors.js';
 import { createReaRoutes } from '../data/rea-routes.js';
 import { createReaSockets } from '../data/rea-sockets.js';
+import { createPistonPurgeStore } from '../stores/piston-purge-store.js';
+import { MACHINE_STATE } from '../data/machine-state.js';
 import { createDevicesLink } from '../data/rea-devices.js';
 import { createSensorDiscovery } from '../data/rea-sensors.js';
 import { createShotSourceSelector } from '../stores/shot-source-selector.js';
@@ -17,7 +19,7 @@ import { createCapabilitiesStore } from '../stores/capabilities-store.js';
 import { shownProfileName } from './profile-name.js';
 import { createMachineInfoStore } from '../stores/machine-info-store.js';
 import { createWorkflowStore } from '../stores/workflow-store.js';
-import { createMachineStateStore } from '../stores/machine-state-store.js';
+import { createMachineStateStore, REQUEST_STATUS } from '../stores/machine-state-store.js';
 import { createProfileArmStore } from '../stores/profile-arm-store.js';
 import { createProfileEditorStore, SAVE_STATUS } from '../stores/profile-editor-store.js';
 import { FOLLOW_RESULT, createProfileLibraryStore } from '../stores/profile-library-store.js';
@@ -355,6 +357,14 @@ export function createAppBoot({
         now: clock,
         later,
     });
+    const pistonPurge = createPistonPurgeStore({
+        transport,
+        sockets,
+        machine: live.feed(FEED.MACHINE),
+        requestIdle: async () => (await machineState.request(MACHINE_STATE.IDLE)).status === REQUEST_STATUS.SENT,
+        later,
+        logger,
+    });
     const cupWarmer = createCupWarmerStore({
         routes: api,
         readCapabilities: () => capabilities.entries(),
@@ -385,6 +395,7 @@ export function createAppBoot({
     let libraryRead = null;
     let shotsRead = null;
     let cupWarmerRead = null;
+    let pistonPurgeRead = null;
     /** The id of the connected machine on the last readable devices frame, or null. */
     let machineId = null;
     /** Whether the connection feed's own source was open on the last frame. */
@@ -620,6 +631,15 @@ export function createAppBoot({
         return cupWarmerRead;
     }
 
+    function askPistonPurge() {
+        pistonPurgeRead = Promise.resolve(pistonPurge.load())
+            .catch((error) => {
+                note('warn', `the piston purge read threw: ${error && error.message}`);
+                return null;
+            });
+        return pistonPurgeRead;
+    }
+
     /** Called when the machine is replaced, so a store holding per-machine state drops it. */
     const machineForgetters = new Set();
 
@@ -629,6 +649,7 @@ export function createAppBoot({
         machineInfo.forget();
         workflow.forget();
         cupWarmer.invalidate();
+        pistonPurge.forget();
         live.invalidateSensors();
         for (const forget of machineForgetters) {
             try { forget(); } catch (error) { log?.error?.('a machine forgetter threw', error); }
@@ -641,6 +662,7 @@ export function createAppBoot({
         askWorkflow();
         askMachineInfo();
         askCupWarmer();
+        askPistonPurge();
     }
 
     /* The same machine, over a link that dropped and came back. Nothing was forgotten, so
@@ -649,6 +671,7 @@ export function createAppBoot({
         note('info', 'the connection came back — re-reading the machine and workflow documents');
         refreshWorkflow();
         askMachineInfo();
+        askPistonPurge();
         if (capabilities.state.status !== 'ready') {
             newCapabilityRound();
             askCapabilities(CAPABILITY_RETRIES);
@@ -706,6 +729,7 @@ export function createAppBoot({
         live,
         capabilities,
         weather,
+        pistonPurge,
         machineInfo,
         workflow,
         arm,
@@ -748,6 +772,7 @@ export function createAppBoot({
                 stopStalenessClock = repeat(() => live.refreshStaleness(clock()), STALENESS_TICK_MS);
             }
             weather.attach();
+            pistonPurge.attach();
             watchConnection();
             watchShotState();
             wakeProfile.start();
@@ -846,6 +871,7 @@ export function createAppBoot({
         /** The mat's state, for a test that wants the header's Warmer control settled.
          *  Machine-gated like the two above, so it re-arms on every machine change. */
         cupWarmerSettled() { return cupWarmerRead ?? Promise.resolve(null); },
+        pistonPurgeSettled() { return pistonPurgeRead ?? Promise.resolve(null); },
 
         stop() {
             if (stopStalenessClock) stopStalenessClock();
@@ -860,6 +886,7 @@ export function createAppBoot({
             unwatchStorage = null;
             live.detachAll();
             weather.detach();
+            pistonPurge.detach();
             return boot;
         },
 

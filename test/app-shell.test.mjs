@@ -834,9 +834,9 @@ describe('app-boot', () => {
         const pluginReads = afterLink.filter((c) => new URL(c.url).pathname === '/api/v1/plugins');
         assert.deepEqual(pluginReads, [{ url: 'http://127.0.0.1:8080/api/v1/plugins', method: 'GET' }],
             'the plugin list that failed at launch is read once more on the first link');
-        assert.equal(afterLink.length - pluginReads.length, 5,
-            'the four MACHINE answers were re-asked, and exactly once each — the rail\'s '
-            + 'targets belong to the machine that is here now, so a swap re-reads them too');
+        assert.equal(afterLink.length - pluginReads.length, 6,
+            'the MACHINE answers were re-asked, and exactly once each — the rail\'s '
+            + 'targets and the purge status belong to the machine that is here now, so a swap re-reads them too');
         assert.equal(boot.machineInfo.get().status, 'ready');
         assert.equal(boot.capabilities.groupHeadController().capability, 'present',
             'the GHC gate answers for the machine that is now there — the whole point of the item');
@@ -866,7 +866,7 @@ describe('app-boot', () => {
         assert.equal(boot.capabilities.groupHeadController().capability, 'unknown',
             'the departed machine\'s GHC flag was kept — the stale answer forget() exists to prevent');
         assert.equal(boot.capabilities.offers('cupWarmer'), false, 'and its capability set with it');
-        assert.equal(fetchImpl.calls.length, 13, 'nothing is asked of a machine that is not there');
+        assert.equal(fetchImpl.calls.length, 14, 'nothing is asked of a machine that is not there');
 
         // A DIFFERENT machine arrives: it gets its own answers, not the first one's.
         fetchImpl.state.connected = true;

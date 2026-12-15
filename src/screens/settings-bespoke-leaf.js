@@ -56,6 +56,10 @@ import { DEVICE_STATE, DEVICE_TYPE } from 'src/data/rea-devices.js';
 import { hasReading } from 'src/data/reading.js';
 import { valueOf } from 'src/stores/feed-store.js';
 import { READING_FRESHNESS, freshnessOf } from 'src/lib/feed-freshness.js';
+import {
+    OUTCOME as PURGE_OUTCOME, PURGE_PHASE, REFUSAL_WORDS as PURGE_REFUSAL_WORDS,
+    causeLabel, resultLabel, stepFraction,
+} from 'src/lib/piston-purge.js';
 
 import { checkFirmwareImage, catalogCarriesNothingFor, IMAGE_VERDICT, FIRMWARE_HEADER_BYTES, MACHINE_CLASS_NAMES } from 'src/lib/firmware-image.js';
 import { SETTINGS_ROWS } from 'src/lib/settings-leaves.js';
@@ -1330,7 +1334,7 @@ export class SettingsBespokeLeaf extends UiElement {
         if (updateFeed && typeof updateFeed.subscribe === 'function') {
             this.#unwatch.push(updateFeed.subscribe(bump));
         }
-        for (const name of ['machineInfo', 'led', 'calibration', 'sensorCalibration', 'skins', 'firmware', 'appInfo', 'presence', 'plugins', 'account', 'support', 'feedback', 'scaleConnect', 'app', 'machineState']) {
+        for (const name of ['machineInfo', 'led', 'calibration', 'sensorCalibration', 'skins', 'firmware', 'appInfo', 'presence', 'plugins', 'account', 'support', 'feedback', 'scaleConnect', 'app', 'machineState', 'pistonPurge']) {
             const store = this.deps?.[name];
             if (store && typeof store.subscribe === 'function') this.#unwatch.push(store.subscribe(bump));
         }
@@ -1561,6 +1565,7 @@ export class SettingsBespokeLeaf extends UiElement {
             case 'updates-firmware-update': return this.#firmware();
             case 'maintenance-machine-descaling': return this.#descaling();
             case 'maintenance-transport-mode': return this.#transportMode();
+            case 'maintenance-piston-purge': return this.#pistonPurge();
             case 'extensions-plugins': return this.#plugins();
             case 'extensions-visualizer': return this.#visualizer();
             case 'help-talk-to-decent': return this.#decentAccount();
@@ -3338,7 +3343,9 @@ export class SettingsBespokeLeaf extends UiElement {
             action: 'Start',
             confirm: 'Purge the water from the machine?',
 
-            detail: 'The machine is left empty of water afterwards.',
+            detail: this.deps?.pistonPurge?.get?.()?.supported === true
+                ? 'The machine is left empty of water afterwards. The pump then needs a Piston Purge before the next drink.'
+                : 'The machine is left empty of water afterwards.',
             steps: [
                 'Empty the water tank and put it back.',
                 'Remove the portafilter from the group.',
@@ -3354,6 +3361,119 @@ export class SettingsBespokeLeaf extends UiElement {
             blockedReason: 'Out of water',
             blockedRemedy: 'Press the stop button on the group head to override, then tap Start again.',
         });
+    }
+
+    #pistonPurge() {
+        const t = this.#i18n.t;
+        const store = this.deps?.pistonPurge ?? null;
+        const purge = store?.get?.() ?? null;
+        if (!purge || purge.supported !== true) return nothing;
+        const phase = purge.phase;
+        const active = phase === PURGE_PHASE.SENDING || phase === PURGE_PHASE.WAITING
+            || phase === PURGE_PHASE.QUEUED || phase === PURGE_PHASE.RUNNING
+            || phase === PURGE_PHASE.FINISHING;
+        const stoppable = phase === PURGE_PHASE.QUEUED || phase === PURGE_PHASE.RUNNING;
+        const cause = causeLabel(purge.status?.cause);
+        const outcome = phase === PURGE_PHASE.FINISHED ? purge.outcome : null;
+        const resultName = outcome ? (resultLabel(outcome.result) ?? outcome.result) : null;
+        const step = Math.min(Math.max(purge.step + 1, 0), purge.steps);
+        const status = phase === PURGE_PHASE.SENDING || phase === PURGE_PHASE.WAITING
+            ? t('The machine has been asked to start. It has not reported starting yet.')
+            : phase === PURGE_PHASE.QUEUED
+                ? t('The machine is getting ready for the Piston Purge.')
+                : phase === PURGE_PHASE.RUNNING
+                    ? t('Piston Purge in progress: step {step} of {steps}.', { step, steps: purge.steps })
+                    : phase === PURGE_PHASE.FINISHING
+                        ? t('The Piston Purge is ending. The machine is parking the pump.')
+                        : phase === PURGE_PHASE.FINISHED && !outcome
+                            ? t('Reading the result of the Piston Purge.')
+                            : null;
+        const result = !outcome ? null
+            : outcome.kind === PURGE_OUTCOME.SUCCESS
+                ? t('The Piston Purge is complete. The machine is ready.')
+                : outcome.kind === PURGE_OUTCOME.UNKNOWN
+                    ? t('The Piston Purge ended. The machine did not report its result.')
+                    : outcome.kind === PURGE_OUTCOME.SERVICE
+                        ? t('The Piston Purge ended: {result}. Call service.', { result: t(resultName) })
+                        : t('The Piston Purge ended: {result}.', { result: t(resultName) });
+
+        return html`
+            <section class="group" id="piston-purge">
+                <div class="fact-head">
+                    <h3 class="ui-heading">${t('Piston Purge')}</h3>
+                    <ui-button
+                        id="piston-purge-start"
+                        variant="primary"
+                        ?disabled=${active && !stoppable}
+                        @click=${() => {
+                            if (stoppable) void store.stop();
+                            else this._confirm = 'piston-purge';
+                        }}
+                    >${stoppable ? t('Stop') : t('Start')}</ui-button>
+                </div>
+                <p class="ui-caption prose">${t('Moves water through both pump pistons to clear the air from the pump. Run it when the machine asks for it. It takes about 3 min. Before you begin:')}</p>
+                <ol class="steps ui-caption">
+                    <li>${t('Fill the water tank.')}</li>
+                    <li>${t('Leave the machine idle until the purge ends.')}</li>
+                </ol>
+                ${purge.needed && !active
+                    ? html`<span id="piston-purge-needed" class="ui-caption prose"
+                        >${t('The pump needs a Piston Purge')}${cause ? html` — ${t(cause)}` : nothing}</span
+                    >`
+                    : nothing}
+                ${phase === PURGE_PHASE.RUNNING || phase === PURGE_PHASE.FINISHING
+                    ? html`<ui-progress-track
+                        id="piston-purge-progress"
+                        .value=${Math.round(stepFraction(purge.step) * 100)}
+                        .max=${100}
+                        label=${t('Piston Purge progress')}
+                        value-text=${t('Step {step} of {steps}', { step, steps: purge.steps })}
+                    ></ui-progress-track>`
+                    : nothing}
+                ${status
+                    ? html`<span id="piston-purge-status" class="ui-caption prose" role="status"
+                        >${status}</span
+                    >`
+                    : nothing}
+                ${result
+                    ? html`<span id="piston-purge-result" class="ui-caption prose" role="status"
+                        data-outcome=${outcome.kind}
+                        >${result}</span
+                    >`
+                    : nothing}
+                ${stoppable && purge.stopFailed
+                    ? html`<span id="piston-purge-stop-failed" class="ui-caption" role="alert"
+                        >${t('The machine did not take Stop. Try again.')}</span
+                    >`
+                    : nothing}
+                ${phase === PURGE_PHASE.REFUSED
+                    ? html`<span id="piston-purge-refusal" class="ui-caption" role="alert"
+                        data-reason=${purge.refusal ?? nothing}
+                        >${t(PURGE_REFUSAL_WORDS[purge.refusal] ?? PURGE_REFUSAL_WORDS.unknown)}</span
+                    >`
+                    : nothing}
+                ${phase === PURGE_PHASE.FAILED
+                    ? html`<span id="piston-purge-refusal" class="ui-caption" role="alert"
+                        >${t('The request did not reach the machine. Check the connection, then try again.')}</span
+                    >`
+                    : nothing}
+            </section>
+            <ui-confirm-dialog
+                id="piston-purge-confirm"
+                .open=${this._confirm === 'piston-purge'}
+                question=${t('Start a Piston Purge?')}
+                detail=${t('The water tank must have water. The purge takes about 3 min.')}
+                confirm-label=${t('Start')}
+                tone="destructive"
+                @confirm=${() => {
+                    this._confirm = null;
+                    store.dismiss();
+                    void store.start();
+                }}
+                @cancel=${() => { this._confirm = null; }}
+                @open-change=${(event) => { if (event?.detail?.open === false) this._confirm = null; }}
+            ></ui-confirm-dialog>
+        `;
     }
 
     #machineProcedure({

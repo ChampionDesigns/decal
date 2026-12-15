@@ -115,6 +115,7 @@ const [
     import('../../src/stores/feed-store.js'),
     import('../../src/data/rea-ws-channels.js'),
 ]);
+const { createPistonPurgeStore, RESULT_WINDOW_MS } = await import('../../src/stores/piston-purge-store.js');
 
 /** What the machine says its settings are. A recording, not a guess: the nine keys
  *  `GET /api/v1/machine/settings` returns, at values inside the declared ranges. */
@@ -185,11 +186,15 @@ let themeRoot = null;
  * is a different thing from a machine reporting `idle`. A frame held after its source went
  * away carries the feed's own `stale` status, as the real feed store does. */
 const machineFeedListeners = new Set();
+const pistonPurgeChannels = new Set();
+let pistonPurge = null;
+const pistonPurgeTimers = new Set();
 const machineFeedState = () => {
     if (SERVER.machineFrame === null && SERVER.steamFrame === null && SERVER.machineReadings === null) {
         return null;
     }
     const value = { ok: true, state: SERVER.machineFrame, ...(SERVER.machineReadings ?? {}) };
+    if (SERVER.machineSubstate !== null) value.substate = SERVER.machineSubstate;
     if (SERVER.steamFrame !== null) value.steamTemperature = SERVER.steamFrame.celsius;
     const stale = SERVER.steamFrame?.stale === true;
     return { status: stale ? FEED_STATUS.STALE : FEED_STATUS.LIVE, receivedAt: 1, value };
@@ -399,6 +404,33 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
     const feedback = createFeedbackStore({ transport });
     const scaleConnect = createScaleConnectStore({ transport });
     const machineState = createMachineStateStore({ transport });
+    pistonPurgeChannels.clear();
+    pistonPurge = createPistonPurgeStore({
+        transport,
+        sockets: {
+            channel: () => ({
+                subscribe(listener) {
+                    pistonPurgeChannels.add(listener);
+                    return () => pistonPurgeChannels.delete(listener);
+                },
+            }),
+        },
+        machine: {
+            get: () => machineFeedState(),
+            subscribe: (listener) => {
+                machineFeedListeners.add(listener);
+                return () => machineFeedListeners.delete(listener);
+            },
+        },
+        requestIdle: async () => (await machineState.request('idle')).status === 'sent',
+        later: (fn, ms) => {
+            const timer = { fn, ms, id: null };
+            timer.id = setTimeout(() => { pistonPurgeTimers.delete(timer); fn(); }, ms);
+            pistonPurgeTimers.add(timer);
+            return () => { clearTimeout(timer.id); pistonPurgeTimers.delete(timer); };
+        },
+    });
+    pistonPurge.attach();
     const app = createAppSettingsStore({ transport });
     /* THE DE1 CLIENT, for the reset leaf alone. The two DE1 documents themselves are
      * still scripted below — this fixture has always answered them by hand — so what
@@ -461,6 +493,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         feedback,
         scaleConnect,
         machineState,
+        pistonPurge,
         app,
         cupWarmer,
         de1Settings,
@@ -1060,6 +1093,10 @@ const SERVER = {
     cupWarmerPreheat: { enabled: false, leadMinutes: 20, active: false },
     /** Every machine state the leaves asked for, in order. Descaling reads it. */
     stateRequests: [],
+    machineSubstate: null,
+    pistonPurge: { supported: false, status: null },
+    pistonPurgePost: null,
+    pistonPurgePosts: 0,
     /** Every command the Decaid block sent on the update socket, in order. */
     updateCommands: [],
     /** What the update channel answers a command with — null is `{ok: true}`. F-035. */
@@ -1497,6 +1534,19 @@ function createFixtureTransport() {
                     MACHINE_ADVANCED.heaterPh2Timeout = 4;
                     MACHINE_ADVANCED.refillKitSetting = 2;
                     return reaSuccess({ status: 202, data: null, method, url: 'fixture' });
+
+                case 'GET /machine/pistonPurge':
+                    return ok(JSON.parse(JSON.stringify(SERVER.pistonPurge)));
+
+                case 'POST /machine/pistonPurge':
+                    SERVER.pistonPurgePosts += 1;
+                    if (SERVER.pistonPurgePost === 409) {
+                        return fail(409, {
+                            error: 'pistonPurge not supported by the connected machine',
+                            type: 'piston_purge_unsupported',
+                        });
+                    }
+                    return ok({ requestSent: true }, 202);
 
                 case 'GET /machine/cupWarmer':
                     return ok({ ...SERVER.cupWarmer });
@@ -2010,11 +2060,43 @@ const api = {
         };
     },
 
-    async machineState(state) {
+    async machineState(state, substate = null) {
         SERVER.machineFrame = state === null || state === undefined ? null : String(state);
+        SERVER.machineSubstate = substate === null || substate === undefined ? null : String(substate);
         publishMachineFeed();
         await settle();
         return true;
+    },
+
+    async pistonPurge(body, { post = null } = {}) {
+        SERVER.pistonPurge = JSON.parse(JSON.stringify(body));
+        SERVER.pistonPurgePost = post;
+        if (pistonPurgeChannels.size === 0) {
+            await pistonPurge.load();
+        } else {
+            for (const listener of [...pistonPurgeChannels]) listener(JSON.parse(JSON.stringify(body)));
+        }
+        await settle();
+        return { supported: pistonPurge.get().supported, phase: pistonPurge.get().phase };
+    },
+
+    async endPistonPurgeWait() {
+        for (const timer of [...pistonPurgeTimers]) {
+            if (timer.ms !== RESULT_WINDOW_MS) continue;
+            clearTimeout(timer.id);
+            pistonPurgeTimers.delete(timer);
+            await timer.fn();
+        }
+        return pistonPurge.get().outcome?.kind ?? null;
+    },
+
+    pistonPurgeState() {
+        const { supported, needed, phase, step, steps, refusal, outcome } = pistonPurge.get();
+        return {
+            supported, needed, phase, step, steps, refusal,
+            outcome: outcome ? { ...outcome } : null,
+            posts: SERVER.pistonPurgePosts,
+        };
     },
 
     /**

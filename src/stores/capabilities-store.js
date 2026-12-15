@@ -25,6 +25,10 @@ export const SERVED_CAPABILITIES = Object.freeze([
     'wakeSchedule',
 ]);
 
+export const CONDITIONAL_CAPABILITIES = Object.freeze([
+    'pistonPurge',
+]);
+
 /** The tri-state. Rule 1. */
 export const CAPABILITY = Object.freeze({
     PRESENT: 'present',
@@ -238,7 +242,8 @@ export function createCapabilitiesStore({ routes, logger = null, now = () => Dat
         /** Entries the server named that this build does not know about — a newer server. */
         unknownEntries() {
             if (state().entries === null) return null;
-            return Object.freeze(state().entries.filter((entry) => !SERVED_CAPABILITIES.includes(entry)));
+            return Object.freeze(state().entries.filter((entry) => !SERVED_CAPABILITIES.includes(entry)
+                && !CONDITIONAL_CAPABILITIES.includes(entry)));
         },
 
         /* ── the R3 seams. Every gap the served seven do not cover leaves through here ── */

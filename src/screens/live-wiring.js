@@ -9,6 +9,7 @@ import { READING_FRESHNESS, freshnessOf } from 'src/lib/feed-freshness.js';
 import { CUP_WARMER_STATUS, isWarmerOn } from 'src/stores/cup-warmer.js';
 import { isNoReading } from 'src/data/reading.js';
 import { createLiveGates } from 'src/screens/live-gates.js';
+import { isDrinkRequestLocked } from 'src/screens/live-notices.js';
 import { dimStateFor, liveDim } from 'src/screens/live-dimming.js';
 import { machineClassFromServedSet, r2MachineLimits } from 'src/data/adapters-r.js';
 import {
@@ -127,7 +128,7 @@ function bank(held, rowName = 'preset bank') {
 const WATCHED_STORES = Object.freeze([
     'capabilities', 'machineInfo', 'arm', 'workflow', 'library', 'shotHistory', 'cupWarmer',
     'appSettings', 'plugins', 'savedShot', 'shotProfile', 'scaleTare',
-    'weather', 'wakeProfile',
+    'weather', 'wakeProfile', 'pistonPurge',
 ]);
 
 export const STALENESS_TICK_MS = 500;
@@ -326,6 +327,7 @@ export class LiveWiring {
         /* THE WEATHER CORNER'S READING. Null on a machine without the plugin, which is
          * what makes the corner absent rather than empty. */
         this.host.weather = this.boot && this.boot.weather ? this.boot.weather.get() : null;
+        this.host.pistonPurge = this.boot && this.boot.pistonPurge ? this.boot.pistonPurge.get() : null;
 
         this.host.compliance = this.#compliance;
     }
@@ -1110,7 +1112,8 @@ export class LiveWiring {
     };
     #keyAllowed(state) {
         if (state === STOP_STATE) return true;
-        return this.host.modalOpen !== true;
+        if (this.host.modalOpen === true) return false;
+        return !isDrinkRequestLocked(state, this.host.pistonPurge, this.host.machineState);
     }
 
     /* ──────────────────────────────────────────────────────────────── subscriptions */

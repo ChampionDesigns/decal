@@ -50,6 +50,7 @@ export const BESPOKE_LEAVES = Object.freeze({
 
     'maintenance-machine-descaling': 'an irreversible action behind a confirmation, over `PUT /machine/state/descaling` — the preparation list is the surface, not a control',
     'maintenance-transport-mode': 'as descaling, over `PUT /machine/state/airPurge`',
+    'maintenance-piston-purge': 'as descaling, over `POST /machine/pistonPurge`, with the progress, Stop and the result of the purge',
     'extensions-plugins': 'the installed-plugin list — one row per manifest, each with its own generated settings form',
     'extensions-visualizer': 'ONE plugin\u2019s settings form, generated from its manifest (`plugins-store.js` `settingFields`)',
     'help-talk-to-decent': 'the account status, and behind a linked account a message thread and a compose box over `GET /account/proxy/support/api/<endpoint>`',

@@ -2,7 +2,7 @@
  * The nine bespoke leaves, measured off the engine.
  */
 
-import { test, describe, before, after } from 'node:test';
+import { test, describe, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
@@ -3317,6 +3317,306 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         await steamIs(null);
                     }
                 });
+            });
+        });
+
+        describe('the Piston Purge page', () => {
+            const NEEDED = {
+                supported: true,
+                status: {
+                    purgeRequired: true, cause: 'transport', causeCode: 1, stage: 'idle', stageCode: 0,
+                    lastResult: 'none', lastResultCode: 0, raw: 257,
+                },
+            };
+            const withResult = (lastResult, purgeRequired, raw) => ({
+                supported: true,
+                status: { ...NEEDED.status, purgeRequired, lastResult, lastResultCode: 9, raw },
+            });
+            const BENGLE = ['scaleCalibration', 'pistonPurge'];
+            const OLD_BENGLE = ['scaleCalibration'];
+
+            const serve = async (entries) => {
+                await page.evalFn((e) => window.__settings.capabilities(e).then(() => true), entries);
+                await page.settle();
+            };
+            const purgeIs = async (body, options = {}) => {
+                const got = await page.evalFn((b, o) => window.__settings.pistonPurge(b, o), body, options);
+                await page.settle();
+                return got;
+            };
+            const machineIs = async (state, substate = null) => {
+                await page.evalFn((s, sub) => window.__settings.machineState(s, sub).then(() => true), state, substate);
+                await page.settle();
+            };
+            const reachable = () => page.evalFn(async () => {
+                const { SETTINGS_TREE, leavesFor } = await import('/src/lib/settings-nav.js');
+                const stores = window.__settings.stores();
+                const cls = stores.machineClass();
+                const ids = SETTINGS_TREE.flatMap((category) => leavesFor(category, cls, stores.capability))
+                    .map((leaf) => leaf.id);
+                return { cls, ids };
+            });
+            const view = () => page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot;
+                const text = (id) => root.getElementById(id)?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+                const start = root.getElementById('piston-purge-start');
+                const progress = root.getElementById('piston-purge-progress');
+                const dialog = root.getElementById('piston-purge-confirm');
+                return {
+                    section: Boolean(root.getElementById('piston-purge')),
+                    action: start ? start.textContent.trim() : null,
+                    actionDisabled: start ? start.disabled === true : null,
+                    needed: text('piston-purge-needed'),
+                    status: text('piston-purge-status'),
+                    result: text('piston-purge-result'),
+                    outcome: root.getElementById('piston-purge-result')?.getAttribute('data-outcome') ?? null,
+                    refusal: text('piston-purge-refusal'),
+                    progress: progress ? progress.getAttribute('value-text') : null,
+                    steps: [...root.querySelectorAll('#piston-purge .steps li')].map((li) => li.textContent.trim()),
+                    question: dialog?.getAttribute('question') ?? null,
+                    detail: dialog?.getAttribute('detail') ?? null,
+                    open: dialog ? dialog.open === true : null,
+                };
+            });
+            const press = async () => {
+                await page.evalFn(() => {
+                    window.__settings.bespokeEl().shadowRoot.getElementById('piston-purge-start').click();
+                    return true;
+                });
+                await page.settle();
+            };
+            const confirm = async () => {
+                await page.evalFn(async () => {
+                    window.__settings.bespokeEl().shadowRoot.getElementById('piston-purge-confirm')
+                        .dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+                    await new Promise((r) => setTimeout(r, 40));
+                    return true;
+                });
+                await page.settle();
+            };
+            const state = () => page.evalFn(() => window.__settings.pistonPurgeState());
+            const stateRequests = () => page.evalFn(() => window.__settings.server().stateRequests);
+            const open = async () => {
+                await show('maintenance', 'maintenance-transport-mode');
+                await show('maintenance', 'maintenance-piston-purge');
+            };
+            const transportDetail = async () => {
+                await show('maintenance', 'maintenance-machine-descaling');
+                await show('maintenance', 'maintenance-transport-mode');
+                return page.evalFn(() => window.__settings.bespokeEl().shadowRoot
+                    .getElementById('air-purge-confirm')?.getAttribute('detail') ?? null);
+            };
+
+            afterEach(async () => {
+                await page.evalFn(() => { window.__settings.refuseStateRequests(false); return true; });
+                await purgeIs({ supported: false, status: null });
+                await machineIs(null);
+                await page.evalFn(async () => {
+                    const { SERVED_CAPABILITIES } = await import('/src/stores/capabilities-store.js');
+                    await window.__settings.capabilities(SERVED_CAPABILITIES);
+                    return true;
+                });
+                await page.settle();
+            });
+
+            test('a supported Bengle has the page, the prompt with its cause, and a confirm that names water and time', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                const nav = await reachable();
+                assert.equal(nav.cls, 'bengle');
+                assert.ok(nav.ids.includes('maintenance-piston-purge'), 'the page is in a supported Bengle nav');
+                await open();
+                const shown = await view();
+                assert.equal(shown.section, true);
+                assert.equal(shown.action, 'Start');
+                assert.equal(shown.needed,
+                    'The pump needs a Piston Purge — Cause: Transport Mode.');
+                assert.match(shown.steps.join(' '), /water tank/i);
+                await press();
+                const asked = await view();
+                assert.equal(asked.open, true, 'Start opens the confirm');
+                assert.equal(asked.question, 'Start a Piston Purge?');
+                assert.equal(asked.detail, 'The water tank must have water. The purge takes about 3 min.');
+                assert.equal((await state()).posts, 0, 'nothing is sent before the confirm');
+            });
+
+            test('a confirmed purge walks queued, the step list, the park and the result', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                assert.equal((await state()).posts, 1);
+                assert.match((await view()).status, /asked to start/);
+
+                await machineIs('busy', 'pumpZeroing');
+                const queued = await view();
+                assert.equal((await state()).phase, 'queued');
+                assert.equal(queued.action, 'Stop');
+                assert.match(queued.status, /getting ready/);
+
+                await machineIs('pistonPurge', 'pistonPurgeCheck');
+                assert.equal((await view()).progress, 'Step 1 of 19');
+                await machineIs('pistonPurge', 'pistonPurgeSeatM2');
+                assert.equal((await view()).progress, 'Step 11 of 19');
+                await machineIs('pistonPurge', 'pistonPurgeRetractM2');
+                assert.equal((await view()).progress, 'Step 12 of 19',
+                    'the second pass over a substate moves forward, it does not jump back');
+                await machineIs('pistonPurge', 'pistonPurgeFlush');
+                assert.equal((await view()).progress, 'Step 19 of 19');
+
+                await machineIs('busy', 'pumpZeroing');
+                assert.equal((await state()).phase, 'finishing');
+                assert.match((await view()).status, /parking the pump/);
+
+                await machineIs('idle', 'idle');
+                assert.match((await view()).status, /Reading the result/);
+                await purgeIs(withResult('done', false, 256));
+                const done = await view();
+                assert.equal(done.outcome, 'success');
+                assert.equal(done.result, 'The Piston Purge is complete. The machine is ready.');
+                assert.equal(done.needed, null, 'the prompt goes when the flag clears');
+            });
+
+            test('Stop asks for idle, and a stopped purge names its result and keeps the prompt', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await machineIs('pistonPurge', 'pistonPurgeFill');
+                const before = (await stateRequests()).length;
+                await press();
+                assert.deepEqual((await stateRequests()).slice(before), ['idle'], 'Stop is one idle request');
+                await machineIs('idle', 'idle');
+                await purgeIs(withResult('stopped', true, 300));
+                const stopped = await view();
+                assert.equal(stopped.result, 'The Piston Purge ended: Stopped.');
+                assert.equal(stopped.outcome, 'result');
+                assert.match(stopped.needed ?? '', /needs a Piston Purge/);
+                assert.equal(stopped.action, 'Start');
+            });
+
+            test('a Stop the machine does not take is shown, and the purge stays stoppable', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await machineIs('busy', 'pumpZeroing');
+                await page.evalFn(() => { window.__settings.refuseStateRequests(true); return true; });
+                await press();
+                const shown = await page.evalFn(() => window.__settings.bespokeEl().shadowRoot
+                    .getElementById('piston-purge-stop-failed')?.textContent.trim() ?? null);
+                assert.equal(shown, 'The machine did not take Stop. Try again.');
+                assert.equal((await view()).action, 'Stop');
+                assert.equal((await state()).phase, 'queued');
+            });
+
+            test('Stop while queued ends the purge without a refusal', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await machineIs('busy', 'pumpZeroing');
+                await press();
+                await machineIs('idle', 'idle');
+                const ended = await view();
+                assert.equal(ended.refusal, null);
+                assert.equal((await state()).phase, 'finished');
+                assert.equal(ended.outcome, 'result');
+                assert.equal(ended.result, 'The Piston Purge ended: Stopped.');
+            });
+
+            test('a result the machine does not report is said, and the page stops waiting', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await machineIs('pistonPurge', 'pistonPurgeCheck');
+                await machineIs('idle', 'idle');
+                assert.equal(await page.evalFn(() => window.__settings.endPistonPurgeWait()), 'unknown');
+                await page.settle();
+                const ended = await view();
+                assert.equal(ended.outcome, 'unknown');
+                assert.equal(ended.result, 'The Piston Purge ended. The machine did not report its result.');
+                assert.equal(ended.status, null);
+            });
+
+            test('needs setup and old firmware say call service', async () => {
+                await serve(BENGLE);
+                for (const [result, label, raw] of [['needsSetup', 'Needs setup', 310], ['oldFirmware', 'Old firmware', 320]]) {
+                    await machineIs('idle', 'idle');
+                    await purgeIs(NEEDED);
+                    await open();
+                    await press();
+                    await confirm();
+                    await machineIs('pistonPurge', 'pistonPurgeCheck');
+                    await machineIs('idle', 'idle');
+                    await purgeIs(withResult(result, true, raw));
+                    const shown = await view();
+                    assert.equal(shown.outcome, 'service', result);
+                    assert.equal(shown.result, `The Piston Purge ended: ${label}. Call service.`);
+                }
+            });
+
+            test('no reply in the start window is a refusal, with the front switch as its reason', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'errorFrontSwitchOff');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await new Promise((r) => setTimeout(r, 5400));
+                await page.settle();
+                const refused = await view();
+                assert.equal((await state()).phase, 'refused');
+                assert.equal(refused.refusal,
+                    'The machine refused: the front switch is off. Turn it on, then try again.');
+                assert.equal(refused.action, 'Start');
+            });
+
+            test('a 409 takes the page away, because the machine says it has no purge', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED, { post: 409 });
+                await open();
+                await press();
+                await confirm();
+                assert.equal((await state()).supported, false);
+                assert.equal((await view()).section, false);
+            });
+
+            test('Transport Mode warns about the purge only where the machine has one', async () => {
+                await serve(BENGLE);
+                await purgeIs(NEEDED);
+                assert.match(await transportDetail(), /needs a Piston Purge before the next drink/);
+                await purgeIs({ supported: false, status: null });
+                assert.doesNotMatch(await transportDetail(), /Piston Purge/);
+            });
+
+            test('an unsupported Bengle and a DE1 have no page and no prompt', async () => {
+                for (const [served, cls] of [[OLD_BENGLE, 'bengle'], [[], 'de1']]) {
+                    await serve(served);
+                    await machineIs('idle', 'pumpPurgeNeeded');
+                    await purgeIs({ supported: false, status: null });
+                    const nav = await reachable();
+                    assert.equal(nav.cls, cls);
+                    assert.equal(nav.ids.includes('maintenance-piston-purge'), false, `${cls}: the page is not in the nav`);
+                    await open();
+                    const shown = await view();
+                    assert.equal(shown.section, false, `${cls}: the page draws nothing`);
+                    assert.equal((await state()).needed, false);
+                    assert.doesNotMatch(await transportDetail(), /Piston Purge/);
+                }
             });
         });
 
