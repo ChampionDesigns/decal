@@ -26,12 +26,13 @@ Three rules this layer enforces rather than documents:
 * **E** — no document `CustomEvent` buses, and no DOM or network anywhere under
   `src/stores/`. Scanned by the same suite.
 * **A** — nothing here schedules on its own clock. Time is injected and nothing ticks. The
-  scan forbids every spelling of "do this later" and permits ONE declared line,
-  `shot-mirror.js`'s injected `setTimer` default — two one-shot deadlines that replace a
-  silent boot hang, both cleared when the open settles, and both proved to be a real
-  injection seam in `test/shot-mirror.test.mjs` rather than an exemption with a comment on
-  it. Adding a second scheduling site fails; so does deleting the declared one without
-  striking it off the list.
+  scan forbids every spelling of "do this later" and permits only the lines declared in
+  `test/store.test.mjs`. Each declared line is the same injected default,
+  `setTimer = (fn, ms) => setTimeout(fn, ms),`, in one of four stores: `shot-mirror.js`,
+  `calibration-store.js`, `scale-tare-store.js` and `piston-purge-store.js`. Each store
+  takes its timer functions from its caller, and its tests pass a fake clock, so the
+  default is a real injection seam and not an exemption. A new scheduling site fails the
+  scan; so does a declared line that is deleted but not struck off the list.
 * **F** — a fold returns new state. State objects are frozen, and handing `set()` the
   object it already holds throws with the pattern named.
 
