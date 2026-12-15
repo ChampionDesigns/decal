@@ -239,6 +239,7 @@ const DECLARED_SCHEDULERS = new Map([
     ['src/stores/shot-mirror.js', ['setTimer = (fn, ms) => setTimeout(fn, ms),']],
     ['src/stores/calibration-store.js', ['setTimer = (fn, ms) => setTimeout(fn, ms),']],
     ['src/stores/scale-tare-store.js', ['setTimer = (fn, ms) => setTimeout(fn, ms),']],
+    ['src/stores/piston-purge-store.js', ['setTimer = (fn, ms) => setTimeout(fn, ms),']],
 ]);
 
 describe('pattern A: the store layer starts nothing on its own clock', () => {

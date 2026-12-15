@@ -49,9 +49,11 @@ export function createPistonPurgeStore({
     sockets = null,
     machine = null,
     requestIdle = null,
+    setTimer = (fn, ms) => setTimeout(fn, ms),
+    endTimer = (id) => clearTimeout(id),
     later = (fn, ms) => {
-        const id = setTimeout(fn, ms);
-        return () => clearTimeout(id);
+        const id = setTimer(fn, ms);
+        return () => endTimer(id);
     },
     logger = null,
 } = {}) {
