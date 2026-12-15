@@ -3530,6 +3530,25 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const ended = await view();
                 assert.equal(ended.refusal, null);
                 assert.equal((await state()).phase, 'finished');
+                assert.equal(ended.outcome, 'result');
+                assert.equal(ended.result, 'The Piston Purge ended: Stopped.');
+            });
+
+            test('a result the machine does not report is said, and the page stops waiting', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await machineIs('pistonPurge', 'pistonPurgeCheck');
+                await machineIs('idle', 'idle');
+                assert.equal(await page.evalFn(() => window.__settings.endPistonPurgeWait()), 'unknown');
+                await page.settle();
+                const ended = await view();
+                assert.equal(ended.outcome, 'unknown');
+                assert.equal(ended.result, 'The Piston Purge ended. The machine did not report its result.');
+                assert.equal(ended.status, null);
             });
 
             test('needs setup and old firmware say call service', async () => {

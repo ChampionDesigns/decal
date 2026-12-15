@@ -3391,9 +3391,11 @@ export class SettingsBespokeLeaf extends UiElement {
         const result = !outcome ? null
             : outcome.kind === PURGE_OUTCOME.SUCCESS
                 ? t('The Piston Purge is complete. The machine is ready.')
-                : outcome.kind === PURGE_OUTCOME.SERVICE
-                    ? t('The Piston Purge ended: {result}. Call service.', { result: t(resultName) })
-                    : t('The Piston Purge ended: {result}.', { result: t(resultName) });
+                : outcome.kind === PURGE_OUTCOME.UNKNOWN
+                    ? t('The Piston Purge ended. The machine did not report its result.')
+                    : outcome.kind === PURGE_OUTCOME.SERVICE
+                        ? t('The Piston Purge ended: {result}. Call service.', { result: t(resultName) })
+                        : t('The Piston Purge ended: {result}.', { result: t(resultName) });
 
         return html`
             <section class="group" id="piston-purge">

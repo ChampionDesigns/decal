@@ -454,3 +454,74 @@ describe('the edges a review found', () => {
         assert.ok(sockets.opened.length >= 1);
     });
 });
+
+describe('a result the machine does not report', () => {
+    const failed = { ok: false, kind: 'http', status: 503, message: 'x' };
+
+    async function runToEnd(answers) {
+        let get = ok(BENGLE);
+        const parts = rig({ get: () => get });
+        await parts.store.load();
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await parts.store.start();
+        parts.machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_CHECK);
+        get = answers;
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        return parts;
+    }
+
+    test('Stop while queued ends as Stopped at once, with nothing left to wait for', async () => {
+        const { store, machine, clock } = rig();
+        await store.load();
+        machine.show(MACHINE_STATE.IDLE);
+        await store.start();
+        machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
+        await store.stop();
+        machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'stopped' });
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('a frame with no result does not end the wait for one', async () => {
+        const { store, sockets, clock } = await runToEnd(failed);
+        sockets.opened[0].push({ supported: true, status: status({ raw: 999 }) });
+        assert.equal(store.get().outcome, null);
+        assert.deepEqual(clock.pending(), [RESULT_WINDOW_MS]);
+    });
+
+    test('a failed read at the end of the wait is an unknown result, not an old one', async () => {
+        const { store, clock } = await runToEnd(failed);
+        await clock.fire();
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.UNKNOWN, result: null });
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('a read with no result at the end of the wait is an unknown result', async () => {
+        const { store, clock } = await runToEnd(ok(BENGLE));
+        await clock.fire();
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.UNKNOWN, result: null });
+    });
+
+    test('a read at the end of the purge that holds a result settles it, and the wait ends', async () => {
+        const answer = ok({ supported: true, status: status({ lastResult: 'timeLimit', lastResultCode: 2, raw: 258 }) });
+        const { store, clock } = await runToEnd(answer);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'timeLimit' });
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('a machine forgotten while Stop waits keeps no failed Stop', async () => {
+        let release;
+        const { store, machine } = rig({ idleAnswer: () => new Promise((done) => { release = done; }) });
+        await store.load();
+        machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_FILL);
+        const pending = store.stop();
+        store.forget();
+        release(false);
+        await pending;
+        assert.equal(store.get().stopFailed, false);
+    });
+});

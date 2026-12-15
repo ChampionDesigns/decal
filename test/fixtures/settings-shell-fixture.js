@@ -115,7 +115,7 @@ const [
     import('../../src/stores/feed-store.js'),
     import('../../src/data/rea-ws-channels.js'),
 ]);
-const { createPistonPurgeStore } = await import('../../src/stores/piston-purge-store.js');
+const { createPistonPurgeStore, RESULT_WINDOW_MS } = await import('../../src/stores/piston-purge-store.js');
 
 /** What the machine says its settings are. A recording, not a guess: the nine keys
  *  `GET /api/v1/machine/settings` returns, at values inside the declared ranges. */
@@ -188,6 +188,7 @@ let themeRoot = null;
 const machineFeedListeners = new Set();
 const pistonPurgeChannels = new Set();
 let pistonPurge = null;
+const pistonPurgeTimers = new Set();
 const machineFeedState = () => {
     if (SERVER.machineFrame === null && SERVER.steamFrame === null && SERVER.machineReadings === null) {
         return null;
@@ -422,7 +423,12 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
             },
         },
         requestIdle: async () => (await machineState.request('idle')).status === 'sent',
-        later: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
+        later: (fn, ms) => {
+            const timer = { fn, ms, id: null };
+            timer.id = setTimeout(() => { pistonPurgeTimers.delete(timer); fn(); }, ms);
+            pistonPurgeTimers.add(timer);
+            return () => { clearTimeout(timer.id); pistonPurgeTimers.delete(timer); };
+        },
     });
     pistonPurge.attach();
     const app = createAppSettingsStore({ transport });
@@ -2072,6 +2078,16 @@ const api = {
         }
         await settle();
         return { supported: pistonPurge.get().supported, phase: pistonPurge.get().phase };
+    },
+
+    async endPistonPurgeWait() {
+        for (const timer of [...pistonPurgeTimers]) {
+            if (timer.ms !== RESULT_WINDOW_MS) continue;
+            clearTimeout(timer.id);
+            pistonPurgeTimers.delete(timer);
+            await timer.fn();
+        }
+        return pistonPurge.get().outcome?.kind ?? null;
     },
 
     pistonPurgeState() {

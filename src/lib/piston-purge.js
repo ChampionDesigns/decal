@@ -50,7 +50,11 @@ export const OUTCOME = Object.freeze({
     SUCCESS: 'success',
     SERVICE: 'service',
     RESULT: 'result',
+    UNKNOWN: 'unknown',
 });
+
+export const UNKNOWN_OUTCOME = Object.freeze({ kind: OUTCOME.UNKNOWN, result: null });
+export const STOPPED_OUTCOME = Object.freeze({ kind: OUTCOME.RESULT, result: 'stopped' });
 
 export function nextStep(previous, substate) {
     if (substate === S.PISTON_PURGE_DONE) return PURGE_STEPS;
