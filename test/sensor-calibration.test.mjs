@@ -155,16 +155,43 @@ describe('the sensor calibration rules', () => {
     });
 
     test('a result outside the range that the machine stores cannot be sent', () => {
-        const typo = { current: 0, reported: 92.5, measured: 9.25 };
-        assert.equal(correctionProblem(TEMPERATURE, typo), CORRECTION_PROBLEM.OUT_OF_MACHINE);
-        assert.equal(correctionBody(TEMPERATURE, typo), null);
-        assert.equal(correctionProblem(TEMPERATURE, { current: 0, reported: 92.5, measured: 102.5 }), null);
-        assert.equal(correctionProblem(TEMPERATURE, { current: 0, reported: 92.5, measured: 82.5 }), null);
-        assert.equal(correctionProblem(TEMPERATURE, { current: 0, reported: 92.5, measured: 102.6 }), CORRECTION_PROBLEM.OUT_OF_MACHINE);
-        assert.equal(correctionProblem(TEMPERATURE, { current: 0, reported: 92.5, measured: 82.4 }), CORRECTION_PROBLEM.OUT_OF_MACHINE);
+        const high = { current: 8, reported: 92.5, measured: 94.6 };
+        assert.equal(correctionProblem(TEMPERATURE, high), CORRECTION_PROBLEM.OUT_OF_MACHINE);
+        assert.equal(correctionBody(TEMPERATURE, high), null);
+        assert.equal(correctionProblem(TEMPERATURE, { current: 8, reported: 92.5, measured: 94.5 }), null);
+        assert.equal(correctionProblem(TEMPERATURE, { current: -8, reported: 92.5, measured: 90.5 }), null);
+        assert.equal(correctionProblem(TEMPERATURE, { current: -8, reported: 92.5, measured: 90.4 }), CORRECTION_PROBLEM.OUT_OF_MACHINE);
         assert.equal(correctionProblem(PRESSURE, { current: 4.9, reported: 6, measured: 6.6 }), CORRECTION_PROBLEM.OUT_OF_MACHINE);
         assert.equal(correctionProblem(PRESSURE, { current: 0.25, reported: 6, measured: 4.6 }), CORRECTION_PROBLEM.OUT_OF_MACHINE);
         assert.equal(correctionProblem(PRESSURE, { current: 4.5, reported: 6, measured: 6.6 }), null);
+    });
+
+    test('a temperature reference must be within five degrees of the captured reading', () => {
+        for (const current of [0, 1.1, -3.7]) {
+            for (const reported of [92.5, 92.3, 88.7, 20.3]) {
+                const at = (delta) => Number((reported + delta).toFixed(1));
+                for (const delta of [-5, 5, -4.9, 4.9, 0]) {
+                    const values = { current, reported, measured: at(delta) };
+                    assert.equal(correctionProblem(TEMPERATURE, values), null, `${current} ${reported} ${delta}`);
+                    assert.ok(correctionBody(TEMPERATURE, values), `${current} ${reported} ${delta}`);
+                }
+                for (const delta of [-5.1, 5.1, -20, 20]) {
+                    const values = { current, reported, measured: at(delta) };
+                    assert.equal(correctionProblem(TEMPERATURE, values), CORRECTION_PROBLEM.OUT_OF_BAND, `${current} ${reported} ${delta}`);
+                    assert.equal(correctionBody(TEMPERATURE, values), null, `${current} ${reported} ${delta}`);
+                }
+            }
+        }
+        const typo = { current: 0, reported: 92.5, measured: 9.25 };
+        assert.equal(correctionProblem(TEMPERATURE, typo), CORRECTION_PROBLEM.OUT_OF_BAND);
+        assert.equal(correctionBody(TEMPERATURE, typo), null);
+    });
+
+    test('the five degree limit applies to temperature only', () => {
+        assert.equal(correctionProblem(PRESSURE, { current: 1, reported: 8, measured: 10.6 }), null);
+        assert.equal(correctionProblem(PRESSURE, { current: 1, reported: 8, measured: 6 }), null);
+        assert.equal(PRESSURE.referenceBand, undefined);
+        assert.equal(TEMPERATURE.referenceBand, 5);
     });
 
     test('a value outside the signed fixed-point range the app accepts cannot be sent', () => {
@@ -197,11 +224,17 @@ describe('the sensor calibration rules', () => {
 
     test('the reference range keeps the result inside the range that the machine stores', () => {
         const temperature = referenceRange(TEMPERATURE, 92.5, 0);
-        assert.equal(temperature.min, 82.5);
-        assert.equal(temperature.max, 102.5);
+        assert.equal(temperature.min, 87.5);
+        assert.equal(temperature.max, 97.5);
         const shifted = referenceRange(TEMPERATURE, 92.5, 8);
-        assert.equal(shifted.min, 74.5);
+        assert.equal(shifted.min, 87.5);
         assert.equal(shifted.max, 94.5);
+        const low = referenceRange(TEMPERATURE, 92.5, -8);
+        assert.equal(low.min, 90.5);
+        assert.equal(low.max, 97.5);
+        const between = referenceRange(TEMPERATURE, 92.34, 0);
+        assert.equal(between.min, 87.4);
+        assert.equal(between.max, 97.3);
         const pressure = referenceRange(PRESSURE, 8, 4.5);
         assert.equal(pressure.min, 6);
         assert.equal(pressure.max, 8.88);
@@ -293,6 +326,29 @@ describe('the sensor calibration store', () => {
         assert.equal(result.outcome, SENSOR_OUTCOME.INVALID);
         assert.equal(h.puts().length, 0);
         assert.equal(h.store.get().targets.temperature.current, 0);
+    });
+
+    test('a temperature reference more than five degrees from the capture is not sent', async () => {
+        for (const refused of [97.6, 87.4]) {
+            const h = harness();
+            await h.store.load();
+            h.store.observe(frame({ groupTemperature: 92.5 }));
+            h.store.capture('temperature');
+            const result = await h.store.correct('temperature', refused);
+            assert.equal(result.outcome, SENSOR_OUTCOME.INVALID, String(refused));
+            assert.equal(h.puts().length, 0, String(refused));
+            assert.equal(h.store.get().targets.temperature.current, 0, String(refused));
+        }
+        for (const [accepted, offset] of [[97.5, 5], [87.5, -5]]) {
+            const h = harness();
+            await h.store.load();
+            h.store.observe(frame({ groupTemperature: 92.5 }));
+            h.store.capture('temperature');
+            const result = await h.store.correct('temperature', accepted);
+            assert.equal(result.outcome, SENSOR_OUTCOME.WRITTEN, String(accepted));
+            assert.deepEqual(h.puts().map((c) => c.sent), [{ de1ReportedValue: 92.5, measuredValue: accepted }]);
+            assert.equal(h.store.get().targets.temperature.current, offset);
+        }
     });
 
     test('a capture after a write uses only the frames that came after the write', async () => {

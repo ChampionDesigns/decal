@@ -260,22 +260,59 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(seen.pressure.current, '1.0000');
         });
 
-        test('a temperature reference that the machine would clamp cannot be sent', async () => {
+        test('a temperature reference typed in error cannot be sent', async () => {
             await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
             await page.settle();
             await click('sensor-temperature-capture');
             const seen = await view();
             assert.match(seen.temperature.captured, /^92\.5 /);
-            assert.deepEqual(seen.temperatureStepper, { min: 82.5, max: 102.5, step: 0.1, value: 92.5 });
+            assert.deepEqual(seen.temperatureStepper, { min: 87.5, max: 97.5, step: 0.1, value: 92.5 });
             await enter('sensor-temperature-reference', 9.25);
             const typo = await view();
-            assert.equal(typo.temperature.preview, 'The result is outside the range that the machine stores. Check the reference.');
+            assert.equal(typo.temperature.preview, 'The reference is too far from the machine reading. Check the reference.');
             assert.equal(typo.temperature.calibrate.disabled, true);
             const puts = typo.server.puts.length;
             await click('sensor-temperature-calibrate');
             const after = await view();
             assert.equal(after.confirmOpen, false);
             assert.equal(after.server.puts.length, puts);
+        });
+
+        test('a temperature reference more than five degrees from the capture cannot be sent', async () => {
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+            await click('sensor-temperature-capture');
+            for (const refused of [97.6, 87.4]) {
+                await enter('sensor-temperature-reference', refused);
+                const seen = await view();
+                assert.equal(seen.temperature.preview, 'The reference is too far from the machine reading. Check the reference.', String(refused));
+                assert.equal(seen.temperature.calibrate.disabled, true, String(refused));
+                const puts = seen.server.puts.length;
+                await click('sensor-temperature-calibrate');
+                const after = await view();
+                assert.equal(after.confirmOpen, false, String(refused));
+                assert.equal(after.server.puts.length, puts, String(refused));
+            }
+        });
+
+        test('a temperature reference five degrees from the capture can be sent', async () => {
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+            await click('sensor-temperature-capture');
+            await enter('sensor-temperature-reference', 87.5);
+            const low = await view();
+            assert.match(low.temperature.preview, / becomes /);
+            assert.equal(low.temperature.calibrate.disabled, false);
+            await enter('sensor-temperature-reference', 97.5);
+            const high = await view();
+            assert.match(high.temperature.preview, / becomes /);
+            assert.equal(high.temperature.calibrate.disabled, false);
+            const before = high.server.puts.length;
+            await click('sensor-temperature-calibrate');
+            await dialog('confirm');
+            const sent = await view();
+            assert.deepEqual(sent.server.puts.slice(before),
+                [{ target: 'temperature', de1ReportedValue: 92.5, measuredValue: 97.5 }]);
         });
 
         test('a feed that stops clears the machine reading', async () => {

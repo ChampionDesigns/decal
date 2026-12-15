@@ -9,6 +9,7 @@ export const SENSOR_TARGETS = Object.freeze([
     Object.freeze({
         id: 'temperature', kind: SENSOR_KIND.OFFSET, readingKey: 'groupTemperature',
         unit: '°C', step: 0.1, heading: 'Temperature',
+        referenceBand: 5,
         stored: Object.freeze({ min: -10, max: 10 }),
     }),
     Object.freeze({
@@ -80,6 +81,9 @@ export function previewCalibration(kind, current, reported, measured) {
 
 const STORED_SLACK = 1e-9;
 
+const outsideReferenceBand = (target, reported, measured) => Number.isFinite(target?.referenceBand)
+    && Math.abs(measured - reported) > target.referenceBand + STORED_SLACK;
+
 const storedProblem = (target, value) => target?.stored
     && (value < target.stored.min - STORED_SLACK || value > target.stored.max + STORED_SLACK);
 
@@ -97,6 +101,9 @@ export function referenceRange(target, reported, current) {
         narrow(reported * (target.stored.min / current), reported * (target.stored.max / current));
     } else {
         narrow(reported + (target.stored.min - current), reported + (target.stored.max - current));
+    }
+    if (Number.isFinite(target.referenceBand)) {
+        narrow(reported - target.referenceBand, reported + target.referenceBand);
     }
     const decimals = String(target.step).split('.')[1]?.length ?? 0;
     const round = (value) => Number(value.toFixed(decimals));
@@ -119,6 +126,7 @@ export function correctionProblem(target, { current, reported, measured } = {}) 
     }
     const next = previewCalibration(target?.kind, current, reported, measured);
     if (!inWire(next)) return CORRECTION_PROBLEM.OUT_OF_WIRE;
+    if (outsideReferenceBand(target, reported, measured)) return CORRECTION_PROBLEM.OUT_OF_BAND;
     if (storedProblem(target, next)) return CORRECTION_PROBLEM.OUT_OF_MACHINE;
     return null;
 }
