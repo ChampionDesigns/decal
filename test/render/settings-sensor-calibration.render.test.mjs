@@ -279,6 +279,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
         });
 
         test('a temperature reference more than five degrees from the capture cannot be sent', async () => {
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+            await click('sensor-temperature-capture');
             for (const refused of [97.6, 87.4]) {
                 await enter('sensor-temperature-reference', refused);
                 const seen = await view();
@@ -293,6 +296,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
         });
 
         test('a temperature reference five degrees from the capture can be sent', async () => {
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+            await click('sensor-temperature-capture');
             await enter('sensor-temperature-reference', 87.5);
             const low = await view();
             assert.match(low.temperature.preview, / becomes /);
