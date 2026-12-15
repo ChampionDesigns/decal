@@ -98,9 +98,22 @@ const timedClick = async (page, selector, rootExpr, settleExpr) => {
         const id = (window.__timingId ?? 0) + 1;
         window.__timingId = id;
         window.__timing = null;
+        const panel = __ux.chart();
+        const own = Object.hasOwn(panel, 'performUpdate');
+        const perform = panel.performUpdate;
         let delay = null;
         let frames = 0;
+        let updates = 0;
+        let counting = false;
         let settled = false;
+        panel.performUpdate = function performUpdate(...args) {
+            if (counting && !settled) updates += 1;
+            return perform.apply(this, args);
+        };
+        const restore = () => {
+            if (own) panel.performUpdate = perform;
+            else delete panel.performUpdate;
+        };
         const count = () => {
             if (settled) return;
             frames += 1;
@@ -109,15 +122,17 @@ const timedClick = async (page, selector, rootExpr, settleExpr) => {
         const first = (event) => {
             window.removeEventListener('click', first, true);
             delay = performance.now() - event.timeStamp;
+            counting = true;
             requestAnimationFrame(count);
         };
         const onClick = (event) => {
             root.removeEventListener('click', onClick);
             const at = event.timeStamp;
-            (0, eval)(settleSource).then(() => {
+            (0, eval)(settleSource).then(() => panel.updateComplete).then(() => {
                 settled = true;
+                restore();
                 if (window.__timingId !== id) return;
-                window.__timing = { delay, frames, done: performance.now() - at };
+                window.__timing = { delay, frames, updates, done: performance.now() - at };
             });
         };
         window.addEventListener('click', first, true);
@@ -303,8 +318,25 @@ const fitCancelled = async (page, data) => {
     )), true);
 };
 
+const idleUpdates = async (t, page) => {
+    await showChartTab(page);
+    if (await page.evalFn(() => __ux.chart()._fitting)) {
+        await page.click(`${CHART} >>> #fit-cancel`);
+        assert.equal(await page.evalFn(() => __ux.until('!__ux.chart()._fitting')), true);
+    }
+    try {
+        const timing = await timedClick(page, TAB, ...SCREEN);
+        report(t, 'tab switch with no fit', timing);
+        assert.equal(await page.evalFn(() => __ux.screen().tab), 'steps');
+        return timing.updates;
+    } finally {
+        await showChartTab(page);
+    }
+};
+
 const report = (t, what, timing) => t.diagnostic(
-    `${what}: delay ${timing.delay.toFixed(1)} ms, done ${timing.done.toFixed(1)} ms, ${timing.frames} frames`,
+    `${what}: delay ${timing.delay.toFixed(1)} ms, done ${timing.done.toFixed(1)} ms, ${timing.frames} frames, `
+    + `${timing.updates} panel updates`,
 );
 
 test('a Cancel, a second pick and a tab switch during the fit', async (t) => {
@@ -349,6 +381,7 @@ test('a Cancel, a second pick and a tab switch during the fit', async (t) => {
         });
 
         await t.test('a tab switch during the fit acts within one frame', async () => {
+            const idle = await idleUpdates(t, page);
             await fitRunning(page, data);
             try {
                 const timing = await timedClick(page, TAB, ...SCREEN);
@@ -357,6 +390,7 @@ test('a Cancel, a second pick and a tab switch during the fit', async (t) => {
                 assert.equal(await page.evalFn(() => __ux.chart().fitPath), 'worker');
                 assert.ok(timing.delay < FRAME_MS, `delay ${timing.delay}`);
                 assert.equal(timing.frames, 0);
+                assert.ok(timing.updates <= idle, `${timing.updates} panel updates in the fit, ${idle} with no fit`);
                 assert.equal(await page.evalFn(() => __ux.chart()._fitting), true);
             } finally {
                 await showChartTab(page);
@@ -364,11 +398,13 @@ test('a Cancel, a second pick and a tab switch during the fit', async (t) => {
         });
 
         await t.test('Cancel ends the fit within one frame and stops its workers', async () => {
+            const idle = await idleUpdates(t, page);
             await fitRunning(page, data);
             const timing = await timedClick(page, `${CHART} >>> #fit-cancel`, ...CANCEL);
             report(t, 'cancel in the fit', timing);
             assert.ok(timing.delay < FRAME_MS, `delay ${timing.delay}`);
             assert.equal(timing.frames, 0);
+            assert.ok(timing.updates <= idle, `${timing.updates} panel updates in the fit, ${idle} with no fit`);
             const seen = await layer(page);
             assert.equal(seen.state, 'cancelled');
             assert.equal(seen.title, 'The model fit was cancelled.');
