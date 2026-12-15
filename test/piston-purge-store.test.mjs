@@ -525,3 +525,75 @@ describe('a result the machine does not report', () => {
         assert.equal(store.get().stopFailed, false);
     });
 });
+
+describe('a purge that ends with a park', () => {
+    const parked = status({ lastResult: 'done', lastResultCode: 1, raw: 0x01000101 });
+    const clear = status({ purgeRequired: false, lastResult: 'done', lastResultCode: 1, raw: 0x01000100 });
+
+    async function runToPark() {
+        let body = BENGLE;
+        const parts = rig({ get: () => ok(body) });
+        await parts.store.load();
+        parts.machine.show(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED);
+        await parts.store.start();
+        parts.machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_CHECK);
+        parts.machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_FLUSH);
+        parts.machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
+        body = { supported: true, status: parked };
+        parts.sockets.opened[0].push(body);
+        parts.answer = (next) => { body = next; };
+        return parts;
+    }
+
+    test('done read during the park, then Idle, then the read with the flag clear: a success', async () => {
+        const { store, machine, sockets, clock } = await runToPark();
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHING);
+        machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
+        assert.equal(store.get().outcome, null);
+        assert.deepEqual(clock.pending(), [RESULT_WINDOW_MS]);
+        sockets.opened[0].push({ supported: true, status: clear });
+        assert.equal(store.get().outcome?.kind, OUTCOME.SUCCESS);
+        assert.equal(store.get().needed, false);
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('the read with the flag clear before the Idle frame: a success at once', async () => {
+        const { store, machine, sockets, answer } = await runToPark();
+        answer({ supported: true, status: clear });
+        sockets.opened[0].push({ supported: true, status: clear });
+        machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        assert.equal(store.get().outcome?.kind, OUTCOME.SUCCESS);
+    });
+
+    test('Idle for a moment between the purge and the park: the done read with the flag set does not settle', async () => {
+        let body = BENGLE;
+        const { store, machine, sockets } = rig({ get: () => ok(body) });
+        await store.load();
+        machine.show(MACHINE_STATE.IDLE);
+        await store.start();
+        machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_FLUSH);
+        body = { supported: true, status: parked };
+        machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        sockets.opened[0].push(body);
+        assert.equal(store.get().outcome, null);
+        machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
+        machine.show(MACHINE_STATE.IDLE);
+        sockets.opened[0].push({ supported: true, status: clear });
+        assert.equal(store.get().outcome?.kind, OUTCOME.SUCCESS);
+    });
+
+    test('done with the flag still set at the end of the wait shows the result Done, not a success', async () => {
+        const { store, machine, clock } = await runToPark();
+        machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        await clock.fire();
+        await tick();
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'done' });
+        assert.equal(store.get().needed, true);
+        assert.deepEqual(clock.pending(), []);
+    });
+});

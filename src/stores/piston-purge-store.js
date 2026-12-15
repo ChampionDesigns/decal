@@ -101,6 +101,8 @@ export function createPistonPurgeStore({
         patch({ outcome: (read && purgeOutcome(current.status)) || UNKNOWN_OUTCOME });
     };
 
+    const isParkRead = (status) => status.lastResult === 'done' && status.purgeRequired !== false;
+
     const takeBody = (body) => {
         if (!body || typeof body !== 'object') return;
         const supported = body.supported === true;
@@ -109,7 +111,7 @@ export function createPistonPurgeStore({
         const current = store.get();
         if (current.phase === PURGE_PHASE.FINISHED && current.outcome === null
             && status !== null && status.raw !== startRaw && !status.stageCode
-            && purgeOutcome(status) !== null) {
+            && !isParkRead(status) && purgeOutcome(status) !== null) {
             clearTimer();
             patch({ outcome: purgeOutcome(status) });
         }
