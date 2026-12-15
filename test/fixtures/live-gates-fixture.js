@@ -250,6 +250,8 @@ const wakeProfile = {
     clearFailure: () => { if (wakeState.get().status === 'failed') wakeState.set({ status: 'idle', profileId: null, title: null, attempts: 0 }); },
 };
 
+const machineRequests = [];
+
 const purgeChannels = new Set();
 const pistonPurge = createPistonPurgeStore({
     transport,
@@ -286,6 +288,9 @@ const boot = {
     storage,
     wakeProfile,
     pistonPurge,
+    machineState: {
+        request: async (state) => { machineRequests.push(state); return true; },
+    },
 };
 
 /* ---------------------------------------------------------------------------
@@ -347,6 +352,13 @@ const api = {
             for (const listener of purgeChannels) listener(frame);
         }
         return pistonPurge.get().supported;
+    },
+
+    /** Type one key on the document, and answer every state request sent so far. */
+    async typeKey(key) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        await new Promise((done) => { setTimeout(done, 50); });
+        return [...machineRequests];
     },
 
     async loadPistonPurge() {

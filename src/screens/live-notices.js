@@ -67,6 +67,14 @@ export function drinkLock(purge, machineState) {
     return null;
 }
 
+const DRINK_STATES = new Set([
+    MACHINE_STATE.ESPRESSO, MACHINE_STATE.HOT_WATER, MACHINE_STATE.STEAM, MACHINE_STATE.FLUSH,
+]);
+
+export function isDrinkRequestLocked(state, purge, machineState) {
+    return DRINK_STATES.has(state) && drinkLock(purge, machineState) !== null;
+}
+
 const isAlert = (outcome) => Boolean(outcome) && Boolean(outcome.alert);
 
 export const NOTICE_ORDER = Object.freeze([

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
     NOTICE, NOTICE_ORDER, MACHINE_NOTICE_WORDS,
     isFrontSwitchOff, isOutOfWater, isPistonPurgeNeeded, drinkLock, DRINK_LOCK_WORDS, noticeFor,
+    isDrinkRequestLocked,
 } from '../src/screens/live-notices.js';
 import {
     MACHINE_STATE, MACHINE_STATES, MACHINE_SUBSTATE, MACHINE_SUBSTATES,
@@ -223,6 +224,18 @@ describe('the Piston Purge prompt and the drink lock', () => {
         assert.equal(drinkLock(purge(false), MACHINE_STATE.PISTON_PURGE), 'pistonPurgeRunning');
         assert.equal(drinkLock(purge(true), MACHINE_STATE.PISTON_PURGE), 'pistonPurgeRunning');
         assert.equal(drinkLock(purge(false), MACHINE_STATE.IDLE), null);
+    });
+
+    test('a drink key is locked with the drink buttons, and Stop and Sleep are not', () => {
+        for (const state of [MACHINE_STATE.ESPRESSO, MACHINE_STATE.HOT_WATER, MACHINE_STATE.STEAM, MACHINE_STATE.FLUSH]) {
+            assert.equal(isDrinkRequestLocked(state, purge(true), MACHINE_STATE.IDLE), true, state);
+            assert.equal(isDrinkRequestLocked(state, purge(false), MACHINE_STATE.IDLE), false, state);
+            assert.equal(isDrinkRequestLocked(state, purge(true, false), MACHINE_STATE.IDLE), false, state);
+            assert.equal(isDrinkRequestLocked(state, null, MACHINE_STATE.IDLE), false, state);
+        }
+        assert.equal(isDrinkRequestLocked(MACHINE_STATE.ESPRESSO, purge(false), MACHINE_STATE.PISTON_PURGE), true);
+        assert.equal(isDrinkRequestLocked(MACHINE_STATE.IDLE, purge(true), MACHINE_STATE.IDLE), false);
+        assert.equal(isDrinkRequestLocked(MACHINE_STATE.SLEEPING, purge(true), MACHINE_STATE.IDLE), false);
     });
 
     test('an unsupported Bengle and a DE1 never lock the drinks', () => {

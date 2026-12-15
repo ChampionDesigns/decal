@@ -392,6 +392,20 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(running.disabled, 4);
             }));
 
+        test('a drink key sends nothing while the flag is set, and the reason shows', () =>
+            mounted(async (page) => {
+                await purge(page, PURGE_NEEDED);
+                for (const key of ['e', 'w', 's', 'f']) {
+                    assert.deepEqual(await page.evalFn((k) => window.__live.typeKey(k), key), [], key);
+                }
+                const shown = await purgePicture(page);
+                assert.equal(shown.lock, 'Off until the Piston Purge is done.');
+                assert.equal(shown.lockVisible, true);
+
+                await purge(page, PURGE_CLEAR);
+                assert.deepEqual(await page.evalFn(() => window.__live.typeKey('e')), ['espresso']);
+            }));
+
         test('an unsupported Bengle shows no prompt and no lock', () =>
             mounted(async (page) => {
                 const none = await purge(page, PURGE_UNSUPPORTED);
@@ -400,6 +414,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(none.disabled, 0);
                 assert.equal(none.lock, null);
                 assert.equal(none.lockData, null);
+                assert.deepEqual(await page.evalFn(() => window.__live.typeKey('e')), ['espresso']);
             }));
 
         test('a DE1, which the app reports as unsupported, shows no prompt and no lock', () =>
