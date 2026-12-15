@@ -70,6 +70,7 @@ const [
     { createFeedbackStore },
     { createScaleConnectStore },
     { createMachineStateStore },
+    { createSteamHeaterSwitch },
     { createAppSettingsStore },
     { createCupWarmerStore },
     { createFirmwareStore },
@@ -102,6 +103,7 @@ const [
     import('../../src/stores/feedback-store.js'),
     import('../../src/stores/scale-connect-store.js'),
     import('../../src/stores/machine-state-store.js'),
+    import('../../src/stores/steam-heater-switch.js'),
     import('../../src/stores/app-settings-store.js'),
     import('../../src/stores/cup-warmer.js'),
     import('../../src/stores/firmware-store.js'),
@@ -582,6 +584,25 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         reloadMachine: () => undefined,
     };
 
+    const machineWorkflowDoor = {
+        read: async () => ({ ...MACHINE_WORKFLOW }),
+        /* REFUSABLE TOO, on the same lever as the DE1 settings door: a save the
+         * machine refuses has to be reachable whichever door the staged field takes,
+         * or the refusal case silently stops being tested the day a row moves. */
+        write: async (patch) => {
+            if (SERVER.settingsRefuse) return false;
+            if (SERVER.steamOffHold && patch.steamTargetTemperature === 0) {
+                const hold = SERVER.steamOffHold;
+                SERVER.steamOffHold = null;
+                await hold.promise;
+            }
+            SERVER.workflowWrites += 1;
+            SERVER.workflowPatches.push({ ...patch });
+            Object.assign(MACHINE_WORKFLOW, patch);
+            return true;
+        },
+    };
+
     const model = createSettingsLeafModel({
         settings,
         /* EIGHT DOORS HERE, NOT FIVE. `settings`, `advanced` and `workflow` are scripted
@@ -606,18 +627,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
                 write: async (patch) => { Object.assign(MACHINE_ADVANCED, patch); return true; },
             },
             app,
-            workflow: {
-                read: async () => ({ ...MACHINE_WORKFLOW }),
-                /* REFUSABLE TOO, on the same lever as the DE1 settings door: a save the
-                 * machine refuses has to be reachable whichever door the staged field takes,
-                 * or the refusal case silently stops being tested the day a row moves. */
-                write: async (patch) => {
-                    if (SERVER.settingsRefuse) return false;
-                    SERVER.workflowWrites += 1;
-                    Object.assign(MACHINE_WORKFLOW, patch);
-                    return true;
-                },
-            },
+            workflow: machineWorkflowDoor,
             presence: presenceDoorFor(presence),
             cupWarmer: cupWarmerDoorFor(cupWarmer),
             machineInfo: machineInfoDoorFor(machineInfo),
@@ -675,6 +685,12 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
      * ask the model again or it goes on printing the pre-reset numbers under a button that
      * says it worked. The fixture wires the same function the app does. */
     bespoke.reloadMachine = () => model.loadMachine();
+    bespoke.steamHeater = createSteamHeaterSwitch({
+        settings,
+        machine: createMachineFieldsPort({ workflow: machineWorkflowDoor }),
+        limits: limitsNow,
+        machineClass: () => capabilities.machineClass(),
+    });
 
     return model;
 }
@@ -1069,7 +1085,11 @@ const SERVER = {
     resets: 0,
     /** Make the machine settings door refuse, so a commit can fail. */
     settingsRefuse: false,
+    stateRefuse: false,
+    steamOffHold: null,
+    steamOffHeld: null,
     workflowWrites: 0,
+    workflowPatches: [],
     wire: [],
 
     /** Every PUT /machine/ledStrip the store has issued, in order. The drill reads it. */
@@ -1502,6 +1522,7 @@ function createFixtureTransport() {
                      * here, and the fixture records what was asked for. */
                     if (method === 'PUT' && path.startsWith('/machine/state/')) {
                         SERVER.stateRequests.push(path.slice('/machine/state/'.length));
+                        if (SERVER.stateRefuse) return fail(400, { error: 'refused' });
                         return ok(null);
                     }
                     if (SERVER.pluginTokens && method === 'POST'
@@ -1774,6 +1795,7 @@ const api = {
         cupWarmerPreheat: { ...SERVER.cupWarmerPreheat },
         machineAdvanced: { ...MACHINE_ADVANCED },
         workflowWrites: SERVER.workflowWrites,
+        workflowPatches: SERVER.workflowPatches.map((patch) => ({ ...patch })),
         machineWorkflow: { ...MACHINE_WORKFLOW },
         resets: SERVER.resets,
         /* THE 26 AUG 2026 SURFACES. The device list, the two halves of a skin switch, and
@@ -2266,6 +2288,26 @@ const api = {
      */
     /** Make the next machine write fail, or let it succeed again. */
     refuseWrites(on = true) { SERVER.settingsRefuse = Boolean(on); },
+    refuseStateRequests(on = true) { SERVER.stateRefuse = Boolean(on); },
+    holdSteamOffWrite() {
+        let release;
+        const promise = new Promise((resolve) => { release = resolve; });
+        SERVER.steamOffHold = { promise };
+        SERVER.steamOffHeld = release;
+        return true;
+    },
+    releaseSteamOffWrite() {
+        const release = SERVER.steamOffHeld;
+        SERVER.steamOffHeld = null;
+        release?.();
+        return true;
+    },
+    async steamTarget(celsius) {
+        MACHINE_WORKFLOW.steamTargetTemperature = celsius;
+        await model.loadMachine();
+        await settle();
+        return true;
+    },
     servePluginSettings(id, values) { SERVER.pluginSettings[id] = { ...values }; return true; },
     refuseRemembered(on = true) { SERVER.rememberRefuse = Boolean(on); },
     refuseLocalWrites(on = true) { SERVER.localWriteRefuse = Boolean(on); },

@@ -2954,7 +2954,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'a page that is no longer blocked asks for the state it always meant to');
             });
 
-            describe('descaling waits for the steam heater to cool', () => {
+            describe('descaling turns the steam heater off and waits for it to cool', () => {
                 const steamIs = async (celsius, options) => {
                     await page.evalFn((c, o) => window.__settings.steamTemperature(c, o).then(() => true),
                         celsius, options ?? {});
@@ -2966,10 +2966,65 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     return true;
                 });
                 const machineClass = () => page.evalFn(() => window.__settings.stores().machineClass());
-                const descaleRequestsAfterStart = async () => {
-                    const before = await page.evalFn(() => window.__settings.server().stateRequests);
-                    await startProcedure('descale');
-                    return stateRequestsSince(before);
+                const server = () => page.evalFn(() => window.__settings.server());
+                const mark = async () => {
+                    const now = await server();
+                    return { requests: now.stateRequests.length, patches: now.workflowPatches.length };
+                };
+                const since = async (before) => {
+                    const now = await server();
+                    return {
+                        requests: now.stateRequests.slice(before.requests),
+                        steam: now.workflowPatches.slice(before.patches)
+                            .filter((patch) => 'steamTargetTemperature' in patch)
+                            .map((patch) => patch.steamTargetTemperature),
+                    };
+                };
+                const until = async (what, check, ms = 3000) => {
+                    const end = Date.now() + ms;
+                    let last = null;
+                    while (Date.now() < end) {
+                        last = await check();
+                        if (last.ok) return last;
+                        await new Promise((r) => setTimeout(r, 25));
+                    }
+                    assert.fail(`${what}: ${JSON.stringify(last)}`);
+                };
+                const writesAre = (before, wanted, what) => until(what, async () => {
+                    const got = await since(before);
+                    return {
+                        ok: JSON.stringify(got.requests) === JSON.stringify(wanted.requests)
+                            && JSON.stringify(got.steam) === JSON.stringify(wanted.steam),
+                        got,
+                    };
+                });
+                const descaleView = () => page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    const text = (el) => (el ? el.textContent.trim() : null);
+                    const start = root.getElementById('descale-start');
+                    return {
+                        action: text(start),
+                        startDisabled: start ? start.disabled === true : null,
+                        status: text(root.getElementById('descale-status')),
+                        note: text(root.getElementById('descale-note')),
+                        blocked: text(root.getElementById('descale-blocked')),
+                        refusal: text(root.getElementById('descale-refusal')),
+                    };
+                });
+                const viewShows = (what, field, pattern) => until(what, async () => {
+                    const view = await descaleView();
+                    return { ok: pattern.test(view[field] ?? ''), view };
+                });
+                const pressStop = async () => {
+                    await page.evalFn(() => {
+                        window.__settings.bespokeEl().shadowRoot.getElementById('descale-start').click();
+                        return true;
+                    });
+                    await page.settle();
+                };
+                const cycleRuns = async () => {
+                    await machineIs('descaling');
+                    await machineIs('idle');
                 };
 
                 for (const machine of [
@@ -2987,52 +3042,222 @@ for (const geometry of GATE_A_GEOMETRIES) {
                             await serveDefault();
                         });
 
-                        test('a steam heater above 60 °C blocks Start and sends nothing', async () => {
+                        test('above 60 °C, Start turns the heater off and descaling waits for 60 °C', async () => {
                             assert.equal(await machineClass(), machine.cls);
-                            for (const celsius of [60.5, 140]) {
-                                await steamIs(celsius);
-                                await revisit('maintenance-machine-descaling');
-                                const report = await reportOf('descale');
-                                assert.equal(report.startDisabled, true, `${celsius} °C must not offer Start`);
-                                assert.match(report.blocked ?? '', /steam heater must cool to 60°C or below/i);
-                                assert.match(report.blocked ?? '', /wait for it to cool/i);
-                                assert.deepEqual(await descaleRequestsAfterStart(), [],
-                                    `no state request reaches the machine at ${celsius} °C`);
-                            }
+                            await steamIs(140);
+                            await revisit('maintenance-machine-descaling');
+                            const ready = await descaleView();
+                            assert.equal(ready.startDisabled, false, 'a hot heater no longer blocks Start');
+                            assert.equal(ready.blocked, null);
+                            assert.match(ready.note ?? '', /Start turns the steam heater off/);
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: [], steam: [0] }, 'one off write and no request');
+                            const cooling = await viewShows('the wait shows its progress',
+                                'status', /Cooling the steam heater: 140°C → 60°C/);
+                            assert.equal(cooling.view.action, 'Stop');
+                            await steamIs(75);
+                            await viewShows('the progress follows the reading', 'status', /75°C → 60°C/);
+                            assert.deepEqual((await since(before)).requests, [], 'no request at 75 °C');
+                            await steamIs(60.5);
+                            await new Promise((r) => setTimeout(r, 1200));
+                            assert.deepEqual((await since(before)).requests, [], 'no request at 60.5 °C');
+                            await steamIs(60);
+                            await writesAre(before, { requests: ['descaling'], steam: [0] },
+                                'exactly one descaling request at 60 °C');
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] },
+                                'the heater is back on at its own temperature when the cycle ends');
                         });
 
-                        test('a steam heater at or below 60 °C starts descaling as before', async () => {
-                            for (const celsius of [60, 25]) {
-                                await steamIs(celsius);
-                                await revisit('maintenance-machine-descaling');
-                                const report = await reportOf('descale');
-                                assert.equal(report.startDisabled, false, `${celsius} °C offers Start`);
-                                assert.equal(report.blocked, null);
-                                assert.deepEqual(await descaleRequestsAfterStart(), ['descaling'],
-                                    `the page asks for descaling once at ${celsius} °C`);
-                            }
+                        test('at or below 60 °C, Start turns the heater off and descaling starts at once', async () => {
+                            await steamIs(25);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: ['descaling'], steam: [0] }, 'off, then descaling');
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] }, 'on after the cycle');
                         });
 
-                        test('no steam heater reading blocks Start and sends nothing', async () => {
-                            for (const [label, celsius, options] of [
-                                ['no reading', null, {}],
-                                ['a held reading from a feed that went stale', 25, { stale: true }],
-                            ]) {
-                                await steamIs(celsius, options);
-                                await revisit('maintenance-machine-descaling');
-                                const report = await reportOf('descale');
-                                assert.equal(report.startDisabled, true, `${label} must not offer Start`);
-                                assert.match(report.blocked ?? '', /steam heater must cool to 60°C or below/i,
-                                    `${label} shows the same note`);
-                                assert.deepEqual(await descaleRequestsAfterStart(), [],
-                                    `no state request reaches the machine with ${label}`);
-                            }
+                        test('no reading, or a stale one, waits like a hot heater', async () => {
+                            await steamIs(null);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: [], steam: [0] }, 'no reading sends nothing');
+                            await viewShows('the wait has no number to show', 'status', /Cooling the steam heater: — → 60°C/);
+                            await steamIs(25, { stale: true });
+                            await new Promise((r) => setTimeout(r, 1200));
+                            assert.deepEqual((await since(before)).requests, [], 'a stale reading is not cool');
+                            await steamIs(40);
+                            await writesAre(before, { requests: ['descaling'], steam: [0] }, 'a fresh reading starts it');
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] }, 'on after the cycle');
                         });
 
-                        test('a steam heater that heats up while the confirm is open sends nothing', async () => {
+                        test('Stop during the wait turns the heater back on and sends nothing', async () => {
+                            await steamIs(120);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: [], steam: [0] }, 'cooling');
+                            await pressStop();
+                            await writesAre(before, { requests: [], steam: [0, 160] }, 'Stop turns it back on');
+                            const view = await descaleView();
+                            assert.equal(view.action, 'Start');
+                            assert.equal(view.status, null);
+                            await steamIs(40);
+                            await new Promise((r) => setTimeout(r, 200));
+                            assert.deepEqual(await since(before), { requests: [], steam: [0, 160] },
+                                'a heater that cools after Stop starts nothing');
+                        });
+
+                        test('Start stays off while the machine has not yet reported the cycle it was asked for', async () => {
                             await steamIs(30);
                             await revisit('maintenance-machine-descaling');
-                            const before = await page.evalFn(() => window.__settings.server().stateRequests);
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: ['descaling'], steam: [0] }, 'off, then descaling');
+                            const asked = await descaleView();
+                            assert.equal(asked.action, 'Start');
+                            assert.equal(asked.startDisabled, true, 'no second start while the first is not answered');
+                            await page.evalFn(() => { window.__settings.refuseStateRequests(true); return true; });
+                            try {
+                                await page.evalFn(async () => {
+                                    const root = window.__settings.bespokeEl().shadowRoot;
+                                    root.getElementById('descale-start').click();
+                                    await new Promise((r) => setTimeout(r, 0));
+                                    root.getElementById('descale-confirm')
+                                        ?.dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+                                    await new Promise((r) => setTimeout(r, 40));
+                                    return true;
+                                });
+                                await page.settle();
+                                await new Promise((r) => setTimeout(r, 300));
+                                assert.deepEqual(await since(before), { requests: ['descaling'], steam: [0] },
+                                    'one request, and the heater stays off for the cycle');
+                            } finally {
+                                await page.evalFn(() => { window.__settings.refuseStateRequests(false); return true; });
+                            }
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] }, 'on after the cycle');
+                            assert.equal((await descaleView()).startDisabled, false, 'Start comes back after the cycle');
+                        });
+
+                        test('leaving the page during the off write and starting again keeps the heater off', async () => {
+                            await steamIs(30);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await page.evalFn(() => window.__settings.holdSteamOffWrite());
+                            try {
+                                await startProcedure('descale');
+                                await show('maintenance', 'maintenance-transport-mode');
+                                await show('maintenance', 'maintenance-machine-descaling');
+                                await page.evalFn(() => {
+                                    window.__settings.bespokeEl().shadowRoot.getElementById('descale-start').click();
+                                    return true;
+                                });
+                                await page.settle();
+                                await page.evalFn(async () => {
+                                    const root = window.__settings.bespokeEl().shadowRoot;
+                                    root.getElementById('descale-confirm')
+                                        .dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+                                    await new Promise((r) => setTimeout(r, 40));
+                                    return true;
+                                });
+                            } finally {
+                                await page.evalFn(() => window.__settings.releaseSteamOffWrite());
+                            }
+                            await writesAre(before, { requests: ['descaling'], steam: [0] },
+                                'one off write, then descaling, with the heater still off');
+                            await new Promise((r) => setTimeout(r, 300));
+                            assert.deepEqual(await since(before), { requests: ['descaling'], steam: [0] },
+                                'no on write during the cycle');
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] }, 'on after the cycle');
+                        });
+
+                        test('a start the machine refuses turns the heater back on', async () => {
+                            await page.evalFn(() => { window.__settings.refuseStateRequests(true); return true; });
+                            try {
+                                await steamIs(30);
+                                await revisit('maintenance-machine-descaling');
+                                const before = await mark();
+                                await startProcedure('descale');
+                                await writesAre(before, { requests: ['descaling'], steam: [0, 160] },
+                                    'the refused request puts the heater back on');
+                                await viewShows('the refusal is said', 'refusal', /machine refused/i);
+                            } finally {
+                                await page.evalFn(() => { window.__settings.refuseStateRequests(false); return true; });
+                            }
+                        });
+
+                        test('leaving the page during the wait turns the heater back on', async () => {
+                            await steamIs(120);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: [], steam: [0] }, 'cooling');
+                            await show('maintenance', 'maintenance-transport-mode');
+                            await writesAre(before, { requests: [], steam: [0, 160] }, 'leaving turns it back on');
+                            await steamIs(40);
+                            await new Promise((r) => setTimeout(r, 200));
+                            assert.deepEqual((await since(before)).requests, [], 'and nothing starts after');
+                        });
+
+                        test('20 minutes without 60 °C ends the wait with a note and the heater back on', async () => {
+                            await steamIs(95);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await page.evalFn(() => {
+                                const realNow = Date.now;
+                                window.__realDateNow = realNow;
+                                window.__dateOffset = 0;
+                                Date.now = () => realNow() + window.__dateOffset;
+                                return true;
+                            });
+                            try {
+                                await startProcedure('descale');
+                                await writesAre(before, { requests: [], steam: [0] }, 'cooling');
+                                await page.evalFn(() => { window.__dateOffset = 20 * 60 * 1000 + 1000; return true; });
+                                await writesAre(before, { requests: [], steam: [0, 160] }, 'the limit turns it back on');
+                                const view = await viewShows('the page says why', 'note',
+                                    /The steam heater did not cool down\. Try again once it is cold\./);
+                                assert.equal(view.view.action, 'Start');
+                                assert.equal(view.view.status, null);
+                            } finally {
+                                await page.evalFn(() => { Date.now = window.__realDateNow; return true; });
+                            }
+                        });
+
+                        test('a heater the user had off is not turned on by the page', async () => {
+                            await page.evalFn(() => window.__settings.steamTarget(0));
+                            try {
+                                await steamIs(120);
+                                await revisit('maintenance-machine-descaling');
+                                const before = await mark();
+                                await startProcedure('descale');
+                                await viewShows('it still waits', 'status', /Cooling the steam heater/);
+                                await pressStop();
+                                await new Promise((r) => setTimeout(r, 200));
+                                assert.deepEqual(await since(before), { requests: [], steam: [] }, 'no write on Stop');
+                                await startProcedure('descale');
+                                await steamIs(40);
+                                await writesAre(before, { requests: ['descaling'], steam: [] }, 'no off write');
+                                await cycleRuns();
+                                await new Promise((r) => setTimeout(r, 200));
+                                assert.deepEqual(await since(before), { requests: ['descaling'], steam: [] },
+                                    'no on write when the cycle ends');
+                            } finally {
+                                await page.evalFn(() => window.__settings.steamTarget(160));
+                            }
+                        });
+
+                        test('a heater that warms up while the confirm is open is turned off and waited for', async () => {
+                            await steamIs(30);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
                             await page.evalFn(async () => {
                                 window.__settings.bespokeEl().shadowRoot.getElementById('descale-start').click();
                                 await new Promise((r) => setTimeout(r, 0));
@@ -3046,43 +3271,47 @@ for (const geometry of GATE_A_GEOMETRIES) {
                                 return true;
                             });
                             await page.settle();
-                            assert.deepEqual(await stateRequestsSince(before), []);
-                            const report = await reportOf('descale');
-                            assert.equal(report.startDisabled, true);
-                            assert.match(report.blocked ?? '', /steam heater must cool to 60°C or below/i,
-                                'the page says why nothing started');
+                            await writesAre(before, { requests: [], steam: [0] }, 'off, and no request at 90 °C');
+                            await pressStop();
+                            await writesAre(before, { requests: [], steam: [0, 160] }, 'Stop turns it back on');
                         });
 
-                        test('a running cycle shows no note about starting one', async () => {
+                        test('a running cycle shows no note about starting one, and Start waits for it to end', async () => {
                             await steamIs(null);
                             await revisit('maintenance-machine-descaling');
                             await machineIs('descaling');
-                            const report = await reportOf('descale');
+                            const view = await descaleView();
                             await machineIs('idle');
-                            assert.match(report.status ?? '', /descaling/i);
-                            assert.equal(report.blocked, null);
+                            assert.match(view.status ?? '', /descaling/i);
+                            assert.equal(view.note, null);
+                            assert.equal(view.blocked, null);
+                            assert.equal(view.startDisabled, true, 'a second start could turn the heater on during the cycle');
                         });
 
-                        test('a hot steam heater does not block Transport Mode', async () => {
+                        test('a hot steam heater does not block Transport Mode or turn the heater off', async () => {
                             await steamIs(140);
                             await revisit('maintenance-transport-mode');
                             const report = await reportOf('air-purge');
                             assert.equal(report.startDisabled, false);
                             assert.equal(report.blocked, null);
-                            const before = await page.evalFn(() => window.__settings.server().stateRequests);
+                            const before = await mark();
                             await startProcedure('air-purge');
-                            assert.deepEqual(await stateRequestsSince(before), ['airPurge']);
+                            assert.deepEqual(await since(before), { requests: ['airPurge'], steam: [] });
                         });
                     });
                 }
 
-                test('the note gives the limit in the temperature unit the reader chose', async () => {
+                test('the wait shows the temperatures in the unit the reader chose', async () => {
                     await steamIs(90);
                     await page.evalFn(() => window.__settings.stores().settings.set('tempUnit', 'F').then(() => true));
                     try {
                         await revisit('maintenance-machine-descaling');
-                        const report = await reportOf('descale');
-                        assert.match(report.blocked ?? '', /must cool to 140°F or below/);
+                        assert.match((await descaleView()).note ?? '', /at 140°F or below/);
+                        const before = await mark();
+                        await startProcedure('descale');
+                        await viewShows('the progress is in °F', 'status', /Cooling the steam heater: 194°F → 140°F/);
+                        await pressStop();
+                        await writesAre(before, { requests: [], steam: [0, 160] }, 'Stop turns it back on');
                     } finally {
                         await page.evalFn(() => window.__settings.stores().settings.remove('tempUnit').then(() => true));
                         await steamIs(null);
