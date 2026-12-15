@@ -98,6 +98,7 @@ const timedClick = async (page, selector, rootExpr, settleExpr) => {
         const id = (window.__timingId ?? 0) + 1;
         window.__timingId = id;
         window.__timing = null;
+        window.__restoreCount?.();
         const panel = __ux.chart();
         const own = Object.hasOwn(panel, 'performUpdate');
         const perform = panel.performUpdate;
@@ -106,14 +107,17 @@ const timedClick = async (page, selector, rootExpr, settleExpr) => {
         let updates = 0;
         let counting = false;
         let settled = false;
-        panel.performUpdate = function performUpdate(...args) {
+        const wrapper = function performUpdate(...args) {
             if (counting && !settled) updates += 1;
             return perform.apply(this, args);
         };
+        panel.performUpdate = wrapper;
         const restore = () => {
+            if (panel.performUpdate !== wrapper) return;
             if (own) panel.performUpdate = perform;
             else delete panel.performUpdate;
         };
+        window.__restoreCount = restore;
         const count = () => {
             if (settled) return;
             frames += 1;
@@ -128,12 +132,18 @@ const timedClick = async (page, selector, rootExpr, settleExpr) => {
         const onClick = (event) => {
             root.removeEventListener('click', onClick);
             const at = event.timeStamp;
-            (0, eval)(settleSource).then(() => panel.updateComplete).then(() => {
-                settled = true;
-                restore();
-                if (window.__timingId !== id) return;
-                window.__timing = { delay, frames, updates, done: performance.now() - at };
-            });
+            (0, eval)(settleSource)
+                .then(async () => {
+                    while (!(await panel.updateComplete));
+                })
+                .finally(() => {
+                    settled = true;
+                    restore();
+                })
+                .then(() => {
+                    if (window.__timingId !== id) return;
+                    window.__timing = { delay, frames, updates, done: performance.now() - at };
+                });
         };
         window.addEventListener('click', first, true);
         root.addEventListener('click', onClick);
@@ -323,11 +333,15 @@ const idleUpdates = async (t, page) => {
     if (await page.evalFn(() => __ux.chart()._fitting)) {
         await page.click(`${CHART} >>> #fit-cancel`);
         assert.equal(await page.evalFn(() => __ux.until('!__ux.chart()._fitting')), true);
+        await page.evalFn(async () => {
+            while (!(await __ux.chart().updateComplete));
+        });
     }
     try {
         const timing = await timedClick(page, TAB, ...SCREEN);
         report(t, 'tab switch with no fit', timing);
         assert.equal(await page.evalFn(() => __ux.screen().tab), 'steps');
+        assert.ok(timing.updates >= 1, `${timing.updates} panel updates with no fit`);
         return timing.updates;
     } finally {
         await showChartTab(page);
