@@ -30,6 +30,13 @@ function routedTransport(answers) {
 }
 
 const ok = (data, code = 200) => ({ ok: true, kind: 'json', status: code, data });
+const conflict = (problem) => ({ ok: false, kind: 'http', status: 409, message: 'x', problem });
+const UNSUPPORTED_BODY = Object.freeze({
+    error: 'pistonPurge not supported by the connected machine', type: 'piston_purge_unsupported',
+});
+const SUPERSEDED_BODY = Object.freeze({
+    error: 'Machine write was superseded', message: 'MachineStateRequestSupersededException: idle',
+});
 
 function fakeSockets() {
     const opened = [];
@@ -124,13 +131,68 @@ describe('support', () => {
         assert.equal(sockets.opened.length, 0);
     });
 
-    test('a 409 on the request means the machine changed: unsupported, and the socket closes', async () => {
-        const { store, sockets } = rig({ post: { ok: false, kind: 'http', status: 409, message: 'x' } });
+    test('a 409 that says unsupported means the machine changed: unsupported, and the socket closes', async () => {
+        const { store, sockets } = rig({ post: conflict(UNSUPPORTED_BODY) });
         await store.load();
         await store.start();
         assert.equal(store.get().supported, false);
+        assert.equal(store.get().needed, false);
         assert.equal(store.get().phase, PURGE_PHASE.IDLE);
         assert.equal(sockets.opened[0].listeners.size, 0);
+    });
+
+    for (const [name, problem] of [
+        ['the superseded body', SUPERSEDED_BODY],
+        ['an empty body', null],
+        ['a body that is not JSON', '<html>busy</html>'],
+        ['a body with another type', { error: 'x', type: 'block_no_scale' }],
+    ]) {
+        test(`a 409 with ${name} ends the start and keeps the purge`, async () => {
+            const { store, sockets, transport } = rig({ post: conflict(problem) });
+            await store.load();
+            const seen = [];
+            store.subscribe((s) => seen.push(s.phase));
+            await store.start();
+            const after = store.get();
+            assert.equal(after.supported, true);
+            assert.equal(after.needed, true, 'the notice and the start control show again');
+            assert.equal(after.phase, PURGE_PHASE.IDLE);
+            assert.equal(after.step, -1);
+            assert.equal(after.error, null);
+            assert.equal(after.refusal, null);
+            assert.equal(after.outcome, null);
+            assert.ok(seen.includes(PURGE_PHASE.SENDING));
+            assert.equal(sockets.opened.length, 1);
+            assert.equal(sockets.opened[0].listeners.size, 1, 'the socket stays open');
+            sockets.opened[0].push({ supported: true, status: status({ purgeRequired: false, raw: 0 }) });
+            assert.equal(store.get().needed, false, 'the socket still feeds the store');
+            sockets.opened[0].push(BENGLE);
+            await store.start();
+            assert.equal(transport.calls.filter((c) => c.method === 'POST').length, 2, 'a new start is sent');
+        });
+    }
+
+    test('a Stop while the start waits in the queue: the superseded 409 leaves the purge offered', async () => {
+        let answer;
+        const { store, machine, clock, idle } = rig({
+            post: () => new Promise((resolve) => { answer = resolve; }),
+        });
+        await store.load();
+        machine.show(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED);
+        const started = store.start();
+        await tick();
+        assert.equal(store.get().phase, PURGE_PHASE.SENDING);
+        await store.stop();
+        assert.equal(idle.length, 1);
+        answer(conflict(SUPERSEDED_BODY));
+        await started;
+        assert.equal(store.get().supported, true);
+        assert.equal(store.get().needed, true);
+        assert.equal(store.get().phase, PURGE_PHASE.IDLE);
+        assert.equal(store.get().stopFailed, false);
+        assert.deepEqual(clock.pending(), [], 'no window is armed');
+        machine.show(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED);
+        assert.equal(store.get().phase, PURGE_PHASE.IDLE);
     });
 
     test('a socket frame updates the status and the flag', async () => {

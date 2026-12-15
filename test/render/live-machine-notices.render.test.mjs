@@ -407,6 +407,43 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.deepEqual(await page.evalFn(() => window.__live.typeKey('e')), ['espresso']);
             }));
 
+        test('a start that a Stop superseded keeps the prompt and the lock', () =>
+            mounted(async (page) => {
+                await purge(page, PURGE_NEEDED);
+                assert.deepEqual(await page.evalFn((p) => window.__live.startPistonPurgeRefused(p), {
+                    error: 'Machine write was superseded',
+                    message: 'MachineStateRequestSupersededException: idle',
+                }), { supported: true, needed: true, phase: 'idle' });
+                await page.settle(4);
+                const shown = await purgePicture(page);
+                assert.equal(shown.notice, 'purgeNeeded');
+                assert.equal(shown.slotted, 'The pump needs a Piston Purge');
+                assert.equal(shown.remedy,
+                    'Run the Piston Purge in Settings, under Maintenance. The drink buttons stay off until it is done.');
+                assert.equal(shown.chip, 'Piston Purge needed');
+                assert.equal(shown.disabled, 4);
+                assert.equal(shown.lockData, 'pistonPurgeNeeded');
+                assert.equal(shown.lockVisible, true);
+                assert.equal(await page.evalFn(() => {
+                    const banner = window.__h.q('live-screen').shadowRoot.querySelector('#machine-notice');
+                    return banner ? banner.getBoundingClientRect().height > 0 : false;
+                }), true, 'the prompt is on screen');
+            }));
+
+        test('a start the machine refuses as unsupported takes the prompt away', () =>
+            mounted(async (page) => {
+                await purge(page, PURGE_NEEDED);
+                assert.deepEqual(await page.evalFn((p) => window.__live.startPistonPurgeRefused(p), {
+                    error: 'pistonPurge not supported by the connected machine',
+                    type: 'piston_purge_unsupported',
+                }), { supported: false, needed: false, phase: 'idle' });
+                await page.settle(4);
+                const none = await purgePicture(page);
+                assert.equal(none.notice, null);
+                assert.equal(none.disabled, 0);
+                assert.equal(none.lock, null);
+            }));
+
         test('an unsupported Bengle shows no prompt and no lock', () =>
             mounted(async (page) => {
                 const none = await purge(page, PURGE_UNSUPPORTED);

@@ -367,6 +367,23 @@ const api = {
         return pistonPurge.get().supported;
     },
 
+    async startPistonPurgeRefused(problem) {
+        const prior = answers.get('/machine/pistonPurge');
+        answers.set('/machine/pistonPurge', (options = {}) => {
+            if (options.method === 'POST') {
+                return { ok: false, kind: 'http', status: 409, message: 'conflict', problem };
+            }
+            return typeof prior === 'function' ? prior(options) : prior;
+        });
+        try {
+            await pistonPurge.start();
+        } finally {
+            answers.set('/machine/pistonPurge', prior);
+        }
+        const { supported, needed, phase } = pistonPurge.get();
+        return { supported, needed, phase };
+    },
+
     /** Push a raw `/ws/v1/devices` frame through the REAL reader, as a feed would. */
     pushDevices(rawFrame, status = FEED_STATUS.LIVE) {
         this.lastPushAt = Date.now();
