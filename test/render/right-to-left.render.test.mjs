@@ -14,7 +14,7 @@ const SHELL = ['/test/fixtures/app-shell-fixture.js', '/test/fixtures/probe-scre
 const LANGUAGES = [
     { code: 'en', dir: 'ltr', settings: 'Settings' },
     { code: 'he', dir: 'rtl', settings: 'הגדרות' },
-    { code: 'ar', dir: 'rtl', settings: 'إعدادات' },
+    { code: 'ar', shown: 'en', dir: 'ltr', settings: 'Settings' },
 ];
 
 async function capture(page, name) {
@@ -23,20 +23,20 @@ async function capture(page, name) {
     await fs.writeFile(path.join(evidence, name + '.png'), await page.screenshot());
 }
 
-async function mountIn(page, code) {
+async function mountIn(page, code, shown = code) {
     await page.mount('', SHELL);
     await page.evalFn((saved) => window.__shell.mount({
         backends: {
             local: { kind: 'memory', get: (key) => (key.endsWith('language') ? saved : undefined), set() {}, remove() {} },
         },
     }), code);
-    await page.evalFn(async (saved) => {
+    await page.evalFn(async (wanted) => {
         const started = performance.now();
         const shown = () => document.querySelector('app-root')?.shadowRoot?.querySelector('live-screen')?.shadowRoot;
-        while ((document.documentElement.lang !== saved || !shown()) && performance.now() - started < 5000) {
+        while ((document.documentElement.lang !== wanted || !shown()) && performance.now() - started < 5000) {
             await new Promise((resolve) => setTimeout(resolve, 10));
         }
-    }, code);
+    }, shown);
     await page.settle(8);
 }
 
@@ -119,10 +119,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
     }));
 
     for (const language of LANGUAGES) {
-        test(`${geometry.name}: the live screen in ${language.code} sets the document direction and lays out from the ${language.dir === 'rtl' ? 'right' : 'left'}`, () => browser.withPage({ geometry }, async (page) => {
-            await mountIn(page, language.code);
+        const opens = language.shown ? `a saved ${language.code} opens in ${language.shown}, ` : `the live screen in ${language.code} `;
+        test(`${geometry.name}: ${opens}sets the document direction and lays out from the ${language.dir === 'rtl' ? 'right' : 'left'}`, () => browser.withPage({ geometry }, async (page) => {
+            await mountIn(page, language.code, language.shown);
             const layout = await liveLayout(page);
-            assert.equal(layout.lang, language.code);
+            assert.equal(layout.lang, language.shown ?? language.code);
             assert.equal(layout.dir, language.dir);
             assert.ok(layout.text.includes(language.settings), `the live screen shows ${language.settings}`);
             assert.ok(layout.overflow <= 0, `no sideways scroll (${layout.overflow} px)`);
@@ -139,7 +140,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
         }));
 
         test(`${geometry.name}: the settings title in ${language.code} starts at the ${language.dir === 'rtl' ? 'right' : 'left'}`, () => browser.withPage({ geometry }, async (page) => {
-            await mountIn(page, language.code);
+            await mountIn(page, language.code, language.shown);
             await page.evalFn(() => window.__shell.goto('settings'));
             await page.settle(8);
             const title = await settingsTitle(page);

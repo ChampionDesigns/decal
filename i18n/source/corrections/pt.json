@@ -1,0 +1,222 @@
+{
+  "Auto lets the machine decide. Force On keeps the refill kit always active. Force Off disables it.": {
+    "text": "Auto deixa a máquina decidir. Forçar Ligado mantém o kit de reabastecimento sempre ativo. Forçar Desligado o desativa.",
+    "reason": "clearer wording"
+  },
+  "Charge conservatively overnight between a sleep and morning time": {
+    "text": "Carregar de forma conservadora à noite, do horário de dormir ao de acordar",
+    "reason": "clearer wording"
+  },
+  "Check for current skin updates": {
+    "text": "Verificar atualizações da skin atual",
+    "reason": "'tema' is also the translation of Theme"
+  },
+  "Controls how the gateway monitors and controls the espresso machine": {
+    "text": "Controla como o gateway monitora e controla a máquina de espresso",
+    "reason": "one spelling (espresso) across the list"
+  },
+  "Default Load Settings": {
+    "text": "Restaurar configurações padrão",
+    "reason": "current says 'Failed to load settings'"
+  },
+  "Describe Your Espresso": {
+    "text": "Descreva seu espresso",
+    "reason": "drop the stray '(DYE)'"
+  },
+  "Display Size": {
+    "text": "Escala da interface",
+    "reason": "'Tamanho da Tela' means the physical screen size"
+  },
+  "Enable wake lock": {
+    "text": "Manter a tela ligada",
+    "reason": "the switch keeps the tablet display on"
+  },
+  "Enabled": {
+    "text": "Ativado",
+    "reason": "pairs with Desativado and Ativar"
+  },
+  "Espresso Machine": {
+    "text": "Máquina de espresso",
+    "reason": "one spelling for espresso"
+  },
+  "Espresso Machines": {
+    "text": "Máquinas de espresso",
+    "reason": "one spelling for espresso"
+  },
+  "Failed to load flush settings": {
+    "text": "Falha ao carregar as configurações de enxágue",
+    "reason": "Flush becomes Enxágue"
+  },
+  "Failed to set cup warmer": {
+    "text": "Falha ao definir o aquecedor de xícaras",
+    "reason": "'chávenas' is European Portuguese"
+  },
+  "Fan Activation Temperature": {
+    "text": "Temperatura de acionamento do ventilador",
+    "reason": "ventilador is the Brazilian word used elsewhere"
+  },
+  "Fan Threshold": {
+    "text": "Limite do ventilador",
+    "reason": "ventilador, not ventoinha"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "Encha o tanque com solução descalcificante.",
+    "reason": "descaling preparation step shown in English"
+  },
+  "Firmware": {
+    "text": "Firmware",
+    "reason": "typo 'Fimeware'"
+  },
+  "Firmware Update": {
+    "text": "Atualização de firmware",
+    "reason": "typo 'Fimeware'"
+  },
+  "Flush": {
+    "text": "Enxágue",
+    "reason": "machine-strip function left in English"
+  },
+  "Flush flow rate": {
+    "text": "Fluxo de enxágue",
+    "reason": "mixed-language label"
+  },
+  "Hot water stop": {
+    "text": "Parada da água quente",
+    "reason": "hot-water stop heading shown in English"
+  },
+  "Keep Awake For": {
+    "text": "Manter ativa por",
+    "reason": "'Ligada' means powered on, the setting is time out of sleep"
+  },
+  "Learn how to get started with your espresso machine": {
+    "text": "Aprenda a usar sua máquina de espresso",
+    "reason": "one spelling for espresso"
+  },
+  "Learn how to use Decent.app to create custom skins and more.": {
+    "text": "Aprenda a usar o Decent.app para criar skins personalizadas e mais.",
+    "reason": "Skin term, not Tema"
+  },
+  "Machine Info": {
+    "text": "Informações da máquina",
+    "reason": "nav item"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "Normal purga o bico assim que o vapor para. Parar com Dois Toques espera um segundo toque, para que o bico possa ficar na jarra.",
+    "reason": "steam purge caption shown in English"
+  },
+  "Notes": {
+    "text": "Notas",
+    "reason": "'Comentários' reads as comments"
+  },
+  "Now removing water from your espresso machine.": {
+    "text": "Esvaziando a máquina de espresso…",
+    "reason": "running status of Transport mode"
+  },
+  "Out": {
+    "text": "Rendimento",
+    "reason": "History yield column shown in English"
+  },
+  "Pouring": {
+    "text": "Extraindo",
+    "reason": "'Filtrando' means filtering (drip coffee)"
+  },
+  "Presets": {
+    "text": "Predefinições",
+    "reason": "plural heading of the preset bank"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "Pressione Parar para purgar e limpar o bico de vapor.",
+    "reason": "steam guard remedy shown in English"
+  },
+  "Preview": {
+    "text": "Pré-visualização",
+    "reason": "standard spelling"
+  },
+  "Profiles": {
+    "text": "Perfis",
+    "reason": "wrong plural 'Perfils'"
+  },
+  "Reset to default": {
+    "text": "Redefinir para o padrão",
+    "reason": "Reset is 'Redefinir' elsewhere"
+  },
+  "Save current ({value}) here": {
+    "text": "Salvar valor atual ({value}) aqui",
+    "reason": "names what is saved"
+  },
+  "Settings": {
+    "text": "Configurações",
+    "reason": "'Configs.' is informal"
+  },
+  "Shot blocked: no scale connected": {
+    "text": "Extração bloqueada: nenhuma balança conectada",
+    "reason": "'interrompida' says the shot was stopped, not prevented"
+  },
+  "Skin": {
+    "text": "Skin",
+    "reason": "Skin Ativa and Skins Instaladas already use Skin"
+  },
+  "Sleep": {
+    "text": "Suspender",
+    "reason": "Live action and schedule heading"
+  },
+  "Start writing your own skin.": {
+    "text": "Comece a criar sua própria skin.",
+    "reason": "Skin term"
+  },
+  "Steam is still on": {
+    "text": "O vapor ainda está ligado",
+    "reason": "steam guard headline shown in English"
+  },
+  "Steam stop": {
+    "text": "Parada do vapor",
+    "reason": "'Paragem' is European Portuguese"
+  },
+  "Step {n} of {total}": {
+    "text": "Etapa {n} de {total}",
+    "reason": "Step is 'Etapa' elsewhere"
+  },
+  "Stop at volume": {
+    "text": "Parar ao atingir o volume de",
+    "reason": "profile summary appends the volume"
+  },
+  "Stop at weight": {
+    "text": "Parar ao atingir o peso de",
+    "reason": "clearer wording"
+  },
+  "Tank Temperature (°c)": {
+    "text": "Temperatura do tanque (°C)",
+    "reason": "casing"
+  },
+  "Temperature for flush cycles": {
+    "text": "Temperatura de enxágue",
+    "reason": "English 'flush' left in"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "Depois de iniciado, o processo não pode ser interrompido.",
+    "reason": "missing translation"
+  },
+  "Update info": {
+    "text": "Informações da atualização",
+    "reason": "avoid the informal 'Info'"
+  },
+  "Uploading...": {
+    "text": "Enviando...",
+    "reason": "Upload is 'Enviar' elsewhere"
+  },
+  "Wake Lock": {
+    "text": "Manter a tela ligada",
+    "reason": "'Manter Ligado' reads as keeping the machine on"
+  },
+  "Wake schedules": {
+    "text": "Horários de ativação",
+    "reason": "'Despertar' reads as personal alarms"
+  },
+  "Wake-lock automatically releases when the WebSocket disconnects.": {
+    "text": "A tela volta a poder apagar quando a conexão WebSocket é interrompida.",
+    "reason": "names the effect"
+  },
+  "awake": {
+    "text": "Ativa",
+    "reason": "LED bank for the awake state"
+  }
+}

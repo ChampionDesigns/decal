@@ -1,0 +1,354 @@
+{
+  "Active skin": {
+    "text": "目前皮膚",
+    "reason": "Reads as the action 'activate skin'"
+  },
+  "Add": {
+    "text": "新增",
+    "reason": "Other Add texts use 添加 / 新增"
+  },
+  "After preinfusion stop the shot at": {
+    "text": "預浸後停止萃取於",
+    "reason": "clearer wording"
+  },
+  "Alert when tank water level drops below this height (0, 5, 10, 15, 20, 25, 30 mm)": {
+    "text": "當水箱水位低於以下高度（0、5、10、15、20、25、30 mm）時發出警報",
+    "reason": "mm is a symbol that the code keeps Latin"
+  },
+  "Auto lets the machine decide. Force On keeps the refill kit always active. Force Off disables it.": {
+    "text": "「自動」模式由機器自動決定。「強制開啟」模式使上水套件始終保持啟動。「強制關閉」模式則停用上水套件。",
+    "reason": "Removes the stray spaces"
+  },
+  "Auto-upload shots to Visualizer": {
+    "text": "自動將萃取紀錄上傳到 Visualizer",
+    "reason": "曲线 means profiles, not shots (zh-hant also has Simplified 线)"
+  },
+  "Automatically manage machine sleep/wake based on user presence and schedules.": {
+    "text": "根據使用者是否在場及排程，自動讓機器休眠或喚醒。",
+    "reason": "Presence here is user activity"
+  },
+  "Brightness": {
+    "text": "亮度",
+    "reason": "光亮度 is odd for a setting label"
+  },
+  "Charge conservatively overnight between a sleep and morning time": {
+    "text": "夜間在睡眠時間與早晨時間之間保守充電。",
+    "reason": "Current text drops the sleep-to-morning window"
+  },
+  "Check": {
+    "text": "檢查",
+    "reason": "Update-check texts use 检查 / 檢查"
+  },
+  "Check for current skin updates": {
+    "text": "檢查目前皮膚的更新",
+    "reason": "最新的皮肤更新 says 'latest skin updates', not updates for the current skin"
+  },
+  "Connection": {
+    "text": "連接",
+    "reason": "資訊 ('information') is not needed in a nav title"
+  },
+  "Controls scale behaviour when machine sleeps.": {
+    "text": "控制機器休眠時秤的行為。",
+    "reason": "clearer wording"
+  },
+  "DE1 Firmware File": {
+    "text": "DE1 韌體檔案",
+    "reason": "De1 casing"
+  },
+  "Default": {
+    "text": "預設",
+    "reason": "基本 means 'basic'"
+  },
+  "Descaling Instruction": {
+    "text": "除垢說明",
+    "reason": "指令 is a software command"
+  },
+  "Describe Your Espresso": {
+    "text": "描述您的濃縮咖啡",
+    "reason": "Uses 你"
+  },
+  "Description": {
+    "text": "描述",
+    "reason": "解说 / 解說 means commentary"
+  },
+  "Display Off": {
+    "text": "關閉秤螢幕",
+    "reason": "顯示關閉 can read as 'shows closed'"
+  },
+  "Display Size": {
+    "text": "顯示大小",
+    "reason": "Simplified characters in the Traditional text"
+  },
+  "Enable presence detection": {
+    "text": "啟用在場偵測",
+    "reason": "Presence here is user activity"
+  },
+  "Enable wake lock": {
+    "text": "保持螢幕常亮",
+    "reason": "唤醒锁 / 喚醒鎖定 is developer jargon and can read as waking the machine"
+  },
+  "Espresso": {
+    "text": "濃縮咖啡",
+    "reason": "咖啡部分 ('coffee part') on the main espresso key"
+  },
+  "Failed to load DE1 advanced settings": {
+    "text": "DE1 進階設定載入失敗",
+    "reason": "De1 casing"
+  },
+  "Failed to load DE1 settings": {
+    "text": "DE1 設定載入失敗",
+    "reason": "De1 casing"
+  },
+  "Failed to load flow multiplier settings": {
+    "text": "載入流量倍率設定失敗",
+    "reason": "倍率 matches the other multiplier texts"
+  },
+  "Failed to load flush settings": {
+    "text": "載入沖洗設定失敗",
+    "reason": "冲 is the Simplified form"
+  },
+  "Failed to load presence settings": {
+    "text": "載入在場偵測設定失敗",
+    "reason": "Presence here is user activity"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "請在水箱中加滿除垢液。",
+    "reason": "Untranslated descaling preparation step (English fallback)"
+  },
+  "Flow (mL/s)": {
+    "text": "流量 (mL/s)",
+    "reason": "Units stay as written"
+  },
+  "Flow Multiplier": {
+    "text": "流量倍率",
+    "reason": "校準器 means 'calibrator', a device"
+  },
+  "Flush": {
+    "text": "沖洗",
+    "reason": "灌水 means pouring in or flooding with water"
+  },
+  "Group": {
+    "text": "沖煮頭",
+    "reason": "The live tile shows °C, and the Steam tile beside it is just 蒸汽"
+  },
+  "Heater idle temperature": {
+    "text": "加熱器待機溫度",
+    "reason": "怠機 is not a standard word"
+  },
+  "Hot water stop": {
+    "text": "熱水停止方式",
+    "reason": "Untranslated heading of the Volume / Weight choice"
+  },
+  "Import": {
+    "text": "匯入",
+    "reason": "输入 / 輸入 means 'input'"
+  },
+  "Keep Awake For": {
+    "text": "保持喚醒時間",
+    "reason": "開機時長 reads as 'time since power-on'"
+  },
+  "Keep the screen on while the app is active": {
+    "text": "應用程式運作時保持螢幕常亮",
+    "reason": "The current text tells the user to keep the screen on"
+  },
+  "Loading presence settings...": {
+    "text": "正在載入在場偵測設定...",
+    "reason": "Presence here is user activity"
+  },
+  "Loading settings...": {
+    "text": "正在載入設定...",
+    "reason": "clearer wording"
+  },
+  "Measurement units": {
+    "text": "計量單位",
+    "reason": "clearer wording"
+  },
+  "Message": {
+    "text": "訊息",
+    "reason": "通知 is 'notification'"
+  },
+  "Metric": {
+    "text": "公制",
+    "reason": "Left in English while Imperial is translated"
+  },
+  "Mix": {
+    "text": "混水",
+    "reason": "Parallel with the Group and Steam tiles"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "「正常」模式在蒸汽停止後立即清洗蒸汽管。「二次點按清洗」模式會等待第二次點按，因此蒸汽管可留在拉花杯中。",
+    "reason": "Untranslated caption of Steam purge mode"
+  },
+  "Notes": {
+    "text": "備註",
+    "reason": "注解 / 註解 means annotation"
+  },
+  "OLDEST": {
+    "text": "最早",
+    "reason": "最老的 is for age of people or things"
+  },
+  "Out": {
+    "text": "出液量",
+    "reason": "Untranslated History yield column (g)"
+  },
+  "Out of water": {
+    "text": "水箱缺水",
+    "reason": "水缸 vs 水箱 used for the tank elsewhere"
+  },
+  "Preferred": {
+    "text": "首選",
+    "reason": "常用 means 'frequently used'"
+  },
+  "Preinfusion ends after": {
+    "text": "預浸結束於",
+    "reason": "預浸 is the Preinfusion label"
+  },
+  "Presence Detection": {
+    "text": "在場偵測",
+    "reason": "存在檢測 is literal 'existence detection'"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "請按停止以清洗蒸汽管。",
+    "reason": "Untranslated instruction under the steam warning (English fallback)"
+  },
+  "Pressure (bar)": {
+    "text": "壓力 (bar)",
+    "reason": "Units stay as written"
+  },
+  "Profiles": {
+    "text": "曲線庫",
+    "reason": "档案库 reads as file archive"
+  },
+  "Purges remaining water from inside the machine. Run before packing the machine to prevent leaks during transport.": {
+    "text": "排空機器內的剩餘水分。請在包裝前執行，以免運送途中漏水。",
+    "reason": "The current text narrows the purge to the group head"
+  },
+  "Resolution": {
+    "text": "解析度",
+    "reason": "Typo 辯 for 辨, and 解析度 is the Taiwan term used in Display Resolution"
+  },
+  "Restores fan threshold, heater idle temp, heater phase flows, phase 2 timeout, refill kit mode, flow multiplier, and steam purge to factory defaults.": {
+    "text": "將風扇閾值、加熱器待機溫度、加熱器各階段流量、第 2 階段逾時、上水套件模式、流量倍率及蒸汽吹掃恢復為出廠預設值。",
+    "reason": "clearer wording"
+  },
+  "Scale": {
+    "text": "秤",
+    "reason": "clearer wording"
+  },
+  "Scale lost — stop at weight disabled": {
+    "text": "秤已斷線 — 已停用按重量停止",
+    "reason": "clearer wording"
+  },
+  "Search": {
+    "text": "搜尋",
+    "reason": "寻找 / 尋找 means 'look for'"
+  },
+  "Set the display resolution": {
+    "text": "設定顯示解析度",
+    "reason": "分辨率 is the Mainland term"
+  },
+  "Shot blocked: no scale connected": {
+    "text": "無法開始萃取：未連接秤",
+    "reason": "clearer wording"
+  },
+  "Shot history": {
+    "text": "萃取紀錄",
+    "reason": "歷史萃取 reads as 'past extraction'"
+  },
+  "Start writing your own skin.": {
+    "text": "開始撰寫您自己的皮膚。",
+    "reason": "你 vs 您"
+  },
+  "Steam is still on": {
+    "text": "蒸汽仍未關閉",
+    "reason": "Untranslated live steam warning (English fallback)"
+  },
+  "Steam purge mode": {
+    "text": "蒸汽清洗模式",
+    "reason": "蒸氣 vs 蒸汽 in Steam and Steam stop"
+  },
+  "Steam stop": {
+    "text": "蒸汽停止方式",
+    "reason": "蒸汽停止 reads as 'steam stopped'"
+  },
+  "Steam temperature": {
+    "text": "蒸汽溫度",
+    "reason": "蒸气 / 蒸氣 vs 蒸汽 used in the other steam texts"
+  },
+  "Steaming": {
+    "text": "蒸汽輸出中",
+    "reason": "注入蒸汽中 ('injecting steam') is odd for the live state"
+  },
+  "Stop at volume": {
+    "text": "按注水量停止",
+    "reason": "註 means 'annotate'"
+  },
+  "Stop at weight": {
+    "text": "按重量停止",
+    "reason": "Matches Stop at volume (按注水量停止)"
+  },
+  "Tank Temperature (°c)": {
+    "text": "水箱溫度 (°C)",
+    "reason": "℃ instead of °C"
+  },
+  "Target Weight (g)": {
+    "text": "目標重量 (g)",
+    "reason": "Units stay as written"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "開始後無法中途停止。",
+    "reason": "missing translation"
+  },
+  "Track user presence to automatically sleep the machine": {
+    "text": "偵測使用者是否在場，讓機器自動休眠",
+    "reason": "Presence here is user activity"
+  },
+  "Two Tap Stop": {
+    "text": "兩次點按停止",
+    "reason": "Steam purge mode option shown in English"
+  },
+  "Up to date": {
+    "text": "已是最新版本",
+    "reason": "當前版本 says 'current version', not 'up to date'"
+  },
+  "Upload shots to visualizer.coffee": {
+    "text": "上傳萃取紀錄到 visualizer.coffee",
+    "reason": "历史曲线 means profiles, not shots"
+  },
+  "Use Profile Defaults": {
+    "text": "使用曲線預設值",
+    "reason": "zh-hans: 预设 clashes with Presets"
+  },
+  "Volume flow multiplier (s)": {
+    "text": "體積流量倍率 (s)",
+    "reason": "注水速度校准器 reads as 'fill speed calibrator'"
+  },
+  "Wake schedules": {
+    "text": "定時喚醒",
+    "reason": "開機時間表 ('power-on timetable')"
+  },
+  "Water level": {
+    "text": "水位",
+    "reason": "存水量 / 存水量位置 is stored amount, not level"
+  },
+  "Weight flow multiplier": {
+    "text": "重量流量倍率",
+    "reason": "校准器 means 'calibrator', not 'multiplier'"
+  },
+  "You can turn your machine off once it is out of water. It will then be ready for transport.": {
+    "text": "排空機器內的水後，即可關機並準備運送。",
+    "reason": "脫水 means dehydration; say the water is drained"
+  },
+  "awake": {
+    "text": "喚醒狀態",
+    "reason": "clearer wording"
+  },
+  "hr": {
+    "text": "時",
+    "reason": "时 is the Simplified form"
+  },
+  "name": {
+    "text": "名稱",
+    "reason": "clearer wording"
+  }
+}

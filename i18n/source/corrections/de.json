@@ -1,0 +1,242 @@
+{
+  "Adjust the flow multiplier for shot timing": {
+    "text": "Durchflussmultiplikator für die Bezugszeit anpassen",
+    "reason": "One word for shot"
+  },
+  "After preinfusion stop the shot at": {
+    "text": "Nach der Preinfusion den Bezug stoppen bei",
+    "reason": "One word for shot"
+  },
+  "Assign to favourite {n}": {
+    "text": "Als Favorit {n} speichern",
+    "reason": "plural 'Favoriten' hides the one slot"
+  },
+  "Auto lets the machine decide. Force On keeps the refill kit always active. Force Off disables it.": {
+    "text": "Bei „Auto“ entscheidet die Maschine. „Immer ein“ hält das Nachfüllset aktiv. „Immer aus“ deaktiviert es.",
+    "reason": "reject 'forcieren'"
+  },
+  "Auto-upload shots to Visualizer": {
+    "text": "Bezüge automatisch auf Visualizer hochladen",
+    "reason": "One word for shot"
+  },
+  "Check for current skin updates": {
+    "text": "Nach Updates für die aktuelle Oberfläche suchen",
+    "reason": "Current says 'current updates' and uses a 3rd-person verb"
+  },
+  "Default Load Settings": {
+    "text": "Standardeinstellungen wiederherstellen",
+    "reason": "clearer wording"
+  },
+  "Describe Your Espresso": {
+    "text": "Beschreiben Sie Ihren Espresso",
+    "reason": "Only du in a Sie list"
+  },
+  "Edit": {
+    "text": "Bearbeiten",
+    "reason": "'Modifizieren' is stiff and differs from 'Profil bearbeiten'"
+  },
+  "Enable wake lock": {
+    "text": "Bildschirm wach halten",
+    "reason": "Setting keeps the tablet display on"
+  },
+  "Enter a 4-character code.": {
+    "text": "Geben Sie einen Code mit 4 Zeichen ein.",
+    "reason": "'4-stellig' suggests digits"
+  },
+  "Failed to set cup warmer": {
+    "text": "Tassenwärmer konnte nicht eingestellt werden",
+    "reason": "'gesetzt' is a calque"
+  },
+  "Fetching build metadata...": {
+    "text": "Build-Metadaten werden abgerufen...",
+    "reason": "'Konfiguration' is not 'build'"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "Füllen Sie den Tank mit Entkalkungslösung.",
+    "reason": "Descale preparation step is English"
+  },
+  "Flow (mL/s)": {
+    "text": "Durchfluss (mL/s)",
+    "reason": "Unit must stay as written (mL/s)"
+  },
+  "Heating:": {
+    "text": "Aufheizen:",
+    "reason": "Matches 'Heating'"
+  },
+  "Hot water stop": {
+    "text": "Heißwasser stoppen nach",
+    "reason": "Heading over the Volumen/Gewicht choice is English"
+  },
+  "Import from Share Code": {
+    "text": "Mit Freigabecode importieren",
+    "reason": "'geteilter Code' can read as a split code"
+  },
+  "LAST SHOT": {
+    "text": "LETZTER BEZUG",
+    "reason": "One word for shot"
+  },
+  "Learn how to use Decent.app to create custom skins and more.": {
+    "text": "Anleitung: eigene Oberflächen und mehr mit Decent.app erstellen.",
+    "reason": "Drops 'create custom'"
+  },
+  "Log Level": {
+    "text": "Protokollstufe",
+    "reason": "Shorter label"
+  },
+  "Morning time": {
+    "text": "Morgenzeit",
+    "reason": "current is a long ungrammatical phrase"
+  },
+  "No Bluetooth devices found. Make sure your devices are powered on and in pairing mode.": {
+    "text": "Keine Bluetooth-Geräte gefunden. Schalten Sie die Geräte ein und versetzen Sie sie in den Kopplungsmodus.",
+    "reason": "Pairing mode is 'Kopplungsmodus'"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "„Normal“ bläst die Dampflanze aus, sobald der Dampf stoppt. „Stopp mit zweitem Tippen“ wartet auf ein zweites Tippen, damit die Lanze im Kännchen bleiben kann.",
+    "reason": "Purge-mode caption is English"
+  },
+  "Now removing water from your espresso machine.": {
+    "text": "Wasser wird jetzt aus Ihrer Espressomaschine entfernt.",
+    "reason": "Transport-mode running status should be a sentence, not a noun phrase"
+  },
+  "OLDEST": {
+    "text": "ÄLTESTE",
+    "reason": "Matches 'NEUESTE'"
+  },
+  "Out": {
+    "text": "Getränk",
+    "reason": "History yield column (g) is English"
+  },
+  "Pouring": {
+    "text": "Ausgabe läuft",
+    "reason": "'-dauer' makes a state a duration"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "Drücken Sie Stopp, um die Dampflanze auszublasen und zu reinigen.",
+    "reason": "Steam-guard remedy is English"
+  },
+  "Pressure (bar)": {
+    "text": "Druck (bar)",
+    "reason": "Unit symbol is lowercase 'bar'"
+  },
+  "Prevent shots from starting when no scale is connected.": {
+    "text": "Bezugsstart verhindern, wenn keine Waage verbunden ist.",
+    "reason": "Linking -s-"
+  },
+  "Ramp": {
+    "text": "Rampe",
+    "reason": "'Sanfter Übergang' is long for a mode toggle"
+  },
+  "Revert to {value}": {
+    "text": "Zurücksetzen auf {value}",
+    "reason": "Normal UI wording"
+  },
+  "Saving": {
+    "text": "Wird gespeichert …",
+    "reason": "Same as the idle 'Speichern' button"
+  },
+  "Scale lost — stop at weight disabled": {
+    "text": "Waagenverbindung verloren – Gewichtsstopp deaktiviert",
+    "reason": "'nicht gefunden' is the wrong failure"
+  },
+  "Set": {
+    "text": "Festlegen",
+    "reason": "'Setze' is a du-imperative"
+  },
+  "Shot": {
+    "text": "Bezug",
+    "reason": "17-char 'Kaffeezubereitung' in a narrow History column"
+  },
+  "Shot Stopped": {
+    "text": "Bezug angehalten",
+    "reason": "One word for shot (Bezug)"
+  },
+  "Shot blocked: no scale connected": {
+    "text": "Bezug blockiert: Keine Waage verbunden",
+    "reason": "One word for shot"
+  },
+  "Shot history": {
+    "text": "Bezugsverlauf",
+    "reason": "'Kaffeehistorie' is not a UI word"
+  },
+  "Skin": {
+    "text": "Oberfläche",
+    "reason": "Use one word for skin: 'Oberfläche', as in 'Aktive Oberfläche'"
+  },
+  "Sleep": {
+    "text": "Ruhemodus",
+    "reason": "Other sleep strings use Ruhemodus"
+  },
+  "Sleep time": {
+    "text": "Ruhezeit",
+    "reason": "current is long and lacks 'den'"
+  },
+  "Start writing your own skin.": {
+    "text": "Erstellen Sie Ihre eigene Oberfläche.",
+    "reason": "Skin word"
+  },
+  "Steam is still on": {
+    "text": "Dampf ist noch eingeschaltet",
+    "reason": "Live steam-guard headline is English"
+  },
+  "Steam purge mode": {
+    "text": "Dampflanze ausblasen",
+    "reason": "name the wand, and keep purge apart from Flush (Spülen)"
+  },
+  "Steam stop": {
+    "text": "Dampf stoppen nach",
+    "reason": "Heading over Aus/Zeit/Milchtemp"
+  },
+  "Steaming": {
+    "text": "Dampf läuft",
+    "reason": "Live machine-state label"
+  },
+  "Stop at volume": {
+    "text": "Stopp bei Volumen",
+    "reason": "'diesem' is wrong before the number"
+  },
+  "Stop at weight": {
+    "text": "Stopp bei Gewicht",
+    "reason": "'Zielgewicht' is clear, but pairs badly with 'Stop at volume'"
+  },
+  "Tap to write description…": {
+    "text": "Tippen Sie hier, um eine Beschreibung einzugeben…",
+    "reason": "Matches 'Tap to edit notes…'"
+  },
+  "Temp": {
+    "text": "Temp.",
+    "reason": "Compact tile label"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "Der Vorgang lässt sich nach dem Start nicht mehr stoppen.",
+    "reason": "Irreversible-cycle warning is English"
+  },
+  "Time": {
+    "text": "Zeit",
+    "reason": "History time-of-day column and chart axis"
+  },
+  "Two Tap Stop": {
+    "text": "Stopp mit zweitem Tippen",
+    "reason": "shorter label with the same meaning"
+  },
+  "Up to date": {
+    "text": "Auf dem neuesten Stand",
+    "reason": "'Aktualisiert' means 'updated'"
+  },
+  "Upload shots to visualizer.coffee": {
+    "text": "Bezüge auf visualizer.coffee hochladen",
+    "reason": "One word for shot"
+  },
+  "Volume": {
+    "text": "Volumen",
+    "reason": "'Menge' is ambiguous next to 'Gewicht' in the hot-water stop mode"
+  },
+  "Wake-lock automatically releases when the WebSocket disconnects.": {
+    "text": "Der Bildschirm bleibt nicht mehr wach, wenn die WebSocket-Verbindung getrennt wird.",
+    "reason": "'Wachmodus' confuses screen wake-lock with machine wake"
+  },
+  "awake": {
+    "text": "Wach",
+    "reason": "LED bank for the awake state, not the act of waking"
+  }
+}

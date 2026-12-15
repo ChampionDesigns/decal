@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -181,30 +181,91 @@ function inKeyCasing(key, { value }, language) {
   return upper + rest.join('');
 }
 
-export function writeOverlays(overlays, { sourceDir = DEFAULT_SOURCE_DIR, keys }) {
-  const written = [];
-  for (const [language, fromSheet] of Object.entries(overlays)) {
-    const path = join(sourceDir, `${language}.json`);
-    const current = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
-    const merged = {};
-    for (const key of keys) {
-      if (OTHER_MEANING.has(key) || KEPT_SYMBOLS.has(key) || refusedIn(language, key)) continue;
-      const value = fromSheet[key] ?? current[key];
-      if (typeof value === 'string' && value.trim() !== '' && !addsMark(key, value)) merged[key] = value;
+export const DERIVED = Object.freeze({
+  'de-ch': Object.freeze({ from: 'de', convert: (text) => text.replaceAll('ß', 'ss').replaceAll('ẞ', 'SS') }),
+});
+
+export const correctionsDir = (sourceDir = DEFAULT_SOURCE_DIR) => join(sourceDir, 'corrections');
+
+const readJson = (path) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {});
+
+export function readCorrections({ sourceDir = DEFAULT_SOURCE_DIR, keys }) {
+  const dir = correctionsDir(sourceDir);
+  if (!existsSync(dir)) return {};
+  const known = new Set(keys);
+  const problems = [];
+  const corrections = {};
+  for (const name of readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
+    const language = name.slice(0, -'.json'.length);
+    const raw = JSON.parse(readFileSync(join(dir, name), 'utf8'));
+    corrections[language] = {};
+    for (const [key, entry] of Object.entries(raw)) {
+      const where = `corrections/${name} "${key}"`;
+      if (!known.has(key)) { problems.push(`${where}: not in strings.json`); continue; }
+      if (typeof entry?.text !== 'string' || entry.text.trim() === '') { problems.push(`${where}: no text`); continue; }
+      if (typeof entry.reason !== 'string' || entry.reason.trim() === '' || /\n/.test(entry.reason)) {
+        problems.push(`${where}: the reason must be one line`);
+        continue;
+      }
+      if (placeholders(entry.text) !== placeholders(key)) { problems.push(`${where}: placeholders differ`); continue; }
+      if (addsMark(key, entry.text)) { problems.push(`${where}: adds a digit or unit`); continue; }
+      corrections[language][key] = entry.text;
     }
-    writeFileSync(path, JSON.stringify(merged, null, 2) + '\n');
+  }
+  if (problems.length) throw new Error(`corrections refused:\n  - ${problems.join('\n  - ')}`);
+  return corrections;
+}
+
+function mergeLanguage(language, fromSheet, current, corrected, keys) {
+  const merged = {};
+  for (const key of keys) {
+    if (Object.hasOwn(corrected, key)) { merged[key] = corrected[key]; continue; }
+    if (OTHER_MEANING.has(key) || KEPT_SYMBOLS.has(key) || refusedIn(language, key)) continue;
+    const value = fromSheet[key] ?? current[key];
+    if (typeof value === 'string' && value.trim() !== '' && !addsMark(key, value)) merged[key] = value;
+  }
+  return merged;
+}
+
+export function writeOverlays(overlays, { sourceDir = DEFAULT_SOURCE_DIR, keys }) {
+  const corrections = readCorrections({ sourceDir, keys });
+  const pathOf = (language) => join(sourceDir, `${language}.json`);
+  const results = {};
+  for (const [language, fromSheet] of Object.entries(overlays)) {
+    if (DERIVED[language]) continue;
+    results[language] = mergeLanguage(language, fromSheet, readJson(pathOf(language)), corrections[language] ?? {}, keys);
+  }
+  for (const [language, { from, convert }] of Object.entries(DERIVED)) {
+    if (!Object.hasOwn(overlays, language) && !Object.hasOwn(results, from)) continue;
+    const base = results[from] ?? readJson(pathOf(from));
+    const converted = Object.fromEntries(Object.entries(base).map(([key, value]) => [key, convert(value)]));
+    results[language] = mergeLanguage(language, {}, {}, { ...converted, ...corrections[language] }, keys);
+  }
+  const written = [];
+  for (const [language, merged] of Object.entries(results)) {
+    writeFileSync(pathOf(language), JSON.stringify(merged, null, 2) + '\n');
     written.push(`${language}.json`);
   }
   return written;
 }
 
+export function applyCorrections({ sourceDir = DEFAULT_SOURCE_DIR, keys }) {
+  const languages = Object.keys(readCorrections({ sourceDir, keys }));
+  return writeOverlays(Object.fromEntries(languages.map((language) => [language, {}])), { sourceDir, keys });
+}
+
 function main(argv) {
+  const keys = readTable().entries.map((entry) => entry.key);
+  if (argv.includes('--corrections')) {
+    const written = applyCorrections({ keys });
+    console.log(`wrote ${written.map((name) => `i18n/source/${name}`).join(', ')}; now run: npm run i18n`);
+    return 0;
+  }
   const sheetPath = argv.find((arg) => !arg.startsWith('--'));
   if (!sheetPath) {
-    console.error('usage: node scripts/import-translations.js <sheet.csv> [--dry-run]');
+    console.error('usage: node scripts/import-translations.js <sheet.csv> [--dry-run] | --corrections');
     return 2;
   }
-  const keys = readTable().entries.map((entry) => entry.key);
   const { overlays, report } = mapSheet(parseCsv(readFileSync(sheetPath, 'utf8')), keys);
   for (const [language, count] of Object.entries(report.coverage)) {
     console.log(`  ${language}: ${count}/${report.keys} from the sheet`);
