@@ -259,7 +259,7 @@ const pistonPurge = createPistonPurgeStore({
         }),
     },
     machine: feeds[FEED.MACHINE],
-    requestIdle: async () => {},
+    requestIdle: async () => true,
     later: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
 });
 pistonPurge.attach();
@@ -350,7 +350,7 @@ const api = {
     },
 
     async loadPistonPurge() {
-        answers.delete('/machine/pistonPurge');
+        answers.set('/machine/pistonPurge', () => served({ supported: false, status: null }));
         await pistonPurge.load();
         return pistonPurge.get().supported;
     },

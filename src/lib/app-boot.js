@@ -19,7 +19,7 @@ import { createCapabilitiesStore } from '../stores/capabilities-store.js';
 import { shownProfileName } from './profile-name.js';
 import { createMachineInfoStore } from '../stores/machine-info-store.js';
 import { createWorkflowStore } from '../stores/workflow-store.js';
-import { createMachineStateStore } from '../stores/machine-state-store.js';
+import { createMachineStateStore, REQUEST_STATUS } from '../stores/machine-state-store.js';
 import { createProfileArmStore } from '../stores/profile-arm-store.js';
 import { createProfileEditorStore, SAVE_STATUS } from '../stores/profile-editor-store.js';
 import { FOLLOW_RESULT, createProfileLibraryStore } from '../stores/profile-library-store.js';
@@ -361,7 +361,7 @@ export function createAppBoot({
         transport,
         sockets,
         machine: live.feed(FEED.MACHINE),
-        requestIdle: () => machineState.request(MACHINE_STATE.IDLE),
+        requestIdle: async () => (await machineState.request(MACHINE_STATE.IDLE)).status === REQUEST_STATUS.SENT,
         later,
         logger,
     });

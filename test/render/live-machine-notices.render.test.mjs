@@ -402,7 +402,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(none.lockData, null);
             }));
 
-        test('a DE1, which never reports the purge, shows no prompt and no lock', () =>
+        test('a DE1, which the app reports as unsupported, shows no prompt and no lock', () =>
             mounted(async (page) => {
                 assert.equal(await page.evalFn(() => window.__live.loadPistonPurge()), false);
                 await page.evalFn((s) => window.__live.pushRestingMachine(s),

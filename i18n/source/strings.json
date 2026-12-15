@@ -1310,6 +1310,7 @@
     {"key":"Piston Purge needed","note":"Live screen: status chip text. Keep it short."},
     {"key":"Off until the Piston Purge is done.","note":"Live screen: reason under the drink buttons when they are off. Keep it short."},
     {"key":"Off while the Piston Purge runs.","note":"Live screen: reason under the drink buttons while the purge runs. Keep it short."},
-    {"key":"The machine is left empty of water afterwards. The pump then needs a Piston Purge before the next drink.","note":"Settings, Transport Mode page: confirm detail, on a machine that has the Piston Purge."}
+    {"key":"The machine is left empty of water afterwards. The pump then needs a Piston Purge before the next drink.","note":"Settings, Transport Mode page: confirm detail, on a machine that has the Piston Purge."},
+    {"key":"The machine did not take Stop. Try again.","note":"Settings, Maintenance, Piston Purge page: the Stop request did not reach the machine or the machine refused it. The purge goes on."}
   ]
 }

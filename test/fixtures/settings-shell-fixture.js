@@ -421,7 +421,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
                 return () => machineFeedListeners.delete(listener);
             },
         },
-        requestIdle: () => machineState.request('idle'),
+        requestIdle: async () => (await machineState.request('idle')).status === 'sent',
         later: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
     });
     pistonPurge.attach();

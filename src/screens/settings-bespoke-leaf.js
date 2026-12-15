@@ -3404,7 +3404,7 @@ export class SettingsBespokeLeaf extends UiElement {
                         variant="primary"
                         ?disabled=${active && !stoppable}
                         @click=${() => {
-                            if (stoppable) Promise.resolve(store.stop?.()).catch(() => {});
+                            if (stoppable) void store.stop();
                             else this._confirm = 'piston-purge';
                         }}
                     >${stoppable ? t('Stop') : t('Start')}</ui-button>
@@ -3439,6 +3439,11 @@ export class SettingsBespokeLeaf extends UiElement {
                         >${result}</span
                     >`
                     : nothing}
+                ${stoppable && purge.stopFailed
+                    ? html`<span id="piston-purge-stop-failed" class="ui-caption" role="alert"
+                        >${t('The machine did not take Stop. Try again.')}</span
+                    >`
+                    : nothing}
                 ${phase === PURGE_PHASE.REFUSED
                     ? html`<span id="piston-purge-refusal" class="ui-caption" role="alert"
                         data-reason=${purge.refusal ?? nothing}
@@ -3460,8 +3465,8 @@ export class SettingsBespokeLeaf extends UiElement {
                 tone="destructive"
                 @confirm=${() => {
                     this._confirm = null;
-                    store.dismiss?.();
-                    Promise.resolve(store.start?.()).catch(() => {});
+                    store.dismiss();
+                    void store.start();
                 }}
                 @cancel=${() => { this._confirm = null; }}
                 @open-change=${(event) => { if (event?.detail?.open === false) this._confirm = null; }}

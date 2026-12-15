@@ -3408,6 +3408,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             };
 
             afterEach(async () => {
+                await page.evalFn(() => { window.__settings.refuseStateRequests(false); return true; });
                 await purgeIs({ supported: false, status: null });
                 await machineIs(null);
                 await page.evalFn(async () => {
@@ -3497,6 +3498,38 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(stopped.outcome, 'result');
                 assert.match(stopped.needed ?? '', /needs a Piston Purge/);
                 assert.equal(stopped.action, 'Start');
+            });
+
+            test('a Stop the machine does not take is shown, and the purge stays stoppable', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await machineIs('busy', 'pumpZeroing');
+                await page.evalFn(() => { window.__settings.refuseStateRequests(true); return true; });
+                await press();
+                const shown = await page.evalFn(() => window.__settings.bespokeEl().shadowRoot
+                    .getElementById('piston-purge-stop-failed')?.textContent.trim() ?? null);
+                assert.equal(shown, 'The machine did not take Stop. Try again.');
+                assert.equal((await view()).action, 'Stop');
+                assert.equal((await state()).phase, 'queued');
+            });
+
+            test('Stop while queued ends the purge without a refusal', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await machineIs('busy', 'pumpZeroing');
+                await press();
+                await machineIs('idle', 'idle');
+                const ended = await view();
+                assert.equal(ended.refusal, null);
+                assert.equal((await state()).phase, 'finished');
             });
 
             test('needs setup and old firmware say call service', async () => {

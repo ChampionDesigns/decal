@@ -29,6 +29,7 @@ const EMPTY = Object.freeze({
     refusal: null,
     outcome: null,
     error: null,
+    stopFailed: false,
 });
 
 function statusOf(body) {
@@ -62,6 +63,8 @@ export function createPistonPurgeStore({
 
     let epoch = 0;
     let reading = null;
+    let lastSubstate = null;
+    let stopRequested = false;
     let before = null;
     let startRaw = null;
     let cancelTimer = null;
@@ -84,7 +87,7 @@ export function createPistonPurgeStore({
     const patch = (next) => {
         const current = store.get();
         const merged = { ...current, ...next };
-        merged.needed = merged.supported === true && isPurgeNeeded(merged.status, reading?.substate ?? null);
+        merged.needed = merged.supported === true && isPurgeNeeded(merged.status, lastSubstate);
         return store.set(merged);
     };
 
@@ -101,7 +104,7 @@ export function createPistonPurgeStore({
         patch({ supported, status });
         const current = store.get();
         if (current.phase === PURGE_PHASE.FINISHED && current.outcome === null
-            && status !== null && status.raw !== startRaw) {
+            && status !== null && status.raw !== startRaw && !status.stageCode) {
             clearTimer();
             settleResult();
         }
@@ -114,16 +117,21 @@ export function createPistonPurgeStore({
 
     const finish = () => {
         clearTimer();
+        stopRequested = false;
         patch({ phase: PURGE_PHASE.FINISHED, step: PURGE_STEPS, outcome: null });
         const mine = epoch;
         arm(RESULT_WINDOW_MS, async () => {
             await readStatus();
             if (mine === epoch) settleResult();
         });
+        readStatus().then(() => {
+            if (mine === epoch && store.get().outcome !== null) clearTimer();
+        });
     };
 
     const observe = (next) => {
         reading = next;
+        if (next) lastSubstate = next.substate;
         const current = store.get();
         if (current.supported !== true) {
             patch({});
@@ -152,7 +160,8 @@ export function createPistonPurgeStore({
             return;
         }
         if (phase === PURGE_PHASE.QUEUED && next && !isPurgeQueued(next)) {
-            refuse();
+            if (stopRequested) finish();
+            else refuse();
             return;
         }
         if (phase === PURGE_PHASE.RUNNING) {
@@ -172,11 +181,17 @@ export function createPistonPurgeStore({
 
     async function readStatus() {
         const mine = epoch;
-        const result = await callRoute(transport, 'getMachinePistonPurge');
+        let result;
+        try {
+            result = await callRoute(transport, 'getMachinePistonPurge');
+        } catch (error) {
+            if (log && log.warn) log.warn(`piston purge read threw: ${error && error.message}`);
+            return store.get();
+        }
         if (mine !== epoch) return store.get();
         if (result.ok) {
             takeBody(result.data);
-        } else if (store.get().supported === null) {
+        } else if (result.status === 404 && store.get().supported === null) {
             patch({ supported: false, status: null });
         }
         return store.get();
@@ -206,7 +221,7 @@ export function createPistonPurgeStore({
 
         async load() {
             const state = await readStatus();
-            if (state.supported === true) openSocket();
+            if (state.supported !== false) openSocket();
             return store.get();
         },
 
@@ -228,6 +243,9 @@ export function createPistonPurgeStore({
             epoch += 1;
             closeSocket();
             clearTimer();
+            reading = null;
+            lastSubstate = null;
+            stopRequested = false;
             before = null;
             startRaw = null;
             store.set({ ...EMPTY });
@@ -240,9 +258,17 @@ export function createPistonPurgeStore({
                 PURGE_PHASE.RUNNING, PURGE_PHASE.FINISHING].includes(current.phase)) return current;
             const mine = ++epoch;
             before = reading;
+            stopRequested = false;
             startRaw = current.status ? current.status.raw : null;
-            patch({ phase: PURGE_PHASE.SENDING, step: -1, refusal: null, outcome: null, error: null });
-            const result = await callRoute(transport, 'postMachinePistonPurge');
+            patch({
+                phase: PURGE_PHASE.SENDING, step: -1, refusal: null, outcome: null, error: null, stopFailed: false,
+            });
+            let result;
+            try {
+                result = await callRoute(transport, 'postMachinePistonPurge');
+            } catch (error) {
+                result = { ok: false, status: null, message: error && error.message };
+            }
             if (mine !== epoch) return store.get();
             if (store.get().phase !== PURGE_PHASE.SENDING) return store.get();
             if (!result.ok) {
@@ -261,8 +287,15 @@ export function createPistonPurgeStore({
 
         async stop() {
             if (typeof requestIdle !== 'function') return store.get();
-            await requestIdle();
-            return store.get();
+            stopRequested = true;
+            let sent = false;
+            try {
+                sent = (await requestIdle()) === true;
+            } catch (error) {
+                if (log && log.warn) log.warn(`piston purge stop threw: ${error && error.message}`);
+            }
+            if (!sent) stopRequested = false;
+            return patch({ stopFailed: !sent });
         },
 
         dismiss() {
@@ -270,7 +303,9 @@ export function createPistonPurgeStore({
             if (phase === PURGE_PHASE.FINISHED || phase === PURGE_PHASE.REFUSED
                 || phase === PURGE_PHASE.FAILED) {
                 clearTimer();
-                patch({ phase: PURGE_PHASE.IDLE, step: -1, refusal: null, outcome: null, error: null });
+                patch({
+                    phase: PURGE_PHASE.IDLE, step: -1, refusal: null, outcome: null, error: null, stopFailed: false,
+                });
             }
             return store.get();
         },
