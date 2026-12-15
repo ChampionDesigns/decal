@@ -77,6 +77,7 @@ const MACHINE_TONE = Object.freeze({
     [MACHINE_STATE.STEAM]: 'active',
     [MACHINE_STATE.STEAM_RINSE]: 'active',
     [MACHINE_STATE.AIR_PURGE]: 'active',
+    [MACHINE_STATE.PISTON_PURGE]: 'active',
     [MACHINE_STATE.CLEANING]: 'active',
     [MACHINE_STATE.DESCALING]: 'active',
     [MACHINE_STATE.CALIBRATION]: 'active',

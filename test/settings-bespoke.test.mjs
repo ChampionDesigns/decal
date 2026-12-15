@@ -1239,13 +1239,13 @@ describe('plugin-pages: the destination lives where a screen AND a store can bot
     });
 });
 
-describe('bespoke-leaves-nine: TWENTY-ONE, named, and each one a leaf the tree has', () => {
+describe('bespoke-leaves-nine: TWENTY-TWO, named, and each one a leaf the tree has', () => {
     const BESPOKE_IDS = Object.keys(BESPOKE_LEAVES);
     const LEAF = SOURCE['src/screens/settings-bespoke-leaf.js'];
     const LEAF_CODE = CODE['src/screens/settings-bespoke-leaf.js'];
 
-    test('the registry declares TWENTY-ONE bespoke leaves', () => {
-        assert.equal(BESPOKE_IDS.length, 21);
+    test('the registry declares TWENTY-TWO bespoke leaves', () => {
+        assert.equal(BESPOKE_IDS.length, 22);
         const known = new Set(allLeaves().map((leaf) => leaf.id));
         for (const id of BESPOKE_IDS) {
             assert.ok(known.has(id), `${id} is not a leaf settings-nav.js has`);
@@ -1253,13 +1253,13 @@ describe('bespoke-leaves-nine: TWENTY-ONE, named, and each one a leaf the tree h
         }
     });
 
-    test('every one of the twenty-one has a section, and nothing else does', () => {
+    test('every one of the twenty-two has a section, and nothing else does', () => {
         for (const id of BESPOKE_IDS) {
             assert.match(LEAF_CODE, new RegExp(`case '${id}':`), `${id} has no section`);
         }
         const cases = [...LEAF_CODE.matchAll(/case '([a-z0-9-]+)':\s*return this\.#/g)].map((m) => m[1]);
         assert.deepEqual([...cases].sort(), [...BESPOKE_IDS].sort(),
-            'a twenty-second section would be a registry change, not a branch');
+            'a twenty-third section would be a registry change, not a branch');
     });
 
     test('THE BESPOKE HALF RENDERS NO ROW AND NO HEADING — the primitive owns both', () => {

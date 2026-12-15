@@ -50,6 +50,7 @@ export const SETTINGS_TREE = Object.freeze([
         leaves: Object.freeze([
             Object.freeze({ id: 'maintenance-machine-descaling', name: 'Machine Descaling' }),
             Object.freeze({ id: 'maintenance-transport-mode', name: 'Transport Mode' }),
+            Object.freeze({ id: 'maintenance-piston-purge', name: 'Piston Purge' }),
         ]),
     }),
     Object.freeze({
@@ -106,6 +107,7 @@ export const LEAF_CAPABILITIES = Object.freeze({
     'accessories-lighting': 'ledStrip',
     'calibration-load-cells': 'scaleCalibration',
     'machine-sleep-wake-schedules': 'wakeSchedule',
+    'maintenance-piston-purge': 'pistonPurge',
 });
 
 export function navName(node) {
@@ -134,7 +136,7 @@ export function leafFor(id, tree = SETTINGS_TREE) {
     return null;
 }
 
-/** Every leaf, in browse order. 37 of them. */
+/** Every leaf, in browse order. */
 export function allLeaves(tree = SETTINGS_TREE) {
     return tree.flatMap((category) => category.leaves);
 }

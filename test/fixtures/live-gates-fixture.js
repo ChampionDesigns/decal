@@ -42,6 +42,7 @@ const { FEED } = await import('../../src/stores/live-stores.js');
 const { FEED_STATUS } = await import('../../src/stores/feed-store.js');
 const { readDevicesFrame } = await import('../../src/data/rea-devices.js');
 const { readMachineSnapshot } = await import('../../src/data/rea-address.js');
+const { createPistonPurgeStore } = await import('../../src/stores/piston-purge-store.js');
 await import('../../src/screens/live-screen.js');
 
 /* ---------------------------------------------------------------------------
@@ -249,6 +250,20 @@ const wakeProfile = {
     clearFailure: () => { if (wakeState.get().status === 'failed') wakeState.set({ status: 'idle', profileId: null, title: null, attempts: 0 }); },
 };
 
+const purgeChannels = new Set();
+const pistonPurge = createPistonPurgeStore({
+    transport,
+    sockets: {
+        channel: () => ({
+            subscribe(listener) { purgeChannels.add(listener); return () => purgeChannels.delete(listener); },
+        }),
+    },
+    machine: feeds[FEED.MACHINE],
+    requestIdle: async () => {},
+    later: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
+});
+pistonPurge.attach();
+
 const boot = {
     live: { feed: (name) => feeds[name] },
     devices: {
@@ -270,6 +285,7 @@ const boot = {
     plugins,
     storage,
     wakeProfile,
+    pistonPurge,
 };
 
 /* ---------------------------------------------------------------------------
@@ -322,6 +338,22 @@ const api = {
      * like a test failure and is a serialisation failure. Learned once, the hard way. */
 
     lastPushAt: null,
+
+    async pushPistonPurge(frame) {
+        if (purgeChannels.size === 0) {
+            answers.set('/machine/pistonPurge', () => served(frame));
+            await pistonPurge.load();
+        } else {
+            for (const listener of purgeChannels) listener(frame);
+        }
+        return pistonPurge.get().supported;
+    },
+
+    async loadPistonPurge() {
+        answers.delete('/machine/pistonPurge');
+        await pistonPurge.load();
+        return pistonPurge.get().supported;
+    },
 
     /** Push a raw `/ws/v1/devices` frame through the REAL reader, as a feed would. */
     pushDevices(rawFrame, status = FEED_STATUS.LIVE) {

@@ -36,6 +36,7 @@ const CHANNEL_END_LABELS = Object.freeze({
 import { liveDimming, railDimGroup, railKeepsInput } from 'src/screens/live-dimming.js';
 import { isMachineAsleep } from 'src/lib/screensaver-policy.js';
 import { LiveWiring } from 'src/screens/live-wiring.js';
+import { causeLabel } from 'src/lib/piston-purge.js';
 
 import 'src/screens/live-header.js';
 import 'src/screens/live-rail.js';
@@ -45,7 +46,8 @@ import { bannerRoleFor } from 'src/screens/live-connection.js';
 import { connectionSurface } from 'src/lib/connection-surface.js';
 import 'src/screens/live-refusal.js';
 import {
-    NOTICE, MACHINE_NOTICE_WORDS, isFrontSwitchOff, isOutOfWater, noticeFor,
+    NOTICE, MACHINE_NOTICE_WORDS, DRINK_LOCK_WORDS, isFrontSwitchOff, isOutOfWater, isPistonPurgeNeeded,
+    drinkLock, noticeFor,
 } from 'src/screens/live-notices.js';
 import { DEFAULT_CHANNELS } from 'src/components/ui-chart-card.js';
 import 'src/components/ui-stat-tile.js';
@@ -276,6 +278,7 @@ export class LiveScreen extends UiElement {
          * Written by `LiveWiring` from `weather-store.js` and by nothing else.
          */
         weather: { attribute: false },
+        pistonPurge: { attribute: false },
         _ratingOpen: { state: true },
         historyCount: { type: Number, attribute: 'history-count' },
 
@@ -591,6 +594,12 @@ export class LiveScreen extends UiElement {
             display: grid;
         }
 
+        .ghc-strip .drink-lock {
+            grid-row: 2;
+            grid-column: 1 / span 4;
+            text-align: center;
+        }
+
         #hold-menu {
             display: contents;
         }
@@ -822,6 +831,7 @@ export class LiveScreen extends UiElement {
         this.milkPresent = false;
         this.readings = null;
         this.weather = null;
+        this.pistonPurge = null;
         this._ratingOpen = false;
         this.warmer = null;
         this.limits = null;
@@ -985,6 +995,7 @@ export class LiveScreen extends UiElement {
             case 'idle': return 'Machine idle';
             case 'steam': return 'Steaming';
             case 'espresso': return 'Pulling a shot';
+            case 'pistonPurge': return 'Piston Purge';
             default: return this.machineState || 'No reading';
         }
     }
@@ -1005,6 +1016,7 @@ export class LiveScreen extends UiElement {
         };
         if (isFrontSwitchOff(reading)) return NOTICE.FRONT_SWITCH;
         if (isOutOfWater(reading)) return NOTICE.OUT_OF_WATER;
+        if (!reading.stale && isPistonPurgeNeeded(this.pistonPurge, reading.state)) return NOTICE.PURGE_NEEDED;
         return null;
     }
 
@@ -1659,21 +1671,27 @@ export class LiveScreen extends UiElement {
     #renderMachineKeys() {
         const t = this.#i18n.t;
         const gate = machineKeyGate(this.machineState);
+        const lock = gate.stop ? null : drinkLock(this.pistonPurge, this.machineState);
+        const lockWords = lock ? t(DRINK_LOCK_WORDS[lock]) : null;
         return html`
             <div slot="ghc" class="ghc-strip"
                 role="group"
                 aria-label=${t('Machine controls')}
                 data-r-tag=${this.#wiring.ghcGate().tag ?? nothing}
                 data-r-adapter=${this.#wiring.ghcGate().adapter ?? nothing}
+                data-lock=${lock ?? nothing}
             >${gate.stop
                 ? html`<ui-stop-button running></ui-stop-button>`
                 : MACHINE_KEYS.map((key) => html`
                     <ui-button tall
                         data-state=${key.state}
                         data-key=${key.id}
-                        ?disabled=${!gate.actions}
+                        ?disabled=${!gate.actions || lock !== null}
+                        title=${lockWords ?? nothing}
                         @click=${this.#onMachineKey}
-                    >${t(key.label)}</ui-button>`)}
+                    >${t(key.label)}</ui-button>`)}${lockWords
+                    ? html`<span id="drink-lock" class="drink-lock ui-caption" role="status">${lockWords}</span>`
+                    : nothing}
             </div>`;
     }
 
@@ -1704,8 +1722,14 @@ export class LiveScreen extends UiElement {
             data-notice=${notice}
             tone=${words.bannerTone ?? nothing}
             >${t(words.headline)}<span slot="remedy" class="remedy"
-                ><span id="machine-remedy">${t(words.remedy)}</span></span
+                >${this.#purgeCause(notice)}<span id="machine-remedy">${t(words.remedy)}</span></span
             ></ui-alert-banner>`;
+    }
+
+    #purgeCause(notice) {
+        if (notice !== NOTICE.PURGE_NEEDED) return nothing;
+        const cause = causeLabel(this.pistonPurge?.status?.cause);
+        return cause ? html`<span id="machine-cause">${this.#i18n.t(cause)} </span>` : nothing;
     }
 
     #renderCommand() {

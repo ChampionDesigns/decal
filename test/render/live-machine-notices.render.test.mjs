@@ -280,3 +280,139 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }));
     });
 }
+
+const PURGE_NEEDED = Object.freeze({
+    supported: true,
+    status: {
+        purgeRequired: true, cause: 'transport', causeCode: 1, stage: 'idle', stageCode: 0,
+        lastResult: 'none', lastResultCode: 0, raw: 257,
+    },
+});
+const PURGE_CLEAR = Object.freeze({
+    supported: true,
+    status: {
+        purgeRequired: false, cause: 'none', causeCode: 0, stage: 'idle', stageCode: 0,
+        lastResult: 'done', lastResultCode: 1, raw: 256,
+    },
+});
+const PURGE_UNSUPPORTED = Object.freeze({ supported: false, status: null });
+
+const purgePicture = (page) => page.evalFn(() => {
+    const root = window.__h.q('live-screen').shadowRoot;
+    const banner = root.querySelector('#machine-notice');
+    const strip = root.querySelector('.ghc-strip');
+    const keys = strip ? [...strip.querySelectorAll('ui-button[data-key]')] : [];
+    const lock = root.querySelector('#drink-lock');
+    const text = (node) => (node ? node.textContent.trim() : null);
+    return {
+        notice: banner ? banner.getAttribute('data-notice') : null,
+        slotted: banner ? [...banner.childNodes].filter((n) => n.nodeType === 3)
+            .map((n) => n.textContent).join('').trim() : null,
+        cause: text(root.querySelector('#machine-cause')),
+        remedy: text(root.querySelector('#machine-remedy')),
+        chip: text(root.querySelector('ui-status-chip')),
+        keys: keys.length,
+        disabled: keys.filter((k) => k.hasAttribute('disabled')).length,
+        titles: keys.map((k) => k.getAttribute('title')),
+        lock: text(lock),
+        lockData: strip ? strip.getAttribute('data-lock') : null,
+        lockVisible: lock ? lock.getBoundingClientRect().height > 0 : false,
+    };
+});
+
+for (const geometry of GATE_A_GEOMETRIES) {
+    describe(`live Piston Purge prompt @ ${geometry.name} (${geometry.width}x${geometry.height})`, () => {
+        const mounted = (fn) => browser.withPage({ geometry }, async (page) => {
+            await page.mount(STAGE, MODULES);
+            await page.evalFn(() => window.__live.mount());
+            await page.settle(6);
+            assert.deepEqual(page.pageErrors, [], 'the screen must mount with its stores attached');
+            await page.evalFn((frame) => window.__live.pushDevices(frame), READY);
+            await settleHold(page);
+            const { polarity } = await page.evalFn(() => import('/src/screens/live-gates.js')
+                .then((m) => ({ polarity: m.GHC_STRIP_SHOWS_WHEN })));
+            await page.evalFn((body) => { window.__live.applyMachineInfo(body); return true; },
+                polarity === 'present' ? { GHC: true } : { GHC: false });
+            assert.equal(await page.evalFn((s) => window.__live.pushRestingMachine(s), RESTING), true);
+            await page.settle(4);
+            return fn(page);
+        });
+
+        const purge = async (page, frame) => {
+            assert.equal(await page.evalFn((f) => window.__live.pushPistonPurge(f), frame), frame.supported,
+                'the purge store did not take the frame');
+            await page.settle(4);
+            return purgePicture(page);
+        };
+
+        test('a supported Bengle with the flag set shows the prompt and its cause, and locks the drinks', () =>
+            mounted(async (page) => {
+                const shown = await purge(page, PURGE_NEEDED);
+                assert.equal(shown.notice, 'purgeNeeded');
+                assert.equal(shown.slotted, 'The pump needs a Piston Purge before the next drink');
+                assert.equal(shown.cause, 'Cause: Transport Mode.');
+                assert.equal(shown.remedy,
+                    'Run the Piston Purge in Settings, under Maintenance. The drink buttons stay off until it is done.');
+                assert.equal(shown.chip, 'Piston Purge needed');
+                assert.equal(shown.keys, 4);
+                assert.equal(shown.disabled, 4, 'every drink button is off while the flag is set');
+                assert.deepEqual(shown.titles, Array(4).fill('Off until the Piston Purge is done.'));
+                assert.equal(shown.lock, 'Off until the Piston Purge is done.');
+                assert.equal(shown.lockData, 'pistonPurgeNeeded');
+                assert.equal(shown.lockVisible, true);
+
+                const cleared = await purge(page, PURGE_CLEAR);
+                assert.equal(cleared.notice, null);
+                assert.equal(cleared.disabled, 0);
+                assert.equal(cleared.lock, null);
+                assert.equal(cleared.chip, 'Machine idle');
+            }));
+
+        test('the pump purge substate alone also shows the prompt', () =>
+            mounted(async (page) => {
+                await purge(page, PURGE_CLEAR);
+                assert.equal(await page.evalFn((s) => window.__live.pushRestingMachine(s),
+                    { state: 'idle', substate: 'pumpPurgeNeeded' }), true);
+                await page.settle(4);
+                const shown = await purgePicture(page);
+                assert.equal(shown.notice, 'purgeNeeded');
+                assert.equal(shown.disabled, 4);
+            }));
+
+        test('a running purge locks the drinks with its own reason', () =>
+            mounted(async (page) => {
+                await purge(page, PURGE_NEEDED);
+                await page.evalFn((s) => window.__live.pushRestingMachine(s),
+                    { state: 'pistonPurge', substate: 'pistonPurgeCheck' });
+                await page.settle(4);
+                const running = await purgePicture(page);
+                assert.equal(running.chip, 'Piston Purge');
+                assert.equal(running.lockData, 'pistonPurgeRunning');
+                assert.equal(running.lock, 'Off while the Piston Purge runs.');
+                assert.equal(running.disabled, 4);
+            }));
+
+        test('an unsupported Bengle shows no prompt and no lock', () =>
+            mounted(async (page) => {
+                const none = await purge(page, PURGE_UNSUPPORTED);
+                assert.equal(none.notice, null);
+                assert.equal(none.keys, 4);
+                assert.equal(none.disabled, 0);
+                assert.equal(none.lock, null);
+                assert.equal(none.lockData, null);
+            }));
+
+        test('a DE1, which never reports the purge, shows no prompt and no lock', () =>
+            mounted(async (page) => {
+                assert.equal(await page.evalFn(() => window.__live.loadPistonPurge()), false);
+                await page.evalFn((s) => window.__live.pushRestingMachine(s),
+                    { state: 'idle', substate: 'pumpPurgeNeeded' });
+                await page.settle(4);
+                const none = await purgePicture(page);
+                assert.equal(none.notice, null);
+                assert.equal(none.disabled, 0);
+                assert.equal(none.lock, null);
+                assert.equal(none.chip, 'Machine idle');
+            }));
+    });
+}

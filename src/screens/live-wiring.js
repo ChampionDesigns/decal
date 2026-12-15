@@ -127,7 +127,7 @@ function bank(held, rowName = 'preset bank') {
 const WATCHED_STORES = Object.freeze([
     'capabilities', 'machineInfo', 'arm', 'workflow', 'library', 'shotHistory', 'cupWarmer',
     'appSettings', 'plugins', 'savedShot', 'shotProfile', 'scaleTare',
-    'weather', 'wakeProfile',
+    'weather', 'wakeProfile', 'pistonPurge',
 ]);
 
 export const STALENESS_TICK_MS = 500;
@@ -326,6 +326,7 @@ export class LiveWiring {
         /* THE WEATHER CORNER'S READING. Null on a machine without the plugin, which is
          * what makes the corner absent rather than empty. */
         this.host.weather = this.boot && this.boot.weather ? this.boot.weather.get() : null;
+        this.host.pistonPurge = this.boot && this.boot.pistonPurge ? this.boot.pistonPurge.get() : null;
 
         this.host.compliance = this.#compliance;
     }
