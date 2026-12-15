@@ -65,12 +65,19 @@ for (const language of corrected) {
   });
 }
 
-test('every correction keeps the placeholders and the unit symbols of its English key', () => {
+const numbersIn = (text) => (text.replace(/\{[^}]*\}/g, ' ').match(/\d+(?:[.,]\d+)?/g) ?? []).sort().join(' ');
+
+test('numbersIn ignores placeholders and keeps decimals', () => {
+  assert.equal(numbersIn('{count} shots at 9 bar, 2.5 ml'), '2.5 9');
+});
+
+test('every correction keeps the placeholders, the unit symbols and the numbers of its English key', () => {
   const problems = [];
   for (const language of corrected) {
     for (const [key, { text }] of Object.entries(correctionsOf(language))) {
       if (placeholders(text).join() !== placeholders(key).join()) problems.push(`${language} "${key}": placeholders`);
       const missing = symbolsIn(key).filter((symbol) => !symbolsIn(text).includes(symbol));
+      if (numbersIn(text) !== numbersIn(key)) problems.push(`${language} "${key}": numbers ${numbersIn(text)}`);
       if (missing.length) problems.push(`${language} "${key}": drops ${missing.join(' ')}`);
     }
   }

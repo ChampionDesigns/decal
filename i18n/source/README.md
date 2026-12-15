@@ -21,7 +21,7 @@ reactive value each component reads.
 |---|---|
 | `strings.json` | the key set, in one place, one entry per line. Authored. |
 | `<lang>.json` | a flat `{ "<key>": "<translation>" }` map for one language. Add one to add a language. |
-| `corrections/<lang>.json` | reviewed fixes for one language: `{ "<key>": { "text": "...", "reason": "..." } }`. The importer applies them. |
+| `corrections/<lang>.json` | corrected texts for one language: `{ "<key>": { "text": "...", "reason": "..." } }`. The importer applies them. |
 
 ## Languages and where their text comes from
 
@@ -66,7 +66,7 @@ does not read the sheet column `de-ch`: it makes `de-ch.json` from the `de` text
 
 ## Corrections
 
-A file in `corrections/` holds the reviewed fixes for one language:
+A file in `corrections/` holds the corrected texts for one language:
 
     { "<key>": { "text": "<the corrected translation>", "reason": "<one line>" } }
 

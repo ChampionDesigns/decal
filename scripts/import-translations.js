@@ -268,7 +268,9 @@ function main(argv) {
   }
   const { overlays, report } = mapSheet(parseCsv(readFileSync(sheetPath, 'utf8')), keys);
   for (const [language, count] of Object.entries(report.coverage)) {
-    console.log(`  ${language}: ${count}/${report.keys} from the sheet`);
+    console.log(DERIVED[language]
+      ? `  ${language}: made from ${DERIVED[language].from}; its sheet column is not read`
+      : `  ${language}: ${count}/${report.keys} from the sheet`);
   }
   console.log(`no sheet row: ${report.unmatched.length}; kept symbols: ${report.kept.length}; ` +
     `other meaning: ${report.otherMeaning.length + report.otherMeaningIn.length}; ` +
