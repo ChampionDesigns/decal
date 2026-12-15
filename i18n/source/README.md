@@ -21,12 +21,21 @@ reactive value each component reads.
 |---|---|
 | `strings.json` | the key set, in one place, one entry per line. Authored. |
 | `<lang>.json` | a flat `{ "<key>": "<translation>" }` map for one language. Add one to add a language. |
+| `corrections/<lang>.json` | corrected texts for one language: `{ "<key>": { "text": "...", "reason": "..." } }`. The importer applies them. |
 
 ## Languages and where their text comes from
 
-Decal ships English and 15 more languages: `fr es de de-ch it pt nl da sv nb zh-hans
-zh-hant ko ar he`. `src/lib/i18n.js` lists them for the language picker. Arabic and
-Hebrew set `dir="rtl"` on the document, and the layout mirrors.
+Decal ships English and 14 more languages: `fr es de de-ch it pt nl da sv nb zh-hans
+zh-hant ko he`. `src/lib/i18n.js` lists them for the language picker. Hebrew sets
+`dir="rtl"` on the document, and the layout mirrors.
+
+`pt` is Brazilian Portuguese, and the picker says so. `de-ch` is Swiss Standard German:
+the `de` text with ss for ß, plus its own corrections.
+
+Arabic is held back: `i18n/source/ar.json` and `i18n/ar.json` stay, but the picker does
+not offer Arabic, and a saved or device Arabic starts in English. The text needs a check
+by a native speaker before it ships. `HELD_BACK_LANGUAGES` in `src/lib/i18n.js` lists it,
+and the fit tests still walk the app with its text.
 
 The translations come from a GPL translation sheet. `NOTICE` names the sheet, its
 repository, the commit and the licences.
@@ -52,7 +61,33 @@ The import rules:
 * An entry already in a `<lang>.json` that the sheet does not give stays.
 
 The sheet columns `kr` and `no` become `ko` and `nb`. A device that asks for `de-CH`
-starts in German; Swiss German (`de-ch`) is a choice in the picker only.
+starts in German; Swiss German (`de-ch`) is a choice in the picker only. The importer
+does not read the sheet column `de-ch`: it makes `de-ch.json` from the `de` text.
+
+## Corrections
+
+A file in `corrections/` holds the corrected texts for one language:
+
+    { "<key>": { "text": "<the corrected translation>", "reason": "<one line>" } }
+
+The reason is one short line about the language problem, for example "European form"
+or "'Pile' is a replaceable cell".
+
+The importer applies the corrections after it reads the sheet, so a new sheet import
+keeps them. A correction wins over the sheet, over the current text, and over the
+`OTHER_MEANING` list. A correction is refused, and the import stops, when its key is not
+in `strings.json`, its placeholders differ from its key, it adds a digit or a unit that
+its key does not have, or its reason is not one line.
+
+To apply the corrections with no sheet:
+
+    node scripts/import-translations.js --corrections
+    node scripts/build-i18n.js
+
+`de-ch.json` is made from the corrected `de.json`, with ß written as ss, and then the
+`corrections/de-ch.json` entries are applied. `test/i18n-corrections.test.mjs` checks that
+each correction is in the built file, keeps its placeholders and unit symbols, and that
+`de-ch` differs from `de` only by ss and its own corrections.
 
 ## The rules the generator enforces
 

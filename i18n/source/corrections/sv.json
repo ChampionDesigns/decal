@@ -1,0 +1,250 @@
+{
+  "Add schedule": {
+    "text": "Lägg till schema",
+    "reason": "Imperative on the button"
+  },
+  "After preinfusion stop the shot at": {
+    "text": "Efter förinfusion, stoppa extraktionen vid",
+    "reason": "no colon"
+  },
+  "Apply {value}": {
+    "text": "Använd {value}",
+    "reason": "More natural on a quick preset menu"
+  },
+  "Assign to favourite {n}": {
+    "text": "Tilldela favorit {n}",
+    "reason": "Matches 'Assign favourite' = 'Tilldela favorit'"
+  },
+  "Auto-upload shots to Visualizer": {
+    "text": "Ladda upp extraktioner automatiskt till Visualizer",
+    "reason": "Standard upload verb and the sv shot term"
+  },
+  "Charge conservatively overnight between a sleep and morning time": {
+    "text": "Ladda skonsamt över natten mellan vilo- och väckningstid",
+    "reason": "say the sleep boundary is a time"
+  },
+  "Check for app updates every 12 hours automatically": {
+    "text": "Söker automatiskt efter appuppdateringar var 12:e timme",
+    "reason": "a setting description in present tense"
+  },
+  "Check for current skin updates": {
+    "text": "Sök efter uppdateringar för aktuellt skin",
+    "reason": "Imperative, and the Skin term"
+  },
+  "Connected": {
+    "text": "Ansluten",
+    "reason": "Pairs with Anslutning and 'Ansluten enhet'"
+  },
+  "Connecting": {
+    "text": "Ansluter",
+    "reason": "Matches Anslutning and Ansluten"
+  },
+  "Connection": {
+    "text": "Anslutning",
+    "reason": "current 'Uppkopplad enhet' means 'connected device' on a nav item"
+  },
+  "Default Load Settings": {
+    "text": "Återställ standardvärden",
+    "reason": "Calibration nav item that opens 'Restore default settings'"
+  },
+  "Dim the screen when low battery": {
+    "text": "Dämpa skärmen vid låg batterinivå",
+    "reason": "'Dimma' is a loan"
+  },
+  "Disconnected": {
+    "text": "Frånkopplad",
+    "reason": "Consistent connection terms"
+  },
+  "Enable wake lock": {
+    "text": "Håll skärmen på",
+    "reason": "clearer wording"
+  },
+  "Enter a 4-character code.": {
+    "text": "Ange en kod på 4 tecken.",
+    "reason": "Current restricts the code to letters"
+  },
+  "Fetching build metadata...": {
+    "text": "Hämtar byggmetadata...",
+    "reason": "Current says configuration metadata"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "Fyll tanken med avkalkningslösning.",
+    "reason": "Descaling preparation step"
+  },
+  "Firmware Update": {
+    "text": "Firmwareuppdatering",
+    "reason": "Nav label as a noun"
+  },
+  "Flow (mL/s)": {
+    "text": "Flöde (mL/s)",
+    "reason": "Keep the unit mL/s as written"
+  },
+  "Flush flow rate": {
+    "text": "Spolflöde",
+    "reason": "shorter and matches 'spolcykler'"
+  },
+  "Grind": {
+    "text": "Malningsgrad",
+    "reason": "Current 'Mala' is the verb 'to grind'"
+  },
+  "Heater idle temperature": {
+    "text": "Värmarens vilotemperatur",
+    "reason": "current is ungrammatical and says the heater is inactive"
+  },
+  "Hidden": {
+    "text": "Dold",
+    "reason": "'Gömt' is colloquial"
+  },
+  "Hot water stop": {
+    "text": "Varmvattenstopp",
+    "reason": "Heading of the Volume/Weight choice"
+  },
+  "LAST SHOT": {
+    "text": "SENASTE EXTRAKTIONEN",
+    "reason": "clearer wording"
+  },
+  "Learn how to use Decent.app to create custom skins and more.": {
+    "text": "Lär dig använda Decent.app för att skapa egna skins och mer.",
+    "reason": "Current drops 'create custom skins'"
+  },
+  "Loading settings...": {
+    "text": "Laddar inställningar...",
+    "reason": "Typo 'Lassar'"
+  },
+  "No Bluetooth devices found. Make sure your devices are powered on and in pairing mode.": {
+    "text": "Inga Bluetooth-enheter hittades. Se till att dina enheter är påslagna och i parkopplingsläge.",
+    "reason": "'Parkoppla' is the standard Swedish term"
+  },
+  "No plugins installed.": {
+    "text": "Inga insticksprogram installerade.",
+    "reason": "Matches 'Plugins' = Insticksprogram"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "Normal blåser ur ångröret så fort ångan stannar. Stoppa med två tryck väntar på ett andra tryck, så att ångröret kan stå kvar i kannan.",
+    "reason": "Steam purge mode caption"
+  },
+  "Notes": {
+    "text": "Anteckningar",
+    "reason": "Matches 'Tryck för att redigera anteckningar…'"
+  },
+  "Now removing water from your espresso machine.": {
+    "text": "Tömmer vattnet ur espressomaskinen.",
+    "reason": "Transport-mode status"
+  },
+  "Out": {
+    "text": "Vikt ut",
+    "reason": "History yield column (g)"
+  },
+  "Preinfusion": {
+    "text": "Förinfusion",
+    "reason": "clearer wording"
+  },
+  "Presets": {
+    "text": "Förinställningar",
+    "reason": "Current says 'Settings' on the LED presets heading"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "Tryck på stopp för att blåsa ur och rengöra ångröret.",
+    "reason": "Steam-guard remedy"
+  },
+  "Preview": {
+    "text": "Förhandsvisning",
+    "reason": "Standard UI word"
+  },
+  "Ramp": {
+    "text": "Ändra gradvis",
+    "reason": "A verb toggle at the start of a step sentence"
+  },
+  "Reconnect": {
+    "text": "Återanslut",
+    "reason": "Imperative on the button"
+  },
+  "Reset": {
+    "text": "Återställ",
+    "reason": "Current 'Starta om' means restart on the History, editor and selector Reset buttons"
+  },
+  "Restores fan threshold, heater idle temp, heater phase flows, phase 2 timeout, refill kit mode, flow multiplier, and steam purge to factory defaults.": {
+    "text": "Återställer fläktens tröskelvärde, värmarens vilotemperatur, värmarens fasflöden, tidsgränsen för fas 2, påfyllningssatsens läge, flödesmultiplikatorn och ångutblåsningsläget till fabriksinställningarna.",
+    "reason": "clearer wording"
+  },
+  "Scale lost — stop at weight disabled": {
+    "text": "Vågen frånkopplad – stopp vid vikt inaktiverat",
+    "reason": "'Våg tappad' reads as 'scale dropped'"
+  },
+  "Sets the verbosity of application logging output": {
+    "text": "Ställer in detaljnivån för applikationens loggning",
+    "reason": "Description needs present tense, not infinitive"
+  },
+  "Shot": {
+    "text": "Extraktion",
+    "reason": "History duration column"
+  },
+  "Shot Stopped": {
+    "text": "Extraktion stoppad",
+    "reason": "clearer wording"
+  },
+  "Shot blocked: no scale connected": {
+    "text": "Extraktion blockerad: ingen våg ansluten",
+    "reason": "Consistency with extraktion"
+  },
+  "Shot history": {
+    "text": "Extraktionshistorik",
+    "reason": "One sv shot term"
+  },
+  "Skin": {
+    "text": "Skin",
+    "reason": "'Tema' is also the translation of 'Theme' (light/dark) on the same display page"
+  },
+  "Steam is still on": {
+    "text": "Ångan är fortfarande på",
+    "reason": "Safety warning shown after a steam session"
+  },
+  "Steam temperature": {
+    "text": "Ångtemperatur",
+    "reason": "Typo 'Ångtempereratur'"
+  },
+  "Stop at weight": {
+    "text": "Stoppa vid vikt",
+    "reason": "Matches 'Stoppa vid volym'"
+  },
+  "Temp": {
+    "text": "Temp.",
+    "reason": "Short profile-summary tile"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "Det går inte att avbryta när det har startat.",
+    "reason": "missing translation"
+  },
+  "Upload": {
+    "text": "Ladda upp",
+    "reason": "'Skicka upp' is nonstandard"
+  },
+  "Upload shots to visualizer.coffee": {
+    "text": "Ladda upp extraktioner till visualizer.coffee",
+    "reason": "Standard upload verb, sv shot term"
+  },
+  "Visualizer": {
+    "text": "Visualizer",
+    "reason": "Product name"
+  },
+  "Wake Lock": {
+    "text": "Håll skärmen på",
+    "reason": "Same term as 'Enable wake lock'"
+  },
+  "Wake Time": {
+    "text": "Väckningstid",
+    "reason": "'Uppvakning' is nonstandard"
+  },
+  "Wake schedules": {
+    "text": "Väckningsscheman",
+    "reason": "Same wake term as Wake Time"
+  },
+  "Wake-lock automatically releases when the WebSocket disconnects.": {
+    "text": "Aktivitetslåset frigörs automatiskt när WebSocket-anslutningen bryts.",
+    "reason": "Definite form needed"
+  },
+  "Web UI path": {
+    "text": "Webb-UI-sökväg",
+    "reason": "Swedish spelling 'webb'"
+  }
+}

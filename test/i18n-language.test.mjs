@@ -4,19 +4,19 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import {
-  LANGUAGES, LANGUAGE_CODES, pickLanguage, initI18n, Translations, followLanguageSetting,
+  LANGUAGES, LANGUAGE_CODES, HELD_BACK_LANGUAGES, pickLanguage, initI18n, Translations, followLanguageSetting,
 } from '../src/lib/i18n.js';
 
 const ok = (body) => ({ ok: true, status: 200, json: async () => body });
 
-test('every language in the list has a generated file, and every generated file is in the list', () => {
+test('every language in the list or held back has a generated file, and every generated file is in one of them', () => {
   const dir = fileURLToPath(new URL('../i18n/', import.meta.url));
   const files = readdirSync(dir).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5)).sort();
-  assert.deepEqual([...LANGUAGE_CODES].sort(), files);
+  assert.deepEqual([...LANGUAGE_CODES, ...HELD_BACK_LANGUAGES.map((entry) => entry.code)].sort(), files);
 });
 
-test('the list carries English and the fifteen translated languages, each with its own name', () => {
-  assert.equal(LANGUAGES.length, 16);
+test('the list carries English and the fourteen translated languages, each with its own name', () => {
+  assert.equal(LANGUAGES.length, 15);
   assert.equal(LANGUAGES[0].code, 'en');
   for (const language of LANGUAGES) {
     assert.ok(language.endonym, language.code);
@@ -28,12 +28,50 @@ test('the list carries English and the fifteen translated languages, each with i
 test('a device tag finds the language it names', () => {
   const cases = {
     'fr-FR': 'fr', 'es-419': 'es', 'pt-BR': 'pt', 'it-IT': 'it', 'nl-BE': 'nl', 'da-DK': 'da', 'sv-SE': 'sv',
-    'de-DE': 'de', 'de-AT': 'de', 'de-CH': 'de', 'ar-EG': 'ar', 'he-IL': 'he', 'iw-IL': 'he', 'ko-KR': 'ko',
+    'de-DE': 'de', 'de-AT': 'de', 'de-CH': 'de', 'he-IL': 'he', 'iw-IL': 'he', 'ko-KR': 'ko',
     'nb-NO': 'nb', 'nn-NO': 'nb', no: 'nb', 'zh-CN': 'zh-hans', 'zh-SG': 'zh-hans', zh: 'zh-hans',
     'zh-TW': 'zh-hant', 'zh-HK': 'zh-hant', 'zh-MO': 'zh-hant', 'zh-Hant-CN': 'zh-hant', 'zh-Hans-HK': 'zh-hans',
     'en-GB': 'en', 'EN_us': 'en', 'zh-hant': 'zh-hant',
   };
   for (const [tag, wanted] of Object.entries(cases)) assert.equal(pickLanguage(null, [tag], LANGUAGE_CODES), wanted, tag);
+});
+
+test('Arabic is held back: the picker does not offer it, and a saved or device Arabic starts in English', () => {
+  assert.deepEqual(HELD_BACK_LANGUAGES.map((entry) => entry.code), ['ar']);
+  assert.ok(!LANGUAGE_CODES.includes('ar'));
+  assert.ok(!LANGUAGES.some((entry) => entry.code === 'ar'));
+  assert.equal(pickLanguage('ar', [], LANGUAGE_CODES), 'en');
+  assert.equal(pickLanguage('ar', ['ar-EG'], LANGUAGE_CODES), 'en');
+  assert.equal(pickLanguage(null, ['ar-EG', 'ar'], LANGUAGE_CODES), 'en');
+});
+
+test('a device that saved Arabic opens in English, left to right, with no warning', async () => {
+  const settings = fakeSettings('ar');
+  const files = fakeFiles(Object.fromEntries([...LANGUAGE_CODES, 'ar'].map((code) => [code, { Steam: code }])));
+  const target = new Translations();
+  const root = { lang: '', dir: '' };
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...args) => { warnings.push(args.join(' ')); };
+  try {
+    const stop = await followLanguageSetting({ settings, root, target, browserLanguages: ['ar-EG'], fetch: files.fetch });
+    await settle();
+    assert.equal(target.language, 'en');
+    assert.deepEqual(root, { lang: 'en', dir: 'ltr' });
+    assert.equal(target.t('Steam'), 'en');
+    stop();
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(warnings, []);
+});
+
+test('the picker names Portuguese as Brazilian Portuguese and Swiss German as Swiss Standard German', () => {
+  const byCode = Object.fromEntries(LANGUAGES.map((entry) => [entry.code, entry]));
+  assert.equal(byCode.pt.endonym, 'Português (Brasil)');
+  assert.equal(byCode.pt.english, 'Brazilian Portuguese');
+  assert.equal(byCode['de-ch'].endonym, 'Deutsch (Schweiz)');
+  assert.equal(byCode['de-ch'].english, 'Swiss Standard German');
 });
 
 test('a device tag for a language Decal does not carry starts in English', () => {
@@ -118,22 +156,22 @@ test('the language setting is read before the first language is shown, and a sav
 
 test('a change of the setting switches the language, and clearing it goes back to the device language', async () => {
   const settings = fakeSettings(undefined);
-  const files = fakeFiles({ fr: { Steam: 'Vapeur' }, ar: { Steam: 'بخار' } });
+  const files = fakeFiles({ fr: { Steam: 'Vapeur' }, he: { Steam: 'קיטור' } });
   const target = new Translations();
   const root = { lang: '', dir: '' };
   const stop = await followLanguageSetting({ settings, root, target, browserLanguages: ['fr-CA'], fetch: files.fetch });
   await settle();
   assert.equal(target.language, 'fr');
-  settings.put('ar');
+  settings.put('he');
   await settle();
-  assert.equal(target.t('Steam'), 'بخار');
+  assert.equal(target.t('Steam'), 'קיטור');
   assert.equal(root.dir, 'rtl');
   settings.put(undefined);
   await settle();
   assert.equal(target.language, 'fr');
   assert.deepEqual(root, { lang: 'fr', dir: 'ltr' });
   stop();
-  settings.put('ar');
+  settings.put('he');
   await settle();
   assert.equal(target.language, 'fr', 'a stopped follower changes nothing');
 });
@@ -158,7 +196,7 @@ test('a slow language file that arrives after a newer choice is not shown', asyn
 });
 
 test('a missing language file shows English, left to right', async () => {
-  const settings = fakeSettings('ar');
+  const settings = fakeSettings('he');
   const target = new Translations();
   const root = { lang: '', dir: '' };
   const warn = console.warn;

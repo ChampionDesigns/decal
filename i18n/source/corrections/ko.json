@@ -1,0 +1,334 @@
+{
+  "Active skin": {
+    "text": "활성화된 스킨",
+    "reason": "활성된 is ungrammatical"
+  },
+  "Add schedule": {
+    "text": "일정 추가",
+    "reason": "one schedule term, 일정"
+  },
+  "Adjust screen brightness level": {
+    "text": "화면 밝기를 조절하세요.",
+    "reason": "Full stop like sibling help sentences"
+  },
+  "After preinfusion stop the shot at": {
+    "text": "프리인퓨전 후 추출 종료 기준",
+    "reason": "Hardcodes 물양 (volume) though the stop can be by weight"
+  },
+  "Apply {value}": {
+    "text": "{value} 적용",
+    "reason": "Korean puts the object before the verb"
+  },
+  "Assign to favourite {n}": {
+    "text": "즐겨찾기 {n}에 등록",
+    "reason": "Slot is not only for profiles"
+  },
+  "Author": {
+    "text": "작성자",
+    "reason": "개발자 = software developer"
+  },
+  "Automatic": {
+    "text": "자동",
+    "reason": "clearer wording"
+  },
+  "Automatic update checks": {
+    "text": "자동 업데이트 확인",
+    "reason": "Current says 'enable automatic updates' (install), not 'check'"
+  },
+  "Beverage type": {
+    "text": "음료 종류",
+    "reason": "추출 타입 = extraction type"
+  },
+  "Calibration": {
+    "text": "보정",
+    "reason": "Non-standard loanword spelling"
+  },
+  "Charge conservatively overnight between a sleep and morning time": {
+    "text": "수면 시간부터 아침 시간까지 밤 동안 배터리에 부담을 줄이도록 충전을 조절합니다.",
+    "reason": "Double space"
+  },
+  "Check for app updates every 12 hours automatically": {
+    "text": "12시간마다 앱 업데이트를 자동으로 확인합니다.",
+    "reason": "spacing and word order"
+  },
+  "Check for current skin updates": {
+    "text": "현재 스킨 업데이트 확인",
+    "reason": "최신 = latest, shifts the meaning slightly"
+  },
+  "Connected": {
+    "text": "연결됨",
+    "reason": "Status label, not a sentence"
+  },
+  "Connecting": {
+    "text": "연결 중",
+    "reason": "Device chip is shared by machine and scale"
+  },
+  "DE1 Firmware File": {
+    "text": "DE1 펌웨어 파일",
+    "reason": "Product name casing"
+  },
+  "Default Load Settings": {
+    "text": "기본 설정 복원",
+    "reason": "초기화 설정 can read as 'initialization settings'"
+  },
+  "Disconnected": {
+    "text": "연결 끊김",
+    "reason": "Status label, not a sentence"
+  },
+  "Duration to keep machine awake after schedule fires. Max 12 hours.": {
+    "text": "일정에 따라 절전이 해제된 뒤 머신이 깨어 있는 시간입니다. 최대 12시간.",
+    "reason": "one schedule term, 일정"
+  },
+  "Enable smart charging for connected devices": {
+    "text": "연결된 장치의 스마트 충전을 활성화합니다.",
+    "reason": "Spacing"
+  },
+  "Enter a 4-character code.": {
+    "text": "4글자 코드를 입력하세요.",
+    "reason": "자리 implies digits"
+  },
+  "Extensions": {
+    "text": "확장 기능",
+    "reason": "Clearer standard term"
+  },
+  "Failed to load DE1 advanced settings": {
+    "text": "DE1 고급 설정 로드 실패",
+    "reason": "Product name casing"
+  },
+  "Failed to load DE1 settings": {
+    "text": "DE1 설정 로드 실패",
+    "reason": "Product name casing"
+  },
+  "Failed to load flush settings": {
+    "text": "물 흘리기 설정 로드 실패",
+    "reason": "Spacing as in Flush"
+  },
+  "Fan Threshold": {
+    "text": "팬 작동 온도",
+    "reason": "Truncated (온 for 온도)"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "물탱크에 디스케일링 용액을 채우세요.",
+    "reason": "Descaling preparation step is in English"
+  },
+  "Flow (mL/s)": {
+    "text": "유량 (mL/s)",
+    "reason": "casing"
+  },
+  "Heating": {
+    "text": "예열 중",
+    "reason": "Spacing only (중 is written apart)"
+  },
+  "Heating:": {
+    "text": "예열 중:",
+    "reason": "Spacing only (중 is written apart)"
+  },
+  "Hidden": {
+    "text": "숨김",
+    "reason": "Adds 'profile'"
+  },
+  "Hold": {
+    "text": "유지",
+    "reason": "유지 (keep) fits holding the previous pressure/flow better than 고정 (fixed)"
+  },
+  "Hot water stop": {
+    "text": "온수 정지",
+    "reason": "Heading of the volume/weight choice is in English"
+  },
+  "Imperial": {
+    "text": "야드파운드법",
+    "reason": "야드파운드법 is the standard term and pairs with 미터법"
+  },
+  "Import from Share Code": {
+    "text": "공유 코드로 가져오기",
+    "reason": "Typo 가져요기"
+  },
+  "Limit": {
+    "text": "제한",
+    "reason": "Two stacked nouns, ungrammatical"
+  },
+  "Metric": {
+    "text": "미터법",
+    "reason": "Transliteration is unclear for the unit system"
+  },
+  "NIGHT": {
+    "text": "밤",
+    "reason": "저녁 = evening"
+  },
+  "Night mode": {
+    "text": "야간 모드",
+    "reason": "Standard Korean UI term"
+  },
+  "No schedules configured": {
+    "text": "설정된 일정이 없습니다.",
+    "reason": "one schedule term, 일정"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "'일반'은 스팀이 멈추면 바로 완드를 배출합니다. '두 번 터치해서 종료'는 두 번째 터치를 기다리므로 완드를 피처에 둔 채로 있을 수 있습니다.",
+    "reason": "Purge-mode caption is in English"
+  },
+  "Notes": {
+    "text": "노트",
+    "reason": "내용 = contents"
+  },
+  "Now removing water from your espresso machine.": {
+    "text": "머신 내부의 물을 제거하는 중입니다.",
+    "reason": "Running status: progressive form and full stop"
+  },
+  "Online Help": {
+    "text": "온라인 도움말",
+    "reason": "Standard term 도움말"
+  },
+  "Out": {
+    "text": "추출량",
+    "reason": "History yield column heading is in English"
+  },
+  "Out of water": {
+    "text": "물 부족",
+    "reason": "Current says 'please fill the tank'"
+  },
+  "Pouring": {
+    "text": "토출 중",
+    "reason": "'온수' names hot water, but the state is any pour"
+  },
+  "Preinfusion": {
+    "text": "프리인퓨전",
+    "reason": "Other strings spell 프리인퓨전"
+  },
+  "Preinfusion ends after": {
+    "text": "프리인퓨전 종료 조건",
+    "reason": "Says 'ending step' instead of the condition"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "정지를 눌러 스팀 완드를 배출하고 청소하세요.",
+    "reason": "Live steam remedy is in English"
+  },
+  "Prevent shots from starting when no scale is connected.": {
+    "text": "저울이 연결되지 않은 경우 추출 시작을 차단합니다.",
+    "reason": "Double particle 추출이 시작을"
+  },
+  "Purges remaining water from inside the machine. Run before packing the machine to prevent leaks during transport.": {
+    "text": "머신 내부에 남은 물을 배출합니다. 운송 중 누수를 방지하려면 포장 전에 실행하세요.",
+    "reason": "Narrows the scope to the group head"
+  },
+  "Ramp": {
+    "text": "점진 변화",
+    "reason": "변경 = change"
+  },
+  "Restores fan threshold, heater idle temp, heater phase flows, phase 2 timeout, refill kit mode, flow multiplier, and steam purge to factory defaults.": {
+    "text": "팬 작동 온도, 대기 중 히터 온도, 단계별 히터 유량, 2단계 타임아웃, 리필 키트 모드, 유량 멀티플라이어, 스팀 배출을 공장 설정으로 초기화합니다.",
+    "reason": "Spacing"
+  },
+  "Retrying automatically every 3 seconds...": {
+    "text": "3초마다 자동으로 재시도 중입니다...",
+    "reason": "clearer wording"
+  },
+  "Revert to {value}": {
+    "text": "{value}(으)로 되돌리기",
+    "reason": "Verb-first order is unnatural"
+  },
+  "Save current ({value}) here": {
+    "text": "현재 값({value})을 여기에 저장",
+    "reason": "Missing noun and particle"
+  },
+  "Saving": {
+    "text": "저장 중",
+    "reason": "Spacing (중 is written apart)"
+  },
+  "Screen Brightness": {
+    "text": "화면 밝기",
+    "reason": "Same term as Brightness"
+  },
+  "Shot blocked: no scale connected": {
+    "text": "추출 차단됨: 저울이 연결되지 않음",
+    "reason": "Shorter notice form"
+  },
+  "Steam is still on": {
+    "text": "스팀이 아직 켜져 있습니다",
+    "reason": "Live steam warning is in English"
+  },
+  "Steaming": {
+    "text": "스팀 중",
+    "reason": "Spacing (중 is written apart)"
+  },
+  "Stop at": {
+    "text": "종료 기준값",
+    "reason": "종료 설정 reads as 'end settings'"
+  },
+  "Stop at volume": {
+    "text": "종료 물양 설정",
+    "reason": "Pairs with Stop at weight (종료 무게 설정)"
+  },
+  "Subject": {
+    "text": "제목",
+    "reason": "목록 = list"
+  },
+  "Submitted!": {
+    "text": "제출되었습니다!",
+    "reason": "Spacing"
+  },
+  "Tank Temperature (°c)": {
+    "text": "물탱크 온도 (°C)",
+    "reason": "Uses the ordinal sign º"
+  },
+  "Tap to write description…": {
+    "text": "터치해서 설명을 작성하세요…",
+    "reason": "Matches Tap to edit notes…"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "시작한 후에는 중지할 수 없습니다.",
+    "reason": "Irreversible-cycle warning is in English"
+  },
+  "Track user presence to automatically sleep the machine": {
+    "text": "사용자 근접을 감지해 자동으로 머신을 절전 모드로 전환합니다.",
+    "reason": "유저 vs 사용자 used elsewhere"
+  },
+  "Transition": {
+    "text": "전환",
+    "reason": "전개 = plot development"
+  },
+  "Transport Mode": {
+    "text": "운송 모드",
+    "reason": "Name the mode as the help texts do"
+  },
+  "Untitled": {
+    "text": "제목 없음",
+    "reason": "새 프로파일 ('new profile') also labels old untitled profiles"
+  },
+  "Up to date": {
+    "text": "최신 버전",
+    "reason": "Badge, not a sentence"
+  },
+  "Update available": {
+    "text": "업데이트 있음",
+    "reason": "A sentence where a badge needs a short label"
+  },
+  "Uploading...": {
+    "text": "업로드 중...",
+    "reason": "Non-standard 업로딩중"
+  },
+  "Volume flow multiplier (s)": {
+    "text": "부피 유량 멀티플라이어 (s)",
+    "reason": "Drops the (s) unit"
+  },
+  "Wake schedules": {
+    "text": "절전 해제 일정",
+    "reason": "one term for the schedule texts"
+  },
+  "Web UI path": {
+    "text": "웹 UI 접속 경로",
+    "reason": "UI casing"
+  },
+  "You can turn your machine off once it is out of water. It will then be ready for transport.": {
+    "text": "머신 내부의 물이 전부 제거되면 전원을 끌 수 있습니다. 그러면 운송 준비가 완료됩니다.",
+    "reason": "Second sentence missing"
+  },
+  "awake": {
+    "text": "깨어 있음",
+    "reason": "clearer wording"
+  },
+  "finer": {
+    "text": "더 곱게",
+    "reason": "더 자세히 = 'in more detail'"
+  }
+}

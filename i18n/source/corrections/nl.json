@@ -1,0 +1,198 @@
+{
+  "Active skin": {
+    "text": "Actieve skin",
+    "reason": "Dutch UIs keep 'skin' for an app skin"
+  },
+  "Adjust the display size for better readability": {
+    "text": "De weergavegrootte aanpassen voor betere leesbaarheid",
+    "reason": "'schermgrootte' means the physical screen size"
+  },
+  "Automatic update checks": {
+    "text": "Automatische updatecontroles",
+    "reason": "Dutch writes the compound closed"
+  },
+  "Automatically manage machine sleep/wake based on user presence and schedules.": {
+    "text": "De slaap- en waakstand van de machine automatisch beheren op basis van aanwezigheid en schema's.",
+    "reason": "'wektijd' is a wake time, not the wake state"
+  },
+  "Cancel": {
+    "text": "Annuleren",
+    "reason": "infinitive like the other buttons"
+  },
+  "Charge conservatively overnight between a sleep and morning time": {
+    "text": "’s Nachts beperkt opladen tussen slaaptijd en ochtendtijd",
+    "reason": "clearer wording"
+  },
+  "Default Load Settings": {
+    "text": "Standaardinstellingen herstellen",
+    "reason": "clearer wording"
+  },
+  "Display Size": {
+    "text": "Weergavegrootte",
+    "reason": "current says text size only"
+  },
+  "Enable wake lock": {
+    "text": "Scherm aan laten",
+    "reason": "'Actieve stand' can read as waking the machine"
+  },
+  "Enter a 4-character code.": {
+    "text": "Voer een code van 4 tekens in.",
+    "reason": "'4-letterige' says letters only"
+  },
+  "Enter value": {
+    "text": "Waarde invoeren",
+    "reason": "Live menu action"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "Vul de watertank met ontkalkingsoplossing.",
+    "reason": "Descale preparation step in English"
+  },
+  "Firmware Update": {
+    "text": "Firmware-update",
+    "reason": "Dutch compound spelling"
+  },
+  "Flow": {
+    "text": "Debiet",
+    "reason": "matches 'debiet' in the settings"
+  },
+  "Flow (mL/s)": {
+    "text": "Debiet (mL/s)",
+    "reason": "unit kept as mL/s"
+  },
+  "Group": {
+    "text": "Zetgroep",
+    "reason": "Clearer for the brew-group temperature tile"
+  },
+  "Heater idle temperature": {
+    "text": "Rusttemperatuur verwarmingselement",
+    "reason": "'Stationaire' is engine idle"
+  },
+  "Hot water stop": {
+    "text": "Heetwaterstop",
+    "reason": "English heading over Volume/Gewicht"
+  },
+  "Installed skins": {
+    "text": "Geïnstalleerde skins",
+    "reason": "'thema' is also the translation of Theme"
+  },
+  "Learn how to use Decent.app to create custom skins and more.": {
+    "text": "Leer hoe u met Decent.app eigen skins maakt, en meer.",
+    "reason": "Current drops 'create skins'"
+  },
+  "Log Level": {
+    "text": "Logniveau",
+    "reason": "Closed compound"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "Normaal blaast het stoompijpje door zodra de stoom stopt. Stoppen na twee keer tikken wacht op een tweede tik, zodat het pijpje in de kan kan blijven.",
+    "reason": "Caption of the purge mode in English"
+  },
+  "Out": {
+    "text": "Opbrengst",
+    "reason": "History yield column in English"
+  },
+  "Presets": {
+    "text": "Voorinstellingen",
+    "reason": "closed compound"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "Tik op Stop om het stoompijpje door te blazen en te reinigen.",
+    "reason": "Live steam-guard instruction in English"
+  },
+  "Prevent shots from starting when no scale is connected.": {
+    "text": "Voorkomen dat een extractie start als er geen weegschaal is aangesloten.",
+    "reason": "clearer wording"
+  },
+  "Ramp": {
+    "text": "Geleidelijk",
+    "reason": "Current is long"
+  },
+  "Restores fan threshold, heater idle temp, heater phase flows, phase 2 timeout, refill kit mode, flow multiplier, and steam purge to factory defaults.": {
+    "text": "Zet ventilatordrempel, rusttemperatuur verwarmingselement, debiet van de verwarmingsfasen, time-out van fase 2, bijvulkitmodus, debietvermenigvuldiger en doorblaasmodus stoompijpje terug naar de fabrieksinstellingen.",
+    "reason": "'standaardinstellingen' for factory defaults, mixed compounds"
+  },
+  "Save": {
+    "text": "Opslaan",
+    "reason": "standard Dutch UI verb, infinitive"
+  },
+  "Saved": {
+    "text": "Opgeslagen",
+    "reason": "follows Opslaan"
+  },
+  "Saving": {
+    "text": "Bezig met opslaan…",
+    "reason": "clearer wording"
+  },
+  "Scale Power Mode": {
+    "text": "Energiemodus weegschaal",
+    "reason": "Closed compound"
+  },
+  "Scale lost — stop at weight disabled": {
+    "text": "Verbinding met weegschaal verbroken – stoppen bij gewicht uitgeschakeld",
+    "reason": "'verloren' reads as a physically lost scale"
+  },
+  "Search": {
+    "text": "Zoeken",
+    "reason": "infinitive"
+  },
+  "Set": {
+    "text": "Instellen",
+    "reason": "'Zet' is incomplete"
+  },
+  "Shot Stopped": {
+    "text": "Extractie gestopt",
+    "reason": "Shot = Extractie"
+  },
+  "Shot history": {
+    "text": "Extractiegeschiedenis",
+    "reason": "clearer wording"
+  },
+  "Skin": {
+    "text": "Skin",
+    "reason": "two settings get one name"
+  },
+  "Start writing your own skin.": {
+    "text": "Begin met het maken van uw eigen skin.",
+    "reason": "clearer wording"
+  },
+  "Steam is still on": {
+    "text": "Stoom staat nog aan",
+    "reason": "Live steam-guard headline in English"
+  },
+  "Steam purge mode": {
+    "text": "Doorblazen stoompijpje",
+    "reason": "name the wand, and keep purge apart from flush (Spoelen)"
+  },
+  "Steaming": {
+    "text": "Stomen",
+    "reason": "State label"
+  },
+  "Stop at weight": {
+    "text": "Stoppen bij gewicht",
+    "reason": "Matches 'Stoppen bij volume'"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "Na de start kunt u het ontkalken niet meer stoppen.",
+    "reason": "missing translation"
+  },
+  "Transition": {
+    "text": "Overgang",
+    "reason": "Plain Dutch word"
+  },
+  "Up to date": {
+    "text": "Bijgewerkt",
+    "reason": "current is English"
+  },
+  "Use Profile Defaults": {
+    "text": "Profielstandaarden gebruiken",
+    "reason": "Infinitive label"
+  },
+  "Wake-lock automatically releases when the WebSocket disconnects.": {
+    "text": "Het scherm mag weer uitgaan zodra de WebSocket-verbinding wordt verbroken.",
+    "reason": "'Actieve stand' can read as waking the machine"
+  },
+  "You can turn your machine off once it is out of water. It will then be ready for transport.": {
+    "text": "U kunt de machine uitschakelen als er geen water meer in zit. De machine is dan klaar voor transport.",
+    "reason": "Missing final full stop"
+  }
+}

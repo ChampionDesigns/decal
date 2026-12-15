@@ -1,0 +1,254 @@
+{
+  "Active skin": {
+    "text": "Habillage actif",
+    "reason": "clearer wording"
+  },
+  "After preinfusion stop the shot at": {
+    "text": "Après la préinfusion, arrêter l’extraction à",
+    "reason": "One spelling 'préinfusion' as in 'Préinfusion'"
+  },
+  "Assign to favourite {n}": {
+    "text": "Attribuer au favori {n}",
+    "reason": "'Ajouter aux favoris {n}' makes {n} part of a plural list"
+  },
+  "Auto lets the machine decide. Force On keeps the refill kit always active. Force Off disables it.": {
+    "text": "Le mode « Auto » laisse la machine décider. « Forcer l’activation » maintient le kit de remplissage toujours actif. « Forcer la désactivation » le désactive.",
+    "reason": "clearer wording"
+  },
+  "Auto-upload shots to Visualizer": {
+    "text": "Envoyer automatiquement les extractions vers Visualizer",
+    "reason": "'Téléverser' is mainly Québec"
+  },
+  "Battery": {
+    "text": "Batterie",
+    "reason": "'Pile' is a replaceable cell"
+  },
+  "Black screen saver": {
+    "text": "Écran de veille noir",
+    "reason": "also drops the stray full stop"
+  },
+  "Check for app updates every 12 hours automatically": {
+    "text": "Vérifier automatiquement les mises à jour de l'application toutes les 12 heures",
+    "reason": "No 'MAJ' abbreviation"
+  },
+  "Check for current skin updates": {
+    "text": "Vérifier les mises à jour de l’habillage actuel",
+    "reason": "Current says 'current updates'"
+  },
+  "Check for firmware updates": {
+    "text": "Vérifier les mises à jour du firmware",
+    "reason": "One term 'firmware', as in the nav item"
+  },
+  "Choose a profile": {
+    "text": "Choisir un profil",
+    "reason": "infinitive like the other buttons"
+  },
+  "Default Load Settings": {
+    "text": "Rétablir les réglages par défaut",
+    "reason": "'charge' reads as charging"
+  },
+  "Display Off": {
+    "text": "Écran éteint",
+    "reason": "'désactivé' suggests the function is disabled"
+  },
+  "Display Size": {
+    "text": "Taille de l’affichage",
+    "reason": "current says font size only"
+  },
+  "Enable smart charging for connected devices": {
+    "text": "Activer la charge intelligente pour les appareils connectés",
+    "reason": "'charge' is the battery term"
+  },
+  "Enable wake lock": {
+    "text": "Garder l’écran allumé",
+    "reason": "clearer wording"
+  },
+  "Espresso": {
+    "text": "Espresso",
+    "reason": "'Circuit café' on the espresso key"
+  },
+  "Fetching build metadata...": {
+    "text": "Récupération des métadonnées de compilation...",
+    "reason": "'configuration' is wrong"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "Remplissez le réservoir de solution détartrante.",
+    "reason": "Descale preparation step in English"
+  },
+  "Firmware Update": {
+    "text": "Mise à jour du firmware",
+    "reason": "No 'MAJ' abbreviation in a nav label"
+  },
+  "Flush": {
+    "text": "Rinçage",
+    "reason": "a noun fits the key, the nav item and the duration setting"
+  },
+  "Heater idle temperature": {
+    "text": "Température au repos de l'élément chauffant",
+    "reason": "'de base' does not say idle"
+  },
+  "Heating": {
+    "text": "Chauffe en cours",
+    "reason": "'Chauffant' is an adjective"
+  },
+  "Heating:": {
+    "text": "Chauffe :",
+    "reason": "'Chauffant' is an adjective"
+  },
+  "Hot water stop": {
+    "text": "Arrêt eau chaude",
+    "reason": "Heading in English"
+  },
+  "Installed skins": {
+    "text": "Habillages installés",
+    "reason": "clearer wording"
+  },
+  "Learn how to use Decent.app to create custom skins and more.": {
+    "text": "Apprenez à utiliser Decent.app pour créer des habillages personnalisés, et plus encore.",
+    "reason": "Current drops 'create skins'"
+  },
+  "No schedules configured": {
+    "text": "Aucune programmation configurée",
+    "reason": "clearer wording"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "En mode Normal, la buse est purgée dès l’arrêt de la vapeur. En mode Arrêt en deux appuis, la purge attend un second appui : la buse peut rester dans le pichet.",
+    "reason": "Purge-mode caption in English"
+  },
+  "Now": {
+    "text": "Maintenant",
+    "reason": "'À présent' is literary for a button"
+  },
+  "Now removing water from your espresso machine.": {
+    "text": "Vidange de la machine en cours.",
+    "reason": "Only adds the full stop"
+  },
+  "Out": {
+    "text": "En tasse",
+    "reason": "History yield column in English"
+  },
+  "Pouring": {
+    "text": "Distribution en cours",
+    "reason": "a duration for a state"
+  },
+  "Preinfusion ends after": {
+    "text": "La préinfusion se termine après",
+    "reason": "one spelling 'préinfusion'"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "Appuyez sur Arrêt pour purger et nettoyer la buse vapeur.",
+    "reason": "Live steam-guard instruction in English"
+  },
+  "Ramp": {
+    "text": "Rampe",
+    "reason": "Shorter step-mode word"
+  },
+  "Ratio": {
+    "text": "Ratio",
+    "reason": "French baristas say 'ratio'"
+  },
+  "Remove": {
+    "text": "Retirer",
+    "reason": "'Ôter' is odd on a UI button"
+  },
+  "Restores fan threshold, heater idle temp, heater phase flows, phase 2 timeout, refill kit mode, flow multiplier, and steam purge to factory defaults.": {
+    "text": "Rétablit les valeurs d’usine pour le seuil du ventilateur, la température au repos de l’élément chauffant, les débits des phases de chauffe, le délai de la phase 2, le mode kit de remplissage, le multiplicateur de débit et la purge de la buse vapeur.",
+    "reason": "Factory defaults and plural flows"
+  },
+  "Save current ({value}) here": {
+    "text": "Sauvegarder la valeur actuelle ({value}) ici",
+    "reason": "Same verb as Save ('Sauvegarder')"
+  },
+  "Saving": {
+    "text": "Sauvegarde…",
+    "reason": "spacing or punctuation"
+  },
+  "Scale lost — stop at weight disabled": {
+    "text": "Connexion à la balance perdue – arrêt au poids désactivé",
+    "reason": "current says not found"
+  },
+  "Shot Stopped": {
+    "text": "Extraction arrêtée",
+    "reason": "Shot = Extraction"
+  },
+  "Shot blocked: no scale connected": {
+    "text": "Extraction bloquée : aucune balance connectée",
+    "reason": "Shot = Extraction"
+  },
+  "Shot history": {
+    "text": "Historique des extractions",
+    "reason": "clearer wording"
+  },
+  "Skin": {
+    "text": "Habillage",
+    "reason": "clearer wording"
+  },
+  "Smart Charging": {
+    "text": "Charge intelligente",
+    "reason": "Battery term"
+  },
+  "Steam is still on": {
+    "text": "La vapeur est toujours active",
+    "reason": "Live steam-guard headline in English"
+  },
+  "Steam purge mode": {
+    "text": "Mode de purge de la buse vapeur",
+    "reason": "Current says purge by steam"
+  },
+  "Stop at weight": {
+    "text": "Arrêter au poids",
+    "reason": "'Poids souhaité' hides the stop"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "Une fois lancé, le détartrage ne peut plus être arrêté.",
+    "reason": "Descale warning in English"
+  },
+  "Time": {
+    "text": "Temps",
+    "reason": "'Durée' heads the time-of-day column next to the duration column"
+  },
+  "Two Tap Stop": {
+    "text": "Arrêt en deux appuis",
+    "reason": "clearer wording"
+  },
+  "Update available": {
+    "text": "Mise à jour disponible",
+    "reason": "No 'MAJ' abbreviation"
+  },
+  "Upload": {
+    "text": "Envoyer",
+    "reason": "'Télécharger' reads as download in France"
+  },
+  "Upload Local File": {
+    "text": "Importer un fichier local",
+    "reason": "Same direction issue"
+  },
+  "Upload a profile": {
+    "text": "Importer un profil",
+    "reason": "infinitive on the button"
+  },
+  "Upload shots to visualizer.coffee": {
+    "text": "Envoyer les extractions vers visualizer.coffee",
+    "reason": "'Télécharger' reads as download in France"
+  },
+  "Uploading...": {
+    "text": "Envoi en cours...",
+    "reason": "'Téléchargement' reads as download in France"
+  },
+  "Voltage": {
+    "text": "Tension",
+    "reason": "French electrical term"
+  },
+  "Web UI path": {
+    "text": "Chemin de l’interface Web",
+    "reason": "Shorter label"
+  },
+  "You can turn your machine off once it is out of water. It will then be ready for transport.": {
+    "text": "Vous pouvez éteindre la machine une fois l’eau évacuée. Elle sera alors prête pour le transport.",
+    "reason": "Tense: 'est maintenant' should be 'sera alors'"
+  },
+  "awake": {
+    "text": "Active",
+    "reason": "'réveil' is the event"
+  }
+}

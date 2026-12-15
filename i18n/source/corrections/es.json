@@ -1,0 +1,186 @@
+{
+  "Adjust the display size for better readability": {
+    "text": "Ajustar el tamaño de la interfaz para una mejor legibilidad",
+    "reason": "'visualización' is stiff"
+  },
+  "Assign to favourite {n}": {
+    "text": "Asignar al favorito {n}",
+    "reason": "'Añadir a favoritos {n}' reads the number as part of a list name"
+  },
+  "Auto lets the machine decide. Force On keeps the refill kit always active. Force Off disables it.": {
+    "text": "Con «Automático», la máquina decide. «Forzar activación» mantiene el kit de recarga siempre activo. «Forzar desactivación» lo desactiva.",
+    "reason": "Typo 'Forzar o' and English 'off'"
+  },
+  "Auto-upload shots to Visualizer": {
+    "text": "Subir automáticamente las extracciones a Visualizer",
+    "reason": "'extracciones' matches Shot = Extracción"
+  },
+  "Automatically manage machine sleep/wake based on user presence and schedules.": {
+    "text": "La máquina entra y sale del modo de reposo automáticamente según la presencia y los horarios.",
+    "reason": "'Gestione' tells the user to do the automatic work"
+  },
+  "Battery": {
+    "text": "Batería",
+    "reason": "'Pila' is a disposable cell"
+  },
+  "Default Load Settings": {
+    "text": "Restaurar ajustes predeterminados",
+    "reason": "Calibration nav item that opens 'Restore default settings'"
+  },
+  "Describe Your Espresso": {
+    "text": "Describa su espresso",
+    "reason": "tú and English title case"
+  },
+  "Display Size": {
+    "text": "Tamaño de la interfaz",
+    "reason": "clearer wording"
+  },
+  "Edit": {
+    "text": "Editar",
+    "reason": "'Modificar' is correct but 'Edit profile' and 'Tap to edit notes…' use 'editar'"
+  },
+  "Enable wake lock": {
+    "text": "Mantener la pantalla encendida",
+    "reason": "'Activar mantener activo' is ungrammatical"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "Llene el depósito con solución descalcificadora.",
+    "reason": "Descaling preparation step in English"
+  },
+  "Flow": {
+    "text": "Caudal",
+    "reason": "One term for flow: 'caudal' is the majority term and the technical one for mL/s"
+  },
+  "Flow (mL/s)": {
+    "text": "Caudal (mL/s)",
+    "reason": "unit symbol casing, and 'caudal' is the flow term of the other texts"
+  },
+  "Flush": {
+    "text": "Enjuague",
+    "reason": "'Purgar' clashes with steam 'purga'"
+  },
+  "Hot water stop": {
+    "text": "Parada del agua caliente",
+    "reason": "Heading in English"
+  },
+  "Learn how to use Decent.app to create custom skins and more.": {
+    "text": "Guía de uso de Decent.app para crear apariencias propias y más",
+    "reason": "Current drops 'create skins'"
+  },
+  "No schedules configured": {
+    "text": "No hay horarios programados",
+    "reason": "'agendas' suggests calendars"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "En modo Normal, la lanza se purga en cuanto se detiene el vapor. Con Purga al segundo toque, la lanza puede quedarse en la jarra hasta el segundo toque.",
+    "reason": "Caption in English"
+  },
+  "Notes": {
+    "text": "Notas",
+    "reason": "'Comentarios' clashes with 'Pulse para editar las notas…' and 'Enviar comentarios' (feedback)"
+  },
+  "Now removing water from your espresso machine.": {
+    "text": "Vaciando el agua de la máquina.",
+    "reason": "Transport-mode running status in tú"
+  },
+  "Out": {
+    "text": "En taza",
+    "reason": "History yield column heading in English"
+  },
+  "Password": {
+    "text": "Contraseña",
+    "reason": "'Clave' is understood but 'Contraseña' is the standard UI term"
+  },
+  "Pouring": {
+    "text": "Dispensando",
+    "reason": "'Duración del vertido' is a duration, not a state"
+  },
+  "Prepare your espresso machine for transport": {
+    "text": "Prepare la máquina de espresso para el transporte",
+    "reason": "tú to usted"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "Pulse el botón de parada para purgar y limpiar la lanza.",
+    "reason": "Steam guard remedy in English"
+  },
+  "Remove": {
+    "text": "Quitar",
+    "reason": "'Remover' means 'stir' in Spain"
+  },
+  "Reset": {
+    "text": "Restablecer",
+    "reason": "'Reiniciar' reads as reboot on controls that reset values (grind, compare, selector)"
+  },
+  "Scale lost — stop at weight disabled": {
+    "text": "Se perdió la conexión con la báscula: parada por peso desactivada",
+    "reason": "'No se ha encontrado' means not found, not lost"
+  },
+  "Shot Stopped": {
+    "text": "Extracción detenida",
+    "reason": "Aligns with Shot = Extracción"
+  },
+  "Shot blocked: no scale connected": {
+    "text": "Extracción bloqueada: no hay báscula conectada",
+    "reason": "Term and capital after the colon"
+  },
+  "Shot history": {
+    "text": "Historial de extracciones",
+    "reason": "matches Shot = Extracción"
+  },
+  "Sleep": {
+    "text": "Reposo",
+    "reason": "English 'Standby' on the live sleep button"
+  },
+  "Steam is still on": {
+    "text": "El vapor sigue activo",
+    "reason": "Steam guard headline is in English (no es translation)"
+  },
+  "Steam purge mode": {
+    "text": "Modo de purga de la lanza",
+    "reason": "Names the wand"
+  },
+  "Stop at": {
+    "text": "Detener en",
+    "reason": "Aligns the verb with the other stop labels ('Detener')"
+  },
+  "Stop at volume": {
+    "text": "Detener al llegar a",
+    "reason": "Same editor-sentence slot as Stop at weight"
+  },
+  "Stop at weight": {
+    "text": "Detener al llegar a",
+    "reason": "'Peso final' reads as a result, not a stop target"
+  },
+  "Tank Temperature (°c)": {
+    "text": "Temperatura del depósito (°C)",
+    "reason": "'depósito' is the term the tank-level strings use"
+  },
+  "Temp": {
+    "text": "Temp.",
+    "reason": "Short tile label"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "Una vez iniciada, la descalcificación no se puede detener.",
+    "reason": "missing translation"
+  },
+  "Upload": {
+    "text": "Subir",
+    "reason": "Other upload strings use 'Subir'"
+  },
+  "Visualizer": {
+    "text": "Visualizer",
+    "reason": "Service name"
+  },
+  "Water Tank": {
+    "text": "Depósito de agua",
+    "reason": "Aligns with the tank-level strings ('depósito')"
+  },
+  "You can turn your machine off once it is out of water. It will then be ready for transport.": {
+    "text": "Puede apagar la máquina cuando se haya vaciado el agua. Entonces estará lista para el transporte.",
+    "reason": "tú in a usted list"
+  },
+  "awake": {
+    "text": "activa",
+    "reason": "'reinicio' means restart"
+  }
+}

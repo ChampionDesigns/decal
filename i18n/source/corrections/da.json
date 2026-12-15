@@ -1,0 +1,282 @@
+{
+  "Add schedule": {
+    "text": "Tilføj tidsplan",
+    "reason": "imperative on a button"
+  },
+  "Adjust screen brightness level": {
+    "text": "Juster skærmens lysstyrke",
+    "reason": "imperative, shorter"
+  },
+  "After preinfusion stop the shot at": {
+    "text": "Efter preinfusion, stop ekstraktionen ved",
+    "reason": "clearer wording"
+  },
+  "Apply {value}": {
+    "text": "Anvend {value}",
+    "reason": "imperative"
+  },
+  "Assign to favourite {n}": {
+    "text": "Tildel til favorit {n}",
+    "reason": "{n} kept"
+  },
+  "Auto lets the machine decide. Force On keeps the refill kit always active. Force Off disables it.": {
+    "text": "Auto lader maskinen bestemme. Tving til holder altid påfyldningssættet aktivt. Tving fra deaktiverer det.",
+    "reason": "clearer wording"
+  },
+  "Auto-upload shots to Visualizer": {
+    "text": "Upload ekstraktioner automatisk til Visualizer",
+    "reason": "'espresso' reads as the drink"
+  },
+  "Beverage type": {
+    "text": "Drikketype",
+    "reason": "'Driktype' is not a Danish word"
+  },
+  "Cancel": {
+    "text": "Annuller",
+    "reason": "'Afbryd' is also the Disconnect stem"
+  },
+  "Charge conservatively overnight between a sleep and morning time": {
+    "text": "Oplader skånsomt om natten mellem dvaletidspunkt og vækketidspunkt",
+    "reason": "clearer wording"
+  },
+  "Check for app updates every 12 hours automatically": {
+    "text": "Søger automatisk efter appopdateringer hver 12. time",
+    "reason": "a description, present tense"
+  },
+  "Check for current skin updates": {
+    "text": "Søg efter opdateringer til det aktuelle skin",
+    "reason": "follows Skin = 'Skin'"
+  },
+  "Default Load Settings": {
+    "text": "Gendan standardindstillinger",
+    "reason": "current says 'default settings for loading'"
+  },
+  "Delete": {
+    "text": "Slet",
+    "reason": "'Fjern' is the Remove translation"
+  },
+  "Duration to keep machine awake after schedule fires. Max 12 hours.": {
+    "text": "Hvor længe maskinen holdes vågen efter en planlagt start. Maks. 12 timer.",
+    "reason": "'tændt' means powered on"
+  },
+  "Enable presence detection": {
+    "text": "Aktivér tilstedeværelsesdetektion",
+    "reason": "imperative"
+  },
+  "Enable wake lock": {
+    "text": "Hold skærmen tændt",
+    "reason": "clearer wording"
+  },
+  "Enter a 4-character code.": {
+    "text": "Indtast en kode på 4 tegn.",
+    "reason": "'bogstaver' restricts the code to letters"
+  },
+  "Failed to load flush settings": {
+    "text": "Kunne ikke indlæse skylleindstillinger",
+    "reason": "follows Flush = Skylning"
+  },
+  "Fan Activation Temperature": {
+    "text": "Temperatur for blæserstart",
+    "reason": "malformed compound"
+  },
+  "Fan Threshold": {
+    "text": "Blæsertærskel",
+    "reason": "malformed compound"
+  },
+  "Fetching build metadata...": {
+    "text": "Henter build-metadata...",
+    "reason": "clearer wording"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "Fyld tanken med afkalkningsopløsning.",
+    "reason": "descaling preparation step shown in English"
+  },
+  "Firmware Update": {
+    "text": "Firmwareopdatering",
+    "reason": "split compound"
+  },
+  "Flow (mL/s)": {
+    "text": "Flow (mL/s)",
+    "reason": "unit must stay mL/s"
+  },
+  "Flush": {
+    "text": "Skylning",
+    "reason": "machine-strip function left in English"
+  },
+  "Flush flow rate": {
+    "text": "Skylleflow",
+    "reason": "clearer wording"
+  },
+  "Grind": {
+    "text": "Formaling",
+    "reason": "verb 'Kværne' on a value tile"
+  },
+  "Group": {
+    "text": "Gruppehoved",
+    "reason": "live brew-group temperature tile"
+  },
+  "Heater idle temperature": {
+    "text": "Varmelegemets hviletemperatur",
+    "reason": "'Kedel' is a boiler, not the heater"
+  },
+  "Hidden": {
+    "text": "Skjult",
+    "reason": "'Gemt' can mean saved"
+  },
+  "Hot water stop": {
+    "text": "Stop for varmt vand",
+    "reason": "hot-water stop heading shown in English"
+  },
+  "Imperial": {
+    "text": "Imperiale enheder",
+    "reason": "pairs with Metriske enheder"
+  },
+  "Import": {
+    "text": "Importér",
+    "reason": "button is an action"
+  },
+  "Keep Awake For": {
+    "text": "Hold maskinen vågen i",
+    "reason": "'tændt' means powered on"
+  },
+  "LAST SHOT": {
+    "text": "SENESTE EKSTRAKTION",
+    "reason": "Shot is Ekstraktion elsewhere"
+  },
+  "Learn how to use Decent.app to create custom skins and more.": {
+    "text": "Lær, hvordan du bruger Decent.app til at lave dine egne skins og mere.",
+    "reason": "current drops 'create custom skins'"
+  },
+  "Limit": {
+    "text": "Grænse",
+    "reason": "shorter"
+  },
+  "Log Level": {
+    "text": "Logniveau",
+    "reason": "Danish closed compound"
+  },
+  "Metric": {
+    "text": "Metriske enheder",
+    "reason": "'Måling' means measurement"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "Normal blæser damprøret igennem, så snart dampen stopper. Stop med to tryk venter på et ekstra tryk, så damprøret kan blive i kanden.",
+    "reason": "steam purge caption shown in English"
+  },
+  "Now removing water from your espresso machine.": {
+    "text": "Espressomaskinen tømmes nu for vand…",
+    "reason": "current tells the user to remove the tank during the drain"
+  },
+  "OFF": {
+    "text": "FRA",
+    "reason": "Danish switch state"
+  },
+  "On": {
+    "text": "Til",
+    "reason": "Danish switch state paired with Fra"
+  },
+  "Out": {
+    "text": "Udbytte",
+    "reason": "History yield column shown in English"
+  },
+  "Out of water": {
+    "text": "Intet vand",
+    "reason": "vand is neuter"
+  },
+  "Password": {
+    "text": "Adgangskode",
+    "reason": "left in English"
+  },
+  "Preinfusion ends after": {
+    "text": "Preinfusion afsluttes efter",
+    "reason": "one term, the one already used"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "Tryk på stop for at blæse damprøret igennem og rense det.",
+    "reason": "steam guard remedy shown in English"
+  },
+  "Prevent shots from starting when no scale is connected.": {
+    "text": "Forhindr ekstraktion i at starte, når ingen vægt er tilsluttet.",
+    "reason": "Shot is Ekstraktion elsewhere, not brygning"
+  },
+  "Quickstart Guide": {
+    "text": "Hurtigstartguide",
+    "reason": "split compound"
+  },
+  "Ramp": {
+    "text": "Skift gradvist",
+    "reason": "a verb segment in the step sentence ('Ramp to a …')"
+  },
+  "Reconnect": {
+    "text": "Genopret forbindelse",
+    "reason": "imperative on a button"
+  },
+  "Resolution": {
+    "text": "Opløsning",
+    "reason": "'Løsning' means a solution to a problem"
+  },
+  "Restores fan threshold, heater idle temp, heater phase flows, phase 2 timeout, refill kit mode, flow multiplier, and steam purge to factory defaults.": {
+    "text": "Gendanner fabriksindstillingerne for blæsertærskel, varmelegemets hviletemperatur, vandflow i varmelegemets faser, tidsgrænse for fase 2, påfyldningssættets tilstand, flowmultiplikator og dampudblæsning.",
+    "reason": "clearer wording"
+  },
+  "Save current ({value}) here": {
+    "text": "Gem den aktuelle værdi ({value}) her",
+    "reason": "names what is saved"
+  },
+  "Scale Required": {
+    "text": "Kræv tilsluttet vægt",
+    "reason": "'Vægt påkrævet' also reads as 'weight required'"
+  },
+  "Scale lost — stop at weight disabled": {
+    "text": "Forbindelsen til vægten er afbrudt – stop ved vægt er slået fra",
+    "reason": "'mistet' reads as physically lost"
+  },
+  "Send Feedback": {
+    "text": "Send feedback",
+    "reason": "imperative"
+  },
+  "Sets the verbosity of application logging output": {
+    "text": "Indstiller detaljeringsgraden for applikationens logføring",
+    "reason": "description in present tense"
+  },
+  "Skin": {
+    "text": "Skin",
+    "reason": "clearer wording"
+  },
+  "Sleep time": {
+    "text": "Dvaletidspunkt",
+    "reason": "Sleep is Dvale elsewhere"
+  },
+  "Steam is still on": {
+    "text": "Dampen er stadig tændt",
+    "reason": "steam guard headline shown in English"
+  },
+  "Steam temperature": {
+    "text": "Damptemperatur",
+    "reason": "split compound"
+  },
+  "Stop at volume": {
+    "text": "Stop ved volumen",
+    "reason": "pairs with 'Stop ved vægt'"
+  },
+  "Temp": {
+    "text": "Temp.",
+    "reason": "abbreviated tile label"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "Processen kan ikke stoppes, når den først er startet.",
+    "reason": "missing translation"
+  },
+  "Wake Lock": {
+    "text": "Hold skærmen tændt",
+    "reason": "'enheden' reads as the machine"
+  },
+  "Wake schedules": {
+    "text": "Planlagt opstart",
+    "reason": "'Vækkeplaner' reads as personal alarms"
+  },
+  "Wake-lock automatically releases when the WebSocket disconnects.": {
+    "text": "Skærmen må slukke igen, når WebSocket-forbindelsen afbrydes.",
+    "reason": "'Aktivitetslås' is not a known term; say what the screen does"
+  }
+}

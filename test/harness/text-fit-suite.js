@@ -7,6 +7,7 @@ import { launch, BENCH, DESKTOP, C1, FLOOR, REPO_ROOT } from './index.js';
 import { auditTextFit } from './text-fit.js';
 import { allLeaves, categoryOf } from '../../src/lib/settings-nav.js';
 import { HISTORY_PAGES } from '../../src/lib/history-viewer.js';
+import { DEFAULT_LANGUAGE, HELD_BACK_LANGUAGES } from '../../src/lib/i18n.js';
 
 export const FIT_GEOMETRIES = Object.freeze([BENCH, DESKTOP, C1, FLOOR]);
 export const SHEET_GEOMETRIES = Object.freeze([C1, FLOOR]);
@@ -104,8 +105,11 @@ export async function mountApp(page, code) {
             local: { kind: 'memory', get: (key) => (key.endsWith('language') ? saved : undefined), set() {}, remove() {} },
         },
     }), code);
-    const languageSet = await waitFor(page, (want) => document.documentElement.lang.toLowerCase() === want, code);
-    assert.ok(languageSet, `the document language did not become ${code}`);
+    const heldBack = HELD_BACK_LANGUAGES.find((entry) => entry.code === code);
+    const opened = heldBack ? DEFAULT_LANGUAGE : code;
+    const languageSet = await waitFor(page, (want) => document.documentElement.lang.toLowerCase() === want, opened);
+    assert.ok(languageSet, `the document language did not become ${opened}`);
+    if (heldBack) await showHeldBack(page, heldBack);
     const live = await waitFor(page, () => Boolean(document.querySelector('app-root')?.shadowRoot?.querySelector('live-screen')));
     assert.ok(live, 'the live screen did not open');
     await page.evalFn((frame) => {
@@ -128,6 +132,19 @@ export async function mountApp(page, code) {
     }, null, 10000);
     assert.ok(connected, 'the live screen still shows the connection banner');
     await page.settle(6);
+}
+
+async function showHeldBack(page, { code, dir }) {
+    const shown = await page.evalFn(async (language, direction) => {
+        const { translations } = await import('src/lib/i18n.js');
+        const response = await fetch(`/i18n/${language}.json`);
+        const { strings } = await response.json();
+        translations.set(language, strings);
+        document.documentElement.lang = language;
+        document.documentElement.dir = direction;
+        return translations.language === language && Object.keys(strings).length > 0;
+    }, code, dir);
+    assert.ok(shown, `the ${code} strings were not installed`);
 }
 
 const screenOf = (tag) => `document.querySelector('app-root').shadowRoot.querySelector('${tag}')`;

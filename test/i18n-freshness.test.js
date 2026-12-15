@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { check, readTable, REPO_ROOT } from '../scripts/build-i18n.js';
-import { LANGUAGE_CODES, Translations } from '../src/lib/i18n.js';
+import { HELD_BACK_LANGUAGES, LANGUAGE_CODES, Translations } from '../src/lib/i18n.js';
 
 test('the committed i18n/ files are exactly what the generator produces', () => {
   const result = check();
@@ -22,9 +22,10 @@ test('the CLI freshness check exits 0 on a clean tree', () => {
   assert.match(out, /i18n\/ is fresh/);
 });
 
-test('every language in the picker ships a file, and the table is not empty', () => {
+test('every language in the picker or held back from it ships a file, and the table is not empty', () => {
   const result = check();
-  assert.deepEqual(result.coverage.map((c) => c.language).sort(), [...LANGUAGE_CODES].sort());
+  const codes = [...LANGUAGE_CODES, ...HELD_BACK_LANGUAGES.map((entry) => entry.code)];
+  assert.deepEqual(result.coverage.map((c) => c.language).sort(), codes.sort());
   assert.ok(result.keys > 0, 'the authored string table has entries');
 });
 

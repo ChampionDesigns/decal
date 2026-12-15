@@ -1,0 +1,294 @@
+{
+  "Actions": {
+    "text": "Aktionen",
+    "reason": "clearer wording"
+  },
+  "Adjust the flow multiplier for shot timing": {
+    "text": "Durchflussmultiplikator für die Bezugszeit anpassen",
+    "reason": "Typos 'Durfluss', 'Etraktion' in dialect"
+  },
+  "Alert when tank water level drops below this height (0, 5, 10, 15, 20, 25, 30 mm)": {
+    "text": "Warnung, wenn der Wasserstand im Tank unter diese Höhe fällt (0, 5, 10, 15, 20, 25, 30 mm)",
+    "reason": "Current is dialect"
+  },
+  "Assign to favourite {n}": {
+    "text": "Als Favorit {n} speichern",
+    "reason": "dialect, and the plural hides the one slot"
+  },
+  "Auto lets the machine decide. Force On keeps the refill kit always active. Force Off disables it.": {
+    "text": "Bei «Auto» entscheidet die Maschine. «Immer ein» hält das Nachfüllset aktiv. «Immer aus» deaktiviert es.",
+    "reason": "reject 'forcieren'"
+  },
+  "Check for current skin updates": {
+    "text": "Nach Updates für die aktuelle Oberfläche suchen",
+    "reason": "Current says 'current updates' and uses a 3rd-person verb"
+  },
+  "Decent support will reply to your email.": {
+    "text": "Der Kundendienst von Decent antwortet auf Ihre E-Mail.",
+    "reason": "Current is dialect"
+  },
+  "Default Load Settings": {
+    "text": "Standardeinstellungen wiederherstellen",
+    "reason": "'Ladeiischtelligä' reads as charging settings"
+  },
+  "Describe Your Espresso": {
+    "text": "Beschreiben Sie Ihren Espresso",
+    "reason": "Only du in a Sie list"
+  },
+  "Discard the imported profile? This cannot be undone.": {
+    "text": "Importiertes Profil verwerfen? Das lässt sich nicht rückgängig machen.",
+    "reason": "'löschä' says delete, the action is discard"
+  },
+  "Edit": {
+    "text": "Bearbeiten",
+    "reason": "'Modifizieren' is stiff and differs from 'Profil bearbeiten'"
+  },
+  "Enable wake lock": {
+    "text": "Bildschirm wach halten",
+    "reason": "Setting keeps the tablet display on"
+  },
+  "Enter a 4-character code.": {
+    "text": "Geben Sie einen Code mit 4 Zeichen ein.",
+    "reason": "'4-stellig' suggests digits"
+  },
+  "Enter value": {
+    "text": "Wert eingeben",
+    "reason": "Current is dialect"
+  },
+  "Fetching build metadata...": {
+    "text": "Build-Metadaten werden abgerufen...",
+    "reason": "'Konfiguration' is not 'build'"
+  },
+  "Fetching machine info...": {
+    "text": "Maschineninformationen werden abgerufen...",
+    "reason": "Current is dialect"
+  },
+  "File": {
+    "text": "Datei",
+    "reason": "Current is dialect"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "Füllen Sie den Tank mit Entkalkungslösung.",
+    "reason": "Descale preparation step is English"
+  },
+  "Flow (mL/s)": {
+    "text": "Durchfluss (mL/s)",
+    "reason": "Unit must stay as written (mL/s)"
+  },
+  "Group": {
+    "text": "Gruppe",
+    "reason": "clearer wording"
+  },
+  "Heating:": {
+    "text": "Aufheizen:",
+    "reason": "Matches 'Heating'"
+  },
+  "Hold": {
+    "text": "Beibehalten",
+    "reason": "'Biibhaltä' is dialect"
+  },
+  "Hot water stop": {
+    "text": "Heisswasser stoppen nach",
+    "reason": "Heading over the Volumen/Gewicht choice is English"
+  },
+  "LAST SHOT": {
+    "text": "LETZTER BEZUG",
+    "reason": "One word for shot"
+  },
+  "Learn how to get started with your espresso machine": {
+    "text": "Anleitung zur Inbetriebnahme Ihrer Espressomaschine",
+    "reason": "Current is dialect"
+  },
+  "Morning time": {
+    "text": "Morgenzeit",
+    "reason": "current is a long ungrammatical phrase"
+  },
+  "No Bluetooth devices found. Make sure your devices are powered on and in pairing mode.": {
+    "text": "Keine Bluetooth-Geräte gefunden. Schalten Sie die Geräte ein und versetzen Sie sie in den Kopplungsmodus.",
+    "reason": "Pairing mode is 'Kopplungsmodus'"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "«Normal» bläst die Dampflanze aus, sobald der Dampf stoppt. «Stopp mit zweitem Tippen» wartet auf ein zweites Tippen, damit die Lanze im Kännchen bleiben kann.",
+    "reason": "Purge-mode caption is English"
+  },
+  "Now removing water from your espresso machine.": {
+    "text": "Wasser wird jetzt aus Ihrer Espressomaschine entfernt.",
+    "reason": "Transport-mode running status should be a sentence, not a noun phrase"
+  },
+  "OLDEST": {
+    "text": "ÄLTESTE",
+    "reason": "Matches 'NEUESTE'"
+  },
+  "Out": {
+    "text": "Getränk",
+    "reason": "History yield column (g) is English"
+  },
+  "Pouring": {
+    "text": "Ausgabe läuft",
+    "reason": "'Usschänksduur' makes a state a duration"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "Drücken Sie Stopp, um die Dampflanze auszublasen und zu reinigen.",
+    "reason": "Steam-guard remedy is English"
+  },
+  "Profiles": {
+    "text": "Profile",
+    "reason": "Route label says singular 'Profil'"
+  },
+  "Purges remaining water from inside the machine. Run before packing the machine to prevent leaks during transport.": {
+    "text": "Entleert das restliche Wasser aus der Maschine. Vor dem Einpacken ausführen, damit beim Transport kein Wasser ausläuft.",
+    "reason": "Current is dialect"
+  },
+  "Ramp": {
+    "text": "Rampe",
+    "reason": "'Sanfter Übergang' is long for a mode toggle"
+  },
+  "Restores fan threshold, heater idle temp, heater phase flows, phase 2 timeout, refill kit mode, flow multiplier, and steam purge to factory defaults.": {
+    "text": "Setzt Lüfter-Schwellenwert, Leerlauftemperatur des Heizelements, Durchfluss der Heizphasen, Zeitüberschreitung Phase 2, Nachfüllset-Modus, Durchflussmultiplikator und Dampfspülmodus auf die Werkseinstellungen zurück.",
+    "reason": "Current is dialect"
+  },
+  "Revert to {value}": {
+    "text": "Zurücksetzen auf {value}",
+    "reason": "Normal UI wording"
+  },
+  "Saving": {
+    "text": "Wird gespeichert …",
+    "reason": "Same as the idle 'Speichern' button"
+  },
+  "Scale lost — stop at weight disabled": {
+    "text": "Waagenverbindung verloren – Gewichtsstopp deaktiviert",
+    "reason": "'nicht gefunden' is the wrong failure"
+  },
+  "Select a category from the navigation panel to view and edit settings.": {
+    "text": "Wählen Sie im Navigationsbereich eine Kategorie aus, um Einstellungen anzuzeigen und zu bearbeiten.",
+    "reason": "Current is dialect"
+  },
+  "Select measurement units for the application": {
+    "text": "Masseinheiten für die App auswählen",
+    "reason": "Current is dialect"
+  },
+  "Set": {
+    "text": "Festlegen",
+    "reason": "'Setze' is a du-imperative"
+  },
+  "Set to match your local mains voltage. Incorrect setting may affect heater performance.": {
+    "text": "Passend zur örtlichen Netzspannung einstellen. Eine falsche Einstellung kann die Heizleistung beeinträchtigen.",
+    "reason": "Current is dialect"
+  },
+  "Shot": {
+    "text": "Bezug",
+    "reason": "17-char 'Kaffeezubereitung' in a narrow History column"
+  },
+  "Shot history": {
+    "text": "Bezugsverlauf",
+    "reason": "dialect, and not a UI word"
+  },
+  "Show tank level on the home screen in millimeters or millilitres": {
+    "text": "Tankfüllstand auf dem Startbildschirm in Millimetern oder Millilitern anzeigen",
+    "reason": "Dialect, and the units are in the reverse order"
+  },
+  "Skin": {
+    "text": "Oberfläche",
+    "reason": "Use one word for skin: 'Oberfläche', as in 'Aktive Oberfläche'"
+  },
+  "Sleep": {
+    "text": "Ruhemodus",
+    "reason": "Other sleep strings use Ruhemodus"
+  },
+  "Sleep time": {
+    "text": "Ruhezeit",
+    "reason": "current is long and lacks 'den'"
+  },
+  "Start writing your own skin.": {
+    "text": "Erstellen Sie Ihre eigene Oberfläche.",
+    "reason": "Skin word"
+  },
+  "Steam is still on": {
+    "text": "Dampf ist noch eingeschaltet",
+    "reason": "Live steam-guard headline is English"
+  },
+  "Steam purge mode": {
+    "text": "Dampflanze ausblasen",
+    "reason": "dialect; name the wand, and keep purge apart from Flush (Spülen)"
+  },
+  "Steam stop": {
+    "text": "Dampf stoppen nach",
+    "reason": "Heading over Aus/Zeit/Milchtemp"
+  },
+  "Steaming": {
+    "text": "Dampf läuft",
+    "reason": "Live machine-state label"
+  },
+  "Steps": {
+    "text": "Schritte",
+    "reason": "'Schritt' reads singular in Standard German over a step count"
+  },
+  "Stop at volume": {
+    "text": "Stopp bei Volumen",
+    "reason": "'Bi dem Volumä aahaltä' is dialect and 'dem' is wrong before the number"
+  },
+  "Stop at weight": {
+    "text": "Stopp bei Gewicht",
+    "reason": "'Zielgewicht' is clear, but pairs badly with 'Stop at volume'"
+  },
+  "Tap to write description…": {
+    "text": "Tippen Sie hier, um eine Beschreibung einzugeben…",
+    "reason": "Matches 'Tap to edit notes…'"
+  },
+  "Temp": {
+    "text": "Temp.",
+    "reason": "Compact tile label"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "Der Vorgang lässt sich nach dem Start nicht mehr stoppen.",
+    "reason": "Irreversible-cycle warning is English"
+  },
+  "Time": {
+    "text": "Zeit",
+    "reason": "History time-of-day column and chart axis"
+  },
+  "Two Tap Stop": {
+    "text": "Stopp mit zweitem Tippen",
+    "reason": "dialect; shorter label with the same meaning"
+  },
+  "Unknown": {
+    "text": "Unbekannt",
+    "reason": "'Ubekannt' is a dialect form"
+  },
+  "Untitled": {
+    "text": "Ohne Titel",
+    "reason": "Current is dialect"
+  },
+  "Up to date": {
+    "text": "Auf dem neuesten Stand",
+    "reason": "'Aktualisiert' means 'updated'"
+  },
+  "Upload shots to visualizer.coffee": {
+    "text": "Bezüge auf visualizer.coffee hochladen",
+    "reason": "drops the domain and uses a drink word"
+  },
+  "Uploading...": {
+    "text": "Wird hochgeladen …",
+    "reason": "Stray capital 'WIrd' and dialect"
+  },
+  "Volume": {
+    "text": "Volumen",
+    "reason": "'Menge' is ambiguous next to 'Gewicht' in the hot-water stop mode"
+  },
+  "Volume flow multiplier (s)": {
+    "text": "Durchflussmultiplikator (Volumen) (s)",
+    "reason": "Standard form only, s kept"
+  },
+  "Wake-lock automatically releases when the WebSocket disconnects.": {
+    "text": "Der Bildschirm bleibt nicht mehr wach, wenn die WebSocket-Verbindung getrennt wird.",
+    "reason": "'Wachmodus' confuses screen wake-lock with machine wake"
+  },
+  "Weight flow multiplier": {
+    "text": "Durchflussmultiplikator (Gewicht)",
+    "reason": "Standard form only"
+  },
+  "awake": {
+    "text": "Wach",
+    "reason": "LED bank for the awake state, not the act of waking"
+  }
+}

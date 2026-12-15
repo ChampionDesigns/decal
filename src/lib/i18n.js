@@ -21,9 +21,9 @@ export const LANGUAGES = Object.freeze([
   language('fr', 'Français', 'French'),
   language('es', 'Español', 'Spanish'),
   language('de', 'Deutsch', 'German'),
-  language('de-ch', 'Schwiizerdütsch', 'Swiss German'),
+  language('de-ch', 'Deutsch (Schweiz)', 'Swiss Standard German'),
   language('it', 'Italiano', 'Italian'),
-  language('pt', 'Português', 'Portuguese'),
+  language('pt', 'Português (Brasil)', 'Brazilian Portuguese'),
   language('nl', 'Nederlands', 'Dutch'),
   language('da', 'Dansk', 'Danish'),
   language('sv', 'Svenska', 'Swedish'),
@@ -31,11 +31,14 @@ export const LANGUAGES = Object.freeze([
   language('zh-hans', '简体中文', 'Chinese, Simplified'),
   language('zh-hant', '繁體中文', 'Chinese, Traditional'),
   language('ko', '한국어', 'Korean'),
-  language('ar', 'العربية', 'Arabic', { dir: 'rtl' }),
   language('he', 'עברית', 'Hebrew', { dir: 'rtl' }),
 ]);
 
 export const LANGUAGE_CODES = Object.freeze(LANGUAGES.map((entry) => entry.code));
+
+export const HELD_BACK_LANGUAGES = Object.freeze([
+  language('ar', 'العربية', 'Arabic', { dir: 'rtl' }),
+]);
 
 const ALIASES = Object.freeze({ iw: 'he', no: 'nb', nn: 'nb' });
 const TRADITIONAL_REGIONS = new Set(['tw', 'hk', 'mo']);
@@ -65,7 +68,7 @@ export function pickLanguage(saved, browserLanguages, available = [DEFAULT_LANGU
 }
 
 function textDirection(code) {
-  return LANGUAGES.find((entry) => entry.code === code)?.dir ?? 'ltr';
+  return [...LANGUAGES, ...HELD_BACK_LANGUAGES].find((entry) => entry.code === code)?.dir ?? 'ltr';
 }
 
 function applyDocumentLanguage(root, code) {

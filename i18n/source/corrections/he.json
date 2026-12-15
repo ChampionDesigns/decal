@@ -1,0 +1,202 @@
+{
+  "After preinfusion stop the shot at": {
+    "text": "אחרי ההשריה המוקדמת לעצור את המנה ב",
+    "reason": "Singular imperative עצור"
+  },
+  "Alert when tank water level drops below this height (0, 5, 10, 15, 20, 25, 30 mm)": {
+    "text": "התראה כשמפלס המים במיכל יורד מתחת לגובה הזה (0, 5, 10, 15, 20, 25, 30 mm)",
+    "reason": "mm is a symbol that the code keeps Latin"
+  },
+  "Author": {
+    "text": "מחבר",
+    "reason": "עורך = editor"
+  },
+  "Battery": {
+    "text": "סוללה",
+    "reason": "Colloquial"
+  },
+  "Control screen wake-lock to prevent the display from sleeping during operation.": {
+    "text": "שליטה בהשארת המסך דולק כדי שהתצוגה לא תכבה בזמן העבודה.",
+    "reason": "נעילת הערות reads as 'locking the notes'"
+  },
+  "DE1 Firmware File": {
+    "text": "קובץ קושחה ל-DE1",
+    "reason": "Product name lowercased"
+  },
+  "Decent support will reply to your email.": {
+    "text": "תמיכת Decent תשיב לאימייל שלכם.",
+    "reason": "Align singular to plural address"
+  },
+  "Default Load Settings": {
+    "text": "שחזור הגדרות ברירת המחדל",
+    "reason": "clearer wording"
+  },
+  "Describe Your Espresso": {
+    "text": "תארו את האספרסו שלכם",
+    "reason": "Align singular to plural address"
+  },
+  "Enable wake lock": {
+    "text": "השארת המסך דולק",
+    "reason": "נעילת ערות is opaque jargon"
+  },
+  "Failed to load DE1 advanced settings": {
+    "text": "טעינת ההגדרות המתקדמות של DE1 נכשלה",
+    "reason": "Product name lowercased"
+  },
+  "Failed to load DE1 settings": {
+    "text": "טעינת הגדרות DE1 נכשלה",
+    "reason": "Product name lowercased"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "מלאו את מיכל המים בתמיסה להסרת אבנית.",
+    "reason": "Descaling preparation step is in English"
+  },
+  "Firmware Update": {
+    "text": "עדכון קושחה",
+    "reason": "Standard spelling is עדכון"
+  },
+  "Flow (mL/s)": {
+    "text": "זרימה (mL/s)",
+    "reason": "clearer wording"
+  },
+  "Flush": {
+    "text": "שטיפה",
+    "reason": "הזרם מים = 'run water'"
+  },
+  "Group": {
+    "text": "ראש חליטה",
+    "reason": "ראש alone is 'head'"
+  },
+  "Hold": {
+    "text": "החזקה",
+    "reason": "Participle 'is holding'"
+  },
+  "Hot water stop": {
+    "text": "עצירת מים חמים",
+    "reason": "Heading of the volume/weight choice is in English"
+  },
+  "Keep Awake For": {
+    "text": "השארת המכונה ערה למשך",
+    "reason": "השאר is a masculine singular imperative"
+  },
+  "No Bluetooth devices found. Make sure your devices are powered on and in pairing mode.": {
+    "text": "לא נמצאו מכשירי Bluetooth. ודאו שהמכשירים דולקים ובמצב שיוך.",
+    "reason": "Align singular to plural address"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "״רגיל״ פורק את צינור הקיטור מיד כשהקיטור נעצר. ״עצירה בשתי הקשות״ ממתין להקשה שנייה, כך שהצינור יכול להישאר בכד.",
+    "reason": "Purge-mode caption is in English"
+  },
+  "Nothing": {
+    "text": "ללא שינוי",
+    "reason": "כלום is colloquial"
+  },
+  "Now removing water from your espresso machine.": {
+    "text": "מרוקן מים ממכונת האספרסו.",
+    "reason": "Drop singular שלך to keep one address form"
+  },
+  "Out": {
+    "text": "תפוקה",
+    "reason": "History yield column heading is in English"
+  },
+  "Out of water": {
+    "text": "אין מים",
+    "reason": "אין מים is clear and short"
+  },
+  "Preinfusion": {
+    "text": "השריה מוקדמת",
+    "reason": "Other preinfusion strings use השריה מוקדמת"
+  },
+  "Prepare your espresso machine for transport": {
+    "text": "הכינו את מכונת האספרסו להובלה",
+    "reason": "Singular הכן against the plural rule"
+  },
+  "Presets": {
+    "text": "הגדרות קבועות מראש",
+    "reason": "פרופילים = Profiles (brew recipes)"
+  },
+  "Press a key…": {
+    "text": "הקישו על מקש…",
+    "reason": "Align singular to plural address"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "לחצו על עצירה כדי לפרוק ולנקות את צינור הקיטור.",
+    "reason": "Live steam remedy is in English"
+  },
+  "Pressure (bar)": {
+    "text": "לחץ (bar)",
+    "reason": "clearer wording"
+  },
+  "Saved": {
+    "text": "נשמר",
+    "reason": "שמור reads as the imperative 'Save', the opposite of a done state"
+  },
+  "Set to match your local mains voltage. Incorrect setting may affect heater performance.": {
+    "text": "התאימו למתח הרשת המקומי. הגדרה שגויה עלולה לפגוע בביצועי גוף החימום.",
+    "reason": "Keep plural address"
+  },
+  "Shot": {
+    "text": "מנה",
+    "reason": "Shot is מנה in most strings (LAST SHOT, Shot Stopped)"
+  },
+  "Shot history": {
+    "text": "היסטוריית מנות",
+    "reason": "Same shot term as above"
+  },
+  "Skin": {
+    "text": "סקין",
+    "reason": "ערכת נושא is also Theme"
+  },
+  "Steam is still on": {
+    "text": "הקיטור עדיין פועל",
+    "reason": "Live steam warning is in English"
+  },
+  "Steaming": {
+    "text": "קיטור פועל",
+    "reason": "מקציף = frothing"
+  },
+  "Step": {
+    "text": "שלב",
+    "reason": "צעד = footstep"
+  },
+  "Target Weight (g)": {
+    "text": "משקל יעד (g)",
+    "reason": "clearer wording"
+  },
+  "Temp": {
+    "text": "טמפ'",
+    "reason": "Trailing colon not in the key"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "לא ניתן לעצור את התהליך אחרי שהתחיל.",
+    "reason": "Irreversible-cycle warning is in English"
+  },
+  "Transition": {
+    "text": "מעבר",
+    "reason": "שינוי = change"
+  },
+  "Volume flow multiplier (s)": {
+    "text": "מקדם ספיקת נפח (s)",
+    "reason": "clearer wording"
+  },
+  "Wake Lock": {
+    "text": "השארת המסך דולק",
+    "reason": "נעילת ערות is developer jargon"
+  },
+  "Wake schedules": {
+    "text": "זמני יציאה משינה",
+    "reason": "לוחות התעוררות reads as 'awakening boards'"
+  },
+  "Wake-lock automatically releases when the WebSocket disconnects.": {
+    "text": "המסך מפסיק להישאר דולק אוטומטית כשחיבור ה-WebSocket מתנתק.",
+    "reason": "נעילת הערות reads as 'locking the notes'"
+  },
+  "You can turn your machine off once it is out of water. It will then be ready for transport.": {
+    "text": "אפשר לכבות את המכונה כשנגמרים בה המים. אז היא תהיה מוכנה להובלה.",
+    "reason": "לתזוזה = moving/shifting, not transport"
+  },
+  "finer": {
+    "text": "דק יותר",
+    "reason": "מפורט יותר = 'more detailed'"
+  }
+}
