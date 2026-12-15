@@ -2342,11 +2342,15 @@ export class SettingsBespokeLeaf extends UiElement {
         const stored = this.deps?.settings?.storedValue?.('language');
         const current = languages.some((language) => language.code === stored) ? stored : AUTOMATIC_LANGUAGE;
 
+        const name = (language) => {
+            if (!language.english || language.english === language.endonym) return language.endonym;
+            return language.endonym.includes('(')
+                ? `${language.endonym} · ${language.english}`
+                : `${language.endonym} (${language.english})`;
+        };
         const options = [{ value: AUTOMATIC_LANGUAGE, label: t('Automatic') }, ...languages.map((language) => ({
             value: language.code,
-            label: language.english && language.english !== language.endonym
-                ? `${language.endonym} (${language.english})${language.partial ? ` · ${t('partial')}` : ''}`
-                : `${language.endonym}${language.partial ? ` · ${t('partial')}` : ''}`,
+            label: `${name(language)}${language.partial ? ` · ${t('partial')}` : ''}`,
         }))];
 
         return html`<section class="group" id="language">

@@ -78,3 +78,16 @@ test('the language picker names Portuguese as Brazilian, and Swiss German as Sta
     assert.match(label('pt'), /^Português \(Brasil\)/);
     assert.match(label('de-ch'), /^Deutsch \(Schweiz\)/);
 }));
+
+test('a picker row shows at most one bracket pair, and a language without a region keeps its English name in brackets', () => browser.withPage({ geometry: BENCH }, async (page) => {
+    const shown = await openPicker(page, null);
+    assert.ok(shown, 'the language picker did not open');
+    const label = (code) => shown.labels[shown.codes.indexOf(code)];
+    assert.equal(label('pt'), 'Português (Brasil) · Brazilian Portuguese · partial');
+    assert.equal(label('de-ch'), 'Deutsch (Schweiz) · Swiss Standard German · partial');
+    assert.equal(label('fr'), 'Français (French) · partial');
+    assert.equal(label('en'), 'English');
+    for (const text of shown.labels) {
+        assert.ok((text.match(/\(/g) ?? []).length <= 1, `two bracket pairs in ${text}`);
+    }
+}));

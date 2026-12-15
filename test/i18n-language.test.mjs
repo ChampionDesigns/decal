@@ -71,7 +71,7 @@ test('the picker names Portuguese as Brazilian Portuguese and Swiss German as St
   assert.equal(byCode.pt.endonym, 'Português (Brasil)');
   assert.equal(byCode.pt.english, 'Brazilian Portuguese');
   assert.equal(byCode['de-ch'].endonym, 'Deutsch (Schweiz)');
-  assert.equal(byCode['de-ch'].english, 'German (Switzerland)');
+  assert.equal(byCode['de-ch'].english, 'Swiss Standard German');
 });
 
 test('a device tag for a language Decal does not carry starts in English', () => {

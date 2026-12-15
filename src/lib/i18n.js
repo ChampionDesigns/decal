@@ -21,7 +21,7 @@ export const LANGUAGES = Object.freeze([
   language('fr', 'Français', 'French'),
   language('es', 'Español', 'Spanish'),
   language('de', 'Deutsch', 'German'),
-  language('de-ch', 'Deutsch (Schweiz)', 'German (Switzerland)'),
+  language('de-ch', 'Deutsch (Schweiz)', 'Swiss Standard German'),
   language('it', 'Italiano', 'Italian'),
   language('pt', 'Português (Brasil)', 'Brazilian Portuguese'),
   language('nl', 'Nederlands', 'Dutch'),
