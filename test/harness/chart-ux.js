@@ -76,12 +76,17 @@ export async function mountChartApp(page, data = chartShotData(), { starts = 1, 
         panel.fitStarts = FIT_STARTS.slice(0, startCount);
         __ux.chart = () => __ux.screen().shadowRoot.getElementById('chart-panel');
         __ux.waitFit = async () => {
-            for (let i = 0; i < 1500; i++) {
+            let mark = null;
+            let still = 0;
+            for (;;) {
                 const p = __ux.chart();
                 if (p.fitResult && !p.fitResult.running) { await __ux.settle(); return true; }
+                const now = `${p.fitPath}:${p.fitProgress?.evals ?? -1}`;
+                still = now === mark ? still + 1 : 0;
+                mark = now;
+                if (still >= 1500) return false;
                 await new Promise(r => setTimeout(r, 20));
             }
-            return false;
         };
         window.__shotHolds = {};
         __ux.holdShot = (key) => {
