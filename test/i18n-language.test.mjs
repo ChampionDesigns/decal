@@ -66,7 +66,7 @@ test('a device that saved Arabic opens in English, left to right, with no warnin
   assert.deepEqual(warnings, []);
 });
 
-test('the picker names Portuguese as Brazilian Portuguese and Swiss German as Standard German for Switzerland', () => {
+test('the picker names Portuguese as Brazilian Portuguese and Swiss German as Swiss Standard German', () => {
   const byCode = Object.fromEntries(LANGUAGES.map((entry) => [entry.code, entry]));
   assert.equal(byCode.pt.endonym, 'Português (Brasil)');
   assert.equal(byCode.pt.english, 'Brazilian Portuguese');

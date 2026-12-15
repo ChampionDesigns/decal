@@ -71,7 +71,7 @@ test('the language picker offers no Arabic, and a saved Arabic opens in English 
     assert.ok(shown.codes.includes('he'), 'Hebrew stays in the picker');
 }));
 
-test('the language picker names Portuguese as Brazilian, and Swiss German as Standard German for Switzerland', () => browser.withPage({ geometry: BENCH }, async (page) => {
+test('the language picker names Portuguese as Brazilian, and Swiss German as Swiss Standard German', () => browser.withPage({ geometry: BENCH }, async (page) => {
     const shown = await openPicker(page, null);
     assert.ok(shown, 'the language picker did not open');
     const label = (code) => shown.labels[shown.codes.indexOf(code)];
