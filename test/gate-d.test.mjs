@@ -299,6 +299,137 @@ describe('Gate D control — prose is not code', () => {
     });
 });
 
+describe('the literal scanner — a slash, a quote or a line end is read as the code reads it', () => {
+    const route = "const r = '/api/v1/notARoute';";
+    const indent = ' '.repeat(30);
+    const routePlants = [
+        ['a division after a long indent', `const a = x\n${indent}/ 2; // \`\n${route}`],
+        ['a division after the close of an object literal', `const a = {}\n/ 2; // \`\n${route}`],
+        ['a regex after the condition of an if', `if (ok) /\\/*/.test(p);\n${route}`],
+        ['a regex with a backtick after the condition of an if', `if (ok) /\`/.test(x);\n${route}`],
+        ['a regex with a quote after the close of a block', `if (a) {}\n/'/.test(s);\n${route}`],
+        ['a regex with a quote after the condition of a while', `while (ok) /'/.test(s);\n${route}`],
+        ['a regex with a quote after the close of a finally block', `try { f(); } finally {} /'/.test(s); ${route}`],
+        ['a regex with a quote after the close of an else block', `if (a) f(); else {} /'/.test(s); ${route}`],
+        ['a regex with a quote after the close of a case block', `switch (k) { case 1: { f(); } /'/.test(s); } ${route}`],
+        ['a regex with a quote after the close of a default block', `switch (k) { default: { f(); } /'/.test(s); } ${route}`],
+        ['a regex with a quote after the close of a labelled block', `outer: { f(); } /'/.test(s); ${route}`],
+        ['a regex with a quote after a return and an em space', `function f() { return\u2003/'/.test(s); } ${route}`],
+        ['a regex with a quote after a typeof and an ideographic space', `const t = typeof\u3000/'/; ${route}`],
+        ['a regex with a quote after a return', `function f() { return /'/.test(s); }\n${route}`],
+        ['a line comment that ends at a bare carriage return', `// note \`\r${route}`],
+        ['a line comment that ends at a line separator', `// note \` ${route}`],
+    ];
+    for (const [shape, source] of routePlants) {
+        test(`a later route string is still found: ${shape}`, () => {
+            assert.deepEqual(collectRouteStrings(source), ['/api/v1/notARoute']);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+                ['coverage-route-string']);
+        });
+    }
+
+    test('two route strings after a regex with a backtick after an if are both found', () => {
+        assert.deepEqual(collectRouteStrings('if (ok) /`/.test(x); fetch("/unlisted"); fetch("/later");'), ['/unlisted', '/later']);
+    });
+
+    test('a string continued over a carriage return and a line feed is one string', () => {
+        const source = 'const label = "line\\\r\ncontinued"; fetch("/unlisted");';
+        assert.deepEqual(extractStringLiterals(source).map((s) => s.value), ['linecontinued', '/unlisted']);
+        assert.deepEqual(collectRouteStrings(source), ['/unlisted']);
+    });
+
+    test('the text of a regex literal is not a route string', () => {
+        const source = 'const re = /"\\/unlisted"/;';
+        assert.deepEqual(extractStringLiterals(source), []);
+        assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE), []);
+    });
+
+    const pathPlants = [
+        ['a block comment after a division after a regex', 'const s = `${/x/ / 2 /* c */ + `/unlisted/${id}`}`;'],
+        ['a division after a long indent inside an interpolation', `const s = \`\${x\n${indent}/ 2 + \`/unlisted/\${id}\`}\`;`],
+        ['a division after the close of an object literal inside an interpolation', 'const s = `${({ a: 1 }).a + {}\n/ 2 + `/unlisted/${id}`}`;'],
+    ];
+    for (const [shape, source] of pathPlants) {
+        test(`a later constructed path is still found: ${shape}`, () => {
+            assert.deepEqual(collectConstructedPaths(source), ['/unlisted/']);
+        });
+    }
+
+    test('a raw null character in a template does not hide the path after it', () => {
+        const source = 'x = `\u0000</b>${a}`;';
+        assert.deepEqual(collectConstructedPaths(source), ['\u0000</b>']);
+        assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+            ['coverage-constructed-path']);
+    });
+
+    for (const [name, sep] of [['line separator', '\u2028'], ['paragraph separator', '\u2029']]) {
+        test(`a raw ${name} inside a quoted string does not end the string`, () => {
+            for (const q of ["'", '"']) {
+                const string = `const s = ${q}a${sep}b${q}; `;
+                assert.deepEqual(collectConstructedPaths(`${string}const p = \`/v1/\${id}/x\`;`), ['/v1//x']);
+                assert.deepEqual(collectRouteStrings(`${string}${route}`), ['/api/v1/notARoute']);
+                assert.deepEqual(extractStringLiterals(`${string}${route}`).map((s) => s.value), [`a${sep}b`, '/api/v1/notARoute']);
+            }
+        });
+    }
+
+    const strayPlants = [
+        ['an open parenthesis', '/\\(/'],
+        ['a close parenthesis', '/\\)/'],
+        ['an open bracket', '/\\[/'],
+        ['a close bracket', '/\\]/'],
+        ['an open parenthesis in a class', '/[(]/'],
+        ['a close parenthesis in a class', '/[)]/'],
+    ];
+    for (const [shape, regex] of strayPlants) {
+        test(`a later constructed path is still found: ${shape} after a slash read as a division inside an interpolation`, () => {
+            const source = `const t = html\`<p>\${a.map((x) => { z ${regex}.test(y); return x; })}</p>\`; const p = \`/v1/\${id}/x\`;`;
+            assert.deepEqual(collectConstructedPaths(source), ['/v1//x']);
+        });
+    }
+
+    for (const head of ['for await (const y of z)', 'export default', 'class A extends']) {
+        for (const regex of ['/{/', '/a{/', '/x\\//', "/'/"]) {
+            test(`a later path and route string are still found: ${regex} after ${head}`, () => {
+                const source = `const t = html\`<p>\${a.map((x) => { ${head} ${regex}.test(y); return x; })}</p>\`; const p = \`/v1/\${id}/x\`; ${route}`;
+                assert.deepEqual(collectConstructedPaths(source), ['/v1//x']);
+                assert.deepEqual(collectRouteStrings(source), ['/api/v1/notARoute']);
+            });
+        }
+    }
+});
+
+describe('markup — a slash between values in the text is a separator, a slash in an address is a path', () => {
+    for (const source of [
+        'const label = html`${html`<span>/${max}</span>`}`;',
+        'const label = html`<span>/${max}</span>`;',
+        'const label = html`<span class="of">${n} / ${max}</span>`;',
+    ]) {
+        test(`a separator in the text is not a constructed path: ${source}`, () => {
+            assert.deepEqual(collectConstructedPaths(source), []);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE), []);
+        });
+    }
+
+    for (const source of [
+        'const a = html`${html`<a href=${base}/${id}>Go</a>`}`;',
+        'const a = html`<a href="${base}/${id}">Go</a>`;',
+        'const a = html`${html`<code>/shots/${id}</code>`}`;',
+        'const a = html`<code>${base}/shots</code>`;',
+        'const a = html`<span>/${max}</span><a href=${base}/${id}>Go</a>`;',
+        'const a = html`<p>${n}/${max}<br/></p>`;',
+        'const a = html`<p>${a}/${b}/${c}</p>`;',
+        'const a = html`<br/>${base}/${f}`;',
+        'const a = html`<script>load("${base}/${f}")</script>`;',
+    ]) {
+        test(`an address in markup is still a constructed path: ${source}`, () => {
+            assert.equal(collectConstructedPaths(source).length, 1);
+            assert.deepEqual(checkCoverage([{ path: 'src/screens/planted.js', source }], TABLE).map((v) => v.rule),
+                ['coverage-constructed-path']);
+        });
+    }
+});
+
 describe('Gate D over this repo', () => {
     test('passes, with the source half actually run', async () => {
         const report = await runGateD({ source: true });
