@@ -192,6 +192,7 @@ No `node_modules`. `ws.js` is a ~150-line RFC 6455 client because Node 20.20 has
 | `server.js` | the ephemeral static server and the generated mount document |
 | `cdp.js` | Chrome launch (ephemeral port, fresh profile) and the CDP connection |
 | `clock-step.js` | the stepped `Date` for `DECAL_RENDER_CLOCK_STEP` |
+| `stepped-clocks.js` | `steppedClocks()`, a fake `Date.now` and `performance.now` for a logic test that steps the wall clock |
 | `page-helpers.js` | the in-page helper blob, as a string |
 | `ws.js` | the WebSocket client |
 | `png.js` | `decodePng()`, for tests that read screenshot pixels |

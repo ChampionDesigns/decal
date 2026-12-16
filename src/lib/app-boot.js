@@ -2,6 +2,7 @@
  * the boot sequence, assembled, with no DOM in it.
  */
 
+import { monotonicNow } from './monotonic.js';
 import { createReaTransport, reaBaseUrl, reaSocketBase, DEFAULT_TIMEOUT_MS } from '../data/rea-transport.js';
 import { REA_ERROR, ReaError, reaFailure } from '../data/rea-errors.js';
 import { createReaRoutes } from '../data/rea-routes.js';
@@ -89,6 +90,7 @@ export function createAppBoot({
     route: initialRouteId = DEFAULT_ROUTE_ID,
     logger = null,
     clock = () => Date.now(),
+    elapsed = monotonicNow,
     wait = (ms) => new Promise((done) => { setTimeout(done, ms); }),
     repeat = (fn, ms) => {
         const id = setInterval(fn, ms);
@@ -138,7 +140,7 @@ export function createAppBoot({
         devicesLink: devices,
         sensorDiscovery: sensors,
         sourceSelector,
-        clock,
+        clock: elapsed,
         logger,
     });
     const weather = createWeatherStore({ sockets, logger });
@@ -524,7 +526,7 @@ export function createAppBoot({
         if (destroyed) return Promise.resolve(null);
         if (missedShotProbe) return missedShotProbe;
         if (savedShot.get().status === SAVED_SHOT.WAITING) return Promise.resolve(null);
-        const now = clock();
+        const now = elapsed();
         if (missedShotProbedAt !== null && now - missedShotProbedAt < MISSED_SHOT_INTERVAL_MS) {
             return Promise.resolve(null);
         }
@@ -770,7 +772,7 @@ export function createAppBoot({
 
             live.attachAll();
             if (stopStalenessClock === null) {
-                stopStalenessClock = repeat(() => live.refreshStaleness(clock()), STALENESS_TICK_MS);
+                stopStalenessClock = repeat(() => live.refreshStaleness(elapsed()), STALENESS_TICK_MS);
             }
             weather.attach();
             pistonPurge.attach();

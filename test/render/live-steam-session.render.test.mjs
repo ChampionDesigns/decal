@@ -172,7 +172,7 @@ describe('the Live steam session', () => {
 
             const status = await page.evalFn(() => {
                 const steam = window.__steam;
-                steam.live.refreshStaleness(Date.now() + 3000);
+                steam.live.refreshStaleness(performance.now() + 3000);
                 return steam.live.feed(steam.FEED.MACHINE).get().status;
             });
             assert.equal(status, 'stale', 'the machine feed is marked stale');

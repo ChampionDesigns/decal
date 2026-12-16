@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { MISSED_SHOT_INTERVAL_MS, createAppBoot } from '../src/lib/app-boot.js';
 import { visibilityResume } from '../src/lib/page-resume.js';
 import { WS_CHANNELS } from '../src/data/rea-ws-channels.js';
+import { steppedClocks } from './harness/stepped-clocks.js';
 
 const LOCATION = { hostname: '127.0.0.1', protocol: 'http:' };
 
@@ -89,7 +90,7 @@ const shotStateFrame = (state, shotId) => JSON.stringify({
     decision: null,
 });
 
-async function harness(shots, { wait = async () => {} } = {}) {
+async function harness(shots, { wait = async () => {}, realClocks = false } = {}) {
     const fetchImpl = serverHolding(shots);
     const createSocket = socketFactory();
     let now = 1_000_000;
@@ -100,7 +101,7 @@ async function harness(shots, { wait = async () => {} } = {}) {
         location: LOCATION,
         importModule: async () => ({}),
         wait,
-        clock: () => now,
+        ...(realClocks ? null : { clock: () => now, elapsed: () => now }),
         onResume: (fn) => { resume = fn; return () => { resume = null; }; },
     });
     await boot.start();
@@ -228,6 +229,22 @@ describe('a shot that finished while the skin was away reaches the list', () => 
         await h.resume();
         assert.equal(h.server.latestReads, 2);
         h.boot.destroy();
+    });
+
+    test('a wall clock that steps back does not hold back the probe after the interval', async () => {
+        const clocks = steppedClocks();
+        try {
+            const h = await harness([OLD], { realClocks: true });
+            await h.resume();
+            assert.equal(h.server.latestReads, 1);
+            clocks.advance(MISSED_SHOT_INTERVAL_MS);
+            clocks.stepWall(-3000);
+            await h.resume();
+            assert.equal(h.server.latestReads, 2, 'the probe was held back by a wall clock step');
+            h.boot.destroy();
+        } finally {
+            clocks.restore();
+        }
     });
 
     test('a list read that failed is read again once the newest shot answers', async () => {
