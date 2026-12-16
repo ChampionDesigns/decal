@@ -879,6 +879,33 @@ describe('app-boot', () => {
         boot.destroy();
     });
 
+    test('a machine change resets the wake profile store', async () => {
+        const fetchImpl = machineDependentFetch();
+        fetchImpl.state.connected = true;
+        const { boot, createSocket } = bootWith({ fetchImpl });
+
+        try {
+            await boot.start();
+            const devices = devicesSocket(createSocket);
+            devices.emit('open', {});
+            devices.emit('message', { data: JSON.stringify(machineFrame('m-1')) });
+            await settle(boot);
+            let forgotten = 0;
+            const forget = boot.wakeProfile.forget;
+            boot.wakeProfile.forget = () => { forgotten += 1; return forget(); };
+
+            devices.emit('message', { data: JSON.stringify(machineFrame('m-2')) });
+            await settle(boot);
+            assert.equal(forgotten, 1);
+
+            devices.emit('close', {});
+            await settle(boot);
+            assert.equal(forgotten, 1, 'a link loss is not a machine change');
+        } finally {
+            boot.destroy();
+        }
+    });
+
     test('a held frame behind a dead feed is not a disconnect — nothing is forgotten on a blip', async () => {
         const fetchImpl = machineDependentFetch();
         fetchImpl.state.connected = true;

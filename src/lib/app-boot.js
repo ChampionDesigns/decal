@@ -650,6 +650,7 @@ export function createAppBoot({
         workflow.forget();
         cupWarmer.invalidate();
         pistonPurge.forget();
+        wakeProfile.forget();
         live.invalidateSensors();
         for (const forget of machineForgetters) {
             try { forget(); } catch (error) { log?.error?.('a machine forgetter threw', error); }
