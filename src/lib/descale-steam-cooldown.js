@@ -1,3 +1,4 @@
+import { monotonicNow } from './monotonic.js';
 import { steamCoolEnoughToDescale } from './descale-gate.js';
 
 export const STEAM_COOLDOWN_TIMEOUT_MS = 20 * 60 * 1000;
@@ -16,7 +17,7 @@ export function createSteamCooldown({
     heater,
     reading,
     onChange = () => {},
-    now = () => Date.now(),
+    now = monotonicNow,
     setTimer = (fn, ms) => setTimeout(fn, ms),
     clearTimer = (timer) => clearTimeout(timer),
     timeoutMs = STEAM_COOLDOWN_TIMEOUT_MS,
