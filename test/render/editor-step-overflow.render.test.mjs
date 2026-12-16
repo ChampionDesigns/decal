@@ -92,6 +92,7 @@ test('the step keys carry visible words and the Probe row has no note', async (t
             };
         });
         const seen = await read();
+        const scale = await page.fitScale();
 
         await t.test('each step key shows its word under the glyph, uncut, and keeps its full name', async () => {
             assert.deepEqual(seen.keys.map((k) => k.word), seen.keys.map((k) => STEP_ACTION_CAPTIONS[k.action]));
@@ -100,7 +101,7 @@ test('the step keys carry visible words and the Probe row has no note', async (t
                 assert.equal(key.shown, true, key.action);
                 assert.equal(key.cut, false, `${key.action} word is cut`);
                 assert.equal(key.inside, true, `${key.action} word is inside the key`);
-                assert.ok(key.height >= 47.5, `${key.action} key height ${key.height}`);
+                assert.ok(key.height / scale >= 47.5, `${key.action} key height ${key.height / scale}`);
             }
             assert.deepEqual(seen.keys.map((k) => k.label),
                 ['Move step left', 'Delete step', 'Insert step after', 'Duplicate step', 'Move step right']);
@@ -135,6 +136,7 @@ test('the versions button shows the word Versions under its icon, inside the but
                 height: b?.height ?? 0,
             };
         });
+        const scale = await page.fitScale();
         assert.equal(seen.exists, true, JSON.stringify(seen));
         assert.equal(seen.word, 'Versions');
         assert.equal(seen.label, 'Previous versions');
@@ -142,6 +144,6 @@ test('the versions button shows the word Versions under its icon, inside the but
         assert.equal(seen.cut, false);
         assert.equal(seen.iconAboveWord, true, JSON.stringify(seen));
         assert.equal(seen.inside, true, JSON.stringify(seen));
-        assert.ok(seen.height >= 47.5, `button height ${seen.height}`);
+        assert.ok(seen.height / scale >= 47.5, `button height ${seen.height / scale}`);
     }, { versions: true });
 });
