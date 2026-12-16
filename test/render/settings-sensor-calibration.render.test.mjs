@@ -348,6 +348,26 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal((await view()).server.puts.length, before.server.puts.length);
         });
 
+        test('an open Calibrate question closes when the feed stops, and a confirm sends nothing', async () => {
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+            await click('sensor-pressure-capture');
+            await enter('sensor-pressure-reference', 6.2);
+            await click('sensor-pressure-calibrate');
+            const before = await view();
+            assert.equal(before.confirmOpen, true);
+
+            await page.evalFn(() => window.__settings.machineReadings(null));
+            await page.settle();
+            const after = await dialog('confirm');
+            assert.equal(after.open, false);
+            const seen = await view();
+            assert.equal(seen.confirmOpen, false);
+            assert.equal(seen.server.puts.length, before.server.puts.length);
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+        });
+
         test('the page fits the pane and does not scroll sideways', async () => {
             const seen = await view();
             assert.ok(seen.width > 0 && seen.width <= seen.paneWidth + 0.51,
