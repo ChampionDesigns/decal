@@ -23,6 +23,13 @@ const BAND = `${S} >>> live-foot >>> .band`;
 
 const px = (value) => parseFloat(value);
 
+const designBox = async (page, selector) => {
+    const [box, scale] = await Promise.all([page.box(selector), page.fitScale()]);
+    return Object.fromEntries(Object.entries(box).map(([key, value]) => [key, value / scale]));
+};
+
+const designHeight = (page) => page.evalFn(() => document.getElementById('stage').offsetHeight);
+
 /** Every box in the screen's own shadow root and its four regions' - deliberately NOT
  *  descending into library components, whose insides are their own suites' business. */
 const REGION_TREE = `(() => {
@@ -122,7 +129,7 @@ for (const geometry of GEOMETRIES) {
             const bandH = px(await page.resolveValue('var(--ui-band-h)', 'block-size'));
             assert.ok(Math.abs(rows[0] - bandH) < 0.51, `band row ${rows[0]} against --ui-band-h ${bandH}`);
 
-            const railW = px(await page.resolveValue('var(--ui-rail-w)', 'inline-size'));
+            const railW = px(await page.resolveValue('var(--ui-rail-w)', 'inline-size', '#stage'));
             assert.ok(Math.abs(cols[0] - railW) < 0.51, `rail column ${cols[0]} against --ui-rail-w ${railW}`);
 
             // The seam IS the divider, and the ground shows through it.
@@ -199,7 +206,7 @@ for (const geometry of GEOMETRIES) {
                 const tree = await page.eval(`JSON.stringify(${REGION_TREE})`).then(JSON.parse);
                 assert.deepEqual(withoutRail(clipping(tree)), [],
                     'a box that clips content it is smaller than is the L2 / L4 / L18 class');
-                assert.equal(railScrolls(clipping(tree)), geometry.name !== 'desktop',
+                assert.equal(railScrolls(clipping(tree)), await designHeight(page) < 1200,
                     'the rail is the ONE region allowed to outrun its box, and only below the '
                     + 'reference geometry — see RAIL_NODE');
                 assert.deepEqual(shortPlaceholders(tree), [],
@@ -232,8 +239,8 @@ for (const geometry of GEOMETRIES) {
                 assert.deepEqual(withoutRail(clipping(tree)), [],
                     'something clipped once the text was 10% larger - "two pixels of clearance is a fix '
                     + 'that only works on the desk" (§1.4)');
-                assert.equal(railScrolls(clipping(tree)), true,
-                    'the rail did not scroll at +10% type — the standing rail cannot fit it');
+                assert.equal(railScrolls(clipping(tree)), await designHeight(page) < 1200,
+                    'the rail scroll state at +10% type changed');
                 assert.deepEqual(shortPlaceholders(tree), [], 'a placeholder box did not grow with its text');
                 const clearance = await inkClearance(page);
                 if (geometry.name === 'floor') {
@@ -303,7 +310,9 @@ for (const geometry of GEOMETRIES) {
             const rows = await page.eval(`JSON.stringify([...window.__h.q('live-screen').shadowRoot
                 .querySelector('live-rail').children].map((el) => {
                     const cs = getComputedStyle(el);
-                    const r = el.getBoundingClientRect();
+                    const scale = window.__screenFit.scale();
+                    const box = el.getBoundingClientRect();
+                    const r = { top: box.top / scale, bottom: box.bottom / scale };
                     /* The KIND is what the sheet keys its two constants on: an opening
                      * row, a preset row, or an ordinary one. Read from the DOM rather
                      * than assumed, so a row that changed kind fails here. */
@@ -400,7 +409,7 @@ for (const geometry of GEOMETRIES) {
             assert.deepEqual(withoutRail(scrolling.map((n) => `${n.tag}.${n.cls}`)), [],
                 '"a scroll affordance on a wall tablet is worse than the crowding it fixes"');
             assert.equal(railScrolls(scrolling.map((n) => `${n.tag}.${n.cls}`)),
-                geometry.height < 1200,
+                await designHeight(page) < 1200,
                 `the rail's scroll state changed at ${geometry.name}`);
 
             const doc = await page.evalFn(() => ({
@@ -412,31 +421,31 @@ for (const geometry of GEOMETRIES) {
 
         test('the chart is above its own floor and the band is above its token floor',
             () => mounted(async (page) => {
-                const card = await page.box(CARD);
+                const card = await designBox(page, CARD);
                 const cardFloor = px(await page.prop(CARD, 'min-block-size'));
                 assert.ok(card.height >= cardFloor - 0.51,
                     `the chart is under its floor: ${card.height} vs ${cardFloor}`);
 
-                const foot = await page.box(FOOT);
+                const foot = await designBox(page, FOOT);
                 const footFloor = px(await page.resolveValue('var(--ui-live-foot-min-h)', 'block-size'));
                 assert.ok(foot.height >= footFloor - 0.51,
                     `the band is under its floor: ${foot.height} vs ${footFloor}`);
 
                 // The chart is the only 1fr: it, and nothing else, has the spare height.
-                const main = await page.box(MAIN);
-                const gauges = await page.box(`${S} >>> .gauges`);
+                const main = await designBox(page, MAIN);
+                const gauges = await designBox(page, `${S} >>> .gauges`);
                 assert.ok(card.height > gauges.height, 'the chart is the region that absorbs the height');
                 assert.ok(card.height < main.height, 'and it is inside main, not equal to it');
             }));
 
         test('the M3 token is the band s floor, and drilling it moves the band', () => mounted(async (page) => {
-            const before = await page.box(FOOT);
-            const cardBefore = await page.box(CARD);
+            const before = await designBox(page, FOOT);
+            const cardBefore = await designBox(page, CARD);
 
             await page.setToken('--ui-live-foot-min-h', '320px');
             await page.settle(3);
-            const after = await page.box(FOOT);
-            const cardAfter = await page.box(CARD);
+            const after = await designBox(page, FOOT);
+            const cardAfter = await designBox(page, CARD);
 
             assert.ok(after.height >= 319.5, `the band ignored its floor token: ${after.height}`);
             assert.ok(after.height > before.height, 'the floor did not move the band');
@@ -505,7 +514,8 @@ describe('C1 / C2: the order of surrender', () => {
     /** One row of the trace, in the page. */
     const SAMPLE = `(() => {
         const q = (s) => window.__h.q(s);
-        const h = (s) => +q(s).getBoundingClientRect().height.toFixed(2);
+        const scale = window.__screenFit.scale();
+        const h = (s) => +(q(s).getBoundingClientRect().height / scale).toFixed(2);
         const band = q('live-screen >>> live-foot >>> .band');
         const rail = q('live-screen >>> live-rail');
         return {
@@ -523,7 +533,15 @@ describe('C1 / C2: the order of surrender', () => {
     const trace = async (page, heights) => {
         const out = [];
         for (const height of heights) {
-            await page.setGeometry({ ...BENCH, height, deviceScaleFactor: 1 });
+            await page.evalFn((width, h) => {
+                const root = document.documentElement.style;
+                root.setProperty('--ui-app-w', `${width}px`);
+                root.setProperty('--ui-app-h', `${h}px`);
+                const stage = document.getElementById('stage');
+                stage.style.inlineSize = `${width}px`;
+                stage.style.blockSize = `${h}px`;
+                return true;
+            }, BENCH.width, height);
             await page.settle(4);
             out.push({ height, ...JSON.parse(await page.eval(`JSON.stringify(${SAMPLE})`)) });
         }
@@ -695,17 +713,17 @@ describe('C1 / C2: the order of surrender', () => {
             await page.settle(6);
             const got = JSON.parse(await page.eval(`JSON.stringify(${SAMPLE})`));
 
-            assert.equal(got.screen, 1080, 'the screen is exactly the C1 geometry');
+            assert.equal(Math.round((await page.box('live-screen')).height), 1080, 'the screen is exactly the C1 geometry');
             assert.ok(got.chart > 500, `the chart should own most of the body at 1080: ${got.chart}`);
             assert.ok(got.foot >= got.footFloor - 0.51);
             assert.equal(got.bandScrolls, false, 'nothing scrolls at C1');
 
             // The four bands add up to the window, with two seams and nothing left over.
-            const header = await page.box(`live-screen >>> live-header`);
-            const main = await page.box(`live-screen >>> live-main`);
-            const seam = parseFloat(await page.resolveValue('var(--ui-seam)', 'block-size'));
+            const header = await designBox(page, `live-screen >>> live-header`);
+            const main = await designBox(page, `live-screen >>> live-main`);
+            const seam = parseFloat(await page.resolveValue('var(--ui-seam)', 'block-size', '#stage'));
             const total = header.height + seam + main.height + seam + got.foot;
-            assert.ok(Math.abs(total - 1080) < 1.01, `the rows do not fill the window: ${total}`);
+            assert.ok(Math.abs(total - got.screen) < 1.01, `the rows do not fill the window: ${total}`);
         }));
 });
 

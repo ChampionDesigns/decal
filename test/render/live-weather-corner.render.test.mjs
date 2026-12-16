@@ -127,7 +127,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         `the corner holds ${JSON.stringify(got.children)}`);
 
                     if (corner) {
-                        assert.equal(Math.round(got.weather.w), 245,
+                        assert.equal(Math.round(got.weather.w / await page.fitScale()), 245,
                             'the corner is the sideways block at its own stated width');
                         assert.equal(got.tempDrawn, weather === FRESH,
                             'a located reading draws its temperature; the prompt draws the ask');

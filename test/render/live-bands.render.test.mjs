@@ -47,8 +47,10 @@ const configure = (page, { entries = ['cupWarmer'], ...patch } = {}) => page.eva
 /** Every element in the rail, as tag + the state a test cares about. */
 const RAIL_TREE = `(() => {
     const rail = window.__h.q('live-screen').shadowRoot.querySelector('live-rail');
+    const scale = window.__screenFit.scale();
     return [...rail.children].map((el) => {
-        const r = el.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        const r = { top: box.top / scale, height: box.height / scale, bottom: box.bottom / scale };
         const inner = el.tagName === 'DIV' ? [...el.children].map((c) => c.tagName.toLowerCase()) : [];
         const label = el.shadowRoot && el.shadowRoot.getElementById('label');
         return {
@@ -71,6 +73,7 @@ const railTree = (page) => page.eval(`JSON.stringify(${RAIL_TREE})`).then(JSON.p
 
 const RAIL_LABELS = `(() => {
     const rail = window.__h.q('live-screen').shadowRoot.querySelector('live-rail');
+    const scale = window.__screenFit.scale();
     const out = [];
     /* ONE LEVEL IN WHERE A ROW IS WRAPPED. The first track is the abort target's
        one-cell grid (live-targets.js, abortSlot), so its stepper is a grandchild of the
@@ -86,8 +89,8 @@ const RAIL_LABELS = `(() => {
         const named = band.getAttribute('aria-labelledby');
         const box = (node) => {
             const r = node.getBoundingClientRect();
-            return { x: +r.x.toFixed(2), width: +r.width.toFixed(2), height: +r.height.toFixed(2),
-                right: +r.right.toFixed(2) };
+            return { x: +(r.x / scale).toFixed(2), width: +(r.width / scale).toFixed(2),
+                height: +(r.height / scale).toFixed(2), right: +(r.right / scale).toFixed(2) };
         };
         const range = document.createRange();
         if (label) range.selectNodeContents(label);
@@ -282,7 +285,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 const controlH = parseFloat(await page.resolveValue('var(--ui-control-h)', 'block-size'));
                 const ids = ['shot-older', 'shot-newer', 'history-entry'];
-                const boxes = await Promise.all(ids.map((id) => page.box(`${S} >>> #${id}`)));
+                const scale = await page.fitScale();
+                const design = (box) => ({ top: box.top / scale, height: box.height / scale });
+                const boxes = (await Promise.all(ids.map((id) => page.box(`${S} >>> #${id}`)))).map(design);
 
                 for (const [i, id] of ids.entries()) {
                     assert.ok(Math.abs(boxes[i].height - controlH) < 0.51,
@@ -293,7 +298,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 /* AND THE ROW IS THE CONTROLS' OWN HEIGHT — a row taller than what it
                  * holds is the leftover margin coming back. */
-                const row = await page.box(`${S} >>> .shot-nav`);
+                const row = design(await page.box(`${S} >>> .shot-nav`));
                 assert.ok(Math.abs(row.height - controlH) < 0.51,
                     `the nav row is ${row.height} tall for a ${controlH} control`);
             }));
@@ -567,16 +572,17 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const rail = await page.evalFn(() => {
                     const el = window.__h.q('live-screen').shadowRoot.querySelector('live-rail');
                     const cs = getComputedStyle(el);
+                    const scale = window.__screenFit.scale();
                     const box = el.getBoundingClientRect();
                     const kids = [...el.children];
                     const last = kids[kids.length - 1].getBoundingClientRect();
                     return {
                         overflowY: cs.overflowY,
                         scrolls: el.scrollHeight > el.clientHeight + 1,
-                        outer: +box.height.toFixed(2),
+                        outer: +(box.height / scale).toFixed(2),
                         interior: +(el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)).toFixed(2),
-                        content: +(last.bottom - kids[0].getBoundingClientRect().top).toFixed(2),
-                        reachable: el.scrollHeight >= last.bottom - box.top - 1,
+                        content: +((last.bottom - kids[0].getBoundingClientRect().top) / scale).toFixed(2),
+                        reachable: el.scrollHeight >= (last.bottom - box.top) / scale - 1,
                     };
                 });
 
@@ -587,7 +593,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(tree[0].inner[0] ?? tree[0].tag, 'ui-stepper',
                     'the first track is the abort target\'s one-cell grid over GRIND');
                 assert.equal(rail.overflowY, 'auto', 'the rail must be able to reach a row it cannot show');
-                const FITS = { desktop: true, bench: false, floor: false }[geometry.name];
+                const FITS = { desktop: true, bench: true, floor: true }[geometry.name];
                 assert.ok(FITS !== undefined, `no pinned rail fit for ${geometry.name}`);
                 assert.equal(rail.scrolls, !FITS,
                     `the rail ${rail.scrolls ? 'scrolls' : 'fits'} at ${geometry.name} with `
@@ -938,10 +944,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 }
                 return out;
             });
-            const RAIL_MAY_SCROLL = geometry.name !== 'desktop';
-            const expected = RAIL_MAY_SCROLL
-                ? ['live-rail block', ...(geometry.name === 'floor' ? ['live-rail inline'] : [])]
-                : [];
+            const expected = [];
             assert.deepEqual(overflowing, expected,
                 '"a scroll affordance on a wall tablet is worse than the crowding it fixes"');
         }));
@@ -981,9 +984,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 return out.sort();
             });
 
-            const expected = geometry.name === 'desktop' ? [] : [
-                'Extraction 85/112', 'Preinfusion 85/121',
-            ];
+            const expected = [];
             assert.deepEqual(truncated, expected,
                 `truncation on this screen changed: ${truncated.join(', ') || 'none'}`);
         }));
@@ -1067,20 +1068,23 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 });
                 await page.settle(3);
 
-                const controlH = parseFloat(await page.resolveValue('var(--ui-control-h)', 'block-size'));
+                const hairline = parseFloat(await page.resolveValue('var(--ui-hairline)', 'width'));
+                const scale = await page.fitScale();
+                const drawnHairline = Math.max(1, Math.floor(hairline * scale)) / scale;
+                const controlH = parseFloat(await page.resolveValue('var(--ui-control-h)', 'block-size'))
+                    + 2 * (drawnHairline - hairline);
                 const tree = await railTree(page);
 
                 const grown = Object.fromEntries(tree
                     .filter((row) => Math.abs(row.height - controlH) >= 0.51)
                     .map((row) => [String(row.label ?? row.tag), row.height]));
                 t.diagnostic(`${geometry.name} rail rows over --ui-control-h: ${JSON.stringify(grown)}`);
-                const hairline = parseFloat(await page.resolveValue('var(--ui-hairline)', 'width'));
 
                 const inset = parseFloat(await page.resolveValue('var(--ui-space-5)', 'width'));
                 const opens = tree.filter((row) => row.sectionStart);
                 assert.equal(opens.length, 4, `${opens.length} rows open a section, not Slate's four`);
                 const plainRow = parseFloat(await page.resolveValue('var(--ui-hit-min)', 'block-size'))
-                    + 2 * hairline;
+                    + 2 * drawnHairline;
                 const expectedFor = (row) => (row.tag === 'ui-preset-bank' ? plainRow : controlH);
                 for (const row of tree) {
                     if (!row.sectionStart) {
@@ -1092,10 +1096,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         continue;
                     }
                     const low = expectedFor(row) + inset;
-                    assert.ok(row.height >= low - 0.51 && row.height <= low + hairline + 0.51,
+                    assert.ok(row.height >= low - 0.51 && row.height <= low + drawnHairline + 0.51,
                         `an opening row ("${row.label ?? row.tag}") is ${row.height}, outside `
-                        + `${low}..${low + hairline} (the row + --ui-space-5 `
-                        + `${inset} + at most one ${hairline}px hairline)`);
+                        + `${low}..${low + drawnHairline} (the row + --ui-space-5 `
+                        + `${inset} + at most one ${drawnHairline}px hairline)`);
                 }
             }));
 
