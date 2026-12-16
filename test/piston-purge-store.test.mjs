@@ -396,7 +396,7 @@ describe('progress, stop and the result', () => {
         machine.show(MACHINE_STATE.IDLE);
         assert.equal(store.get().outcome, null);
         assert.deepEqual(clock.pending(), [RESULT_WINDOW_MS]);
-        body = { supported: true, status: stopped };
+        body = { supported: true, status: { ...stopped, cause: 'service', causeCode: 2, raw: 0x03000201 } };
         await clock.fire();
         await tick();
         assert.equal(store.get().outcome.kind, OUTCOME.RESULT);
@@ -668,13 +668,13 @@ describe('a purge that ends with a park', () => {
         assert.equal(store.get().outcome?.kind, OUTCOME.SUCCESS);
     });
 
-    test('done with the flag still set at the end of the wait shows the result Done, not a success', async () => {
+    test('done with the flag still set at the end of the wait is the park read: not known, and not a success', async () => {
         const { store, machine, clock } = await runToPark();
         machine.show(MACHINE_STATE.IDLE);
         await tick();
         await clock.fire();
         await tick();
-        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'done' });
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.UNKNOWN, result: null });
         assert.equal(store.get().needed, true);
         assert.deepEqual(clock.pending(), []);
     });
@@ -739,5 +739,58 @@ describe('a Stop whose answer is still open when the queue ends', () => {
         assert.equal(showedStopped(seen), false);
         assert.equal(store.get().stopFailed, true);
         assert.equal(store.get().phase, PURGE_PHASE.REFUSED);
+    });
+});
+
+describe('a read at the end of the wait that is not this purge\'s result', () => {
+    async function runWithBody(first, last) {
+        let body = { supported: true, status: first };
+        const parts = rig({ get: () => ok(body) });
+        await parts.store.load();
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await parts.store.start();
+        parts.machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_CHECK);
+        body = { supported: true, status: last };
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        assert.equal(parts.store.get().outcome, null);
+        await parts.clock.fire();
+        await tick();
+        return parts;
+    }
+
+    test('an earlier purge that ended done is not shown as this purge\'s success', async () => {
+        const earlier = status({ purgeRequired: false, lastResult: 'done', lastResultCode: 1, raw: 0x01000000 });
+        const { store, clock } = await runWithBody(earlier, earlier);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.UNKNOWN, result: null });
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('an earlier result that is the same as the start read is not known', async () => {
+        const earlier = status({ lastResult: 'timeLimit', lastResultCode: 2, raw: 0x02000101 });
+        const { store } = await runWithBody(earlier, earlier);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.UNKNOWN, result: null });
+    });
+
+    test('a read with a purge stage at the end of the wait is not known', async () => {
+        const staged = status({ stage: 'pistonPurgeFlush', stageCode: 0x55, lastResult: 'stopped', lastResultCode: 3, raw: 0x03550101 });
+        const { store } = await runWithBody(status(), staged);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.UNKNOWN, result: null });
+    });
+
+    test('a new result at the end of the wait is still this purge\'s result', async () => {
+        const earlier = status({ purgeRequired: false, lastResult: 'done', lastResultCode: 1, raw: 0x01000000 });
+        let body = { supported: true, status: earlier };
+        const { store, machine, clock } = rig({ get: () => ok(body) });
+        await store.load();
+        machine.show(MACHINE_STATE.IDLE);
+        await store.start();
+        machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_CHECK);
+        machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        body = { supported: true, status: status({ lastResult: 'lowWater', lastResultCode: 9, raw: 0x09000101 }) };
+        await clock.fire();
+        await tick();
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'lowWater' });
     });
 });

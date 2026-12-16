@@ -103,13 +103,16 @@ export function createPistonPurgeStore({
         return store.set(merged);
     };
 
+    const isParkRead = (status) => status.lastResult === 'done' && status.purgeRequired !== false;
+
+    const resultOf = (status) => (status !== null && status.raw !== startRaw && !status.stageCode
+        && !isParkRead(status) ? purgeOutcome(status) : null);
+
     const settleResult = (read) => {
         const current = store.get();
         if (current.phase !== PURGE_PHASE.FINISHED || current.outcome !== null) return;
-        patch({ outcome: (read && purgeOutcome(current.status)) || UNKNOWN_OUTCOME });
+        patch({ outcome: (read && resultOf(current.status)) || UNKNOWN_OUTCOME });
     };
-
-    const isParkRead = (status) => status.lastResult === 'done' && status.purgeRequired !== false;
 
     const takeBody = (body) => {
         if (!body || typeof body !== 'object') return;
@@ -117,11 +120,10 @@ export function createPistonPurgeStore({
         const status = supported ? statusOf(body) : null;
         patch({ supported, status });
         const current = store.get();
-        if (current.phase === PURGE_PHASE.FINISHED && current.outcome === null
-            && status !== null && status.raw !== startRaw && !status.stageCode
-            && !isParkRead(status) && purgeOutcome(status) !== null) {
+        const outcome = resultOf(status);
+        if (current.phase === PURGE_PHASE.FINISHED && current.outcome === null && outcome !== null) {
             clearTimer();
-            patch({ outcome: purgeOutcome(status) });
+            patch({ outcome });
         }
     };
 
