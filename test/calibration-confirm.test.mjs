@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 
 import { createCalibrationStore, CAL_STEP, CAL_REFUSAL } from '../src/stores/calibration-store.js';
 import { createReaTransport } from '../src/data/rea-transport.js';
+import { steppedClocks } from './harness/stepped-clocks.js';
 
 const BASE = 'http://machine.local:8080/api/v1';
 
@@ -26,7 +27,7 @@ const reply = (payload, status = 200) => ({
     text: async () => JSON.stringify(payload),
 });
 
-function harness({ put, reads, hold = null }) {
+function harness({ put, reads, hold = null, clocks = null }) {
     const calls = [];
     const served = [...reads];
     let last = served[0];
@@ -50,7 +51,7 @@ function harness({ put, reads, hold = null }) {
     const clearTimer = () => { pending = null; };
     const store = createCalibrationStore({
         transport, pollMs: 1000, confirmMs: 500, confirmLimitMs: 3000,
-        setTimer, clearTimer, now: () => clock,
+        setTimer, clearTimer, ...(clocks ? null : { now: () => clock }),
     });
     const settle = async () => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
     return {
@@ -65,6 +66,7 @@ function harness({ put, reads, hold = null }) {
             assert.ok(due, 'no read was scheduled');
             pending = null;
             clock += due.ms;
+            clocks?.advance(due.ms);
             due.fn();
             await settle();
             return due.ms;
@@ -388,6 +390,23 @@ describe('a step with no progress is named, and never stopped by the store', () 
         assert.equal(h.store.get().stalled, true);
         assert.equal(h.calls.filter((c) => c.method === 'PUT').length, 0, 'no abort is sent');
         assert.ok(h.pending(), 'and the poll goes on');
+    });
+
+    test('a wall clock that steps back does not delay the stall mark', async () => {
+        const clocks = steppedClocks();
+        try {
+            const stuck = state(CAL_STEP.CAL_LATCH, 7, { subState: 'averaging' });
+            const h = harness({ put: () => accepted(stuck), reads: [stuck], clocks });
+            await h.store.read();
+            let waited = 0;
+            while (waited < 29000) waited += await h.tick();
+            assert.equal(h.store.get().stalled, false, 'not before 30 s');
+            clocks.stepWall(-3000);
+            while (waited < 31000) waited += await h.tick();
+            assert.equal(h.store.get().stalled, true);
+        } finally {
+            clocks.restore();
+        }
     });
 
     test('a countdown that moves is not stalled', async () => {

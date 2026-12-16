@@ -11,6 +11,7 @@ import {
     createSensorCalibrationStore, SENSOR_LOAD, SENSOR_OUTCOME,
 } from '../src/stores/sensor-calibration-store.js';
 import { createReaTransport } from '../src/data/rea-transport.js';
+import { steppedClocks } from './harness/stepped-clocks.js';
 import { routeById } from '../src/data/rea-routes.js';
 
 const BASE = 'http://machine.local:8080/api/v1';
@@ -74,13 +75,13 @@ function harness(options = {}) {
     const store = createSensorCalibrationStore({
         transport,
         machineClass: () => machineClass,
-        now: () => clock,
+        ...(options.clocks ? null : { now: () => clock }),
     });
     return {
         machine,
         store,
         puts: () => machine.calls.filter((c) => c.method === 'PUT'),
-        advance: (ms) => { clock += ms; },
+        advance: (ms) => { clock += ms; options.clocks?.advance(ms); },
         setClass: (value) => { machineClass = value; },
     };
 }
@@ -583,6 +584,23 @@ describe('the sensor calibration store', () => {
         const reset = await h.store.resetToFactory('pressure', shown);
         assert.equal(reset.outcome, SENSOR_OUTCOME.INVALID);
         assert.equal(h.puts().length, 0);
+    });
+
+    test('a wall clock that steps back does not drop the samples or freeze the live reading', async () => {
+        const clocks = steppedClocks();
+        try {
+            const h = harness({ clocks });
+            await h.store.load();
+            h.store.observe(frame({ pressure: 6 }));
+            assert.equal(h.store.get().live.pressure, 6);
+            h.advance(1000);
+            clocks.stepWall(-3000);
+            h.store.observe(frame({ pressure: 7 }));
+            assert.equal(h.store.get().live.pressure, 7);
+            assert.equal(h.store.reading('pressure'), 6.5);
+        } finally {
+            clocks.restore();
+        }
     });
 
     test('a feed that lapses clears the live reading and the samples', () => {

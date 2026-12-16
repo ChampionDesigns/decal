@@ -379,7 +379,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
     const led = createLedStripStore({ transport });
     const calibration = createCalibrationStore({
         transport, pollMs: 20, confirmMs: 20, confirmLimitMs: 120,
-        now: () => Date.now() + SERVER.calibrationClock,
+        now: () => performance.now() + SERVER.calibrationClock,
     });
     const machineInfo = createMachineInfoStore({ transport });
     const sensorCalibration = createSensorCalibrationStore({
