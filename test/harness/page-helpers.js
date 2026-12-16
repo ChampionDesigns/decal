@@ -182,8 +182,9 @@ export const PAGE_HELPERS = String.raw`
     function focusGeometry(sel) {
         var el = need(sel);
         var cs = getComputedStyle(el);
-        var width = parseFloat(cs.outlineWidth) || 0;
-        var offset = parseFloat(cs.outlineOffset) || 0;
+        var zoom = el.currentCSSZoom || 1;
+        var width = (parseFloat(cs.outlineWidth) || 0) * zoom;
+        var offset = (parseFloat(cs.outlineOffset) || 0) * zoom;
         var r = el.getBoundingClientRect();
         var grow = offset + width;
         var ring = {
@@ -253,10 +254,11 @@ export const PAGE_HELPERS = String.raw`
      */
     function clipRect(node, cs, r) {
         r = r || node.getBoundingClientRect();
-        var bt = parseFloat(cs.borderTopWidth) || 0;
-        var brr = parseFloat(cs.borderRightWidth) || 0;
-        var bb = parseFloat(cs.borderBottomWidth) || 0;
-        var bl = parseFloat(cs.borderLeftWidth) || 0;
+        var zoom = node.currentCSSZoom || 1;
+        var bt = (parseFloat(cs.borderTopWidth) || 0) * zoom;
+        var brr = (parseFloat(cs.borderRightWidth) || 0) * zoom;
+        var bb = (parseFloat(cs.borderBottomWidth) || 0) * zoom;
+        var bl = (parseFloat(cs.borderLeftWidth) || 0) * zoom;
         var box = { top: r.top + bt, left: r.left + bl, bottom: r.bottom - bb, right: r.right - brr };
 
         // clientWidth/clientHeight are integers, so a fractional layout can differ from
@@ -264,16 +266,16 @@ export const PAGE_HELPERS = String.raw`
         // any rounding.
         var scrolls = /^(auto|scroll|overlay)$/.test(cs.overflowX) || /^(auto|scroll|overlay)$/.test(cs.overflowY);
         if (scrolls) {
-            var gutterInline = (box.right - box.left) - node.clientWidth;
-            var gutterBlock = (box.bottom - box.top) - node.clientHeight;
+            var gutterInline = (box.right - box.left) - node.clientWidth * zoom;
+            var gutterBlock = (box.bottom - box.top) - node.clientHeight * zoom;
             if (gutterInline > 2) {
-                if (node.clientLeft > bl + 1) box.left += gutterInline;
+                if (node.clientLeft * zoom > bl + 1) box.left += gutterInline;
                 else box.right -= gutterInline;
             }
             if (gutterBlock > 2) box.bottom -= gutterBlock;
         }
 
-        var margin = parseFloat(cs.overflowClipMargin) || 0;
+        var margin = (parseFloat(cs.overflowClipMargin) || 0) * zoom;
         if (margin > 0 && (cs.overflowX === 'clip' || cs.overflowY === 'clip')) {
             box.top -= margin; box.left -= margin; box.bottom += margin; box.right += margin;
         }
