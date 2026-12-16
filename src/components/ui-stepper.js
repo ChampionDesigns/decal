@@ -73,7 +73,8 @@ class UiStepper extends UiElement {
         :host {
             --_ui-cap: var(--ui-stepper-cap);
             --_ui-h: var(--ui-control-h);
-            --_ui-inner: calc(var(--_ui-h) - 2 * var(--ui-hairline));
+            --_ui-edge: max(var(--ui-border-w), calc(1px / var(--ui-app-scale, 1)));
+            --_ui-inner: calc(var(--_ui-h) - 2 * var(--_ui-edge));
 
             --_ui-value-min: var(--ui-stepper-value-min);
 
@@ -104,8 +105,8 @@ class UiStepper extends UiElement {
 
         :host([size="lg"]) {
             --_ui-cap: max(var(--ui-control-lg), var(--_ui-hit-floor, 0px));
-            --_ui-inner: max(calc(var(--ui-control-lg) - 2 * var(--ui-hairline)), var(--_ui-hit-floor, 0px));
-            --_ui-h: calc(var(--_ui-inner) + 2 * var(--ui-hairline));
+            --_ui-inner: max(calc(var(--ui-control-lg) - 2 * var(--_ui-edge)), var(--_ui-hit-floor, 0px));
+            --_ui-h: calc(var(--_ui-inner) + 2 * var(--_ui-edge));
         }
 
         .band {
