@@ -18,6 +18,7 @@ import {
     leafShownOn,
     rowShownOn,
     leavesFor,
+    LEAF_CAPABILITIES,
 } from '../src/lib/settings-nav.js';
 
 const SOURCE = readFileSync(
@@ -250,4 +251,30 @@ describe('a category names its leaves in one voice', () => {
                 `${category.name} mixes casing: ${JSON.stringify(cased)}`);
         });
     }
+});
+
+describe('the Piston Purge leaf while the capability list is not known', () => {
+    const PURGE = leafFor('maintenance-piston-purge');
+    const answer = (value) => () => value;
+
+    test('it is hidden while the list is loading or its read failed', () => {
+        for (const cls of ['bengle', 'de1', null]) {
+            assert.equal(leafShownOn(PURGE, cls, answer('unknown')), false, `${cls}`);
+            assert.ok(!leavesFor(categoryFor('maintenance'), cls, answer('unknown')).includes(PURGE), `${cls}`);
+            assert.ok(!searchSettings('Piston Purge', SETTINGS_TREE, cls, answer('unknown'))
+                .some((hit) => hit.node.id === PURGE.id), `${cls}`);
+        }
+    });
+
+    test('it shows when the list names it, and hides when the list leaves it out', () => {
+        assert.equal(leafShownOn(PURGE, 'bengle', answer('present')), true);
+        assert.equal(leafShownOn(PURGE, 'bengle', answer('absent')), false);
+    });
+
+    test('the other leaves that need a capability still show while the list is not known', () => {
+        for (const id of Object.keys(LEAF_CAPABILITIES).filter((leafId) => leafId !== PURGE.id)) {
+            assert.equal(leafShownOn(leafFor(id), 'bengle', answer('unknown')), true, id);
+            assert.equal(leafShownOn(leafFor(id), 'bengle', answer('absent')), false, id);
+        }
+    });
 });

@@ -3630,6 +3630,31 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.doesNotMatch(await transportDetail(), /Piston Purge/);
             });
 
+            test('no page while the capability read has failed, and the page once the list names it', async () => {
+                const listed = () => page.evalFn(() => {
+                    const screen = __settings.screen();
+                    return {
+                        selected: screen.leafId,
+                        listed: [...screen.shadowRoot.querySelectorAll('ui-nav-row, ui-subnav-row')]
+                            .some((row) => row.dataset.id === 'maintenance-piston-purge'),
+                    };
+                });
+                await serve(null);
+                await purgeIs({ supported: false, status: null });
+                await show('maintenance', 'maintenance-piston-purge');
+                const unknown = await listed();
+                assert.equal(unknown.listed, false, 'the page is not offered while the answer is not known');
+                assert.notEqual(unknown.selected, 'maintenance-piston-purge');
+                assert.equal((await reachable()).ids.includes('maintenance-piston-purge'), false);
+                await serve(BENGLE);
+                await purgeIs(NEEDED);
+                await show('maintenance', 'maintenance-piston-purge');
+                const known = await listed();
+                assert.equal(known.listed, true);
+                assert.equal(known.selected, 'maintenance-piston-purge');
+                assert.equal((await view()).section, true);
+            });
+
             test('an unsupported Bengle and a DE1 have no page and no prompt', async () => {
                 for (const [served, cls] of [[OLD_BENGLE, 'bengle'], [[], 'de1']]) {
                     await serve(served);
