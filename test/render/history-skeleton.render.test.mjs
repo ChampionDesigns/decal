@@ -25,6 +25,10 @@ const PAGE = `${S} >>> #page`;
 
 const px = (value) => parseFloat(value);
 const tracks = (value) => String(value).trim().split(/\s+/).map(px);
+const designBox = async (page, selector) => {
+    const [box, scale] = [await page.box(selector), await page.fitScale()];
+    return Object.fromEntries(Object.entries(box).map(([key, value]) => [key, value / scale]));
+};
 const near = (got, want, what, tol = 0.6) => assert.ok(
     Math.abs(got - want) <= tol,
     `${what}: ${got} is not within ${tol} of ${want}`,
@@ -96,7 +100,8 @@ async function showPage(page, value) {
 
 /** Every rect the header walk needs, in one round trip. */
 const headerRects = (page) => page.evalFn(() => {
-    const w = (el) => Math.round(el.getBoundingClientRect().width * 100) / 100;
+    const scale = window.__screenFit?.scale() ?? 1;
+    const w = (el) => Math.round((el.getBoundingClientRect().width / scale) * 100) / 100;
     const header = window.__h.need('history-screen >>> history-header');
     const root = header.shadowRoot;
     const screen = window.__h.need('history-screen').shadowRoot;
@@ -134,10 +139,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     + 'the power page added a tab and a panel, not a row');
                 near(used[0], band, 'row 1 is var(--ui-band-h)');
 
-                const screen = await page.box(S);
-                const header = await page.box(HEADER);
-                const bar = await page.box(COMPARE);
-                const region = await page.box(PAGE);
+                const screen = await designBox(page, S);
+                const header = await designBox(page, HEADER);
+                const bar = await designBox(page, COMPARE);
+                const region = await designBox(page, PAGE);
 
                 near(header.height, band, 'the band renders its token height');
                 near(used[1], bar.height, 'row 2 is the compare bar\'s own height (auto) — H8');
@@ -151,14 +156,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('H6: no box is over-constrained — the used size equals the track at two heights',
             () => mounted(async (page) => {
-                for (const height of ['100dvh', '560px']) {
+                for (const height of ['var(--ui-app-h, 100dvh)', '560px']) {
                     await page.setStyle('#stage', { 'block-size': height });
                     await page.settle(4);
 
-                    const stageBox = await page.box('#stage');
-                    const screen = await page.box(S);
+                    const stageBox = await designBox(page, '#stage');
+                    const screen = await designBox(page, S);
                     const used = tracks(await page.prop(S, 'grid-template-rows'));
-                    const region = await page.box(PAGE);
+                    const region = await designBox(page, PAGE);
 
                     near(screen.height, stageBox.height, `the screen fills its track at ${height}`);
                     near(region.height, used[2], `the page region IS row 3 at ${height}`);
@@ -249,12 +254,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     await page.settle(4);
 
                     const small = await page.evalFn((floor) => {
+                        const scale = window.__screenFit?.scale() ?? 1;
                         const bad = [];
                         const walk = (root, path) => {
                             for (const el of root.querySelectorAll('*')) {
                                 if (el.shadowRoot) walk(el.shadowRoot, `${path} ${el.tagName.toLowerCase()}`);
                                 if (!/^(BUTTON|INPUT|A|SELECT)$/.test(el.tagName) || el.disabled) continue;
-                                const r = el.getBoundingClientRect();
+                                const painted = el.getBoundingClientRect();
+                                const r = { width: painted.width / scale, height: painted.height / scale };
                                 if (r.width === 0 && r.height === 0) continue;
                                 if (r.width < floor - 0.5 || r.height < floor - 0.5) {
                                     bad.push(`${path} ${el.tagName.toLowerCase()} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
@@ -317,19 +324,19 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 near(floor, 3 * row, 'the floor is three rows of the shipped pitch, not a literal');
 
                 await showPage(page, 'data');
-                const before = (await page.box('#shot-list')).height;
+                const before = (await designBox(page, '#shot-list')).height;
                 assert.ok(before > floor, 'with room to spare the list is bigger than its floor');
 
                 /* Squeeze past the point where the track can pay, and the floor is
                  * what stops it. */
                 await page.setStyle('#stage', { 'block-size': '420px' });
                 await page.settle(3);
-                const squeezed = (await page.box('#shot-list')).height;
+                const squeezed = (await designBox(page, '#shot-list')).height;
                 near(squeezed, floor, 'squeezed, the list sits exactly on its floor');
 
                 await page.setToken('--ui-history-list-min-h', `${floor + 40}px`);
                 await page.settle(3);
-                const moved = (await page.box('#shot-list')).height;
+                const moved = (await designBox(page, '#shot-list')).height;
                 await page.setToken('--ui-history-list-min-h', null);
                 await page.settle(2);
                 near(moved, floor + 40, 'the token moves the rendered box');
@@ -342,7 +349,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     selector: '#shot-list',
                     squeezeSelector: '#stage',
                     squeeze: { 'block-size': '560px' },
-                    minBlockSize: px(await page.resolveToken('--ui-history-list-min-h', 'block-size')),
+                    minBlockSize: px(await page.resolveToken('--ui-history-list-min-h', 'block-size'))
+                        * await page.fitScale(),
                 });
 
                 /* The tables are fixed summaries: their own min-content, and NO
@@ -366,20 +374,21 @@ for (const geometry of GATE_A_GEOMETRIES) {
             () => mounted(async (page) => {
                 const chartMin = px(await page.resolveToken('--ui-chart-min-h', 'block-size'));
 
-                const tall = await page.evalFn(() => ({
-                    a: window.__h.need('#plot-a').getBoundingClientRect().height,
-                    b: window.__h.need('#plot-b').getBoundingClientRect().height,
-                }));
+                const plots = () => page.evalFn(() => {
+                    const scale = window.__screenFit?.scale() ?? 1;
+                    return {
+                        a: window.__h.need('#plot-a').getBoundingClientRect().height / scale,
+                        b: window.__h.need('#plot-b').getBoundingClientRect().height / scale,
+                    };
+                });
+                const tall = await plots();
                 assert.ok(tall.a > chartMin && tall.b > chartMin, 'both plots start above the floor');
                 assert.ok(tall.a > tall.b, '1.2fr over 1fr — a ratio track, not a px height');
                 near(tall.a / tall.b, 1.2, 'and the ratio is the declared one', 0.02);
 
                 await page.setStyle('#stage', { 'block-size': '560px' });
                 await page.settle(4);
-                const short = await page.evalFn(() => ({
-                    a: window.__h.need('#plot-a').getBoundingClientRect().height,
-                    b: window.__h.need('#plot-b').getBoundingClientRect().height,
-                }));
+                const short = await plots();
                 assert.ok(short.a < tall.a - 1, 'the plots RESIZE with the page (H1)');
                 assert.ok(short.a >= chartMin - 0.5 && short.b >= chartMin - 0.5,
                     'and neither goes below --ui-chart-min-h');
@@ -424,8 +433,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 near(px(got['padding-left']), want, 'the page region pads --ui-space-6 at the lead');
                 near(px(got['padding-right']), want, 'and the same at the trail');
 
-                const screen = await page.box(S);
-                const mountedPage = await page.box('#flow-page');
+                const screen = await designBox(page, S);
+                const mountedPage = await designBox(page, '#flow-page');
                 near(mountedPage.x - screen.x, want, 'the page starts one inset inside the screen');
                 near((screen.x + screen.width) - (mountedPage.x + mountedPage.width), want,
                     'and stops one inset short of its trailing edge');
@@ -442,7 +451,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.notEqual(lg, h,
                     'the two control tokens must differ, or this test proves nothing');
 
-                const back = await page.box(`${S} >>> #back >>> #btn`);
+                const back = await designBox(page, `${S} >>> #back >>> #btn`);
                 near(back.height, lg,
                     'history-viewer #hv-back [i=161] rect 82x82 — a band control is tall');
 
@@ -450,7 +459,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const inset = px(await page.resolveToken('--ui-band-inset', 'block-size'));
                 const density = parseFloat(await page.resolveValue('var(--ui-density)', 'opacity'));
                 near(band, (lg + 2 * inset) * density, '--ui-band-h is the control plus two insets');
-                const header = await page.box(HEADER);
+                const header = await designBox(page, HEADER);
                 near(back.y - header.y, (band - back.height) / 2, 'and the control is centred in it');
             }));
 
