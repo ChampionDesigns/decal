@@ -1,7 +1,7 @@
 
 
 import { newStep } from '../lib/profile-modes.js';
-import { de1EmulationOf, withDe1Emulation } from '../lib/de1-emulation.js';
+import { DE1_EMULATION_KEY } from '../lib/de1-emulation.js';
 import { isRetiredShapingBlock } from '../lib/native-shaping-rules.js';
 import { NATIVE_SHAPING_KEY } from '../lib/shot-model.js';
 
@@ -63,6 +63,7 @@ export function sanitizeProfileForRea(profileData) {
 
     profile.version = profile.version || '2';
     for (const key of LEGACY_PROFILE_KEYS) delete profile[key];
+    delete profile[DE1_EMULATION_KEY];
     if (isRetiredShapingBlock(profile[NATIVE_SHAPING_KEY])) delete profile[NATIVE_SHAPING_KEY];
 
     if (Array.isArray(profile.steps)) {
@@ -159,7 +160,7 @@ export function workflowApplyBody(record, held = null) {
 
     const sent = yielded > 0 ? { ...profile, target_weight: yielded } : profile;
     return {
-        profile: withDe1Emulation(sanitizeProfileForRea(sent), de1EmulationOf(profile)),
+        profile: sanitizeProfileForRea(sent),
         context: { targetDoseWeight: dose, targetYield: yielded, grinderSetting },
     };
 }

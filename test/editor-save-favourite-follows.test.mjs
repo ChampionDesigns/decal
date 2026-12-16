@@ -304,7 +304,7 @@ describe('the favourite follows only to a visible record', () => {
     });
 });
 
-const native = { ...recipe('Native', 4), de1_emulation: false };
+const native = recipe('Native', 4);
 const NATIVE = record('native-n', { profile: native, createdAt: '2026-11-20T10:00:00.000Z' });
 const EMULATED = record('emulated-e', {
     profile: { ...native, de1_emulation: true },
@@ -313,12 +313,12 @@ const EMULATED = record('emulated-e', {
 });
 
 describe('one record holds at most one favourite slot', () => {
-    test('emulation off on a favourited copy of a favourited profile clears the copy\'s slot', async () => {
+    test('a save that drops the old DE1 emulation key from a favourited copy clears the copy\'s slot', async () => {
         const run = await saveFromEditor({
             records: [NATIVE, EMULATED],
             slots: { 0: 'native-n', 1: 'emulated-e' },
             openId: 'emulated-e',
-            savedProfile: { ...native, de1_emulation: false },
+            savedProfile: { ...native, de1_emulation: true },
         });
         assert.equal(run.savedId, 'native-n', 'the content matched the native record');
         assert.equal(run.fetchImpl.held.get('emulated-e').visibility, 'hidden');

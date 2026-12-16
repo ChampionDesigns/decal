@@ -573,7 +573,7 @@ export function createAppBoot({
             const id = typeof frame.shotId === 'string' && frame.shotId !== '' ? frame.shotId : null;
             if (id !== null && shotProfile.get().shotId !== id) {
                 const profileName = armedProfileName();
-                const shownName = shownProfileName(workflow.get().workflow?.profile ?? null, capabilities);
+                const shownName = shownProfileName(workflow.get().workflow?.profile ?? null);
                 const steps = workflow.get().workflow?.profile?.steps;
                 const record = Object.freeze({ workflow: Object.freeze({ profile: Object.freeze({
                     title: profileName,

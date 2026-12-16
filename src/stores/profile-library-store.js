@@ -8,7 +8,7 @@ import {
     profileCreateBody, profileUpdateBody, readProfileFile, workflowApplyBody,
 } from '../data/rea-profile.js';
 import { r1LoadedProfileId, R1_SOURCE } from '../data/adapters-r.js';
-import { DE1_EMULATION_KEY, de1EmulationOf } from '../lib/de1-emulation.js';
+import { withoutDe1Emulation } from '../lib/de1-emulation.js';
 import { profileFileFormat, profileFromTcl } from '../lib/tcl-profile.js';
 import {
     readProfileListing,
@@ -200,15 +200,7 @@ export function holdsActiveRecipe(record, active) {
     if (!active || !isBody(record)) return false;
     if (sameBody(active, record.profile ?? null)) return true;
     const armed = workflowApplyBody(record);
-    return Boolean(armed) && sameBody(withoutEmulationOff(active), withoutEmulationOff(armed.profile));
-}
-
-function withoutEmulationOff(profile) {
-    if (!isBody(profile) || de1EmulationOf(profile)) return profile;
-    if (!Object.hasOwn(profile, DE1_EMULATION_KEY)) return profile;
-    const rest = { ...profile };
-    delete rest[DE1_EMULATION_KEY];
-    return rest;
+    return Boolean(armed) && sameBody(withoutDe1Emulation(active), withoutDe1Emulation(armed.profile));
 }
 
 function recordWithId(records, id) {

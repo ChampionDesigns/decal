@@ -932,7 +932,7 @@ export class SelectorScreen extends UiElement {
     };
 
     #nameOf(profile, fallback = '') {
-        return shownProfileName(profile, this.boot?.capabilities, fallback);
+        return shownProfileName(profile, fallback);
     }
 
     #refusedDuplicate(id, held) {

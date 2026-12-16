@@ -54,11 +54,11 @@ for (const [why, machineClass, shown] of [
     ['a DE1 hides', 'de1', false],
     ['a machine that is not known yet hides', null, false],
 ]) {
-    test(`${why} the native shaping row and the Chart button, the same as the DE1 emulation row`, async () => {
+    test(`${why} the native shaping row and the Chart button, and no machine draws a DE1 emulation row`, async () => {
         await withApp(machineClass, async (page) => {
             const seen = await controls(page);
             assert.deepEqual(seen, {
-                machine: machineClass, row: shown, edit: shown, entry: shown, emulation: shown,
+                machine: machineClass, row: shown, edit: shown, entry: shown, emulation: false,
             });
         });
     });
