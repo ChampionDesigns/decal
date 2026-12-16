@@ -24,6 +24,8 @@ const near = (got, want, what, tol = 0.51) => assert.ok(
     `${what}: expected ${want}, got ${got}`,
 );
 
+const snapped = (width, scale) => Math.max(1, Math.floor(width * scale + 1e-6)) / scale;
+
 /** Every row's box and its parts, in DOM order — one round trip per leaf. */
 const rowReport = (page) => page.evalFn(() => {
     const leaf = document.querySelector('settings-screen').shadowRoot.getElementById('leaf');
@@ -122,9 +124,10 @@ const bankWalk = (page) => page.evalFn(async () => {
                 width += node.getBoundingClientRect().width;
             }
         }
-        return width;
+        return width / scale;
     };
 
+    const scale = window.__screenFit.scale();
     const out = [];
     for (const leafId of leaves) {
         const category = nav.categoryOf(leafId);
@@ -139,11 +142,14 @@ const bankWalk = (page) => page.evalFn(async () => {
             out.push({
                 leaf: leafId,
                 row: row ? row.dataset.row : null,
-                rowBox: row ? { x: row.getBoundingClientRect().x, right: row.getBoundingClientRect().right } : null,
+                rowBox: row
+                    ? { x: row.getBoundingClientRect().x / scale, right: row.getBoundingClientRect().right / scale }
+                    : null,
+                scale,
                 display: style.display,
                 border: parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth),
-                width: rect.width,
-                height: rect.height,
+                width: rect.width / scale,
+                height: rect.height / scale,
                 scrollWidth: bank.scrollWidth,
                 clientWidth: bank.clientWidth,
                 items: [...bank.shadowRoot.querySelectorAll('.item')].map((item) => {
@@ -154,7 +160,7 @@ const bankWalk = (page) => page.evalFn(async () => {
                     const hit = deepFromPoint(cx, cy);
                     return {
                         label: item.textContent.trim(),
-                        width: r.width,
+                        width: r.width / scale,
                         height: r.height,
                         padding: parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight),
                         text: textWidth(item),
@@ -434,7 +440,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const [bank] = (await bankWalk(page)).filter((b) => b.row === 'machine-steam-stop');
                 assert.ok(bank, 'the steam-stop row must carry a bank');
 
-                near(bank.height, 64, 'the bank floor is --ui-control-h');
+                near(bank.height, 64 - 2 * 1 + 2 * snapped(1, bank.scale), 'the bank floor is --ui-control-h');
                 assert.ok(Math.abs(bank.width - 348) <= 6,
                     `the steam-stop bank measured ${bank.width}, Slate's is 348`);
                 assert.ok(bank.rowBox && bank.width < bank.rowBox.right - bank.rowBox.x,
@@ -673,7 +679,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     return {
                         options: [...el.shadowRoot.querySelectorAll('option')]
                             .map((option) => `${option.value}=${option.textContent}`),
-                        width: el.getBoundingClientRect().width,
+                        width: el.getBoundingClientRect().width / window.__screenFit.scale(),
                     };
                 });
                 assert.deepEqual(select.options, ['0=Normal', '1=Two Tap Stop']);
@@ -927,6 +933,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const title = leaf.shadowRoot.getElementById('leaf-heading');
                 const rows = [...leaf.shadowRoot.querySelectorAll('ui-settings-row')];
                 const heading = rows[0]?.shadowRoot?.getElementById('heading') ?? null;
+                const scale = window.__screenFit.scale();
                 return {
                     eyebrow: eyebrow ? eyebrow.textContent.trim() : null,
                     eyebrowCase: eyebrow ? getComputedStyle(eyebrow).textTransform : null,
@@ -937,10 +944,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     titleSize: parseFloat(getComputedStyle(title).fontSize),
                     rowHeadingSize: heading ? parseFloat(getComputedStyle(heading).fontSize) : null,
                     gapToTitle: eyebrow && title
-                        ? title.getBoundingClientRect().top - eyebrow.getBoundingClientRect().bottom
+                        ? (title.getBoundingClientRect().top - eyebrow.getBoundingClientRect().bottom) / scale
                         : null,
                     gapToFirstRow: title && rows[0]
-                        ? rows[0].getBoundingClientRect().top - title.getBoundingClientRect().bottom
+                        ? (rows[0].getBoundingClientRect().top - title.getBoundingClientRect().bottom) / scale
                         : null,
                 };
             });
