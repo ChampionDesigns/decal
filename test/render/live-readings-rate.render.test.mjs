@@ -19,8 +19,9 @@ const wire = (page) => page.evalFn(async () => {
     const { readMachineSnapshot } = await import('/src/data/rea-address.js');
     const { READINGS_MIN_MS } = await import('/src/lib/readings-rate.js');
 
-    const clock = { t: 100000 };
-    Date.now = () => clock.t;
+    const clock = { t: 100000, wall: 1_800_000_000_000 };
+    performance.now = () => clock.t;
+    Date.now = () => clock.wall + clock.t;
 
     const never = { status: FEED_STATUS.NEVER, value: null, receivedAt: null };
     const feeds = Object.fromEntries(Object.values(FEED).map((name) => [name, createStore(never)]));
@@ -49,6 +50,7 @@ const wire = (page) => page.evalFn(async () => {
     window.__rate = {
         minMs: READINGS_MIN_MS,
         advance(ms) { clock.t += ms; },
+        stepWall(ms) { clock.wall += ms; },
         async push(options) {
             feeds[FEED.MACHINE].set({
                 status: FEED_STATUS.LIVE, value: readMachineSnapshot(frame(options)), receivedAt: clock.t,
@@ -91,6 +93,17 @@ describe('the readings row repaints at 5 Hz, and flushes at once on the two chan
 
         const minMs = await page.evalFn(() => window.__rate.minMs);
         await advance(page, minMs);
+        const due = await push(page, { pressure: 4 });
+        assert.equal(due.pressure, 4, 'a frame after the window repaints it');
+    }));
+
+    test('a wall clock that steps back does not hold a value once the window has passed', () => mounted(async (page) => {
+        const first = await push(page, { pressure: 9 });
+        assert.equal(first.pressure, 9, 'the first frame publishes at once');
+
+        const minMs = await page.evalFn(() => window.__rate.minMs);
+        await advance(page, minMs);
+        await page.evalFn(() => window.__rate.stepWall(-3000));
         const due = await push(page, { pressure: 4 });
         assert.equal(due.pressure, 4, 'a frame after the window repaints it');
     }));

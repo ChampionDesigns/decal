@@ -59,6 +59,7 @@ const boot = createAppBoot({
     createSocket,
     location: { hostname: '127.0.0.1', protocol: 'http:' },
     clock: () => now,
+    elapsed: () => now,
     repeat: (fn) => {
         tickers.push(fn);
         return () => {

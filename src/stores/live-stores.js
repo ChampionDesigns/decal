@@ -2,6 +2,7 @@
  * THE LIVE LAYER, ASSEMBLED — one store per feed, and the wiring that fills them.
  */
 
+import { monotonicNow } from '../lib/monotonic.js';
 import { createFeedStore, DEFAULT_STALE_AFTER_MS, FEED_STATUS } from './feed-store.js';
 import { readShotStateFrame, readDisplayFrame, readUpdateFrame } from './feed-readers.js';
 import { createShotBuffer, attachShotBuffer } from './shot-buffer.js';
@@ -67,7 +68,7 @@ export function createLiveStores({
     sockets,
     devicesLink = null,
     sensorDiscovery = null,
-    clock = () => Date.now(),
+    clock = monotonicNow,
     logger = null,
     staleAfterMs = {},
     sourceSelector = null,

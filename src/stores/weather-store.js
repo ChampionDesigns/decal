@@ -2,6 +2,7 @@
  * The last reading from weather.reaplugin, held for the live screen.
  */
 
+import { monotonicNow } from '../lib/monotonic.js';
 import { createStore } from './store.js';
 import { MAX_AGE_MINUTES, WEATHER_ENDPOINT, WEATHER_PLUGIN_ID, sameFrame } from '../lib/weather-model.js';
 import { WS_CHANNELS, pluginEndpointPath } from '../data/rea-ws-channels.js';
@@ -24,7 +25,7 @@ export function weatherPath(pluginId = WEATHER_PLUGIN_ID, endpoint = WEATHER_END
 export function createWeatherStore({
     sockets = null,
     logger = null,
-    now = Date.now,
+    now = monotonicNow,
     setTimer = setTimeout,
     clearTimer = clearTimeout,
 } = {}) {

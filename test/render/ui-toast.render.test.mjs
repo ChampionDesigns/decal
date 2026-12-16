@@ -268,6 +268,28 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'and it leaves once focus does — the remaining time, not a fresh clock');
             }));
 
+        test('a wall clock that steps back during a pause does not add to the time left',
+            () => mounted(async (page) => {
+                await page.evalFn(() => {
+                    const t = document.getElementById('t1');
+                    const n = document.createElement('div');
+                    n.setAttribute('duration', '1000');
+                    n.innerHTML = '<button id="step-me">Later</button>';
+                    t.appendChild(n);
+                });
+                await sleep(400);
+                await page.evalFn(() => {
+                    const realNow = Date.now;
+                    Date.now = () => realNow() - 3000;
+                    document.getElementById('step-me').focus();
+                    document.getElementById('step-me').blur();
+                });
+                await sleep(1300);
+                await page.settle(2);
+                assert.equal(await page.count('#step-me'), 0,
+                    'the notice left on its remaining time, not on time the step added');
+            }));
+
         test('pressing the card dismisses it', () => mounted(async (page) => {
             await page.recordEvents('#t1', ['ui-toast-dismiss']);
             await page.click('#n-info', { offset: { x: 8, y: 8 } });

@@ -8,6 +8,7 @@ import {
     reconnectDelay,
 } from '../src/data/reconnect-policy.js';
 import { reconnectingSocketFactory } from '../src/data/rea-sockets.js';
+import { steppedClocks } from './harness/stepped-clocks.js';
 
 const BASE = 'ws://machine.local:8080';
 
@@ -32,19 +33,19 @@ function fakeSocketClass(instances) {
     };
 }
 
-function rig(t, path, { random = () => 0 } = {}) {
+function rig(t, path, { random = () => 0, clocks = null } = {}) {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     let clock = 0;
     const instances = [];
     const create = reconnectingSocketFactory({
         WebSocket: fakeSocketClass(instances),
         timeoutInterval: 1e9,
-        now: () => clock,
+        ...(clocks ? null : { now: () => clock }),
         random,
     });
     const socket = create(`${BASE}${path}`);
     t.after(() => { try { socket.close(); } catch { /* closed */ } });
-    const pass = (ms) => { clock += ms; t.mock.timers.tick(ms); };
+    const pass = (ms) => { clock += ms; clocks?.advance(ms); t.mock.timers.tick(ms); };
     const nextAttemptAfter = () => {
         const before = instances.length;
         let waited = 0;
@@ -139,6 +140,23 @@ describe('a socket built by the factory follows its policy', () => {
         assert.equal(r.nextAttemptAfter(), 4500);
         r.latest().serverOpen();
         r.pass(RECONNECT_POLICY[RECONNECT_CLASS.CRITICAL].stableAfterMs);
+        r.latest().serverDrop();
+        assert.equal(r.nextAttemptAfter(), 2000);
+    });
+
+    test('a wall clock that steps back does not keep the back-off after a stable link', (t) => {
+        const clocks = steppedClocks();
+        t.after(() => clocks.restore());
+        const r = rig(t, '/ws/v1/devices', { clocks });
+        r.latest().serverDrop();
+        r.nextAttemptAfter();
+        r.latest().serverDrop();
+        r.nextAttemptAfter();
+        r.latest().serverDrop();
+        assert.equal(r.nextAttemptAfter(), 4500);
+        r.latest().serverOpen();
+        r.pass(RECONNECT_POLICY[RECONNECT_CLASS.CRITICAL].stableAfterMs);
+        clocks.stepWall(-3000);
         r.latest().serverDrop();
         assert.equal(r.nextAttemptAfter(), 2000);
     });

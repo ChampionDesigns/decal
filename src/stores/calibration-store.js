@@ -2,6 +2,7 @@
  * The two calibration surfaces, over four routes.
  */
 
+import { monotonicNow } from '../lib/monotonic.js';
 import { callRoute } from '../data/rea-routes.js';
 import { createStore } from './store.js';
 
@@ -129,7 +130,7 @@ export function createCalibrationStore({
     confirmMs = 500,
     confirmLimitMs = 3000,
     stallMs = 30000,
-    now = () => Date.now(),
+    now = monotonicNow,
     setTimer = (fn, ms) => setTimeout(fn, ms),
     clearTimer = (id) => clearTimeout(id),
 } = {}) {

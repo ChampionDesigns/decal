@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createTtlCache, DE1_CACHE_SPECS, freezeDeep } from '../src/data/rea-cache.js';
+import { steppedClocks } from './harness/stepped-clocks.js';
 import {
     createDe1SettingsClient,
     DE1_SETTINGS_PATH,
@@ -67,6 +68,22 @@ describe('createTtlCache demands a payoff', () => {
         const stale = cache.read();
         assert.equal(stale.fresh, false);
         assert.equal(stale.value, null, 'an expired read must not carry the old value');
+    });
+
+    test('a wall clock that steps back does not keep an expired entry fresh', () => {
+        const clocks = steppedClocks();
+        try {
+            const cache = createTtlCache({ name: 'c', ttlMs: 100, payoff: 'a real reason, stated' });
+            cache.write({ fan: 40 });
+            clocks.advance(100);
+            clocks.stepWall(-3000);
+            const stale = cache.read();
+            assert.equal(stale.fresh, false);
+            assert.equal(stale.value, null, 'an expired read must not carry the old value');
+            assert.equal(stale.ageMs, 100);
+        } finally {
+            clocks.restore();
+        }
     });
 
     test('invalidate is immediate', () => {
@@ -160,6 +177,21 @@ describe('read-through and write-through', () => {
         now.advance(60000);
         await client.readSettings();
         assert.equal(calls.length, 2);
+    });
+
+    test('a wall clock that steps back does not serve an expired read from the cache', async () => {
+        const clocks = steppedClocks();
+        try {
+            const { calls, client } = harness({ plan: () => ok({ fan: 40 }) });
+            await client.readSettings();
+            assert.equal(calls.length, 1);
+            clocks.advance(60000);
+            clocks.stepWall(-3000);
+            await client.readSettings();
+            assert.equal(calls.length, 2);
+        } finally {
+            clocks.restore();
+        }
     });
 
     test('the two caches have their own TTLs', async () => {

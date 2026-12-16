@@ -2,6 +2,7 @@
  * The two DE1 settings reads — the only two cached routes in Decal.
  */
 
+import { monotonicNow } from '../lib/monotonic.js';
 import { DE1_CACHE_SPECS, createTtlCache } from './rea-cache.js';
 
 export const DE1_SETTINGS_PATH = '/machine/settings';
@@ -71,7 +72,7 @@ const specOf = (key) => DE1_CACHE_SPECS.find((spec) => spec.key === key);
  * @param {object} transport  from createReaTransport
  * @param {{now?: Function}} [options]
  */
-export function createDe1SettingsClient(transport, { now = Date.now } = {}) {
+export function createDe1SettingsClient(transport, { now = monotonicNow } = {}) {
     const caches = Object.freeze(Object.fromEntries(
         DE1_CACHE_SPECS.map((spec) => [spec.key, createTtlCache({ ...spec, now })]),
     ));

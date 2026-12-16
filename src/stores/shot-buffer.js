@@ -2,6 +2,7 @@
  * THE SHOT-SO-FAR BUFFER — required client state, not a cache.
  */
 
+import { monotonicNow } from '../lib/monotonic.js';
 import { createStore, UNCHANGED } from './store.js';
 import { FEED_STATUS } from './feed-store.js';
 import { SHOT_STATE, isShotRunning } from './feed-readers.js';
@@ -36,7 +37,7 @@ function emptyState() {
 }
 
 export function createShotBuffer({
-    clock = () => Date.now(),
+    clock = monotonicNow,
     maxSamples = DEFAULT_MAX_SAMPLES,
     logger = null,
     chooseSources = null,

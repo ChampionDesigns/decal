@@ -2,6 +2,7 @@
  * DE1 sensor calibration over GET and PUT /machine/calibration/<target>.
  */
 
+import { monotonicNow } from '../lib/monotonic.js';
 import { callRoute } from '../data/rea-routes.js';
 import { createStore } from './store.js';
 import { READING_FRESHNESS, freshnessOf } from '../lib/feed-freshness.js';
@@ -47,7 +48,7 @@ export function createSensorCalibrationStore({
     transport,
     machineClass = () => null,
     logger = NOOP_LOGGER,
-    now = () => Date.now(),
+    now = monotonicNow,
 } = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createSensorCalibrationStore: a transport must be injected (see createReaTransport)');

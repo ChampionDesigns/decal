@@ -3211,23 +3211,22 @@ for (const geometry of GATE_A_GEOMETRIES) {
                             await revisit('maintenance-machine-descaling');
                             const before = await mark();
                             await page.evalFn(() => {
-                                const realNow = Date.now;
-                                window.__realDateNow = realNow;
-                                window.__dateOffset = 0;
-                                Date.now = () => realNow() + window.__dateOffset;
+                                const realNow = performance.now.bind(performance);
+                                window.__clockOffset = 0;
+                                performance.now = () => realNow() + window.__clockOffset;
                                 return true;
                             });
                             try {
                                 await startProcedure('descale');
                                 await writesAre(before, { requests: [], steam: [0] }, 'cooling');
-                                await page.evalFn(() => { window.__dateOffset = 20 * 60 * 1000 + 1000; return true; });
+                                await page.evalFn(() => { window.__clockOffset = 20 * 60 * 1000 + 1000; return true; });
                                 await writesAre(before, { requests: [], steam: [0, 160] }, 'the limit turns it back on');
                                 const view = await viewShows('the page says why', 'note',
                                     /The steam heater did not cool down\. Try again once it is cold\./);
                                 assert.equal(view.view.action, 'Start');
                                 assert.equal(view.view.status, null);
                             } finally {
-                                await page.evalFn(() => { Date.now = window.__realDateNow; return true; });
+                                await page.evalFn(() => { delete performance.now; return true; });
                             }
                         });
 

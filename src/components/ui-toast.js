@@ -4,6 +4,7 @@
 
 import { css, html } from 'lit';
 import { UiElement } from 'src/components/base.js';
+import { monotonicNow } from 'src/lib/monotonic.js';
 
 export const DEFAULT_TOAST_DURATION = 2400;
 
@@ -365,14 +366,14 @@ export class UiToast extends UiElement {
     #schedule(notice) {
         const clock = this.#clocks.get(notice);
         if (!clock || clock.remaining <= 0) return;
-        clock.startedAt = Date.now();
+        clock.startedAt = monotonicNow();
         clock.handle = setTimeout(() => this.dismiss(notice, 'timeout'), clock.remaining);
     }
 
     #pause() {
         if (this.#paused) return;
         this.#paused = true;
-        const now = Date.now();
+        const now = monotonicNow();
         for (const clock of this.#clocks.values()) {
             if (!clock.handle) continue;
             clearTimeout(clock.handle);

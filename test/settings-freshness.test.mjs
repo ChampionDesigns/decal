@@ -43,6 +43,7 @@ function bootWith() {
         createSocket,
         location: LOCATION,
         clock: () => now,
+        elapsed: () => now,
         repeat: (fn, ms) => { ticks.push({ fn, ms }); return () => ticks.splice(ticks.indexOf(ticks.find((t) => t.fn === fn)), 1); },
     });
     return {
