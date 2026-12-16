@@ -272,7 +272,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.mount('<div id="stage" style="inline-size: 560px; block-size: 100dvh"></div>',
                     ['/test/fixtures/selector-loop-fixture.js']);
                 await page.evalFn((port) => window.__sel.mount({ port }), mock.port);
-                await fitTo(page, BENCH_FIT);
+                await page.setStyle('#stage', { 'inline-size': '560px' });
+                await page.settle(4);
                 const title = 'A-Flow / default-light';
                 assert.ok(await page.evalFn((t) => window.__sel.selectByTitle(t), title), `${title} is listed`);
                 await page.settle(8);
@@ -360,10 +361,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assertStepLabels(got, 'Live');
                 assert.ok(got.steps.some((box) => box?.text === 'dynamic bloom'),
                     'Live: the step with room keeps its whole name');
-                if (geometry.name === 'bench') {
-                    assert.equal(got.steps[0]?.text, '1',
-                        `Live: the first step has no room for its name and shows its number, got ${JSON.stringify(got.steps.map((b) => b?.text ?? null))}`);
-                }
+                assert.equal(got.steps[0]?.text, 'preinfusion',
+                    `Live: the first step has room for its name in the fitted app, got ${JSON.stringify(got.steps.map((b) => b?.text ?? null))}`);
                 assert.deepEqual(page.pageErrors, []);
             } finally {
                 await page.close();

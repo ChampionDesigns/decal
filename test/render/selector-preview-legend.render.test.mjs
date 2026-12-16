@@ -28,6 +28,11 @@ const AXIS = `${S} >>> #axis-x`;
 const PLOT = `${S} >>> #preview >>> [part="plot"]`;
 const FRAME = `${S} >>> #preview >>> [part="frame"]`;
 
+const box = async (page, selector) => {
+    const [rect, scale] = await Promise.all([page.box(selector), page.fitScale()]);
+    return Object.fromEntries(Object.entries(rect).map(([name, value]) => [name, value / scale]));
+};
+
 const px = (value) => parseFloat(value);
 const near = (got, want, what, tol = 0.51) => assert.ok(
     Math.abs(got - want) <= tol, `${what}: expected ${want}, got ${got}`,
@@ -199,18 +204,18 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const gap = px(await page.resolveToken('--ui-space-2', 'block-size'));
                 const plotFloor = px(await page.resolveToken('--ui-chart-min-h', 'block-size'));
 
-                const row = await page.box(KEY_ROW);
+                const row = await box(page, KEY_ROW);
                 near(row.height, chipH, 'the key row is one chip tall — the chips wrapped');
 
-                const legendRow = await page.box(`${S} >>> #preview >>> [part="legend"]`);
+                const legendRow = await box(page, `${S} >>> #preview >>> [part="legend"]`);
                 near(legendRow.height, chipH + gap, 'the legend row is the card-s own reserve');
 
-                const plot = await page.box(PLOT);
+                const plot = await box(page, PLOT);
                 assert.ok(plot.height >= plotFloor - 0.51,
                     `the plot is under its floor: ${plot.height} < ${plotFloor}`);
 
-                const frame = await page.box(FRAME);
-                const foot = await page.box(`${S} >>> #preview >>> [part="foot"]`);
+                const frame = await box(page, FRAME);
+                const foot = await box(page, `${S} >>> #preview >>> [part="foot"]`);
                 const content = legendRow.height + plot.height + foot.height;
                 const pad = px(await page.prop(FRAME, 'padding-top'))
                     + px(await page.prop(FRAME, 'padding-bottom'));
