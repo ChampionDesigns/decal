@@ -297,7 +297,9 @@ export function createPistonPurgeStore({
                 }
                 if (result.status === 409) {
                     stopRequested = false;
-                    return patch({ phase: PURGE_PHASE.IDLE, step: -1, refusal: null, outcome: null, error: null });
+                    return patch({
+                        phase: PURGE_PHASE.IDLE, step: -1, refusal: null, outcome: null, error: null, stopFailed: false,
+                    });
                 }
                 if (log && log.warn) log.warn(`piston purge request failed: ${result.message}`);
                 return patch({ phase: PURGE_PHASE.FAILED, error: result.status ?? null });

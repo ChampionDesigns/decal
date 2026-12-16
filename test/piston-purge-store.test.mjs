@@ -195,6 +195,26 @@ describe('support', () => {
         assert.equal(store.get().phase, PURGE_PHASE.IDLE);
     });
 
+    test('a Stop the app did not take, then a superseded 409: idle, with no stop failure left behind', async () => {
+        let answer;
+        const { store, idle } = rig({
+            post: () => new Promise((resolve) => { answer = resolve; }),
+            idleAnswer: async () => false,
+        });
+        await store.load();
+        const started = store.start();
+        await tick();
+        await store.stop();
+        assert.equal(idle.length, 1);
+        assert.equal(store.get().stopFailed, true);
+        answer(conflict(SUPERSEDED_BODY));
+        await started;
+        assert.equal(store.get().phase, PURGE_PHASE.IDLE);
+        assert.equal(store.get().supported, true);
+        assert.equal(store.get().needed, true);
+        assert.equal(store.get().stopFailed, false);
+    });
+
     test('a socket frame updates the status and the flag', async () => {
         const { store, sockets } = rig();
         await store.load();
