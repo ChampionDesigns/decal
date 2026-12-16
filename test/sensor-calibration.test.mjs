@@ -594,6 +594,74 @@ describe('the sensor calibration store', () => {
         assert.equal(h.store.capture('pressure'), null);
     });
 
+    for (const [how, cut] of [
+        ['a link loss', (h) => h.store.lapse()],
+        ['a machine change', (h) => h.store.forget()],
+    ]) {
+        test(`a capture taken before ${how} is not used after it`, async () => {
+            const h = harness();
+            await h.store.load();
+            for (let i = 0; i < 5; i += 1) {
+                h.store.observe(frame({ pressure: 6.1, temperature: 92 }));
+                h.advance(1000);
+            }
+            h.store.capture('pressure');
+            h.store.capture('temperature');
+            const entry = h.store.get().targets.pressure;
+            const shown = {
+                generation: h.store.get().generation, current: entry.current, captured: entry.captured,
+            };
+            cut(h);
+            await h.store.load();
+            h.store.observe(frame({ pressure: 6.1, temperature: 92 }));
+            assert.equal(h.store.get().targets.pressure.captured, null);
+            assert.equal(h.store.get().targets.temperature.captured, null);
+            assert.equal((await h.store.correct('pressure', 6.0, shown)).outcome, SENSOR_OUTCOME.INVALID);
+            assert.equal((await h.store.correct('pressure', 6.0)).outcome, SENSOR_OUTCOME.INVALID);
+            assert.equal(h.puts().length, 0);
+
+            h.store.capture('pressure');
+            assert.equal((await h.store.correct('pressure', 6.0)).outcome, SENSOR_OUTCOME.WRITTEN);
+            assert.equal(h.puts().length, 1);
+        });
+    }
+
+    test('a watched machine feed that goes stale or closes clears every capture', () => {
+        const listeners = new Set();
+        const feed = {
+            subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+            send(state) { for (const listener of listeners) listener(state); },
+        };
+        const h = harness();
+        const unwatch = h.store.watch(feed);
+        for (const state of [
+            { status: 'stale', receivedAt: 1, staleLatched: true, sourceOpen: false },
+            { status: 'stale', receivedAt: 1 },
+            { status: 'unavailable', receivedAt: 1 },
+            { status: 'never', receivedAt: null },
+        ]) {
+            h.store.observe(frame({ pressure: 6.1 }));
+            h.store.capture('pressure');
+            feed.send({ status: 'live', receivedAt: 1, value: frame({ pressure: 6.1 }) });
+            assert.ok(Number.isFinite(h.store.get().targets.pressure.captured), 'a live frame keeps the capture');
+            feed.send(state);
+            assert.equal(h.store.get().targets.pressure.captured, null, state.status);
+        }
+        unwatch();
+        assert.equal(listeners.size, 0);
+        h.store.watch(feed);
+        h.store.stop();
+        assert.equal(listeners.size, 0);
+    });
+
+    test('a lapse with no capture publishes nothing new', () => {
+        const h = harness();
+        h.store.lapse();
+        const version = h.store.get().version;
+        h.store.lapse();
+        assert.equal(h.store.get().version, version);
+    });
+
     test('forget clears the values and the samples', async () => {
         const h = harness();
         await h.store.load();

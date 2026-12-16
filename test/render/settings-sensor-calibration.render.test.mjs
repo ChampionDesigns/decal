@@ -326,6 +326,28 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(seen.pressure.capture.disabled, true);
         });
 
+        test('a capture taken before the feed stops is gone when it comes back, and the page asks for a new one', async () => {
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+            await click('sensor-pressure-capture');
+            await enter('sensor-pressure-reference', 6.2);
+            const before = await view();
+            assert.match(before.pressure.captured, /^6\.10 /);
+            assert.equal(before.pressure.calibrate.disabled, false);
+
+            await page.evalFn(() => window.__settings.machineReadings(null));
+            await page.settle();
+            await page.evalFn((r) => window.__settings.machineReadings(r), READINGS);
+            await page.settle();
+            const seen = await view();
+            assert.equal(seen.pressure.captured, '—');
+            assert.equal(seen.pressure.calibrate.disabled, true);
+            assert.equal(seen.pressure.capture.disabled, false);
+            await click('sensor-pressure-calibrate');
+            assert.equal((await view()).confirmOpen, false);
+            assert.equal((await view()).server.puts.length, before.server.puts.length);
+        });
+
         test('the page fits the pane and does not scroll sideways', async () => {
             const seen = await view();
             assert.ok(seen.width > 0 && seen.width <= seen.paneWidth + 0.51,

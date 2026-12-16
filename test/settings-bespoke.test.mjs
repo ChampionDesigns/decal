@@ -1339,6 +1339,12 @@ describe('bespoke-leaves-nine: TWENTY-TWO, named, and each one a leaf the tree h
         assert.match(LEAF_CODE, /repeat\(auto-fit, minmax\(min\(var\(--_ui-lighting-col-min\), 100%\), 1fr\)\)/);
     });
 
+    test('the sensor calibration store watches the machine feed for the life of the model', () => {
+        const model = stripComments(read('src/screens/settings-model.js'));
+        assert.match(model, /sensorCalibration\?\.watch\(boot\.live\.feed\(FEED\.MACHINE\)\)/);
+        assert.match(model, /onMachineForget\?\.\(\(\) => \{[^}]*sensorCalibration\?\.forget\(\)/);
+    });
+
     test('the three gated leaves ask before they render AND before they read', () => {
         for (const capability of ['ledStrip', 'scaleCalibration', 'wakeSchedule']) {
             assert.match(LEAF_CODE, new RegExp(`#allowed\\('${capability}'\\)`), `${capability} is not gated`);
