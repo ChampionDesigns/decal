@@ -679,3 +679,65 @@ describe('a purge that ends with a park', () => {
         assert.deepEqual(clock.pending(), []);
     });
 });
+
+describe('a Stop whose answer is still open when the queue ends', () => {
+    async function queuedWithOpenStop() {
+        let release;
+        const parts = rig({ idleAnswer: () => new Promise((done) => { release = done; }) });
+        await parts.store.load();
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await parts.store.start();
+        parts.machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
+        assert.equal(parts.store.get().phase, PURGE_PHASE.QUEUED);
+        const seen = [];
+        parts.store.subscribe((s) => seen.push(s));
+        const pending = parts.store.stop();
+        parts.machine.show(MACHINE_STATE.IDLE);
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        return { ...parts, seen, pending, release: (value) => release(value) };
+    }
+
+    const showedStopped = (seen) => seen.some((s) => s.phase === PURGE_PHASE.FINISHED
+        && s.outcome && s.outcome.result === 'stopped');
+
+    test('no Stopped before the answer, and Stopped when the answer says the stop took', async () => {
+        const { store, seen, pending, release } = await queuedWithOpenStop();
+        assert.equal(showedStopped(seen), false, 'nothing says Stopped while the answer is open');
+        assert.notEqual(store.get().phase, PURGE_PHASE.REFUSED);
+        release(true);
+        await pending;
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'stopped' });
+        assert.equal(store.get().stopFailed, false);
+        assert.equal(store.get().refusal, null);
+    });
+
+    test('a Stop the app does not take shows the failure, and never Stopped', async () => {
+        const { store, seen, pending, release } = await queuedWithOpenStop();
+        release(false);
+        await pending;
+        assert.equal(showedStopped(seen), false, 'Stopped is never shown');
+        assert.equal(store.get().stopFailed, true);
+        assert.equal(store.get().phase, PURGE_PHASE.REFUSED);
+        assert.equal(store.get().outcome, null);
+    });
+
+    test('a Stop request that throws shows the failure, and never Stopped', async () => {
+        let fail;
+        const { store, machine } = rig({ idleAnswer: () => new Promise((_, reject) => { fail = reject; }) });
+        await store.load();
+        machine.show(MACHINE_STATE.IDLE);
+        await store.start();
+        machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
+        const seen = [];
+        store.subscribe((s) => seen.push(s));
+        const pending = store.stop();
+        machine.show(MACHINE_STATE.IDLE);
+        fail(new Error('down'));
+        await pending;
+        assert.equal(showedStopped(seen), false);
+        assert.equal(store.get().stopFailed, true);
+        assert.equal(store.get().phase, PURGE_PHASE.REFUSED);
+    });
+});

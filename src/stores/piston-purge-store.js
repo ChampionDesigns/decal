@@ -75,6 +75,8 @@ export function createPistonPurgeStore({
     let reading = null;
     let lastSubstate = null;
     let stopRequested = false;
+    let stopTaken = false;
+    let leftQueue = false;
     let before = null;
     let startRaw = null;
     let cancelTimer = null;
@@ -123,14 +125,21 @@ export function createPistonPurgeStore({
         }
     };
 
-    const refuse = () => {
+    const endStop = () => {
+        stopRequested = false;
+        stopTaken = false;
+        leftQueue = false;
+    };
+
+    const refuse = (extra = {}) => {
         clearTimer();
-        patch({ phase: PURGE_PHASE.REFUSED, refusal: refusalReason(before, reading) });
+        endStop();
+        patch({ phase: PURGE_PHASE.REFUSED, refusal: refusalReason(before, reading), ...extra });
     };
 
     const finish = () => {
         clearTimer();
-        stopRequested = false;
+        endStop();
         patch({ phase: PURGE_PHASE.FINISHED, step: PURGE_STEPS, outcome: null });
         const mine = epoch;
         arm(RESULT_WINDOW_MS, async () => {
@@ -142,8 +151,8 @@ export function createPistonPurgeStore({
 
     const stopQueued = () => {
         clearTimer();
-        stopRequested = false;
-        patch({ phase: PURGE_PHASE.FINISHED, step: PURGE_STEPS, outcome: STOPPED_OUTCOME });
+        endStop();
+        patch({ phase: PURGE_PHASE.FINISHED, step: PURGE_STEPS, outcome: STOPPED_OUTCOME, stopFailed: false });
     };
 
     const observe = (next) => {
@@ -177,8 +186,11 @@ export function createPistonPurgeStore({
             return;
         }
         if (phase === PURGE_PHASE.QUEUED && next && !isPurgeQueued(next)) {
-            if (stopRequested) stopQueued();
-            else refuse();
+            if (stopTaken) stopQueued();
+            else if (stopRequested) {
+                leftQueue = true;
+                patch({});
+            } else refuse();
             return;
         }
         if (phase === PURGE_PHASE.RUNNING) {
@@ -264,7 +276,7 @@ export function createPistonPurgeStore({
             clearTimer();
             reading = null;
             lastSubstate = null;
-            stopRequested = false;
+            endStop();
             before = null;
             startRaw = null;
             store.set({ ...EMPTY });
@@ -277,7 +289,7 @@ export function createPistonPurgeStore({
                 PURGE_PHASE.RUNNING, PURGE_PHASE.FINISHING].includes(current.phase)) return current;
             const mine = ++epoch;
             before = reading;
-            stopRequested = false;
+            endStop();
             startRaw = current.status ? current.status.raw : null;
             patch({
                 phase: PURGE_PHASE.SENDING, step: -1, refusal: null, outcome: null, error: null, stopFailed: false,
@@ -296,7 +308,7 @@ export function createPistonPurgeStore({
                     return patch({ supported: false, status: null, phase: PURGE_PHASE.IDLE });
                 }
                 if (result.status === 409) {
-                    stopRequested = false;
+                    endStop();
                     return patch({
                         phase: PURGE_PHASE.IDLE, step: -1, refusal: null, outcome: null, error: null, stopFailed: false,
                     });
@@ -321,8 +333,19 @@ export function createPistonPurgeStore({
                 if (log && log.warn) log.warn(`piston purge stop threw: ${error && error.message}`);
             }
             if (mine !== epoch) return store.get();
-            if (!sent) stopRequested = false;
-            return patch({ stopFailed: !sent });
+            const ended = leftQueue && store.get().phase === PURGE_PHASE.QUEUED;
+            if (sent) {
+                stopTaken = true;
+                if (ended) stopQueued();
+                else patch({ stopFailed: false });
+                return store.get();
+            }
+            if (ended) {
+                refuse({ stopFailed: true });
+                return store.get();
+            }
+            endStop();
+            return patch({ stopFailed: true });
         },
 
         dismiss() {
