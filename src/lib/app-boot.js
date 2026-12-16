@@ -6,26 +6,31 @@ import { createReaTransport, reaBaseUrl, reaSocketBase, DEFAULT_TIMEOUT_MS } fro
 import { REA_ERROR, ReaError, reaFailure } from '../data/rea-errors.js';
 import { createReaRoutes } from '../data/rea-routes.js';
 import { createReaSockets } from '../data/rea-sockets.js';
+import { createPistonPurgeStore } from '../stores/piston-purge-store.js';
+import { MACHINE_STATE } from '../data/machine-state.js';
 import { createDevicesLink } from '../data/rea-devices.js';
 import { createSensorDiscovery } from '../data/rea-sensors.js';
 import { createShotSourceSelector } from '../stores/shot-source-selector.js';
 import { createLiveStores, FEED } from '../stores/live-stores.js';
-import { SHOT_STATE } from '../stores/feed-readers.js';
+import { FEED_STATUS } from '../stores/feed-store.js';
+import { SHOT_STATE, isShotRunning } from '../stores/feed-readers.js';
 import { createWeatherStore } from '../stores/weather-store.js';
 import { createCapabilitiesStore } from '../stores/capabilities-store.js';
 import { shownProfileName } from './profile-name.js';
 import { createMachineInfoStore } from '../stores/machine-info-store.js';
 import { createWorkflowStore } from '../stores/workflow-store.js';
-import { createMachineStateStore } from '../stores/machine-state-store.js';
+import { createMachineStateStore, REQUEST_STATUS } from '../stores/machine-state-store.js';
 import { createProfileArmStore } from '../stores/profile-arm-store.js';
 import { createProfileEditorStore, SAVE_STATUS } from '../stores/profile-editor-store.js';
 import { FOLLOW_RESULT, createProfileLibraryStore } from '../stores/profile-library-store.js';
 import { PROFILE_VISIBILITY, profileVisibilityOf } from '../data/rea-profile.js';
 import { createScaleTareStore } from '../stores/scale-tare-store.js';
-import { createShotsStore } from '../stores/shots-store.js';
-import { PLUGINS_STATUS, createPluginsStore } from '../stores/plugins-store.js';
+import { SHOTS_STATUS, SHOT_ORDER, createShotsStore } from '../stores/shots-store.js';
+import { storageChanges, visibilityResume } from './page-resume.js';
+import { MANAGE_TOKEN_KEY, PLUGINS_STATUS, createPluginsStore } from '../stores/plugins-store.js';
 import { createSettingsStore } from '../stores/settings-store.js';
 import { createCupWarmerStore } from '../stores/cup-warmer.js';
+import { WAKE_PROFILE_KEY, createWakeProfileStore } from '../stores/wake-profile-store.js';
 import { createAppSettingsStore } from '../stores/app-settings-store.js';
 import { createStore } from '../stores/store.js';
 import { createReaKvBackend } from '../data/rea-kv-backend.js';
@@ -50,6 +55,7 @@ export const SAVED_SHOT = Object.freeze({
 
 export const SAVED_SHOT_ATTEMPTS = 6;
 export const SAVED_SHOT_RETRY_MS = 500;
+export const MISSED_SHOT_INTERVAL_MS = 5000;
 
 const CAPABILITY_RETRIES = 5;
 const CAPABILITY_RETRY_FIRST_MS = 500;
@@ -95,6 +101,8 @@ export function createAppBoot({
     timeoutMs = undefined,
     backends = null,
     proxyToken = null,
+    onResume = null,
+    onStorage = null,
 } = {}) {
     assertRouteTable(routeTable);
     const log = logger && logger.scope ? logger.scope('boot') : logger;
@@ -251,6 +259,7 @@ export function createAppBoot({
     async function adoptSavedProfile(savedId, supersededIds, follow) {
         try {
             await followSave(savedId, supersededIds, follow);
+            if (follow.visible) await followWakeProfile(savedId, supersededIds);
             await library.refresh();
 
             const saved = library.recordFor(savedId);
@@ -280,6 +289,17 @@ export function createAppBoot({
         }
     }
 
+    async function followWakeProfile(savedId, supersededIds) {
+        const read = await settings.load(WAKE_PROFILE_KEY);
+        if (read.failed) return;
+        const held = read.value;
+        if (typeof held !== 'string' || held === savedId || !supersededIds.includes(held)) return;
+        const moved = await settings.set(WAKE_PROFILE_KEY, savedId);
+        note(moved.ok ? 'info' : 'warn', moved.ok
+            ? `profile editor: the wake profile follows the save (${held} -> ${savedId})`
+            : `profile editor: the wake profile did not follow the save of ${savedId}`);
+    }
+
     async function followSave(savedId, supersededIds, { visible, hidden }) {
         if (!visible) {
             note('warn', `profile editor: ${savedId} is not visible — the favourite slots stay `
@@ -293,6 +313,8 @@ export function createAppBoot({
         } else if (followed.result === FOLLOW_RESULT.CLEARED) {
             note('info', `profile editor: favourite slot ${slot} cleared — ${savedId} already has a slot `
                 + `and the save hid ${from}`);
+        } else if (followed.result === FOLLOW_RESULT.FAILED && slot === null) {
+            note('warn', `profile editor: the favourite rail could not be read, so no slot follows the save of ${savedId}`);
         } else if (followed.result === FOLLOW_RESULT.FAILED) {
             note('warn', `profile editor: favourite slot ${slot} did not follow the save `
                 + `(${from} -> ${savedId}): ${followed.result}`);
@@ -317,10 +339,32 @@ export function createAppBoot({
 
     let finishedShotId = null;
     let unwatchShotState = null;
+    let missedShotProbe = null;
+    let missedShotProbedAt = null;
+    let unwatchResume = null;
+    let unwatchStorage = null;
 
     const plugins = createPluginsStore({ transport, logger, tokenStore: storage });
 
     const settings = createSettingsStore({ storage, capabilities, logger: logger ?? undefined });
+    const wakeProfile = createWakeProfileStore({
+        machine: live.feed(FEED.MACHINE),
+        settings,
+        storage,
+        library,
+        workflow,
+        logger,
+        now: clock,
+        later,
+    });
+    const pistonPurge = createPistonPurgeStore({
+        transport,
+        sockets,
+        machine: live.feed(FEED.MACHINE),
+        requestIdle: async () => (await machineState.request(MACHINE_STATE.IDLE)).status === REQUEST_STATUS.SENT,
+        later,
+        logger,
+    });
     const cupWarmer = createCupWarmerStore({
         routes: api,
         readCapabilities: () => capabilities.entries(),
@@ -351,6 +395,7 @@ export function createAppBoot({
     let libraryRead = null;
     let shotsRead = null;
     let cupWarmerRead = null;
+    let pistonPurgeRead = null;
     /** The id of the connected machine on the last readable devices frame, or null. */
     let machineId = null;
     /** Whether the connection feed's own source was open on the last frame. */
@@ -469,6 +514,48 @@ export function createAppBoot({
         return shotsRead;
     }
 
+    function shotRunning() {
+        const state = live.feed(FEED.SHOT_STATE).get();
+        if (!state || state.sourceOpen !== true || state.status !== FEED_STATUS.LIVE) return false;
+        return isShotRunning(state.value);
+    }
+
+    function probeMissedShot() {
+        if (destroyed) return Promise.resolve(null);
+        if (missedShotProbe) return missedShotProbe;
+        if (savedShot.get().status === SAVED_SHOT.WAITING) return Promise.resolve(null);
+        const now = clock();
+        if (missedShotProbedAt !== null && now - missedShotProbedAt < MISSED_SHOT_INTERVAL_MS) {
+            return Promise.resolve(null);
+        }
+        missedShotProbedAt = now;
+        missedShotProbe = (async () => {
+            const latest = await shots.readLatest();
+            if (destroyed) return null;
+            if (!latest.ok) {
+                missedShotProbedAt = null;
+                return null;
+            }
+            if (latest.id === null || shotRunning() || savedShot.get().status === SAVED_SHOT.WAITING) return null;
+            const held = shots.get();
+            if (held.status !== SHOTS_STATUS.READY && held.status !== SHOTS_STATUS.FAILED) {
+                missedShotProbedAt = null;
+                return null;
+            }
+            if (held.offset !== 0 || held.order !== SHOT_ORDER.NEWEST_FIRST) return null;
+            const newest = held.items.length && held.items[0] ? held.items[0].id : null;
+            if (held.status === SHOTS_STATUS.READY && newest === latest.id) return null;
+            note('info', `shot ${latest.id} is newer than the list; re-reading it`);
+            return askShots();
+        })()
+            .catch((error) => {
+                note('warn', `the latest shot probe threw: ${error && error.message}`);
+                return null;
+            })
+            .finally(() => { missedShotProbe = null; });
+        return missedShotProbe;
+    }
+
     function armedProfileName() {
         const document_ = workflow.get().workflow;
         const title = document_ && document_.profile ? document_.profile.title : null;
@@ -544,6 +631,15 @@ export function createAppBoot({
         return cupWarmerRead;
     }
 
+    function askPistonPurge() {
+        pistonPurgeRead = Promise.resolve(pistonPurge.load())
+            .catch((error) => {
+                note('warn', `the piston purge read threw: ${error && error.message}`);
+                return null;
+            });
+        return pistonPurgeRead;
+    }
+
     /** Called when the machine is replaced, so a store holding per-machine state drops it. */
     const machineForgetters = new Set();
 
@@ -553,6 +649,7 @@ export function createAppBoot({
         machineInfo.forget();
         workflow.forget();
         cupWarmer.invalidate();
+        pistonPurge.forget();
         live.invalidateSensors();
         for (const forget of machineForgetters) {
             try { forget(); } catch (error) { log?.error?.('a machine forgetter threw', error); }
@@ -565,6 +662,7 @@ export function createAppBoot({
         askWorkflow();
         askMachineInfo();
         askCupWarmer();
+        askPistonPurge();
     }
 
     /* The same machine, over a link that dropped and came back. Nothing was forgotten, so
@@ -573,6 +671,7 @@ export function createAppBoot({
         note('info', 'the connection came back — re-reading the machine and workflow documents');
         refreshWorkflow();
         askMachineInfo();
+        askPistonPurge();
         if (capabilities.state.status !== 'ready') {
             newCapabilityRound();
             askCapabilities(CAPABILITY_RETRIES);
@@ -582,6 +681,7 @@ export function createAppBoot({
                 note('warn', `the sensor re-check threw: ${error && error.message}`);
                 return null;
             });
+        probeMissedShot();
     }
 
     function watchConnection() {
@@ -629,6 +729,7 @@ export function createAppBoot({
         live,
         capabilities,
         weather,
+        pistonPurge,
         machineInfo,
         workflow,
         arm,
@@ -652,6 +753,8 @@ export function createAppBoot({
         /** The settings store, over that router. One per app, for the same reason —
          *  and the screensaver is the second reader that proves it had to be. */
         settings,
+        /** Loads the chosen profile when the machine wakes. */
+        wakeProfile,
         routes: routeTable,
 
         get state() { return store.get(); },
@@ -669,8 +772,22 @@ export function createAppBoot({
                 stopStalenessClock = repeat(() => live.refreshStaleness(clock()), STALENESS_TICK_MS);
             }
             weather.attach();
+            pistonPurge.attach();
             watchConnection();
             watchShotState();
+            wakeProfile.start();
+            if (typeof onResume === 'function' && unwatchResume === null) {
+                const off = onResume(() => { probeMissedShot(); });
+                unwatchResume = typeof off === 'function' ? off : () => {};
+            }
+            if (typeof onStorage === 'function' && unwatchStorage === null) {
+                const tokenKey = `${STORAGE_PREFIX}${MANAGE_TOKEN_KEY}`;
+                const off = onStorage((key) => {
+                    if (key !== null && key !== tokenKey) return;
+                    Promise.resolve(plugins.reloadToken()).catch(() => {});
+                });
+                unwatchStorage = typeof off === 'function' ? off : () => {};
+            }
 
             /* The plugin listing is read at launch rather than by whichever screen
                happens to want it first. Started, not awaited: the store records its own
@@ -754,6 +871,7 @@ export function createAppBoot({
         /** The mat's state, for a test that wants the header's Warmer control settled.
          *  Machine-gated like the two above, so it re-arms on every machine change. */
         cupWarmerSettled() { return cupWarmerRead ?? Promise.resolve(null); },
+        pistonPurgeSettled() { return pistonPurgeRead ?? Promise.resolve(null); },
 
         stop() {
             if (stopStalenessClock) stopStalenessClock();
@@ -762,8 +880,13 @@ export function createAppBoot({
             unwatchConnection = null;
             if (unwatchShotState) unwatchShotState();
             unwatchShotState = null;
+            if (unwatchResume) unwatchResume();
+            unwatchResume = null;
+            if (unwatchStorage) unwatchStorage();
+            unwatchStorage = null;
             live.detachAll();
             weather.detach();
+            pistonPurge.detach();
             return boot;
         },
 
@@ -772,6 +895,7 @@ export function createAppBoot({
             newCapabilityRound();
             detachNumericHistory();
             boot.stop();
+            wakeProfile.stop();
             capabilities.stop();
             machineInfo.stop();
             workflow.stop();
@@ -804,6 +928,8 @@ export function bootFromWindow({ window: win = globalThis, createSocket, ...rest
         location: { hostname: storedHostname(win) ?? loc.hostname, protocol: loc.protocol },
         proxyToken: proxyTokenOf(win),
         backends: { ...browserBackends(win, others.logger), ...(injected || null) },
+        onResume: visibilityResume(win),
+        onStorage: storageChanges(win),
         ...others,
     });
 }

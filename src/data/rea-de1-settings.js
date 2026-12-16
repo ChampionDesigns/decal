@@ -6,6 +6,7 @@ import { DE1_CACHE_SPECS, createTtlCache } from './rea-cache.js';
 
 export const DE1_SETTINGS_PATH = '/machine/settings';
 export const DE1_ADVANCED_SETTINGS_PATH = '/machine/settings/advanced';
+export const DE1_ADVANCED_READ_TIMEOUT_MS = 20000;
 export const DE1_SETTINGS_RESET_PATH = '/machine/settings/reset';
 
 /** Keys `POST /machine/settings` reads. Anything else in the body is ignored by the handler. */
@@ -92,7 +93,14 @@ export function createDe1SettingsClient(transport, { now = Date.now } = {}) {
         );
     }
 
-    async function readThrough(cacheKey, path) {
+    function readOptions(waitMs) {
+        if (!waitMs) return { conditional: false };
+        const own = transport.timeoutMs;
+        const longer = own === 0 || (Number.isFinite(own) && own >= waitMs);
+        return longer ? { conditional: false } : { conditional: false, timeoutMs: waitMs };
+    }
+
+    async function readThrough(cacheKey, path, waitMs = 0) {
         const cache = caches[cacheKey];
         const hit = cache.read();
         // Fresh only. `fresh: false` never carries a value — see rea-cache.js.
@@ -109,7 +117,7 @@ export function createDe1SettingsClient(transport, { now = Date.now } = {}) {
                 url: transport.url(path),
             });
         }
-        const result = await transport.get(path, { conditional: false });
+        const result = await transport.get(path, readOptions(waitMs));
         if (result.ok) cache.write(result.data);
         return result;
     }
@@ -132,7 +140,7 @@ export function createDe1SettingsClient(transport, { now = Date.now } = {}) {
             invalidate();
         },
         readSettings: () => readThrough('machineSettings', DE1_SETTINGS_PATH),
-        readAdvancedSettings: () => readThrough('machineSettingsAdvanced', DE1_ADVANCED_SETTINGS_PATH),
+        readAdvancedSettings: () => readThrough('machineSettingsAdvanced', DE1_ADVANCED_SETTINGS_PATH, DE1_ADVANCED_READ_TIMEOUT_MS),
         /**
          * @param {object} settings  any subset of DE1_SETTINGS_WRITE_KEYS. `usb` is a
          *                           BOOLEAN here and is encoded for the handler.

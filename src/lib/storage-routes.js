@@ -128,6 +128,20 @@ export const STORAGE_ROUTES = deepFreeze({
         layer: LAYERS.session, scope: SCOPES.ephemeral, status: STATUSES.v1,
         why: 'Return path from the editor to the selector, within one visit.',
     },
+    wakeProfileId: {
+        layer: LAYERS.kv, scope: SCOPES.machine, status: STATUSES.v1,
+        why: 'The profile the machine loads when it wakes, or absent for none. It describes the machine, so every page on it reads the same choice.',
+        leaf: 'machine-sleep-wake-schedules',
+        capability: 'wakeSchedule',
+    },
+    wakeProfileClaim: {
+        layer: LAYERS.kv, scope: SCOPES.machine, status: STATUSES.v1,
+        why: 'Which page loads the wake profile for this wake, so two pages open on one machine load it once.',
+    },
+    wakeSleepMark: {
+        layer: LAYERS.kv, scope: SCOPES.machine, status: STATUSES.v1,
+        why: 'The profile the workflow held when the machine went to sleep. It describes the machine, so a page opened during sleep decides the wake with the same mark as the page that saw the sleep.',
+    },
 
     steamStopMode: {
         layer: LAYERS.none, scope: SCOPES.external, status: STATUSES.retired,

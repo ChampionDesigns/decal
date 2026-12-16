@@ -36,6 +36,17 @@ export const ENJOYMENT_MAX = 10;
 /** `WorkflowContext` — what the shot was asked to do. */
 export const WORKFLOW_CONTEXT_KEYS = Object.freeze(['targetDoseWeight', 'targetYield']);
 
+function parsedInstant(value) {
+    if (typeof value !== 'string' || value === '') return null;
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : null;
+}
+
+export function shotInstantMs(record) {
+    if (!record || typeof record !== 'object') return null;
+    return parsedInstant(record.createdAt) ?? parsedInstant(record.timestamp);
+}
+
 export function readShotAnnotations(record) {
     const annotations = record && typeof record === 'object' && record.annotations
         && typeof record.annotations === 'object'

@@ -702,6 +702,7 @@ class EditorChartPanel extends UiElement {
             inline-size: var(--ui-icon-lg);
             block-size: var(--ui-icon-lg);
             color: var(--ui-muted);
+            scale: var(--ui-inline-sign, 1) 1;
         }
 
         .table {

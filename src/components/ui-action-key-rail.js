@@ -97,12 +97,12 @@ export class UiActionKeyRail extends UiElement {
 
         .caption {
             max-inline-size: 100%;
-            overflow: hidden;
             color: var(--ui-text-2);
             font-size: var(--ui-text-2xs);
             line-height: 1.1;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            text-align: center;
+            overflow-wrap: break-word;
+            hyphens: auto;
         }
 
         .glyph {
@@ -111,6 +111,10 @@ export class UiActionKeyRail extends UiElement {
             inline-size: var(--ui-icon);
             block-size: var(--ui-icon);
             color: var(--ui-muted);
+        }
+
+        .glyph.inline {
+            scale: var(--ui-inline-sign, 1) 1;
         }
 
         .glyph-accent {
@@ -182,7 +186,7 @@ export class UiActionKeyRail extends UiElement {
 
     #glyph(key, inkClass) {
         return html`<svg
-            class="glyph${inkClass}"
+            class="glyph${inkClass}${key.action.startsWith('move-') ? ' inline' : ''}"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"

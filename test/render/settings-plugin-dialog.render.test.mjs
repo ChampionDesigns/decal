@@ -322,6 +322,87 @@ for (const geometry of [TABLET, PHONE]) {
             assert.equal(after_.open, true, 'the dialog stays open with the edit to save');
         });
 
+        const pressSave = (p) => p.evalFn(() => {
+            window.__settings.holdPluginSettings(true);
+            window.__settings.bespokeEl().shadowRoot.getElementById('plugin-save')
+                .shadowRoot.querySelector('button').click();
+            return true;
+        });
+        const release = async (p) => {
+            await p.evalFn(() => {
+                window.__settings.holdPluginSettings(false);
+                return window.__settings.releasePluginSettings();
+            });
+            await sleep(150);
+            await p.settle();
+        };
+
+        test('text typed while Save is on the wire, and not yet left, keeps the dialog open with the text', async () => {
+            await openDialog(page, KINDS);
+            await typeIn(page, 'Grinder', 'held');
+            await pressSave(page);
+            await sleep(80);
+            assert.equal(await page.evalFn(() => window.__settings.heldPluginSettings()), 1, 'the write is on the wire');
+            const focused = await page.evalFn(() => {
+                const input = window.__settings.bespokeEl().shadowRoot
+                    .querySelector('#plugin-settings-dialog [data-field="Interval"] ui-text-field')
+                    ?.shadowRoot?.querySelector('input');
+                if (!input) return false;
+                input.focus();
+                input.select();
+                return true;
+            });
+            assert.equal(focused, true);
+            await page.send('Input.insertText', { text: '900' });
+            await release(page);
+            const after_ = await page.evalFn((id) => {
+                const root = window.__settings.bespokeEl().shadowRoot;
+                return {
+                    server: window.__settings.pluginSettings(id),
+                    open: !!root.getElementById('plugin-settings-dialog'),
+                    typed: root.querySelector('#plugin-settings-dialog [data-field="Interval"] ui-text-field')
+                        ?.shadowRoot?.querySelector('input')?.value ?? null,
+                };
+            }, KINDS);
+            await closeDialog(page);
+            assert.equal(after_.server.Grinder, 'held', 'the sent value landed');
+            assert.equal(after_.open, true, 'the dialog stays open');
+            assert.equal(after_.typed, '900', 'the typed text is still in the field');
+        });
+
+        test('Cancel is off while Save is on the wire, and on again after it', async () => {
+            await openDialog(page, KINDS);
+            await typeIn(page, 'Grinder', 'waiting');
+            await typeIn(page, 'Interval', '600');
+            await pressSave(page);
+            await sleep(80);
+            await page.settle();
+            const during = await read(page);
+            await page.evalFn((id) => window.__settings.stores().plugins.stageSetting(id, 'Interval', 700), KINDS);
+            await release(page);
+            const after_ = await read(page);
+            await closeDialog(page);
+            const cancel = (drawn) => drawn.buttons.find((b) => b.id === 'plugin-settings-cancel');
+            assert.equal(cancel(during).disabled, true, 'Cancel cannot drop a draft that is being written');
+            assert.equal(cancel(after_).disabled, false);
+        });
+
+        test('an entry outside the limits drops the value staged before it, so no other Save can send it', async () => {
+            const before_ = await page.evalFn((id) => window.__settings.pluginSettings(id).Interval, KINDS);
+            await openDialog(page, KINDS);
+            await typeIn(page, 'Interval', '120');
+            assert.equal((await draft(page, KINDS)).Interval, 120);
+            await typeIn(page, 'Interval', '5000');
+            const staged = await draft(page, KINDS);
+            await page.evalFn(() => window.__settings.stores().plugins.commitDrafts());
+            await page.settle();
+            const server = await page.evalFn((id) => window.__settings.pluginSettings(id), KINDS);
+            await closeDialog(page);
+            assert.equal(Object.hasOwn(staged, 'Interval'), false, 'the earlier value is no longer staged');
+            assert.notEqual(before_, 120);
+            assert.equal(server.Interval, before_, 'the earlier value was not written');
+        });
+
         test('a plugin with no settings says so and has nothing to save', async () => {
             await openDialog(page, QUIET);
             const drawn = await read(page);

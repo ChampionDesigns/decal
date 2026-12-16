@@ -37,6 +37,7 @@ class UiSelect extends UiElement {
             --_ui-caret: 7px;
             --_ui-caret-overlap: 1px;
             --_ui-caret-inset: var(--ui-space-4);
+            --_ui-caret-sign: var(--ui-inline-sign, 1);
             --_ui-caret-band: calc(
                 var(--_ui-caret-inset) + 2 * var(--_ui-caret) - var(--_ui-caret-overlap));
         }
@@ -67,8 +68,14 @@ class UiSelect extends UiElement {
                 linear-gradient(45deg, transparent 50%, var(--ui-muted) 50%),
                 linear-gradient(135deg, var(--ui-muted) 50%, transparent 50%);
             background-position:
-                right calc(var(--_ui-caret-band) - var(--_ui-caret)) center,
-                right var(--_ui-caret-inset) center;
+                calc(
+                    (1 + var(--_ui-caret-sign)) / 2 * (100% - var(--_ui-caret-band) + var(--_ui-caret))
+                    + (1 - var(--_ui-caret-sign)) / 2 * var(--_ui-caret-inset)
+                ) center,
+                calc(
+                    (1 + var(--_ui-caret-sign)) / 2 * (100% - var(--_ui-caret-inset))
+                    + (1 - var(--_ui-caret-sign)) / 2 * (var(--_ui-caret-band) - var(--_ui-caret))
+                ) center;
             background-size:
                 var(--_ui-caret) var(--_ui-caret),
                 var(--_ui-caret) var(--_ui-caret);

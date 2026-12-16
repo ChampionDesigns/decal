@@ -1,0 +1,322 @@
+{
+  "Add": {
+    "text": "Aggiungi",
+    "reason": "Button form: tu imperative, like Annulla, Chiudi, Salva"
+  },
+  "Add schedule": {
+    "text": "Aggiungi pianificazione",
+    "reason": "Imperative"
+  },
+  "Adjust the display size for better readability": {
+    "text": "Regolare la dimensione dello schermo per una migliore leggibilità",
+    "reason": "Grammar error 'del schermo'"
+  },
+  "Apply {value}": {
+    "text": "Applica {value}",
+    "reason": "Imperative"
+  },
+  "Assign favourite": {
+    "text": "Assegna ai preferiti",
+    "reason": "Imperative and a destination"
+  },
+  "Assign to favourite {n}": {
+    "text": "Assegna al preferito {n}",
+    "reason": "'Aggiungere ai preferiti {n}' hides the slot"
+  },
+  "Auto lets the machine decide. Force On keeps the refill kit always active. Force Off disables it.": {
+    "text": "Con «Auto» decide la macchina. «Forza attivazione» mantiene il kit di riempimento sempre attivo. «Forza disattivazione» lo disattiva.",
+    "reason": "'Forzare on/off' half English"
+  },
+  "Auto-upload shots to Visualizer": {
+    "text": "Carica automaticamente le estrazioni su Visualizer",
+    "reason": "Adds the article"
+  },
+  "Automatically manage machine sleep/wake based on user presence and schedules.": {
+    "text": "Gestisce automaticamente la sospensione e il risveglio della macchina in base alla presenza dell'utente e alle pianificazioni.",
+    "reason": "A description, not an instruction"
+  },
+  "Battery": {
+    "text": "Batteria",
+    "reason": "'Pila' is a disposable cell"
+  },
+  "Check": {
+    "text": "Verifica",
+    "reason": "Imperative button form"
+  },
+  "Check for Updates": {
+    "text": "Cerca aggiornamenti",
+    "reason": "Standard Italian UI wording"
+  },
+  "Check for application updates": {
+    "text": "Cerca aggiornamenti dell'app",
+    "reason": "Missing preposition"
+  },
+  "Check for firmware updates": {
+    "text": "Cerca aggiornamenti del firmware",
+    "reason": "Missing preposition"
+  },
+  "Choose a profile": {
+    "text": "Scegli un profilo",
+    "reason": "Imperative button form"
+  },
+  "Compare": {
+    "text": "Confronta",
+    "reason": "Imperative button form"
+  },
+  "Confirm": {
+    "text": "Conferma",
+    "reason": "Imperative"
+  },
+  "Connecting": {
+    "text": "In connessione",
+    "reason": "Device chip state: 'Connessione' reads as 'Connection'"
+  },
+  "Default Load Settings": {
+    "text": "Ripristino impostazioni predefinite",
+    "reason": "'predefinite' instead of 'di fabbrica' to match the page"
+  },
+  "Delete": {
+    "text": "Elimina",
+    "reason": "Imperative button form"
+  },
+  "Dim the screen when low battery": {
+    "text": "Riduci la luminosità con batteria scarica",
+    "reason": "'Dimmerare' is a borrowing"
+  },
+  "Discard the imported profile? This cannot be undone.": {
+    "text": "Scartare il profilo importato? L'operazione è irreversibile.",
+    "reason": "Removes formal Lei 'Desidera'"
+  },
+  "Disconnect": {
+    "text": "Disconnetti",
+    "reason": "Imperative button form"
+  },
+  "Display Size": {
+    "text": "Dimensione dell'interfaccia",
+    "reason": "clearer wording"
+  },
+  "Edit": {
+    "text": "Modifica",
+    "reason": "Imperative button form"
+  },
+  "Edit profile": {
+    "text": "Modifica profilo",
+    "reason": "Imperative button form"
+  },
+  "Enable wake lock": {
+    "text": "Mantieni acceso lo schermo",
+    "reason": "Current does not say what stays active"
+  },
+  "Enter a 4-character code.": {
+    "text": "Inserisci un codice di 4 caratteri.",
+    "reason": "'lettere' wrongly limits to letters and uses Lei"
+  },
+  "Enter value": {
+    "text": "Inserisci un valore",
+    "reason": "Imperative keypad prompt"
+  },
+  "Fetching build metadata...": {
+    "text": "Recupero metadati di compilazione...",
+    "reason": "'configurazione' is the wrong word for build"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "Riempi il serbatoio con la soluzione decalcificante.",
+    "reason": "missing translation"
+  },
+  "Flow Multiplier": {
+    "text": "Moltiplicatore di flusso",
+    "reason": "Flow = 'Flusso' on charts"
+  },
+  "Flush": {
+    "text": "Risciacquo",
+    "reason": "'Erogazione acqua' reads as the hot-water function"
+  },
+  "Heating": {
+    "text": "Riscaldamento in corso",
+    "reason": "'Riscaldante' is an adjective"
+  },
+  "Hide": {
+    "text": "Nascondi",
+    "reason": "Imperative button form"
+  },
+  "Hold": {
+    "text": "Mantieni",
+    "reason": "Verb toggle in the step sentence ('Hold the previous …')"
+  },
+  "Hot water stop": {
+    "text": "Stop acqua calda",
+    "reason": "matches 'Stop vapore'"
+  },
+  "Import": {
+    "text": "Importa",
+    "reason": "Imperative button form"
+  },
+  "Learn how to use Decent.app to create custom skins and more.": {
+    "text": "Guida all'uso di Decent.app per creare temi personalizzati e altro ancora",
+    "reason": "Current drops 'create skins'"
+  },
+  "Manage": {
+    "text": "Gestisci",
+    "reason": "Imperative button form"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "Normale spurga la lancia appena il vapore si ferma. Spurgo al secondo tocco attende un secondo tocco, così la lancia può restare nel bricco.",
+    "reason": "missing translation"
+  },
+  "Out": {
+    "text": "In tazza",
+    "reason": "missing translation"
+  },
+  "Plugins": {
+    "text": "Plugin",
+    "reason": "Loanwords do not take -s in Italian"
+  },
+  "Pouring": {
+    "text": "Erogazione in corso",
+    "reason": "Current says 'hot water running'"
+  },
+  "Presets": {
+    "text": "Preimpostazioni",
+    "reason": "LED preset heading"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "Premi il pulsante di stop per spurgare e pulire la lancia.",
+    "reason": "generic button wording because 'Stop' itself is untranslated"
+  },
+  "Prevent shots from starting when no scale is connected.": {
+    "text": "Impedire l'avvio dell'estrazione quando non ci sono bilance connesse.",
+    "reason": "Shot = estrazione, not espresso"
+  },
+  "Ramp": {
+    "text": "Passa gradualmente",
+    "reason": "Toggle in a step sentence ('Ramp to a constant …') where a verb belongs"
+  },
+  "Rebind": {
+    "text": "Riassegna",
+    "reason": "Imperative button form"
+  },
+  "Reconnect": {
+    "text": "Riconnetti",
+    "reason": "Imperative button form"
+  },
+  "Remove": {
+    "text": "Rimuovi",
+    "reason": "Imperative button form"
+  },
+  "Replace with": {
+    "text": "Sostituisci con",
+    "reason": "Imperative button form"
+  },
+  "Reset to default": {
+    "text": "Ripristina i valori predefiniti",
+    "reason": "Imperative button form"
+  },
+  "Retry": {
+    "text": "Riprova",
+    "reason": "Imperative button form"
+  },
+  "Revert to {value}": {
+    "text": "Torna a {value}",
+    "reason": "'Ripristinare a' is unnatural"
+  },
+  "Save current ({value}) here": {
+    "text": "Salva qui il valore attuale ({value})",
+    "reason": "Corrupt word 'revalore'"
+  },
+  "Saving": {
+    "text": "Salvataggio…",
+    "reason": "Shows 'Salva' (Save) while saving"
+  },
+  "Search": {
+    "text": "Cerca",
+    "reason": "The button starts a device scan"
+  },
+  "Select": {
+    "text": "Seleziona",
+    "reason": "Imperative button form"
+  },
+  "Send Feedback": {
+    "text": "Invia feedback",
+    "reason": "Imperative nav action"
+  },
+  "Set": {
+    "text": "Imposta",
+    "reason": "Weather location button"
+  },
+  "Shot Stopped": {
+    "text": "Estrazione arrestata",
+    "reason": "Gender error 'arrestato'"
+  },
+  "Shot history": {
+    "text": "Cronologia estrazioni",
+    "reason": "Shot = estrazione"
+  },
+  "Skin": {
+    "text": "Skin",
+    "reason": "use 'Skin' as pt, da and sv do"
+  },
+  "Steam is still on": {
+    "text": "Il vapore è ancora attivo",
+    "reason": "missing translation"
+  },
+  "Steaming": {
+    "text": "Vapore attivo",
+    "reason": "Live state label"
+  },
+  "Stop at": {
+    "text": "Stop a",
+    "reason": "Column heading in the profile list"
+  },
+  "Stop at volume": {
+    "text": "Stop al volume di",
+    "reason": "Same editor-sentence slot as Stop at weight"
+  },
+  "Stop at weight": {
+    "text": "Stop al peso di",
+    "reason": "'Peso desiderato' hides the automatic stop"
+  },
+  "Submit": {
+    "text": "Invia",
+    "reason": "Imperative button form"
+  },
+  "Talk to Decent": {
+    "text": "Contatta Decent",
+    "reason": "Imperative nav action"
+  },
+  "Tap to edit notes…": {
+    "text": "Tocca per modificare le note…",
+    "reason": "'Tap' is 'toccare'"
+  },
+  "Temp": {
+    "text": "Temp.",
+    "reason": "Short tile label"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "Una volta avviata, la decalcificazione non può essere interrotta.",
+    "reason": "missing translation"
+  },
+  "Time": {
+    "text": "Tempo",
+    "reason": "'Durata' mislabels the History time-of-day column"
+  },
+  "Upload": {
+    "text": "Carica",
+    "reason": "Imperative button form"
+  },
+  "Upload Local File": {
+    "text": "Carica file locale",
+    "reason": "Imperative button form"
+  },
+  "Upload a profile": {
+    "text": "Carica un profilo",
+    "reason": "Imperative button form"
+  },
+  "Uploading...": {
+    "text": "Caricamento in corso...",
+    "reason": "Drops the '(upload)' gloss"
+  },
+  "awake": {
+    "text": "attiva",
+    "reason": "'riattiva' is a command"
+  }
+}

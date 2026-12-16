@@ -101,6 +101,22 @@ describe('B2 — every editor field resolves to exactly one table entry', () => 
     });
 });
 
+describe('a weight or a time stop can hold a tenth', () => {
+    const door = doorFor(BENGLE);
+
+    test('the keypad for a weight or a duration takes one decimal place, and a press is still a whole unit', () => {
+        for (const field of ['stepWeight', 'exitWeight', 'stepSeconds']) {
+            const range = door.rangeFor(field);
+            assert.equal(range.decimals, 1, field);
+            assert.equal(range.step, 1, field);
+        }
+    });
+
+    test('a volume stop stays in whole millilitres', () => {
+        assert.equal(door.rangeFor('stepVolume').decimals, undefined);
+    });
+});
+
 describe('a field with no entry is refused, never defaulted', () => {
     const door = doorFor(BENGLE);
 

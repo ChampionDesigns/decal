@@ -3,8 +3,9 @@
  */
 
 import { createStore } from './store.js';
-import { MAX_AGE_MINUTES, WEATHER_ENDPOINT, WEATHER_PLUGIN_ID } from '../lib/weather-model.js';
+import { MAX_AGE_MINUTES, WEATHER_ENDPOINT, WEATHER_PLUGIN_ID, sameFrame } from '../lib/weather-model.js';
 import { WS_CHANNELS, pluginEndpointPath } from '../data/rea-ws-channels.js';
+import { WS_SIGNAL } from '../data/rea-sockets.js';
 
 export { WEATHER_PLUGIN_ID, WEATHER_ENDPOINT } from '../lib/weather-model.js';
 
@@ -37,6 +38,11 @@ export function createWeatherStore({
     };
 
     let held = null;
+    let last = null;
+    let afterConnect = false;
+    let stopSignals = null;
+
+    const ageNow = (record) => record.age + Math.floor((now() - record.arrived) / MINUTE_MS);
 
     const armExpiry = () => {
         stopExpiry();
@@ -53,10 +59,26 @@ export function createWeatherStore({
 
     const onFrame = (frame) => {
         if (!frame || typeof frame !== 'object') return;
-        store.set(frame);
-        const stated = frame.ageMinutes;
-        const age = typeof stated === 'number' && Number.isFinite(stated) ? stated : 0;
-        held = frame.ok === true && age <= MAX_AGE_MINUTES ? { frame, age, arrived: now() } : null;
+        if (frame.ok !== true) {
+            afterConnect = false;
+            store.set(frame);
+            held = null;
+            armExpiry();
+            return;
+        }
+        const stated = typeof frame.ageMinutes === 'number' && Number.isFinite(frame.ageMinutes)
+            ? frame.ageMinutes
+            : null;
+        const replay = afterConnect;
+        afterConnect = false;
+        if (replay && last && sameFrame(last.frame, frame)) {
+            const known = ageNow(last);
+            store.set(known > (stated ?? 0) ? { ...frame, ageMinutes: known } : frame);
+        } else {
+            last = { frame, age: stated ?? 0, arrived: now() };
+            store.set(frame);
+        }
+        held = ageNow(last) <= MAX_AGE_MINUTES ? last : null;
         armExpiry();
     };
 
@@ -73,6 +95,12 @@ export function createWeatherStore({
                 channel: WS_CHANNELS.pluginEndpoint,
                 maxAttempts: WEATHER_MAX_ATTEMPTS,
             });
+            afterConnect = true;
+            stopSignals = handle && typeof handle.onSignal === 'function'
+                ? handle.onSignal((signal) => {
+                    if (signal && signal.kind === WS_SIGNAL.OPEN) afterConnect = true;
+                })
+                : null;
             detach = handle && typeof handle.subscribe === 'function'
                 ? handle.subscribe(onFrame)
                 : null;
@@ -81,7 +109,9 @@ export function createWeatherStore({
 
         detach() {
             if (typeof detach === 'function') detach();
+            if (typeof stopSignals === 'function') stopSignals();
             detach = null;
+            stopSignals = null;
             stopExpiry();
         },
     };

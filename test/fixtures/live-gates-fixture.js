@@ -42,6 +42,7 @@ const { FEED } = await import('../../src/stores/live-stores.js');
 const { FEED_STATUS } = await import('../../src/stores/feed-store.js');
 const { readDevicesFrame } = await import('../../src/data/rea-devices.js');
 const { readMachineSnapshot } = await import('../../src/data/rea-address.js');
+const { createPistonPurgeStore } = await import('../../src/stores/piston-purge-store.js');
 await import('../../src/screens/live-screen.js');
 
 /* ---------------------------------------------------------------------------
@@ -242,6 +243,29 @@ if (shotPage) {
     }
 }
 
+const wakeState = createStore({ status: 'idle', profileId: null, title: null, attempts: 0 }, { label: 'wakeProfile' });
+const wakeProfile = {
+    subscribe: (listener) => wakeState.subscribe(listener),
+    get: () => wakeState.get(),
+    clearFailure: () => { if (wakeState.get().status === 'failed') wakeState.set({ status: 'idle', profileId: null, title: null, attempts: 0 }); },
+};
+
+const machineRequests = [];
+
+const purgeChannels = new Set();
+const pistonPurge = createPistonPurgeStore({
+    transport,
+    sockets: {
+        channel: () => ({
+            subscribe(listener) { purgeChannels.add(listener); return () => purgeChannels.delete(listener); },
+        }),
+    },
+    machine: feeds[FEED.MACHINE],
+    requestIdle: async () => true,
+    later: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
+});
+pistonPurge.attach();
+
 const boot = {
     live: { feed: (name) => feeds[name] },
     devices: {
@@ -262,6 +286,11 @@ const boot = {
      * read it: the screen that wants the answer asks. */
     plugins,
     storage,
+    wakeProfile,
+    pistonPurge,
+    machineState: {
+        request: async (state) => { machineRequests.push(state); return true; },
+    },
 };
 
 /* ---------------------------------------------------------------------------
@@ -314,6 +343,46 @@ const api = {
      * like a test failure and is a serialisation failure. Learned once, the hard way. */
 
     lastPushAt: null,
+
+    async pushPistonPurge(frame) {
+        if (purgeChannels.size === 0) {
+            answers.set('/machine/pistonPurge', () => served(frame));
+            await pistonPurge.load();
+        } else {
+            for (const listener of purgeChannels) listener(frame);
+        }
+        return pistonPurge.get().supported;
+    },
+
+    /** Type one key on the document, and answer every state request sent so far. */
+    async typeKey(key) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        await new Promise((done) => { setTimeout(done, 50); });
+        return [...machineRequests];
+    },
+
+    async loadPistonPurge() {
+        answers.set('/machine/pistonPurge', () => served({ supported: false, status: null }));
+        await pistonPurge.load();
+        return pistonPurge.get().supported;
+    },
+
+    async startPistonPurgeRefused(problem) {
+        const prior = answers.get('/machine/pistonPurge');
+        answers.set('/machine/pistonPurge', (options = {}) => {
+            if (options.method === 'POST') {
+                return { ok: false, kind: 'http', status: 409, message: 'conflict', problem };
+            }
+            return typeof prior === 'function' ? prior(options) : prior;
+        });
+        try {
+            await pistonPurge.start();
+        } finally {
+            answers.set('/machine/pistonPurge', prior);
+        }
+        const { supported, needed, phase } = pistonPurge.get();
+        return { supported, needed, phase };
+    },
 
     /** Push a raw `/ws/v1/devices` frame through the REAL reader, as a feed would. */
     pushDevices(rawFrame, status = FEED_STATUS.LIVE) {
@@ -453,6 +522,31 @@ const api = {
     async armProfile(profile = { title: 'Test profile', steps: [] }) {
         const state = await arm.arm(profile);
         return state.status;
+    },
+
+    failWake(title, attempts, reached = false) {
+        wakeState.set({ status: 'failed', profileId: 'profile-wake', title, attempts, reached });
+        return true;
+    },
+
+    undeliverWake(title) {
+        wakeState.set({ status: 'undelivered', profileId: 'profile-wake', title, attempts: 1, reached: false });
+        return true;
+    },
+
+    wakeStatus() { return wakeState.get().status; },
+
+    async failWorkflowWrite() {
+        const prior = answers.get('/workflow');
+        answers.set('/workflow', (options) => {
+            if (options.method === 'PUT') {
+                return { ok: false, kind: 'http', status: 400, message: 'PUT /workflow -> 400', problem: { message: 'Refused' } };
+            }
+            if (typeof prior === 'function') return prior(options);
+            return prior ?? { ok: false, kind: 'http', status: 500, message: 'no machine', problem: { e: 'no de1' } };
+        });
+        await workflow.apply({ context: { targetYield: 40 } });
+        return Boolean(workflow.get().writeError);
     },
 
     /** The arm state, flattened — the refusal is three strings, so it travels as three. */

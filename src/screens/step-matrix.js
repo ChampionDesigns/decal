@@ -333,6 +333,7 @@ export class StepMatrix extends UiElement {
 
         .cell > ui-bank {
             --_ui-item-inset: 5px;
+            --_ui-bank-item-min: min-content;
             inline-size: var(--_ui-step-ctrl-w);
             max-inline-size: 100%;
             margin-inline: auto;

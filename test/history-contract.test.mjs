@@ -21,6 +21,7 @@ const TABLE = JSON.parse(readFileSync(path.join(REPO, 'src/data/CONTRACTS.json')
  * re-pin then leaves it asserting the commit the tree has moved off. */
 import { PINNED_COMMIT as PIN, readReaFile } from '../scripts/lib/rea-source.js';
 import { R5_ABSENT_SCALARS } from '../src/lib/shot-summary.js';
+const R5_FIELDS_FIRST_SERVED = 'a7ac5e4525d57e23b171f7c957d79655eecbc757';
 const PAGE = JSON.parse(readFileSync(
     path.join(REPO, 'tools/rea-fixtures/api__v1__shots~limit=20~offset=0~order=desc.json'), 'utf8'));
 const RECORD = JSON.parse(readFileSync(
@@ -44,7 +45,7 @@ const HISTORY_ROUTES = [
     },
     {
         id: 'getShotsLatest', verb: 'GET', path: '/api/v1/shots/latest',
-        symbol: 'ShotsHandler._getLatestShot', calls: false, conditional: false,
+        symbol: 'ShotsHandler._getLatestShot', calls: true, conditional: false,
     },
     {
         id: 'getShotsIds', verb: 'GET', path: '/api/v1/shots/ids',
@@ -85,6 +86,7 @@ async function exerciseEveryAction() {
     const store = createShotsStore({ transport });
     await store.readPage();
     await store.readPage({ offset: 20 });
+    await store.readLatest();
     await store.loadShot(RECORD.id);
     await store.loadShot(RECORD.id);            // cached: must not call again
     await Promise.all([store.loadShot('shot-second'), store.loadShot('shot-second')]);
@@ -97,12 +99,12 @@ async function exerciseEveryAction() {
     return seen;
 }
 
-describe('History reaches three routes and every one has a row', () => {
+describe('History reaches four routes and every one has a row', () => {
     test('the recorded requests resolve to exactly the expected route ids', async () => {
         const seen = await exerciseEveryAction();
         const ids = [...new Set(seen.map(routeIdFor))];
         assert.ok(!ids.includes(null), `a request matched no generated route: ${JSON.stringify(seen)}`);
-        assert.deepEqual(ids.sort(), ['getShots', 'getShotsById', 'putShotsById']);
+        assert.deepEqual(ids.sort(), ['getShots', 'getShotsById', 'getShotsLatest', 'putShotsById']);
     });
 
     test('nothing else is touched — and the two named absences stay absent', async () => {
@@ -133,7 +135,7 @@ describe('History reaches three routes and every one has a row', () => {
         });
     }
 
-    test('the three it calls are `consumed` and name this store', () => {
+    test('the four it calls are `consumed` and name this store', () => {
         for (const route of HISTORY_ROUTES.filter((r) => r.calls)) {
             const row = ROW(route.id);
             assert.equal(row.status, 'consumed', `${route.id} is called and is not marked consumed`);
@@ -142,7 +144,7 @@ describe('History reaches three routes and every one has a row', () => {
         }
     });
 
-    test('the two it does not call stay `declared` — a caller nearby is not a caller', () => {
+    test('the one it does not call stays `declared` — a caller nearby is not a caller', () => {
         for (const route of HISTORY_ROUTES.filter((r) => !r.calls)) {
             assert.equal(ROW(route.id).status, 'declared');
         }
@@ -472,7 +474,7 @@ describe('the R5 absence is a finding, not a stub', () => {
     test('SHOT_RECORD_KEYS is the six the SKIN models; the wire carries eleven; none is a metric', () => {
         /* THE SERIALIZER GREW AT THIS PIN AND THIS CONSTANT DID NOT, so the assertion had to
          * stop claiming they are the same thing. `ShotRecord.toJson` gained `createdAt` and
-         * `updatedAt` (shot_record.dart:70-71, and :86-87 on the without-measurements twin),
+         * `updatedAt` (shot_record.dart:71-72, and :87-88 on the without-measurements twin),
          * both emitted unconditionally, and `de1Emulation` (:76, :91), emitted only as true;
          * the regenerated route table lists eleven keys, while
          * src/data/rea-shot-record.js still lists six under a doc comment calling itself
@@ -516,11 +518,11 @@ describe('the R5 absence is a finding, not a stub', () => {
         assert.equal(r5.servedAt, null);
         assert.equal(r5.checkedCommit, PIN);
         /* The serializer MOVED, it did not go away: ShotRecord gained createdAt and
-         * updatedAt, then de1Emulation, so toJsonWithoutMeasurements slid from :49-59 to
-         * :82-95 and toJson from :36-47 to :66-80. The citation is what makes the basis checkable, so both
+         * updatedAt, then de1Emulation, then an offset on timestamp, so toJsonWithoutMeasurements
+         * slid from :49-59 to :83-96 and toJson from :36-47 to :67-81. The citation is what makes the basis checkable, so both
          * halves are pinned here — a rewritten basis that drops them is the regression. */
-        assert.match(r5.basis, /shot_record\.dart:82-95/);
-        assert.match(r5.basis, /shot_record\.dart:66-80/);
+        assert.match(r5.basis, /shot_record\.dart:83-96/);
+        assert.match(r5.basis, /shot_record\.dart:67-81/);
         assert.match(r5.policy, /NO STUB, NO SENTINEL, NO FETCH/);
         assert.match(r5.interim, /dash/i);
     });
@@ -530,7 +532,7 @@ describe('the R5 absence is a finding, not a stub', () => {
         const served = ['durationSeconds', 'peakPressureBar', 'averageFlowMlPerSecond'];
         const absent = ['averagePressure', 'peakFlowAfterFirstDrop', 'timeToFirstDrop'];
         assert.ok(r5.servedFields, 'R5 does not record the fields that the shots list serves');
-        assert.equal(r5.servedFields.since, PIN);
+        assert.equal(r5.servedFields.since, R5_FIELDS_FIRST_SERVED);
         assert.deepEqual(r5.servedFields.fields, served);
         assert.deepEqual(r5.stillAbsent, absent);
         for (const scalar of absent) assert.ok(R5_ABSENT_SCALARS.includes(scalar), scalar);

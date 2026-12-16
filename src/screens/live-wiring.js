@@ -9,14 +9,16 @@ import { READING_FRESHNESS, freshnessOf } from 'src/lib/feed-freshness.js';
 import { CUP_WARMER_STATUS, isWarmerOn } from 'src/stores/cup-warmer.js';
 import { isNoReading } from 'src/data/reading.js';
 import { createLiveGates } from 'src/screens/live-gates.js';
+import { isDrinkRequestLocked } from 'src/screens/live-notices.js';
 import { dimStateFor, liveDim } from 'src/screens/live-dimming.js';
-import { r2MachineLimits } from 'src/data/adapters-r.js';
+import { machineClassFromServedSet, r2MachineLimits } from 'src/data/adapters-r.js';
 import {
     isRunning, stateForKey, DEFAULT_PRESETS, MACHINE_KEYS, STOP_STATE,
     steamStopFrom, waterStopFrom, armValueFor,
 } from 'src/lib/live-targets.js';
 import { resolveBindings } from 'src/lib/key-bindings.js';
 import { patchFor } from 'src/lib/workflow-targets.js';
+import { clampShotIndex, followShotIndex, shotBandReach } from 'src/lib/shot-band-nav.js';
 import { DEFAULT_CLOCK_FORMAT, normaliseClockFormat } from 'src/lib/wall-clock.js';
 
 import { READINGS_MIN_MS, presenceOf, readingsDue } from 'src/lib/readings-rate.js';
@@ -34,6 +36,7 @@ import { ARM_STATUS } from 'src/stores/profile-arm-store.js';
 import { ASSIGN_RESULT } from 'src/stores/profile-library-store.js';
 import { REQUEST_STATUS } from 'src/stores/machine-state-store.js';
 import { TARE_STATUS } from 'src/stores/scale-tare-store.js';
+import { WAKE_STATUS } from 'src/stores/wake-profile-store.js';
 import { connectionSurface } from 'src/lib/connection-surface.js';
 import { SAVED_SHOT } from 'src/lib/app-boot.js';
 import { logger } from 'src/lib/logger.js';
@@ -93,6 +96,12 @@ const ARM_NO_MACHINE = 'No machine is connected. It is saved, and will be sent a
 
 const ARM_RETRYING = 'It is saved, and the machine will be sent it again.';
 
+const WAKE_FAILED = 'The wake profile did not load';
+
+const WAKE_FAILED_WHY = '{name} did not load after {count} tries. The machine keeps the profile it had.';
+
+const WAKE_REACHED_WHY = '{name} reached the machine, but the app did not take it after {count} tries. The app still shows the profile it had.';
+
 const PRESET_ROWS = Object.freeze({
     drinkWeight: 'drinkOutPresets',
     steamFlow: 'steamFlowPresets',
@@ -119,7 +128,7 @@ function bank(held, rowName = 'preset bank') {
 const WATCHED_STORES = Object.freeze([
     'capabilities', 'machineInfo', 'arm', 'workflow', 'library', 'shotHistory', 'cupWarmer',
     'appSettings', 'plugins', 'savedShot', 'shotProfile', 'scaleTare',
-    'weather',
+    'weather', 'wakeProfile', 'pistonPurge',
 ]);
 
 export const STALENESS_TICK_MS = 500;
@@ -154,6 +163,8 @@ export class LiveWiring {
         this.shotHistory = null;
         /** The cup warmer's frame — the header's Warmer control reads it. */
         this.cupWarmer = null;
+        /** The wake profile load, off the wake profile store. */
+        this.wakeProfile = null;
         /** ReaPrime's own preferences document, whole. The rail reads ONE field of it —
          *  `stopHotWaterAtWeight`, which is what ends a hot-water pour. */
         this.appSettings = null;
@@ -161,6 +172,7 @@ export class LiveWiring {
          *  of it — whether DYE2 is loaded — and the screen draws one button on that. */
         this.plugins = null;
         this.shotIndex = 0;
+        this.bandShotId = null;
         /** Whether the machine was running at the previous update — the shot-start edge. */
         this.wasRunning = false;
         this.savedShot = null;
@@ -253,6 +265,7 @@ export class LiveWiring {
         this.#foldTare(now);
 
         this.host.limits = r2MachineLimits(this.capabilities ? this.capabilities.entries : null).value;
+        this.host.machineClass = machineClassFromServedSet(this.capabilities ? this.capabilities.entries : null);
         const targets = this.workflow ? this.workflow.targets : Object.freeze({});
         this.host.targets = targets;
 
@@ -278,6 +291,9 @@ export class LiveWiring {
         this.host.favourites = this.#favourites;
         this.host.favourite = this.#loadedProfileId;
 
+        this.#resetShotIndexOnShotStart(this.machineState);
+        this.#followBandShot();
+
         const stored = this.#storedShot;
         this.host.storedDerivation = stored.derivation;
         this.host.storedShot = stored.record;
@@ -287,14 +303,14 @@ export class LiveWiring {
             ? this.shotHistory.total : 0;
         this.host.dye2 = this.#dye2Loaded;
 
-        this.#resetShotIndexOnShotStart(this.machineState);
-
         const rows = this.shotHistory && this.shotHistory.items ? this.shotHistory.items.length : 0;
-        const at = Math.min(Math.max(this.shotIndex, 0), Math.max(rows - 1, 0));
+        const at = clampShotIndex(this.shotIndex, rows);
         const pending = this.#pendingSavedShot;
-        const onPending = Boolean(pending) && this.shotIndex === 0;
-        this.host.canStepOlder = onPending ? rows > 0 : rows > 0 && at < rows - 1;
-        this.host.canStepNewer = onPending ? false : rows > 0 && at > 0;
+        const reach = shotBandReach({
+            index: this.shotIndex, rows, pending: Boolean(pending), running: isRunning(this.machineState),
+        });
+        this.host.canStepOlder = reach.older;
+        this.host.canStepNewer = reach.newer;
         this.host.shotSaving = Boolean(pending && pending.status === SAVED_SHOT.WAITING
             && this.shotIndex === 0);
         this.host.shotUnsaved = Boolean(pending && pending.status === SAVED_SHOT.UNAVAILABLE
@@ -311,6 +327,7 @@ export class LiveWiring {
         /* THE WEATHER CORNER'S READING. Null on a machine without the plugin, which is
          * what makes the corner absent rather than empty. */
         this.host.weather = this.boot && this.boot.weather ? this.boot.weather.get() : null;
+        this.host.pistonPurge = this.boot && this.boot.pistonPurge ? this.boot.pistonPurge.get() : null;
 
         this.host.compliance = this.#compliance;
     }
@@ -505,6 +522,15 @@ export class LiveWiring {
 
     get refusal() {
         if (this.#favouriteRefusal) return this.#favouriteRefusal;
+        const wake = this.wakeProfile ?? null;
+        if (wake && wake.status === WAKE_STATUS.FAILED) {
+            return Object.freeze({
+                kind: 'wake',
+                error: t(WAKE_FAILED),
+                message: t(wake.reached ? WAKE_REACHED_WHY : WAKE_FAILED_WHY,
+                    { name: wake.title || wake.profileId || '', count: wake.attempts }),
+            });
+        }
         const write = this.workflow ? this.workflow.writeError : null;
         if (write) {
             const problem = write.problem && typeof write.problem === 'object' ? write.problem : null;
@@ -980,9 +1006,17 @@ export class LiveWiring {
         this.wasRunning = running;
     }
 
+    #followBandShot() {
+        const items = this.shotHistory && this.shotHistory.items ? this.shotHistory.items : [];
+        const ids = items.map((item) => (item && typeof item.id === 'string' ? item.id : null));
+        this.shotIndex = followShotIndex({ index: this.shotIndex, shownId: this.bandShotId, ids });
+        this.bandShotId = this.shotIndex > 0 ? ids[clampShotIndex(this.shotIndex, ids.length)] ?? null : null;
+    }
+
     #onShotStep = (event) => {
         const delta = Number(event?.detail?.delta);
         if (!Number.isFinite(delta) || delta === 0) return;
+        if (isRunning(this.machineState)) return;
         const items = this.shotHistory && this.shotHistory.items ? this.shotHistory.items : [];
         if (!items.length) return;
         const pending = this.#pendingSavedShot;
@@ -997,6 +1031,7 @@ export class LiveWiring {
         this.shotIndex = from;
         if (next === this.shotIndex) return;
         this.shotIndex = next;
+        this.bandShotId = items[next] && typeof items[next].id === 'string' ? items[next].id : null;
         this.host.requestUpdate();
 
         const store = this.boot ? this.boot.shotHistory : null;
@@ -1021,6 +1056,8 @@ export class LiveWiring {
     };
 
     #onRefusalDismiss = () => {
+        const wake = this.boot?.wakeProfile;
+        if (wake && typeof wake.clearFailure === 'function') wake.clearFailure();
         const arm = this.boot?.arm;
         if (arm && typeof arm.clear === 'function') arm.clear();
         const workflow = this.boot?.workflow;
@@ -1075,7 +1112,8 @@ export class LiveWiring {
     };
     #keyAllowed(state) {
         if (state === STOP_STATE) return true;
-        return this.host.modalOpen !== true;
+        if (this.host.modalOpen === true) return false;
+        return !isDrinkRequestLocked(state, this.host.pistonPurge, this.host.machineState);
     }
 
     /* ──────────────────────────────────────────────────────────────── subscriptions */
@@ -1087,6 +1125,7 @@ export class LiveWiring {
          * shot rather than to whatever row the arrows were on, which would be a row
          * from the machine that just went away. */
         this.shotIndex = 0;
+        this.bandShotId = null;
         if (!boot) return;
 
         const redraw = () => this.host.requestUpdate();
@@ -1174,6 +1213,7 @@ export class LiveWiring {
         this.library = null;
         this.shotHistory = null;
         this.cupWarmer = null;
+        this.wakeProfile = null;
         this.appSettings = null;
         this.plugins = null;
         this.scale = null;

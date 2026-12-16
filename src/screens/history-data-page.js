@@ -65,6 +65,9 @@ export class HistoryDataPage extends UiElement {
 
         rows: { attribute: false },
 
+        stopA: { attribute: false },
+        stopB: { attribute: false },
+
         /** The shot the band has in slot A, so its row can be marked in the list. */
         shotA: { type: String, attribute: 'shot-a' },
 
@@ -140,9 +143,15 @@ export class HistoryDataPage extends UiElement {
         }
 
         .shot {
+            display: flex;
+            flex-direction: column;
             color: var(--ui-text-2);
             min-inline-size: 0;
             flex: 1 1 auto;
+        }
+
+        .stop {
+            color: var(--ui-muted);
         }
 
         #table-a,
@@ -167,6 +176,8 @@ export class HistoryDataPage extends UiElement {
         this.derivationB = null;
         this.failure = null;
         this.rows = null;
+        this.stopA = null;
+        this.stopB = null;
         this.shotA = '';
         this.shotB = '';
         this.listWindow = null;
@@ -191,9 +202,9 @@ export class HistoryDataPage extends UiElement {
         const refusal = failureRefusal(this.failure, t);
         return html`
             ${this.#renderPhaseTable('a', 'A', this.shotA, this.derivationA, t('Shot A'),
-                (this.shotA && refusal?.heading) || t('No shot selected'))}
+                (this.shotA && refusal?.heading) || t('No shot selected'), this.stopA)}
             ${this.#renderPhaseTable('b', 'B', this.shotB, this.derivationB, t('Shot B'),
-                (this.shotB && refusal?.heading) || t('No comparison shot'))}
+                (this.shotB && refusal?.heading) || t('No comparison shot'), this.stopB)}
 
             <div id="list-region">
                 <ui-data-grid
@@ -261,7 +272,7 @@ export class HistoryDataPage extends UiElement {
             detail: { delta },
         }));
     }
-    #renderPhaseTable(slot, letter, id, derivation, name, refusal) {
+    #renderPhaseTable(slot, letter, id, derivation, name, refusal, stop) {
         const t = this.#i18n.t;
         const { slot: pick, clear } = SLOTS.find((entry) => entry.letter === letter);
         const ok = Boolean(derivation && derivation.ok);
@@ -275,7 +286,11 @@ export class HistoryDataPage extends UiElement {
                         ?selected=${Boolean(shot)}
                         >${letter}</ui-pick-disc
                     >
-                    <span id="shot-${slot}" class="shot ui-body">${shot ?? ''}</span>
+                    <span class="shot">
+                        <span id="shot-${slot}" class="ui-body">${shot ?? ''}</span>
+                        ${shot && stop ? html`<span id="stop-${slot}" class="stop ui-caption"
+                            >${t(stop)}</span>` : nothing}
+                    </span>
                     ${id ? html`<ui-button
                         id="clear-${slot}"
                         label=${shot ? t(clear, { shot }) : nothing}

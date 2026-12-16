@@ -112,7 +112,7 @@ const scriptedFetch = async (input, init = {}) => {
     const kvMatch = /^\/api\/v1\/store\/decal\/(.+)$/.exec(url.pathname);
     if (kvMatch) {
         const name = decodeURIComponent(kvMatch[1]);
-        if (method === 'GET') return kv.has(name) ? json(kv.get(name)) : json({ error: 'absent' }, 404);
+        if (method === 'GET') return kv.has(name) ? json(kv.get(name)) : json(null);
         if (method === 'POST' || method === 'PUT') { kv.set(name, body); return json({ ok: true }); }
         if (method === 'DELETE') { kv.delete(name); return json({ ok: true }); }
     }
@@ -340,6 +340,13 @@ const api = {
         }
         await settled(80);
         return { shotId: screen.shotId };
+    },
+
+    async landElsewhere({ id, title = 'Gentle and sweet' } = {}) {
+        stored = [shotRecord(id, new Date().toISOString(), title), ...stored];
+        await boot.shotHistory.readPage({ limit: 25, offset: 0 });
+        await settled(80);
+        return api.band();
     },
 
     /** Ask the list again the way the retry does. Returns the ids the store holds. */

@@ -16,6 +16,7 @@ import { SHOTS_STATUS, createShotsStore } from 'src/stores/shots-store.js';
 import { DEFAULT_TEMP_UNIT, normaliseUnit } from 'src/lib/temperature.js';
 import { ROUTES, hashFor, routeIdFromHash } from 'src/lib/app-routes.js';
 import { focusForEntry } from 'src/lib/input-modality.js';
+import { shotStopText } from 'src/lib/stop-reason.js';
 
 import 'src/screens/history-header.js';
 
@@ -157,6 +158,8 @@ export class HistoryScreen extends UiElement {
     #store = null;
     /** The boot the viewer was built from, so it is built once and not per update. */
     #bootUsed = null;
+    #capabilitiesUsed = null;
+    #capabilitiesWatch = null;
 
     #unitBootUsed = null;
     /** Whether this mounting has chosen its opening shot. See `#seedNewest`. */
@@ -205,7 +208,21 @@ export class HistoryScreen extends UiElement {
         /* The pairing S10 is the absence of. The store keeps its records — another
          * viewer may hold them — and only this screen's subscription goes. */
         this.#viewer?.stop();
+        this.#capabilitiesWatch?.();
+        this.#capabilitiesWatch = null;
+        this.#capabilitiesUsed = null;
         super.disconnectedCallback();
+    }
+
+    #watchCapabilities() {
+        const capabilities = this.isConnected ? this.boot?.capabilities ?? null : null;
+        if (capabilities === this.#capabilitiesUsed) return;
+        this.#capabilitiesWatch?.();
+        this.#capabilitiesWatch = null;
+        this.#capabilitiesUsed = capabilities;
+        if (capabilities && typeof capabilities.subscribe === 'function') {
+            this.#capabilitiesWatch = capabilities.subscribe(() => this.requestUpdate());
+        }
     }
 
     #openViewer() {
@@ -239,6 +256,7 @@ export class HistoryScreen extends UiElement {
     willUpdate(changed) {
         super.willUpdate?.(changed);
         this.#openViewer();
+        this.#watchCapabilities();
         this.#loadTempUnit();
         this.#syncFromViewer();
     }
@@ -352,6 +370,8 @@ export class HistoryScreen extends UiElement {
                 .derivationB=${viewer.derivationB}
                 .failure=${viewer.failure}
                 .rows=${viewer.rows}
+                .stopA=${this.#stopOf(viewer, viewer.shotA, viewer.derivationA)}
+                .stopB=${this.#stopOf(viewer, viewer.shotB, viewer.derivationB)}
                 .listWindow=${this.#window()}
                 shot-a=${this.shotA}
                 shot-b=${this.shotB}
@@ -359,6 +379,11 @@ export class HistoryScreen extends UiElement {
                 @page-change=${this.#onPageTurn}
             ></history-data-page>
         `;
+    }
+
+    #stopOf(viewer, id, derivation) {
+        const machineClass = this.boot?.capabilities?.machineClass?.() ?? null;
+        return shotStopText(viewer.shotOf(id), derivation, machineClass);
     }
 
     #renderPicker(region, slotId, name, value, options) {

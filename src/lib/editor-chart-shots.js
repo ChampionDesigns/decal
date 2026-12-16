@@ -1,4 +1,5 @@
 import { holdsActiveRecipe } from '../stores/profile-library-store.js';
+import { shotInstantMs } from '../data/rea-shot-record.js';
 
 export const PROFILE_SCAN_PAGE = 100;
 export const PROFILE_SCAN_PAGES = 2;
@@ -29,8 +30,7 @@ export function newestShotOf(items, title) {
     for (const item of list) {
         if (!isBody(item) || typeof item.id !== 'string' || item.id === '') continue;
         if (!shotMadeWith(item, title)) continue;
-        const raw = Date.parse(item.timestamp);
-        const at = Number.isFinite(raw) ? raw : -Infinity;
+        const at = shotInstantMs(item) ?? -Infinity;
         if (best === null || at > bestAt) {
             best = item;
             bestAt = at;

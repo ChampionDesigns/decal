@@ -5,7 +5,7 @@ that keep the two honest, and a component gallery.
 
 ```
 mock_rea.py             the mock server: REST from recorded fixtures, plus sockets
-ws_frames.py            the ten socket frames the mock can push
+ws_frames.py            the eleven socket frames the mock can push
 check_mock_contract.py  the mock answers what the contract table declares
 rea-fixtures/           recorded ReaPrime responses, one file per route and query
 FIXTURES.sha256         their hashes, so a silent edit is visible

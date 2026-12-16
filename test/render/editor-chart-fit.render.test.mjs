@@ -95,18 +95,55 @@ const fitsOf = async (page) => decodeExact(JSON.parse(await page.evalFn(() => JS
 const timedClick = async (page, selector, rootExpr, settleExpr) => {
     await page.evalFn((rootSource, settleSource) => {
         const root = (0, eval)(rootSource);
+        const id = (window.__timingId ?? 0) + 1;
+        window.__timingId = id;
         window.__timing = null;
+        window.__restoreCount?.();
+        const panel = __ux.chart();
+        const own = Object.hasOwn(panel, 'performUpdate');
+        const perform = panel.performUpdate;
         let delay = null;
+        let frames = 0;
+        let updates = 0;
+        let counting = false;
+        let settled = false;
+        const wrapper = function performUpdate(...args) {
+            if (counting && !settled) updates += 1;
+            return perform.apply(this, args);
+        };
+        panel.performUpdate = wrapper;
+        const restore = () => {
+            if (panel.performUpdate !== wrapper) return;
+            if (own) panel.performUpdate = perform;
+            else delete panel.performUpdate;
+        };
+        window.__restoreCount = restore;
+        const count = () => {
+            if (settled) return;
+            frames += 1;
+            requestAnimationFrame(count);
+        };
         const first = (event) => {
             window.removeEventListener('click', first, true);
             delay = performance.now() - event.timeStamp;
+            counting = true;
+            requestAnimationFrame(count);
         };
         const onClick = (event) => {
             root.removeEventListener('click', onClick);
             const at = event.timeStamp;
-            (0, eval)(settleSource).then(() => {
-                window.__timing = { delay, done: performance.now() - at };
-            });
+            (0, eval)(settleSource)
+                .then(async () => {
+                    while (!(await panel.updateComplete));
+                })
+                .finally(() => {
+                    settled = true;
+                    restore();
+                })
+                .then(() => {
+                    if (window.__timingId !== id) return;
+                    window.__timing = { delay, frames, updates, done: performance.now() - at };
+                });
         };
         window.addEventListener('click', first, true);
         root.addEventListener('click', onClick);
@@ -264,51 +301,124 @@ test('the shaping preview keeps its runs until the fit, the grind or the block c
     }, { starts: 1 });
 });
 
+const TAB = `app-root >>> ${editorTab(0)}`;
+const afterEffect = (done, el) => `(async () => {
+    for (let i = 0; i < 600 && !(${done}); i++) await new Promise((r) => requestAnimationFrame(r));
+    await ${el}.updateComplete;
+})()`;
+const SCREEN = ['__ux.screen().shadowRoot', afterEffect('__ux.screen().tab === "steps"', '__ux.screen()')];
+const CANCEL = ['__ux.chart().shadowRoot', afterEffect('__ux.chart()._fitEnd === "cancelled"', '__ux.chart()')];
+const nextFrame = 'new Promise((r) => requestAnimationFrame(() => r()))';
+
+const fitRunning = async (page, data) => {
+    await showChartTab(page);
+    if (await page.evalFn(() => __ux.chart()._fitting)) return;
+    const loaded = await page.evalFn(() => __ux.chart().loadedShot?.id ?? null);
+    await pickRow(page, loaded === USABLE_ID ? data.other : USABLE_ID);
+    assert.equal((await layer(page)).state, 'running');
+};
+
+const fitCancelled = async (page, data) => {
+    await showChartTab(page);
+    if ((await layer(page))?.state === 'cancelled') return;
+    await fitRunning(page, data);
+    await page.click(`${CHART} >>> #fit-cancel`);
+    assert.equal(await page.evalFn(() => __ux.until(
+        '__ux.chart().shadowRoot.getElementById("fit-busy")?.dataset.state === "cancelled"',
+    )), true);
+};
+
+const idleUpdates = async (t, page) => {
+    await showChartTab(page);
+    if (await page.evalFn(() => __ux.chart()._fitting)) {
+        await page.click(`${CHART} >>> #fit-cancel`);
+        assert.equal(await page.evalFn(() => __ux.until('!__ux.chart()._fitting')), true);
+        await page.evalFn(async () => {
+            while (!(await __ux.chart().updateComplete));
+        });
+    }
+    try {
+        const timing = await timedClick(page, TAB, ...SCREEN);
+        report(t, 'tab switch with no fit', timing);
+        assert.equal(await page.evalFn(() => __ux.screen().tab), 'steps');
+        assert.ok(timing.updates >= 1, `${timing.updates} panel updates with no fit`);
+        return timing.updates;
+    } finally {
+        await showChartTab(page);
+    }
+};
+
+const report = (t, what, timing) => t.diagnostic(
+    `${what}: delay ${timing.delay.toFixed(1)} ms, done ${timing.done.toFixed(1)} ms, ${timing.frames} frames, `
+    + `${timing.updates} panel updates`,
+);
+
 test('a Cancel, a second pick and a tab switch during the fit', async (t) => {
     await withFitApp(async (page, data) => {
         await watchWorkers(page);
 
-        let idle = null;
+        await t.test('the frame count sees a change that waits for one frame', async () => {
+            try {
+                const timing = await timedClick(page, TAB, SCREEN[0], nextFrame);
+                report(t, 'a click that waits for a frame', timing);
+                assert.ok(timing.frames >= 1, `${timing.frames} frames`);
+            } finally {
+                await showChartTab(page);
+            }
+        });
 
-        await t.test('a tab switch with no fit sets the baseline', async () => {
-            idle = await timedClick(page, `app-root >>> ${editorTab(0)}`,
-                '__ux.screen().shadowRoot', '__ux.screen().updateComplete');
-            t.diagnostic(`tab switch with no fit: delay ${idle.delay.toFixed(1)} ms, done ${idle.done.toFixed(1)} ms`);
-            assert.equal(await page.evalFn(() => __ux.screen().tab), 'steps');
-            await showChartTab(page);
+        await t.test('a tab switch with no fit acts within one frame', async () => {
+            assert.equal(await page.evalFn(() => __ux.chart()._fitting), false);
+            try {
+                const timing = await timedClick(page, TAB, ...SCREEN);
+                report(t, 'tab switch with no fit', timing);
+                assert.equal(await page.evalFn(() => __ux.screen().tab), 'steps');
+                assert.equal(timing.frames, 0);
+            } finally {
+                await showChartTab(page);
+            }
         });
 
         await t.test('a second pick cancels the fit and the workers of the first', async () => {
+            await showChartTab(page);
+            const before = (await workers(page)).made;
             await pickRow(page, USABLE_ID);
             assert.equal((await layer(page)).state, 'running');
-            assert.deepEqual(await workers(page), { made: 2, ended: 0 });
+            const first = await page.evalFn(() => window.__workers.map((w) => w.ended));
+            assert.deepEqual(first.slice(before), [false, false]);
             await pickRow(page, data.other);
             assert.equal(await page.evalFn(() => __ux.chart().loadedShot.id), data.other);
             const seen = await page.evalFn(() => window.__workers.map((w) => w.ended));
-            assert.deepEqual(seen.slice(0, 2), [true, true]);
-            assert.deepEqual(seen.slice(2), [false, false]);
+            assert.deepEqual(seen.slice(before, before + 2), [true, true]);
+            assert.deepEqual(seen.slice(before + 2), [false, false]);
             assert.equal((await layer(page)).state, 'running');
         });
 
         await t.test('a tab switch during the fit acts within one frame', async () => {
-            const timing = await timedClick(page, `app-root >>> ${editorTab(0)}`,
-                '__ux.screen().shadowRoot', '__ux.screen().updateComplete');
-            t.diagnostic(`tab switch in the fit: delay ${timing.delay.toFixed(1)} ms, done ${timing.done.toFixed(1)} ms`);
-            assert.equal(await page.evalFn(() => __ux.screen().tab), 'steps');
-            assert.equal(await page.evalFn(() => __ux.chart().fitPath), 'worker');
-            assert.ok(timing.delay < FRAME_MS, `delay ${timing.delay}`);
-            assert.ok(timing.done < idle.done + FRAME_MS, `done ${timing.done}, ${idle.done} with no fit`);
-            assert.equal(await page.evalFn(() => __ux.chart()._fitting), true);
-            await showChartTab(page);
+            const idle = await idleUpdates(t, page);
+            await fitRunning(page, data);
+            try {
+                const timing = await timedClick(page, TAB, ...SCREEN);
+                report(t, 'tab switch in the fit', timing);
+                assert.equal(await page.evalFn(() => __ux.screen().tab), 'steps');
+                assert.equal(await page.evalFn(() => __ux.chart().fitPath), 'worker');
+                assert.ok(timing.delay < FRAME_MS, `delay ${timing.delay}`);
+                assert.equal(timing.frames, 0);
+                assert.ok(timing.updates <= idle, `${timing.updates} panel updates in the fit, ${idle} with no fit`);
+                assert.equal(await page.evalFn(() => __ux.chart()._fitting), true);
+            } finally {
+                await showChartTab(page);
+            }
         });
 
         await t.test('Cancel ends the fit within one frame and stops its workers', async () => {
-            assert.equal((await layer(page)).state, 'running');
-            const timing = await timedClick(page, `${CHART} >>> #fit-cancel`,
-                '__ux.chart().shadowRoot', '__ux.chart().updateComplete');
-            t.diagnostic(`cancel in the fit: delay ${timing.delay.toFixed(1)} ms, done ${timing.done.toFixed(1)} ms`);
+            const idle = await idleUpdates(t, page);
+            await fitRunning(page, data);
+            const timing = await timedClick(page, `${CHART} >>> #fit-cancel`, ...CANCEL);
+            report(t, 'cancel in the fit', timing);
             assert.ok(timing.delay < FRAME_MS, `delay ${timing.delay}`);
-            assert.ok(timing.done < FRAME_MS, `done ${timing.done}`);
+            assert.equal(timing.frames, 0);
+            assert.ok(timing.updates <= idle, `${timing.updates} panel updates in the fit, ${idle} with no fit`);
             const seen = await layer(page);
             assert.equal(seen.state, 'cancelled');
             assert.equal(seen.title, 'The model fit was cancelled.');
@@ -320,6 +430,7 @@ test('a Cancel, a second pick and a tab switch during the fit', async (t) => {
         });
 
         await t.test('Fit again runs the fit to its end and clears the layer', async () => {
+            await fitCancelled(page, data);
             await page.click(`${CHART} >>> #fit-again`);
             assert.equal((await layer(page)).state, 'running');
             assert.equal(await page.evalFn(() => __ux.waitFit()), true);

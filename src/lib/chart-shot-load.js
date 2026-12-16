@@ -1,5 +1,6 @@
 import {
-    flowSamplesFromRecord, samplesFromRecord, SHOT_NOT_USABLE, shotFromRecord, shotRanDe1Emulation, shotTargetWeight,
+    flowSamplesFromRecord, samplesFromRecord, SHOT_NOT_USABLE, shotFromRecord, shotRanDe1Emulation, shotRanOnDe1Machine,
+    shotTargetWeight,
 } from './puck-fit.js';
 import { settingsFromNativeShaping, stepsFromProfile, NATIVE_SHAPING_KEY } from './shot-model.js';
 import { checkNativeShaping, checkRecordedShaping } from './native-shaping-rules.js';
@@ -29,18 +30,12 @@ export const SHOT_SETTINGS_SOURCE = Object.freeze({
     DEFAULT: 'default',
 });
 
-const DE1_MODEL_PREFIX = 'DE1';
 const REPORT_KEY = 'nativeShaping';
 
 const isBody = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 function finite(v) {
     return typeof v === 'number' && Number.isFinite(v);
-}
-
-function shotRanOnDe1Machine(record) {
-    const model = record?.workflow?.machine?.model;
-    return typeof model === 'string' && model.startsWith(DE1_MODEL_PREFIX);
 }
 
 function shotDoseGrams(record) {

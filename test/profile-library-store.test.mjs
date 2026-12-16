@@ -232,6 +232,32 @@ describe('LOADING a profile is two writes, and the document is the second', () =
         assert.deepEqual(Object.keys(patch).sort(), ['context', 'profile']);
     });
 
+    test('a profile that remembers no dose or grind is loaded with the ones the workflow held', async () => {
+        const applied = [];
+        const workflow = {
+            applied,
+            apply: async (patch, opts) => { applied.push({ patch, opts }); },
+            get: () => ({ workflow: { context: { targetDoseWeight: 16.5, targetYield: 44, grinderSetting: '7.25' } } }),
+        };
+        const transport = recordingTransport({
+            '/profiles': ok(FIXTURE), '/workflow': ok(WORKFLOW), 'POST /machine/profile': ok(null),
+        });
+        const store = createProfileLibraryStore({
+            transport, storage: memoryRouter(), arm: createProfileArmStore({ transport }), workflow,
+        });
+        await store.load();
+        const bare = LISTABLE.find((r) => r.metadata?.targetDoseWeight === undefined
+            && r.metadata?.grinderSetting === undefined);
+        assert.ok(bare, 'the fixture has a profile that remembers no dose or grind');
+        store.select(bare.id);
+        await store.arm();
+
+        assert.equal(applied.length, 1);
+        assert.equal(applied[0].patch.context.targetDoseWeight, 16.5);
+        assert.equal(applied[0].patch.context.grinderSetting, '7.25');
+        assert.notEqual(applied[0].patch.context.targetYield, 44, 'the yield is the profile\'s own');
+    });
+
     test('A REFUSED PROFILE IS NOT WRITTEN INTO THE DOCUMENT', async () => {
         /* The machine cannot run it, so a document naming it would be the same lie in the
          * other direction — and it is the document every stored shot is stamped from. */

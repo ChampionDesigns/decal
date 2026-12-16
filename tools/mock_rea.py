@@ -754,7 +754,7 @@ if __name__ == "__main__":
               "\n                       idle | pre-shot | in-shot | post-shot"
               "\n  --ws-script FILE     the full run script (timeline, and the values no"
               "\n                       recording carries: waterLevels, shotSettings,"
-              "\n                       devices.pendingAmbiguity)"
+              "\n                       pistonPurge, devices.pendingAmbiguity)"
               "\n  --ws-sensors MODE    absent (default: unknown id -> error + close) |"
               "\n                       derived (the estimator's recorded channels)"
               "\n  --ws-scale MODE      derived (default) | absent"

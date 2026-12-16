@@ -96,6 +96,13 @@ const SCRIPT = {
         targetShotVolume: 0, groupTemp: 92.0,
     },
     devices: { pendingAmbiguity: 'machinePicker', connected: [] },
+    pistonPurge: {
+        supported: true,
+        status: {
+            purgeRequired: true, cause: 'transport', causeCode: 1, stage: null, stageCode: 0,
+            lastResult: 'none', lastResultCode: 0, raw: 257,
+        },
+    },
     sensors: 'derived',
 };
 
@@ -114,9 +121,9 @@ before(async () => {
 
 after(() => { plain?.stop(); scripted?.stop(); });
 
-test('every socket row in the table is served — nine upgrade, the plugin row does not', async () => {
+test('every socket row in the table is served — ten upgrade, the plugin row does not', async () => {
     const rows = TABLE.sockets;
-    assert.equal(rows.length, 10);
+    assert.equal(rows.length, 11);
     for (const row of rows) {
         const target = row.path
             .replace('<id>', 'bengle-1-puckestimator')
@@ -333,8 +340,9 @@ test('the estimator id streams the recorded channels under their live names', as
     }
 });
 
-test('waterLevels and shotSettings are SILENT by default — nothing records them', async () => {
-    for (const channel of ['/ws/v1/machine/waterLevels', '/ws/v1/machine/shotSettings']) {
+test('waterLevels, shotSettings and pistonPurge are SILENT by default — nothing records them', async () => {
+    for (const channel of ['/ws/v1/machine/waterLevels', '/ws/v1/machine/shotSettings',
+        '/ws/v1/machine/pistonPurge']) {
         const { frames } = await listen(plain.port, channel, 350);
         assert.deepEqual(frames, [],
             `${channel} invented a frame; no fixture in the set records one, and a mock `
@@ -347,6 +355,8 @@ test('a run script supplies them, in the units the row states', async () => {
     assert.deepEqual(levels.frames, [SCRIPT.waterLevels]);          // MILLIMETRES; mm->mL is skin-side
     const settings = await listen(scripted.port, '/ws/v1/machine/shotSettings', 300);
     assert.deepEqual(settings.frames, [SCRIPT.shotSettings]);
+    const purge = await listen(scripted.port, '/ws/v1/machine/pistonPurge', 300);
+    assert.deepEqual(purge.frames, [SCRIPT.pistonPurge]);
 });
 
 function check(args = []) {
@@ -361,14 +371,14 @@ function check(args = []) {
 
 const blockingRules = (report) => [...new Set(report.findings.filter((f) => f.blocking).map((f) => f.rule))];
 
-test('the checker opens all ten rows and the control passes', () => {
+test('the checker opens all eleven rows and the control passes', () => {
     const report = check();
     assert.equal(report.ok, true,
         JSON.stringify(report.findings.filter((f) => f.blocking), null, 1));
     const c = report.counts;
     assert.equal(c.socketRows, TABLE.sockets.length);
     assert.equal(c.socketRowsServed, TABLE.sockets.length, 'every row is served or refused on purpose');
-    assert.equal(c.socketChannels, 9, 'nine upgrade; the plugin row answers before the upgrade');
+    assert.equal(c.socketChannels, 10, 'ten upgrade; the plugin row answers before the upgrade');
     assert.ok(c.socketFrames >= 30, `only ${c.socketFrames} frames read off the wire`);
     assert.ok(c.socketFramesRecorded > 0 && c.socketFramesDerived > 0);
 });

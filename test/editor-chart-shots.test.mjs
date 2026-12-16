@@ -74,3 +74,12 @@ describe('the Use this shot\'s profile button shows only when the shot ran anoth
         assert.equal(shotDiffersFromOpen({ title: 'Mine', steps: [] }, null), true);
     });
 });
+
+describe('the newest shot is the newest instant', () => {
+    test('createdAt decides when the zone-less timestamps disagree with it', () => {
+        const before = { ...shot('before', 'P', '2026-10-04T02:30:00.000000'), createdAt: '2026-10-03T15:30:00.000Z' };
+        const after = { ...shot('after', 'P', '2026-10-04T02:10:00.000000'), createdAt: '2026-10-03T16:10:00.000Z' };
+        assert.equal(newestShotOf([before, after], 'P').id, 'after');
+        assert.equal(newestShotOf([after, before], 'P').id, 'after');
+    });
+});

@@ -75,6 +75,16 @@ export const WS_CHANNELS = Object.freeze({
         note: 'mm->mL is skin-side (the 68-entry tank table has no ReaPrime counterpart). '
             + 'waterTank.js could not port until this module existed.',
     }),
+    pistonPurge: Object.freeze({
+        key: 'pistonPurge',
+        path: '/ws/v1/machine/pistonPurge',
+        handlerFile: 'lib/src/services/webserver/de1handler.dart',
+        handlerSymbol: 'De1Handler._handlePistonPurge',
+        carries: '{supported, status}, the same body as GET /machine/pistonPurge',
+        commands: null,
+        note: 'Sent at attach and on each status change. An unsupported machine sends one '
+            + 'frame with supported false and nothing more.',
+    }),
     devices: Object.freeze({
         key: 'devices',
         path: '/ws/v1/devices',

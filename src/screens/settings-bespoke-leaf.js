@@ -6,7 +6,7 @@ import { css, html, nothing, render as renderTemplate } from 'lit';
 
 import { UiElement, selectionSurface } from 'src/components/base.js';
 import { typeRoles } from 'src/components/type-roles.js';
-import { I18nController } from 'src/lib/i18n.js';
+import { I18nController, unitLabel } from 'src/lib/i18n.js';
 
 /* THE LIBRARY, COMPOSED. Every one shipped in waves 1-4. */
 import 'src/components/ui-card.js';
@@ -41,6 +41,11 @@ import {
     CAL_STEP, CAL_LOAD, CAL_REFUSAL, CAL_STATUS_NONE, CAL_COMMAND, CAL_COMMAND_PHASE, isCalibrationInProgress,
 } from 'src/stores/calibration-store.js';
 import { KEEP_AWAKE_RANGE, PRESENCE_STATUS } from 'src/stores/presence-store.js';
+import { SENSOR_LOAD, SENSOR_OUTCOME } from 'src/stores/sensor-calibration-store.js';
+import {
+    CORRECTION_PROBLEM, SENSOR_KIND, SENSOR_TARGETS, correctionProblem, formatCalibration, formatReading,
+    previewCalibration, referenceRange, resetProblem, sensorTarget,
+} from 'src/lib/sensor-calibration.js';
 import { MANAGE, MANAGE_REASON, PLUGINS_STATUS, VISUALIZER_PLUGIN_ID, pluginHasSettings, settingFields } from 'src/stores/plugins-store.js';
 import { ACCOUNT_STATUS } from 'src/stores/decent-account-store.js';
 import { SUPPORT_STATUS, SUPPORT_REFUSAL, SEND_STATUS } from 'src/stores/decent-support-store.js';
@@ -51,6 +56,10 @@ import { DEVICE_STATE, DEVICE_TYPE } from 'src/data/rea-devices.js';
 import { hasReading } from 'src/data/reading.js';
 import { valueOf } from 'src/stores/feed-store.js';
 import { READING_FRESHNESS, freshnessOf } from 'src/lib/feed-freshness.js';
+import {
+    OUTCOME as PURGE_OUTCOME, PURGE_PHASE, REFUSAL_WORDS as PURGE_REFUSAL_WORDS,
+    causeLabel, resultLabel, stepFraction,
+} from 'src/lib/piston-purge.js';
 
 import { checkFirmwareImage, catalogCarriesNothingFor, IMAGE_VERDICT, FIRMWARE_HEADER_BYTES, MACHINE_CLASS_NAMES } from 'src/lib/firmware-image.js';
 import { SETTINGS_ROWS } from 'src/lib/settings-leaves.js';
@@ -72,6 +81,14 @@ import { clockTime, clockTimeFromMinutes, normaliseClockFormat } from 'src/lib/w
 import { parseTime24 } from 'src/lib/time-picker-core.js';
 
 import { SAVED_IMMEDIATELY_NOTE } from 'src/lib/header-commit.js';
+import { WAKE_CHOICE, wakeChoice, wakeProfileOptions } from 'src/lib/wake-profile.js';
+import { WAKE_PROFILE_KEY } from 'src/stores/wake-profile-store.js';
+import { LIBRARY_STATUS } from 'src/stores/profile-library-store.js';
+import { DESCALE_STEAM_MAX_C } from 'src/lib/descale-gate.js';
+import { COOLDOWN, createSteamCooldown } from 'src/lib/descale-steam-cooldown.js';
+import { DEFAULT_TEMP_UNIT, TEMP_UNIT_KEY, formatTemperature, normaliseUnit } from 'src/lib/temperature.js';
+
+const AUTOMATIC_LANGUAGE = 'auto';
 
 export const BESPOKE_NUMBER_FIELDS = Object.freeze({
     'schedule-keep-awake': Object.freeze({ heading: 'Stay awake for', range: KEEP_AWAKE_RANGE }),
@@ -188,6 +205,32 @@ const LEAF_CAPABILITY = Object.freeze({
     'machine-sleep-wake-schedules': 'wakeSchedule',
     'calibration-load-cells': 'scaleCalibration',
     'accessories-lighting': 'ledStrip',
+});
+
+const SENSOR_CAPTION = Object.freeze({
+    temperature: 'Put a reference thermometer in the water at the group. When both read steadily, capture the machine reading and enter what the thermometer reads. The machine adds the difference to its temperature offset.',
+    pressure: 'Run water through a reference pressure gauge. When the pressure is steady, capture the machine reading and enter what the gauge reads. The machine multiplies its pressure factor by the ratio.',
+});
+
+const SENSOR_PROBLEM_TEXT = Object.freeze({
+    [CORRECTION_PROBLEM.NO_CURRENT]: 'The machine did not report the stored value.',
+    [CORRECTION_PROBLEM.NO_CAPTURE]: 'Capture a machine reading first.',
+    [CORRECTION_PROBLEM.NO_REFERENCE]: 'Enter the reference value.',
+    [CORRECTION_PROBLEM.OUT_OF_WIRE]: 'The result is outside the range that the app accepts.',
+    [CORRECTION_PROBLEM.NOT_RUNNING]: 'The captured reading is zero. Run water, then capture again.',
+    [CORRECTION_PROBLEM.ZERO_REFERENCE]: 'The reference value cannot be zero.',
+    [CORRECTION_PROBLEM.OUT_OF_BAND]: 'The reference is too far from the machine reading. Check the reference.',
+    [CORRECTION_PROBLEM.OUT_OF_MACHINE]: 'The result is outside the range that the machine stores. Check the reference.',
+    [CORRECTION_PROBLEM.AT_FACTORY]: 'The stored value is the factory value.',
+});
+
+const SENSOR_RESULT_TEXT = Object.freeze({
+    [SENSOR_OUTCOME.WRITTEN]: 'The machine took the new value.',
+    [SENSOR_OUTCOME.REFUSED]: 'The app refused the value. Nothing changed.',
+    [SENSOR_OUTCOME.FAILED]: 'The write did not finish. Read the values again before you try again.',
+    [SENSOR_OUTCOME.UNSUPPORTED]: 'Sensor calibration works only on a DE1.',
+    [SENSOR_OUTCOME.BUSY]: 'Another write is in progress.',
+    [SENSOR_OUTCOME.INVALID]: 'Nothing was sent. The values changed. Check them again.',
 });
 
 const MACHINE_INFO_UNITS = Object.freeze({ voltage: 'V', tankTemp: '\u00B0C' });
@@ -401,8 +444,15 @@ export class SettingsBespokeLeaf extends UiElement {
         /* Internal: which irreversible procedure is waiting on a confirmation, by id. */
         _confirm: { state: true },
 
+        _sensorRef: { state: true },
+        _sensorAsk: { state: true },
+
         _machineState: { state: true },
         _procedureSeen: { state: true },
+        _steamTemperature: { state: true },
+        _cooldown: { state: true },
+        _cooldownNote: { state: true },
+        _descaleAsked: { state: true },
 
         /* Internal: the reset was refused. Reported rather than swallowed. */
         _defaultsFailed: { state: true },
@@ -426,6 +476,7 @@ export class SettingsBespokeLeaf extends UiElement {
         _nightEdit: { state: true },
 
         _scheduleRefused: { state: true },
+        _wakeRefused: { state: true },
         _pluginRefused: { state: true },
         _pluginFieldErrors: { state: true },
         _pluginSaving: { state: true },
@@ -1098,11 +1149,14 @@ export class SettingsBespokeLeaf extends UiElement {
     /** Every store subscription this leaf holds, so `disconnectedCallback` undoes them. */
     #unwatch = [];
 
+    #steamCooldown = null;
+
     #lastUpdatePhase = null;
 
     #calView = null;
     #calViewSeen = null;
     #setAsideReply = null;
+    #pluginTyped = 0;
 
     #loadKey = null;
     #saverImages = null;
@@ -1129,9 +1183,15 @@ export class SettingsBespokeLeaf extends UiElement {
         this._schedule = null;
         this._typing = null;
         this._confirm = null;
+        this._sensorRef = {};
+        this._sensorAsk = null;
 
         this._machineState = null;
         this._procedureSeen = null;
+        this._steamTemperature = null;
+        this._cooldown = COOLDOWN.IDLE;
+        this._cooldownNote = null;
+        this._descaleAsked = false;
         this._defaultsFailed = false;
         this._pluginSettingsFor = null;
         this._pluginOpenFailed = false;
@@ -1139,6 +1199,7 @@ export class SettingsBespokeLeaf extends UiElement {
         this._support = null;
         this._supportIncomplete = false;
         this._scheduleRefused = false;
+        this._wakeRefused = false;
         this._pluginRefused = false;
         this._pluginFieldErrors = {};
         this._pluginSaving = false;
@@ -1164,6 +1225,7 @@ export class SettingsBespokeLeaf extends UiElement {
     disconnectedCallback() {
         super.disconnectedCallback?.();
         this.#drop();
+        this.#endSteamCooldown();
 
         this.#stopCapture();
 
@@ -1177,7 +1239,9 @@ export class SettingsBespokeLeaf extends UiElement {
             if (this.#calView !== null) this.renderRoot?.getElementById?.('cal-primary')?.scrollIntoView?.({ block: 'nearest' });
         }
         if (changed.has('deps') || changed.has('theme')) this.#watch();
+        if (this.leafId === 'calibration-sensors' && !changed.has('leafId') && !changed.has('deps')) this.#load();
         if (changed.has('leafId') || changed.has('deps')) {
+            this.#endSteamCooldown();
             if (this.leafId !== 'display-screen-saver') this.#saverTiles.clear();
             this.#lastUpdatePhase = null;
             this.#setAsideReply = null;
@@ -1185,6 +1249,8 @@ export class SettingsBespokeLeaf extends UiElement {
 
             this._schedule = null;
             this._confirm = null;
+            this._sensorRef = {};
+            this._sensorAsk = null;
 
             this._flashPending = null;
             this._flashRejected = null;
@@ -1240,9 +1306,23 @@ export class SettingsBespokeLeaf extends UiElement {
         const machineFeed = this.deps?.machineFeed;
         if (machineFeed && typeof machineFeed.subscribe === 'function') {
             this.#unwatch.push(machineFeed.subscribe((state) => {
+                const snapshot = freshnessOf(state) === READING_FRESHNESS.FRESH ? valueOf(state) : null;
+                const steam = snapshot?.ok === true && hasReading(snapshot.steamTemperature)
+                    ? snapshot.steamTemperature
+                    : null;
+                if (steam !== this._steamTemperature) this._steamTemperature = steam;
+                if (this.leafId === 'calibration-sensors') {
+                    if (snapshot !== null) this.deps?.sensorCalibration?.observe?.(snapshot);
+                    else this.deps?.sensorCalibration?.lapse?.();
+                }
+                this.#steamCooldown?.check();
                 const name = state?.value?.state;
                 const next = typeof name === 'string' && name !== '' ? name : null;
                 if (next === this._machineState) return;
+                if (next === MACHINE_STATE.DESCALING) this._descaleAsked = false;
+                if (this._machineState === MACHINE_STATE.DESCALING && next !== null) {
+                    this.#steamCooldown?.restore();
+                }
                 this._machineState = next;
                 if (next === MACHINE_STATE.DESCALING || next === MACHINE_STATE.AIR_PURGE) {
                     this._procedureSeen = next;
@@ -1254,13 +1334,19 @@ export class SettingsBespokeLeaf extends UiElement {
         if (updateFeed && typeof updateFeed.subscribe === 'function') {
             this.#unwatch.push(updateFeed.subscribe(bump));
         }
-        for (const name of ['machineInfo', 'led', 'calibration', 'skins', 'firmware', 'appInfo', 'presence', 'plugins', 'account', 'support', 'feedback', 'scaleConnect', 'app', 'machineState']) {
+        for (const name of ['machineInfo', 'led', 'calibration', 'sensorCalibration', 'skins', 'firmware', 'appInfo', 'presence', 'plugins', 'account', 'support', 'feedback', 'scaleConnect', 'app', 'machineState', 'pistonPurge']) {
             const store = this.deps?.[name];
             if (store && typeof store.subscribe === 'function') this.#unwatch.push(store.subscribe(bump));
         }
+        const library = this.deps?.library;
+        if (library && typeof library.subscribe === 'function') {
+            this.#unwatch.push(library.subscribe(() => {
+                if (this.leafId === 'machine-sleep-wake-schedules') bump();
+            }));
+        }
         const settings = this.deps?.settings;
         if (settings && typeof settings.subscribe === 'function') {
-            for (const key of ['theme', 'language', 'lastBrightness', 'keyboardBindings', 'screensaverImages', 'screensaverType']) {
+            for (const key of ['theme', 'language', 'lastBrightness', 'keyboardBindings', 'screensaverImages', 'screensaverType', WAKE_PROFILE_KEY, TEMP_UNIT_KEY]) {
                 try { this.#unwatch.push(settings.subscribe(key, bump)); } catch {  }
             }
         }
@@ -1279,7 +1365,10 @@ export class SettingsBespokeLeaf extends UiElement {
         if (!deps || !this.leafId) return;
 
         const capability = LEAF_CAPABILITY[this.leafId] ?? null;
-        const key = `${this.leafId}|${capability && !this.#allowed(capability) ? 'closed' : 'open'}`;
+        const sensors = this.leafId === 'calibration-sensors'
+            ? `|${deps.sensorCalibration?.supported?.() ? 'machine' : 'none'}|${deps.sensorCalibration?.get?.()?.generation ?? 0}`
+            : '';
+        const key = `${this.leafId}|${capability && !this.#allowed(capability) ? 'closed' : 'open'}${sensors}`;
         if (key === this.#loadKey) return;
         this.#loadKey = key;
 
@@ -1308,6 +1397,9 @@ export class SettingsBespokeLeaf extends UiElement {
             case 'calibration-load-cells':
                 if (this.#allowed('scaleCalibration')) go(deps.calibration?.read());
                 break;
+            case 'calibration-sensors':
+                if (deps.sensorCalibration?.supported?.()) go(deps.sensorCalibration.load());
+                break;
             case 'updates-firmware-update':
                 go(deps.firmware?.load());
                 break;
@@ -1317,6 +1409,10 @@ export class SettingsBespokeLeaf extends UiElement {
                 if (this.#allowed('wakeSchedule')) go(deps.presence?.load());
 
                 go(deps.settings?.load('clockFormat'));
+                if (this.#allowed('wakeSchedule')) {
+                    go(deps.settings?.load(WAKE_PROFILE_KEY));
+                    if (deps.library?.get?.()?.status !== LIBRARY_STATUS.READY) go(deps.library?.load?.());
+                }
                 break;
             case 'display-screen-saver':
                 this.#bindSaverImages();
@@ -1406,6 +1502,8 @@ export class SettingsBespokeLeaf extends UiElement {
                 level: 1,
             };
         }
+        const sensor = this.#sensorField(id);
+        if (sensor) return sensor;
         const field = BESPOKE_NUMBER_FIELDS[id];
         if (!field) return null;
         return {
@@ -1441,7 +1539,9 @@ export class SettingsBespokeLeaf extends UiElement {
         switch (id) {
             case 'schedule-keep-awake': this.#onScheduleKeepAwake(detail); break;
             case 'cal-weight': this._weight = value; break;
-            default: break;
+            default:
+                if (this.#sensorField(id)) this.#setSensorRef(id.slice('sensor-'.length, -'-reference'.length), value);
+                break;
         }
     };
 
@@ -1459,11 +1559,13 @@ export class SettingsBespokeLeaf extends UiElement {
             case 'updates-skin-app': return this.#skinApp();
             case 'units-language-select-language': return this.#language();
             case 'calibration-load-cells': return this.#loadCells();
+            case 'calibration-sensors': return this.#sensors();
             case 'display-screen-saver': return this.#screenSaver();
             case 'accessories-lighting': return this.#lighting();
             case 'updates-firmware-update': return this.#firmware();
             case 'maintenance-machine-descaling': return this.#descaling();
             case 'maintenance-transport-mode': return this.#transportMode();
+            case 'maintenance-piston-purge': return this.#pistonPurge();
             case 'extensions-plugins': return this.#plugins();
             case 'extensions-visualizer': return this.#visualizer();
             case 'help-talk-to-decent': return this.#decentAccount();
@@ -1563,7 +1665,8 @@ export class SettingsBespokeLeaf extends UiElement {
                 id="presence-unavailable"
                 heading=${t('Sleep and wake settings are not available')}
                 body=${t('The machine has not answered for its presence settings. They arrive once it is connected.')}
-            ></ui-empty-state>`;
+            ></ui-empty-state>
+            ${this.#wakeProfile()}`;
         }
 
         return html`
@@ -1589,8 +1692,60 @@ export class SettingsBespokeLeaf extends UiElement {
                     : nothing}
             </section>
 
+            ${this.#wakeProfile()}
+
             ${this.#scheduleDialog()}
         `;
+    }
+
+    #wakeProfile() {
+        const t = this.#i18n.t;
+        const settings = this.deps?.settings ?? null;
+        if (!settings) return nothing;
+        const held = settings.storedValue?.(WAKE_PROFILE_KEY);
+        const chosen = typeof held === 'string' ? held : '';
+        const library = this.deps?.library?.get?.() ?? null;
+        const listed = library?.status === LIBRARY_STATUS.READY;
+        const choice = wakeChoice(chosen, library?.records ?? null, { listed });
+
+        const options = [{ value: '', label: t('Off') }, ...wakeProfileOptions(listed ? library.listable : [])];
+        if (chosen !== '' && !options.some((option) => option.value === chosen)) {
+            options.push({
+                value: chosen,
+                label: choice.status === WAKE_CHOICE.MISSING ? t('Missing profile')
+                    : library?.status === LIBRARY_STATUS.FAILED ? t('Profile list not read') : t('Loading profiles'),
+            });
+        }
+
+        return html`<section class="group" id="wake-profile">
+            <div class="form-row">
+                <div class="sw-label">
+                    <span class="ui-heading">${t('Profile on wake')}</span>
+                    <span class="ui-caption">${t('When the machine wakes, it loads this profile. A profile you chose while it slept stays.')}</span>
+                </div>
+                <ui-select
+                    id="wake-profile-select"
+                    label=${t('Profile on wake')}
+                    .options=${options}
+                    value=${chosen}
+                    @change=${(event) => this.#pickWakeProfile(event.detail?.value)}
+                ></ui-select>
+            </div>
+            ${choice.status === WAKE_CHOICE.MISSING
+                ? html`<p id="wake-profile-missing" class="ui-caption prose" role="status"
+                    >${t('The chosen profile is not in the library. Nothing loads on wake until you choose another.')}</p>`
+                : nothing}
+            ${this._wakeRefused ? this.#refusal('wake-profile-refusal', 'That change was not saved.') : nothing}
+        </section>`;
+    }
+
+    #pickWakeProfile(id) {
+        if (typeof id !== 'string') return;
+        const settings = this.deps?.settings;
+        const write = id === '' ? settings?.remove?.(WAKE_PROFILE_KEY) : settings?.set?.(WAKE_PROFILE_KEY, id);
+        void Promise.resolve(write)
+            .then((result) => { this._wakeRefused = result?.ok === false; })
+            .catch(() => { this._wakeRefused = true; });
     }
 
     /** One served schedule. The row opens the editor; the switch and Delete act at once. */
@@ -1770,14 +1925,30 @@ export class SettingsBespokeLeaf extends UiElement {
             : null;
         const failed = state?.switchError ?? null;
         const canManage = this.deps?.skins?.canManage !== false;
+        const inHost = this.deps?.skins?.hostSwitch === true;
+        const stalled = skins.find((skin) => skin.id === state?.hostStalled) ?? null;
+        const defaultId = state?.defaultId ?? null;
+        const selfId = this.deps?.skins?.selfId ?? null;
+        const servedId = skins.some((skin) => skin.id === selfId) ? selfId : defaultId;
+        const stalledNote = stalled
+            ? t('Decaid Lab did not open {name}. It still serves the skin you are looking at.', { name: stalled.name })
+            : null;
 
         return html`${this.#themeBank()}
         <section class="group" id="skins">
             <h3 class="ui-heading">${t('Active skin')}</h3>
-            ${canManage
+            ${inHost
+                ? html`<p id="skins-host" class="ui-caption prose"
+                    >${t('Tap a skin to open it. Decaid Lab switches to it at once.')}</p>`
+                : nothing}
+            ${canManage && !inHost
                 ? html`<p class="ui-caption prose">${t('Tap a skin to make it the default. Decaid Lab opens it when it starts its skin server again.')}</p>`
                 : nothing}
-            ${this.#skinManageNote('skins', canManage)}
+            ${inHost ? nothing : this.#skinManageNote('skins', canManage)}
+            ${stalled
+                ? html`<p id="skin-host-stalled" class="ui-caption prose" role="status"
+                    >${stalledNote}</p>`
+                : nothing}
             ${failed && !state?.refusal
                 ? html`<p id="skin-failed" class="ui-caption prose"
                     >${t('The machine refused to switch skins. It is still serving the one you are looking at.')}</p>`
@@ -1793,7 +1964,9 @@ export class SettingsBespokeLeaf extends UiElement {
                     body=${t('The machine has not listed its installed skins.')}
                   ></ui-empty-state>`
                 : html`<ui-card-grid id="skin-grid" columns="2" label=${t('Installed skins')}>
-                    ${skins.map((skin) => this.#skinCard(skin, state.defaultId, switching, canManage, pending))}
+                    ${skins.map((skin) => this.#skinCard(skin, {
+                        markedId: inHost ? servedId : defaultId, servedId, defaultId, switching, canSwitch: canManage || inHost,
+                    }))}
                   </ui-card-grid>`}
         </section>`;
     }
@@ -1823,9 +1996,10 @@ export class SettingsBespokeLeaf extends UiElement {
         void Promise.resolve(this.theme?.set(chosen)).catch(() => {});
     }
 
-    #skinCard(skin, activeId, switching, canManage, pending) {
+    #skinCard(skin, { markedId, servedId, defaultId, switching, canSwitch }) {
         const t = this.#i18n.t;
-        const active = skin.id === activeId;
+        const active = skin.id === markedId;
+        const tag = skin.id === servedId ? t('Active') : skin.id === defaultId ? t('Default') : null;
         const busy = switching === skin.id;
         const body = html`<span class="skin-name">
                 <span class="ui-heading">${skin.name}</span>
@@ -1835,9 +2009,9 @@ export class SettingsBespokeLeaf extends UiElement {
                     ${busy ? html`<span class="ui-microcap">${t('Switching')}</span>` : nothing}
                 </span>
             </span>
-            ${active ? html`<span class="skin-active ui-microcap">${t(pending?.id === skin.id ? 'Default' : 'Active')}</span>` : nothing}`;
+            ${tag ? html`<span class="skin-active ui-microcap">${tag}</span>` : nothing}`;
 
-        return active || !canManage
+        return active || !canSwitch
             ? html`<ui-card class="skin-card" data-skin=${skin.id} ?data-active=${active}
                 >${body}</ui-card>`
             : html`<ui-card class="skin-card" data-skin=${skin.id}>
@@ -1924,7 +2098,7 @@ export class SettingsBespokeLeaf extends UiElement {
 
     #skinRow(skin, state, updated) {
         const t = this.#i18n.t;
-        const language = this.deps?.settings?.value?.('language') ?? this.deps?.defaultLanguage;
+        const language = this.deps?.settings?.storedValue?.('language') ?? this.#i18n.language;
         const day = shortDate(skin.lastChecked, language);
         const when = skin.lastChecked === null
             ? t('Never checked')
@@ -1946,7 +2120,8 @@ export class SettingsBespokeLeaf extends UiElement {
             <span></span>
             <span class="device-actions">
 
-                ${skin.id === state?.defaultId || skin.bundled || this.deps?.skins?.canManage === false
+                ${skin.id === state?.defaultId || skin.id === this.deps?.skins?.selfId
+                    || skin.bundled || this.deps?.skins?.canManage === false
                     ? nothing
                     : html`<ui-button
                         class="skin-remove"
@@ -2154,7 +2329,7 @@ export class SettingsBespokeLeaf extends UiElement {
 
     #timeLabel(at) {
         const format = normaliseClockFormat(this.deps?.settings?.value?.('clockFormat'));
-        const language = this.deps?.settings?.value?.('language') ?? this.deps?.defaultLanguage;
+        const language = this.deps?.settings?.storedValue?.('language') ?? this.#i18n.language;
         return typeof at === 'number'
             ? clockTimeFromMinutes(at, format, language)
             : clockTime(at?.h24, at?.m, format, language);
@@ -2169,14 +2344,19 @@ export class SettingsBespokeLeaf extends UiElement {
         const t = this.#i18n.t;
         const languages = this.deps?.languages ?? [];
 
-        const current = this.deps?.settings?.value?.('language') ?? this.deps?.defaultLanguage;
+        const stored = this.deps?.settings?.storedValue?.('language');
+        const current = languages.some((language) => language.code === stored) ? stored : AUTOMATIC_LANGUAGE;
 
-        const options = languages.map((language) => ({
+        const name = (language) => {
+            if (!language.english || language.english === language.endonym) return language.endonym;
+            return language.endonym.includes('(')
+                ? `${language.endonym} · ${language.english}`
+                : `${language.endonym} (${language.english})`;
+        };
+        const options = [{ value: AUTOMATIC_LANGUAGE, label: t('Automatic') }, ...languages.map((language) => ({
             value: language.code,
-            label: language.english && language.english !== language.endonym
-                ? `${language.endonym} (${language.english})${language.partial ? ` · ${t('partial')}` : ''}`
-                : `${language.endonym}${language.partial ? ` · ${t('partial')}` : ''}`,
-        }));
+            label: `${name(language)}${language.partial ? ` · ${t('partial')}` : ''}`,
+        }))];
 
         return html`<section class="group" id="language">
             <div class="form-row">
@@ -2197,7 +2377,10 @@ export class SettingsBespokeLeaf extends UiElement {
 
     #pickLanguage(code) {
         if (typeof code !== 'string' || code === '') return;
-        void Promise.resolve(this.deps?.settings?.set?.('language', code)).catch(() => {});
+        const write = code === AUTOMATIC_LANGUAGE
+            ? this.deps?.settings?.remove?.('language')
+            : this.deps?.settings?.set?.('language', code);
+        void Promise.resolve(write).catch(() => {});
     }
 
     #loadCells() {
@@ -2219,7 +2402,7 @@ export class SettingsBespokeLeaf extends UiElement {
         this.#noticeStep(snapshot);
         const stage = this.#calStage(state);
         const button = this.#walkButton(state, stage);
-        this.#calView = `${stage}/${button.label}`;
+        this.#calView = `${stage}:${button.label}`;
         const limits = this.deps?.limits ?? null;
         const range = limits && limits.calibrationWeight ? limits.calibrationWeight : null;
 
@@ -2275,6 +2458,246 @@ export class SettingsBespokeLeaf extends UiElement {
                 </div>
             </section>
         </ui-wizard-column>`;
+    }
+
+    #sensors() {
+        const t = this.#i18n.t;
+        const store = this.deps?.sensorCalibration ?? null;
+        if (!store || !store.supported?.()) {
+            return html`<ui-empty-state
+                id="sensor-empty"
+                heading=${t('Sensor calibration is not available')}
+                body=${t('This page works only with a DE1. The machine did not report that it is a DE1.')}
+            ></ui-empty-state>`;
+        }
+        const snapshot = store.get();
+        return html`
+            <section class="group" id="sensor-intro">
+                <div class="fact-head">
+                    <h3 class="ui-heading">${t('Sensor calibration')}</h3>
+                    <ui-button
+                        id="sensor-reload"
+                        ?disabled=${snapshot.writing !== null}
+                        @click=${() => { Promise.resolve(store.load()).catch(() => {}); }}
+                    >${t('Read again')}</ui-button>
+                </div>
+                <p class="ui-caption prose">${t('A write changes how the machine reads a sensor, and the machine keeps it. Use a reference instrument that you trust. Reset to factory puts the value back to what the machine shipped with.')}</p>
+            </section>
+            ${SENSOR_TARGETS.map((target) => this.#sensorBlock(store, snapshot, target))}
+            ${this.#sensorConfirm(store, snapshot)}
+        `;
+    }
+
+    #sensorBlock(store, snapshot, target) {
+        const t = this.#i18n.t;
+        const id = target.id;
+        const entry = snapshot.targets?.[id] ?? null;
+        const writing = snapshot.writing !== null;
+        const live = snapshot.live?.[id] ?? null;
+        const captured = entry?.captured ?? null;
+        const range = Number.isFinite(captured) ? referenceRange(target, captured, entry?.current ?? null) : null;
+        const measured = this.#sensorReference(target);
+        const values = { current: entry?.current ?? null, reported: captured, measured };
+        const problem = correctionProblem(target, values);
+        const next = problem === null
+            ? previewCalibration(target.kind, values.current, captured, measured)
+            : null;
+        const reset = resetProblem(target, { current: entry?.current ?? null, factory: entry?.factory ?? null });
+        const result = snapshot.result?.target === id ? snapshot.result.outcome : null;
+        const unit = unitLabel(target.unit);
+        const reading = (value) => (Number.isFinite(value) ? `${formatReading(target, value)} ${unit}` : '—');
+        const factor = (value) => (target.kind === SENSOR_KIND.OFFSET && Number.isFinite(value)
+            ? `${formatCalibration(target.kind, value)} ${unit}`
+            : formatCalibration(target.kind, value));
+        const status = entry?.load === SENSOR_LOAD.LOADING ? t('Reading the machine.')
+            : (entry?.load === SENSOR_LOAD.UNAVAILABLE ? t('The machine did not answer.')
+                : (snapshot.writing === id ? t('Writing to the machine.') : ''));
+
+        return html`
+            <section class="group" id=${`sensor-${id}`} data-load=${entry?.load ?? SENSOR_LOAD.NOT_LOADED}>
+                <div class="fact-head">
+                    <h3 class="ui-heading">${t(target.heading)}</h3>
+                    <ui-button
+                        id=${`sensor-${id}-reset`}
+                        ?disabled=${writing || reset !== null}
+                        @click=${() => this.#askSensor(id, 'reset', null)}
+                    >${t('Reset to factory')}</ui-button>
+                </div>
+                <p class="ui-caption prose">${t(SENSOR_CAPTION[id])}</p>
+                <dl class="facts">
+                    <div class="fact" data-term="current">
+                        <dt class="ui-body">${t(target.kind === SENSOR_KIND.OFFSET ? 'Offset now' : 'Factor now')}</dt>
+                        <dd class="ui-body ui-numeric" id=${`sensor-${id}-current`}>${factor(entry?.current)}</dd>
+                    </div>
+                    <div class="fact" data-term="factory">
+                        <dt class="ui-body">${t('Factory value')}</dt>
+                        <dd class="ui-body ui-numeric" id=${`sensor-${id}-factory`}>${factor(entry?.factory)}</dd>
+                    </div>
+                    <div class="fact" data-term="live">
+                        <dt class="ui-body">${t('Machine reading')}</dt>
+                        <dd class="ui-body ui-numeric" id=${`sensor-${id}-live`}>${reading(live)}</dd>
+                    </div>
+                    <div class="fact" data-term="captured">
+                        <dt class="ui-body">${t('Captured reading')}</dt>
+                        <dd class="ui-body ui-numeric" id=${`sensor-${id}-captured`}>${reading(captured)}</dd>
+                    </div>
+                </dl>
+                ${range
+                    ? html`<ui-stepper
+                        id=${`sensor-${id}-reference`}
+                        editable
+                        .value=${measured ?? this.#sensorStart(target, captured, range)}
+                        .min=${range.min}
+                        .max=${range.max}
+                        .step=${range.step}
+                        unit=${unit}
+                        label=${t('Reference value')}
+                        @change=${(event) => this.#setSensorRef(id, event.detail?.value)}
+                        @edit=${this.#onNumberEdit}
+                      ></ui-stepper>`
+                    : nothing}
+                <p class="ui-caption" id=${`sensor-${id}-preview`}>${next !== null
+                    ? t('{current} becomes {next}', { current: factor(values.current), next: factor(next) })
+                    : t(SENSOR_PROBLEM_TEXT[problem] ?? '')}</p>
+                <p class="ui-caption" id=${`sensor-${id}-status`} role="status">${result
+                    ? t(SENSOR_RESULT_TEXT[result] ?? '')
+                    : status}</p>
+                <div class="actions">
+                    <ui-button
+                        id=${`sensor-${id}-capture`}
+                        ?disabled=${writing || !Number.isFinite(live)}
+                        @click=${() => this.#captureSensor(id)}
+                    >${t('Capture reading')}</ui-button>
+                    <ui-button
+                        id=${`sensor-${id}-calibrate`}
+                        variant="primary"
+                        ?disabled=${writing || problem !== null}
+                        @click=${() => this.#askSensor(id, 'correct', measured)}
+                    >${t('Calibrate')}</ui-button>
+                </div>
+            </section>`;
+    }
+
+    #sensorReference(target) {
+        const typed = this._sensorRef?.[target.id];
+        return Number.isFinite(typed) ? typed : null;
+    }
+
+    #sensorStart(target, captured, range) {
+        if (!range || !Number.isFinite(captured)) return null;
+        const rounded = Number(formatReading(target, captured));
+        return Math.min(range.max, Math.max(range.min, rounded));
+    }
+
+    #sensorField(id) {
+        if (typeof id !== 'string' || !id.startsWith('sensor-') || !id.endsWith('-reference')) return null;
+        const target = sensorTarget(id.slice('sensor-'.length, -'-reference'.length));
+        const entry = this.deps?.sensorCalibration?.get?.()?.targets?.[target?.id] ?? null;
+        const captured = entry?.captured ?? null;
+        const range = target && Number.isFinite(captured) ? referenceRange(target, captured, entry?.current ?? null) : null;
+        if (!range) return null;
+        const key = `sensor-${target.id}`;
+        return {
+            heading: 'Reference value',
+            limits: { [key]: range },
+            key,
+            range,
+            value: this.#sensorReference(target) ?? this.#sensorStart(target, captured, range),
+            level: 1,
+        };
+    }
+
+    #setSensorRef(id, value) {
+        const target = sensorTarget(id);
+        if (!target || !Number.isFinite(value)) return;
+        this.deps?.sensorCalibration?.clearResult?.();
+        this._sensorRef = { ...this._sensorRef, [id]: value };
+    }
+
+    #captureSensor(id) {
+        const store = this.deps?.sensorCalibration;
+        if (!store) return;
+        store.clearResult?.();
+        const { [id]: _dropped, ...rest } = this._sensorRef ?? {};
+        this._sensorRef = rest;
+        store.capture(id);
+    }
+
+    #askSensor(id, action, measured) {
+        const store = this.deps?.sensorCalibration;
+        const snapshot = store?.get?.() ?? null;
+        const entry = snapshot?.targets?.[id] ?? null;
+        const target = sensorTarget(id);
+        if (!entry || !target || snapshot.writing !== null) return;
+        const problem = action === 'reset'
+            ? resetProblem(target, { current: entry.current, factory: entry.factory })
+            : correctionProblem(target, { current: entry.current, reported: entry.captured, measured });
+        if (problem !== null) return;
+        store.clearResult?.();
+        this._sensorAsk = Object.freeze({
+            id,
+            action,
+            measured,
+            shown: Object.freeze({
+                generation: snapshot.generation,
+                current: entry.current,
+                factory: entry.factory,
+                captured: entry.captured,
+            }),
+        });
+        this._confirm = 'sensor';
+    }
+
+    #sensorConfirm(store, snapshot) {
+        const t = this.#i18n.t;
+        const ask = this._sensorAsk?.shown?.generation === snapshot.generation ? this._sensorAsk : null;
+        const target = ask ? sensorTarget(ask.id) : null;
+        const entry = target ? ask.shown : null;
+        let question = '';
+        let detail = '';
+        let label = '';
+        if (target && entry) {
+            const unit = unitLabel(target.unit);
+            const factor = (value) => (target.kind === SENSOR_KIND.OFFSET && Number.isFinite(value)
+                ? `${formatCalibration(target.kind, value)} ${unit}`
+                : formatCalibration(target.kind, value));
+            const next = ask.action === 'reset'
+                ? entry.factory
+                : previewCalibration(target.kind, entry.current, entry.captured, ask.measured);
+            question = ask.action === 'reset'
+                ? t('Reset the {sensor} calibration to factory?', { sensor: t(target.heading) })
+                : t('Write the new {sensor} calibration?', { sensor: t(target.heading) });
+            detail = t('Now: {current}. After the write: {next}.', { current: factor(entry.current), next: factor(next) });
+            label = ask.action === 'reset' ? t('Reset to factory') : t('Calibrate');
+        }
+        return html`<ui-confirm-dialog
+            id="sensor-confirm"
+            .open=${this._confirm === 'sensor' && target !== null}
+            question=${question}
+            detail=${detail}
+            confirm-label=${label}
+            tone="destructive"
+            @confirm=${() => this.#runSensor(store)}
+            @cancel=${() => { this._confirm = null; this._sensorAsk = null; }}
+            @open-change=${(event) => {
+                if (event?.detail?.open === false) { this._confirm = null; this._sensorAsk = null; }
+            }}
+        ></ui-confirm-dialog>`;
+    }
+
+    #runSensor(store) {
+        const ask = this._sensorAsk;
+        this._confirm = null;
+        this._sensorAsk = null;
+        if (!ask || !store) return;
+        const run = ask.action === 'reset'
+            ? store.resetToFactory(ask.id, ask.shown)
+            : store.correct(ask.id, ask.measured, ask.shown);
+        if (ask.action === 'correct') {
+            const { [ask.id]: _dropped, ...rest } = this._sensorRef ?? {};
+            this._sensorRef = rest;
+        }
+        Promise.resolve(run).catch(() => {});
     }
 
     #calStage(state) {
@@ -2862,6 +3285,9 @@ export class SettingsBespokeLeaf extends UiElement {
     };
 
     #descaling() {
+        const unit = normaliseUnit(this.deps?.settings?.value?.(TEMP_UNIT_KEY)) ?? DEFAULT_TEMP_UNIT;
+        const limit = formatTemperature(DESCALE_STEAM_MAX_C, unit, { decimals: 0 });
+        const cooling = this._cooldown === COOLDOWN.COOLING;
         return this.#machineProcedure({
             id: 'descale',
             state: MACHINE_STATE.DESCALING,
@@ -2881,6 +3307,25 @@ export class SettingsBespokeLeaf extends UiElement {
 
             running: 'The machine is descaling.',
             done: 'The descaling cycle has finished.',
+            note: this._cooldownNote === COOLDOWN.TIMEOUT
+                ? Object.freeze({ text: 'The steam heater did not cool down. Try again once it is cold.' })
+                : Object.freeze({
+                    text: 'Start turns the steam heater off. Descaling starts when the steam heater is at {limit} or below.',
+                    values: Object.freeze({ limit }),
+                }),
+            waiting: cooling
+                ? Object.freeze({
+                    text: 'Cooling the steam heater: {now} → {limit}',
+                    values: Object.freeze({
+                        now: formatTemperature(this._steamTemperature, unit, { decimals: 0 }),
+                        limit,
+                    }),
+                })
+                : null,
+            refusedHere: this._cooldownNote === COOLDOWN.FAILED,
+            asked: this._descaleAsked,
+            onStart: () => { void this.#startDescaling(); },
+            onStop: () => { this.#steamCooldown?.cancel(); },
             link: Object.freeze({
                 href: DESCALING_INSTRUCTIONS_URL,
                 label: 'Descaling Instruction',
@@ -2898,7 +3343,9 @@ export class SettingsBespokeLeaf extends UiElement {
             action: 'Start',
             confirm: 'Purge the water from the machine?',
 
-            detail: 'The machine is left empty of water afterwards.',
+            detail: this.deps?.pistonPurge?.get?.()?.supported === true
+                ? 'The machine is left empty of water afterwards. The pump then needs a Piston Purge before the next drink.'
+                : 'The machine is left empty of water afterwards.',
             steps: [
                 'Empty the water tank and put it back.',
                 'Remove the portafilter from the group.',
@@ -2916,18 +3363,132 @@ export class SettingsBespokeLeaf extends UiElement {
         });
     }
 
+    #pistonPurge() {
+        const t = this.#i18n.t;
+        const store = this.deps?.pistonPurge ?? null;
+        const purge = store?.get?.() ?? null;
+        if (!purge || purge.supported !== true) return nothing;
+        const phase = purge.phase;
+        const active = phase === PURGE_PHASE.SENDING || phase === PURGE_PHASE.WAITING
+            || phase === PURGE_PHASE.QUEUED || phase === PURGE_PHASE.RUNNING
+            || phase === PURGE_PHASE.FINISHING;
+        const stoppable = phase === PURGE_PHASE.QUEUED || phase === PURGE_PHASE.RUNNING;
+        const cause = causeLabel(purge.status?.cause);
+        const outcome = phase === PURGE_PHASE.FINISHED ? purge.outcome : null;
+        const resultName = outcome ? (resultLabel(outcome.result) ?? outcome.result) : null;
+        const step = Math.min(Math.max(purge.step + 1, 0), purge.steps);
+        const status = phase === PURGE_PHASE.SENDING || phase === PURGE_PHASE.WAITING
+            ? t('The machine has been asked to start. It has not reported starting yet.')
+            : phase === PURGE_PHASE.QUEUED
+                ? t('The machine is getting ready for the Piston Purge.')
+                : phase === PURGE_PHASE.RUNNING
+                    ? t('Piston Purge in progress: step {step} of {steps}.', { step, steps: purge.steps })
+                    : phase === PURGE_PHASE.FINISHING
+                        ? t('The Piston Purge is ending. The machine is parking the pump.')
+                        : phase === PURGE_PHASE.FINISHED && !outcome
+                            ? t('Reading the result of the Piston Purge.')
+                            : null;
+        const result = !outcome ? null
+            : outcome.kind === PURGE_OUTCOME.SUCCESS
+                ? t('The Piston Purge is complete. The machine is ready.')
+                : outcome.kind === PURGE_OUTCOME.UNKNOWN
+                    ? t('The Piston Purge ended. The machine did not report its result.')
+                    : outcome.kind === PURGE_OUTCOME.SERVICE
+                        ? t('The Piston Purge ended: {result}. Call service.', { result: t(resultName) })
+                        : t('The Piston Purge ended: {result}.', { result: t(resultName) });
+
+        return html`
+            <section class="group" id="piston-purge">
+                <div class="fact-head">
+                    <h3 class="ui-heading">${t('Piston Purge')}</h3>
+                    <ui-button
+                        id="piston-purge-start"
+                        variant="primary"
+                        ?disabled=${active && !stoppable}
+                        @click=${() => {
+                            if (stoppable) void store.stop();
+                            else this._confirm = 'piston-purge';
+                        }}
+                    >${stoppable ? t('Stop') : t('Start')}</ui-button>
+                </div>
+                <p class="ui-caption prose">${t('Moves water through both pump pistons to clear the air from the pump. Run it when the machine asks for it. It takes about 3 min. Before you begin:')}</p>
+                <ol class="steps ui-caption">
+                    <li>${t('Fill the water tank.')}</li>
+                    <li>${t('Leave the machine idle until the purge ends.')}</li>
+                </ol>
+                ${purge.needed && !active
+                    ? html`<span id="piston-purge-needed" class="ui-caption prose"
+                        >${t('The pump needs a Piston Purge')}${cause ? html` — ${t(cause)}` : nothing}</span
+                    >`
+                    : nothing}
+                ${phase === PURGE_PHASE.RUNNING || phase === PURGE_PHASE.FINISHING
+                    ? html`<ui-progress-track
+                        id="piston-purge-progress"
+                        .value=${Math.round(stepFraction(purge.step) * 100)}
+                        .max=${100}
+                        label=${t('Piston Purge progress')}
+                        value-text=${t('Step {step} of {steps}', { step, steps: purge.steps })}
+                    ></ui-progress-track>`
+                    : nothing}
+                ${status
+                    ? html`<span id="piston-purge-status" class="ui-caption prose" role="status"
+                        >${status}</span
+                    >`
+                    : nothing}
+                ${result
+                    ? html`<span id="piston-purge-result" class="ui-caption prose" role="status"
+                        data-outcome=${outcome.kind}
+                        >${result}</span
+                    >`
+                    : nothing}
+                ${stoppable && purge.stopFailed
+                    ? html`<span id="piston-purge-stop-failed" class="ui-caption" role="alert"
+                        >${t('The machine did not take Stop. Try again.')}</span
+                    >`
+                    : nothing}
+                ${phase === PURGE_PHASE.REFUSED
+                    ? html`<span id="piston-purge-refusal" class="ui-caption" role="alert"
+                        data-reason=${purge.refusal ?? nothing}
+                        >${t(PURGE_REFUSAL_WORDS[purge.refusal] ?? PURGE_REFUSAL_WORDS.unknown)}</span
+                    >`
+                    : nothing}
+                ${phase === PURGE_PHASE.FAILED
+                    ? html`<span id="piston-purge-refusal" class="ui-caption" role="alert"
+                        >${t('The request did not reach the machine. Check the connection, then try again.')}</span
+                    >`
+                    : nothing}
+            </section>
+            <ui-confirm-dialog
+                id="piston-purge-confirm"
+                .open=${this._confirm === 'piston-purge'}
+                question=${t('Start a Piston Purge?')}
+                detail=${t('The water tank must have water. The purge takes about 3 min.')}
+                confirm-label=${t('Start')}
+                tone="destructive"
+                @confirm=${() => {
+                    this._confirm = null;
+                    store.dismiss();
+                    void store.start();
+                }}
+                @cancel=${() => { this._confirm = null; }}
+                @open-change=${(event) => { if (event?.detail?.open === false) this._confirm = null; }}
+            ></ui-confirm-dialog>
+        `;
+    }
+
     #machineProcedure({
         id, state, heading, caption, action, confirm, detail, steps,
         running, done, link = null,
         blockedBy = null, blockedReason = null, blockedRemedy = null,
+        note = null, waiting = null, refusedHere = false, asked = false, onStart = null, onStop = null,
     }) {
         const t = this.#i18n.t;
         const store = this.deps?.machineState ?? null;
         const request = store?.get?.() ?? null;
         /* THIS PAGE'S OWN REQUEST, and only this page's. See the note above. */
         const mine = request?.requested === state;
-        const refused = mine && (request.status === REQUEST_STATUS.REFUSED
-            || request.status === REQUEST_STATUS.FAILED);
+        const refused = refusedHere || (mine && (request.status === REQUEST_STATUS.REFUSED
+            || request.status === REQUEST_STATUS.FAILED));
         const sent = mine && request.status === REQUEST_STATUS.SENT;
 
         const machine = this._machineState;
@@ -2935,11 +3496,14 @@ export class SettingsBespokeLeaf extends UiElement {
 
         const finished = !isRunning && this._procedureSeen === state;
         const blocked = blockedBy !== null && machine === blockedBy;
+        const stoppable = waiting !== null && !isRunning;
+        const shownNote = note !== null && !isRunning && !stoppable ? note : null;
 
         const status = isRunning ? running
-            : (finished ? done
-                : (sent ? 'The machine has been asked to start. It has not reported starting yet.'
-                    : null));
+            : (stoppable ? null
+                : (finished ? done
+                    : (sent ? 'The machine has been asked to start. It has not reported starting yet.'
+                        : null)));
 
         return html`
             <section class="group" id=${id}>
@@ -2948,9 +3512,12 @@ export class SettingsBespokeLeaf extends UiElement {
                     <ui-button
                         id=${`${id}-start`}
                         variant="primary"
-                        ?disabled=${!store || blocked}
-                        @click=${() => { this._confirm = id; }}
-                    >${t(action)}</ui-button>
+                        ?disabled=${!store || (blocked && !stoppable) || (onStart !== null && (isRunning || asked))}
+                        @click=${() => {
+                            if (stoppable) onStop?.();
+                            else this._confirm = id;
+                        }}
+                    >${stoppable ? t('Stop') : t(action)}</ui-button>
                 </div>
                 <p class="ui-caption prose">${t(caption)}</p>
                 <ol class="steps ui-caption">
@@ -2972,6 +3539,16 @@ export class SettingsBespokeLeaf extends UiElement {
                         >${t(blockedReason)} — ${t(blockedRemedy)}</span
                     >`
                     : nothing}
+                ${shownNote
+                    ? html`<span id=${`${id}-note`} class="ui-caption prose"
+                        >${t(shownNote.text, shownNote.values)}</span
+                    >`
+                    : nothing}
+                ${stoppable
+                    ? html`<span id=${`${id}-status`} class="ui-caption prose" role="status"
+                        >${t(waiting.text, waiting.values)}</span
+                    >`
+                    : nothing}
                 ${status
                     ? html`<span id=${`${id}-status`} class="ui-caption prose"
                         >${t(status)}</span
@@ -2990,7 +3567,14 @@ export class SettingsBespokeLeaf extends UiElement {
                 detail=${detail ? t(detail) : ''}
                 confirm-label=${t(action)}
                 tone="destructive"
-                @confirm=${() => this.#runProcedure(state)}
+                @confirm=${() => {
+                    if (onStart) {
+                        this._confirm = null;
+                        onStart();
+                    } else {
+                        this.#runProcedure(state);
+                    }
+                }}
                 @cancel=${() => { this._confirm = null; }}
                 @open-change=${(event) => { if (event?.detail?.open === false) this._confirm = null; }}
             ></ui-confirm-dialog>
@@ -3002,6 +3586,57 @@ export class SettingsBespokeLeaf extends UiElement {
 
         if (this._procedureSeen === state) this._procedureSeen = null;
         Promise.resolve(this.deps?.machineState?.request?.(state)).catch(() => {});
+    }
+
+    #endSteamCooldown() {
+        const cooldown = this.#steamCooldown;
+        this.#steamCooldown = null;
+        if (cooldown) {
+            cooldown.cancel();
+            cooldown.restore();
+        }
+        this._cooldown = COOLDOWN.IDLE;
+        this._cooldownNote = null;
+        this._descaleAsked = false;
+    }
+
+    async #startDescaling() {
+        const state = MACHINE_STATE.DESCALING;
+        if (this.#steamCooldown?.phase === COOLDOWN.COOLING || this._descaleAsked) return;
+        const cooldown = this.#steamCooldown ?? createSteamCooldown({
+            heater: this.deps?.steamHeater ?? null,
+            reading: () => this._steamTemperature,
+            onChange: (phase) => {
+                if (this.#steamCooldown === cooldown) this._cooldown = phase;
+            },
+        });
+        this.#steamCooldown = cooldown;
+        this._cooldownNote = null;
+        if (this._procedureSeen === state) this._procedureSeen = null;
+        const store = this.deps?.machineState ?? null;
+        if (store?.get?.()?.requested === state) store.clear?.();
+
+        const outcome = await cooldown.start();
+        if (this.#steamCooldown !== cooldown) {
+            cooldown.restore();
+            return;
+        }
+        if (outcome === COOLDOWN.TIMEOUT || outcome === COOLDOWN.FAILED) {
+            this._cooldownNote = outcome;
+            return;
+        }
+        if (outcome !== COOLDOWN.COOL) return;
+
+        this._descaleAsked = true;
+        try {
+            await store?.request?.(state);
+        } catch {  }
+        const answer = store?.get?.() ?? null;
+        if (this.#steamCooldown === cooldown
+            && !(answer?.requested === state && answer.status === REQUEST_STATUS.SENT)) {
+            this._descaleAsked = false;
+            cooldown.restore();
+        }
     }
 
     #plugins() {
@@ -3229,6 +3864,7 @@ export class SettingsBespokeLeaf extends UiElement {
                         id="plugin-settings-cancel"
                         slot="actions"
                         variant="ghost"
+                        ?disabled=${this._pluginSaving}
                         @click=${() => this.#onPluginCancel(id)}
                     >${t('Cancel')}</ui-button>
                     <ui-button
@@ -3429,12 +4065,12 @@ export class SettingsBespokeLeaf extends UiElement {
         if (field.secure) return t(field.isSet === true ? 'Hidden' : 'Not set');
         if (field.type === 'boolean') return t(shown === true ? 'On' : 'Off');
         if (shown === undefined || shown === null || shown === '') return t('Not set');
-        return field.type === 'number' && field.unit ? `${shown} ${field.unit}` : String(shown);
+        return field.type === 'number' && field.unit ? `${shown} ${unitLabel(field.unit)}` : String(shown);
     }
 
     #pluginLimits(field) {
         const t = this.#i18n.t;
-        const unit = field.unit ? ` ${field.unit}` : '';
+        const unit = field.unit ? ` ${unitLabel(field.unit)}` : '';
         if (field.min !== null && field.max !== null) {
             return {
                 caption: t('From {min} to {max}.', { min: field.min, max: `${field.max}${unit}` }),
@@ -3517,6 +4153,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     type=${field.secure ? 'password' : isNumber ? 'number' : 'text'}
                     inputmode=${isNumber ? 'decimal' : nothing}
                     .value=${shown === undefined || shown === null ? '' : String(shown)}
+                    @input=${() => { this.#pluginTyped += 1; }}
                     @change=${(event) => this.#onPluginText(pluginId, field, limits, event.target?.value,
                         event.target?.validity?.badInput === true)}
                 >${isNumber && field.unit
@@ -3557,6 +4194,7 @@ export class SettingsBespokeLeaf extends UiElement {
     }
 
     #setPluginError(pluginId, key, message) {
+        if (key !== null && message !== null) this.deps?.plugins?.unstageSetting?.(pluginId, key);
         const all = { ...(this._pluginFieldErrors ?? {}) };
         const own = key === null ? {} : { ...(all[pluginId] ?? {}) };
         if (key !== null) {
@@ -3583,6 +4221,7 @@ export class SettingsBespokeLeaf extends UiElement {
 
         this._pluginRefused = false;
         this._pluginSaving = true;
+        const typed = this.#pluginTyped;
         let ok = false;
         try {
             ok = await store.commitDraft(pluginId);
@@ -3590,7 +4229,8 @@ export class SettingsBespokeLeaf extends UiElement {
             this._pluginSaving = false;
         }
         this._pluginRefused = !ok;
-        if (ok && close && !store.draftFor(pluginId) && this._pluginSettingsFor === pluginId) {
+        if (ok && close && typed === this.#pluginTyped && !store.draftFor(pluginId)
+            && this._pluginSettingsFor === pluginId) {
             this.#requestPluginClose();
         }
     }
@@ -3695,7 +4335,7 @@ export class SettingsBespokeLeaf extends UiElement {
     #supportMessage(message) {
         const t = this.#i18n.t;
 
-        const language = this.deps?.settings?.value?.('language') ?? this.deps?.defaultLanguage;
+        const language = this.deps?.settings?.storedValue?.('language') ?? this.#i18n.language;
         const when = message.at === null ? null : shortDateTime(message.at * MS_PER_SECOND, language);
         return html`<li class="message" data-from=${message.from === null ? 'you' : 'decent'}>
             <span class="message-head">

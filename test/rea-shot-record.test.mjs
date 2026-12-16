@@ -10,6 +10,7 @@ import {
     SHOT_RECORD_KEYS,
     WORKFLOW_CONTEXT_KEYS,
     readShotAnnotations,
+    shotInstantMs,
     readShotWorkflow,
     readStoredShot,
     shotDose,
@@ -195,5 +196,28 @@ describe('shotDose — two named quantities and a STATED preference', () => {
         assert.equal(shotDose(withDeadField).source, null,
             '`Profile.toJson` does not emit dose_weight — the fallback could only ever have '
             + 'produced undefined, which is the fallback rule in its purest form');
+    });
+});
+
+describe('shotInstantMs — the instant a shot was made', () => {
+    test('createdAt is the instant, because it carries its zone', () => {
+        assert.equal(shotInstantMs({ timestamp: '2026-08-29T13:30:51.851461', createdAt: '2026-08-29T03:30:51.851Z' }),
+            Date.parse('2026-08-29T03:30:51.851Z'));
+    });
+
+    test('a record with no createdAt falls back to its timestamp', () => {
+        assert.equal(shotInstantMs({ timestamp: '2026-08-29T13:30:51.851461' }), Date.parse('2026-08-29T13:30:51.851461'));
+        assert.equal(shotInstantMs({ timestamp: '2026-08-29T13:30:51.851461', createdAt: null }),
+            Date.parse('2026-08-29T13:30:51.851461'));
+    });
+
+    test('a createdAt that does not parse falls back to the timestamp', () => {
+        assert.equal(shotInstantMs({ timestamp: '2026-08-29T13:30:51Z', createdAt: 'soon' }), Date.parse('2026-08-29T13:30:51Z'));
+    });
+
+    test('a record with neither is null', () => {
+        assert.equal(shotInstantMs({}), null);
+        assert.equal(shotInstantMs({ timestamp: '' }), null);
+        assert.equal(shotInstantMs(null), null);
     });
 });

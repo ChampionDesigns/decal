@@ -5,6 +5,7 @@
 import { MACHINE_STATE } from '../data/machine-state.js';
 import { hasLimit, step as stepLimit, clamp as clampLimit, bandHint } from './machine-limits.js';
 import { machineFallbackFor } from './settings-defaults.js';
+import { unitLabel } from './i18n.js';
 import {
     TEMP_UNIT, displayRange, toDisplayTemp, fromDisplayTemp, decimalsForStep, unitSymbol,
 } from './temperature.js';
@@ -76,6 +77,7 @@ const MACHINE_TONE = Object.freeze({
     [MACHINE_STATE.STEAM]: 'active',
     [MACHINE_STATE.STEAM_RINSE]: 'active',
     [MACHINE_STATE.AIR_PURGE]: 'active',
+    [MACHINE_STATE.PISTON_PURGE]: 'active',
     [MACHINE_STATE.CLEANING]: 'active',
     [MACHINE_STATE.DESCALING]: 'active',
     [MACHINE_STATE.CALIBRATION]: 'active',
@@ -333,7 +335,7 @@ export function numpadBandFor(row, limits, tempUnit = TEMP_UNIT.CELSIUS) {
         unit: word,
         /* THE SENTENCE, FROM THE ONE COMPOSER, over the band being drawn and with the
          * row's own word for it. Nothing is assembled here. */
-        label: bandHint(shown, { unit: word }),
+        label: bandHint(shown, { unit: word, label: unitLabel }),
         clamp: converted
             ? (value) => toDisplayTemp(
                 clampLimit(limits, key, fromDisplayTemp(Number(value), tempUnit)), tempUnit)

@@ -317,4 +317,9 @@
 
 :root {
     --ui-form-control-w: 320px;
+    --ui-inline-sign: 1;
+}
+
+:root[dir="rtl"] {
+    --ui-inline-sign: -1;
 }

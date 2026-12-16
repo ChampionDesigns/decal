@@ -4,6 +4,7 @@
  */
 
 import { callRoute } from '../data/rea-routes.js';
+import { reaFailure } from '../data/rea-errors.js';
 
 /** What the app answered when this skin asked if it may change plugins and skins. */
 export const MANAGE = Object.freeze({
@@ -66,6 +67,20 @@ export function writeRefusal(result, sentToken) {
     return refusalReason(result, sentToken) ?? refused;
 }
 
+function readRecord(stored) {
+    if (typeof stored === 'string') return stored.trim() ? { token: stored.trim(), host: null, addressless: true } : null;
+    if (!stored || typeof stored !== 'object') return null;
+    if (typeof stored.token !== 'string' || !stored.token.trim()) return null;
+    return { token: stored.token.trim(), host: typeof stored.host === 'string' ? stored.host : null, addressless: false };
+}
+
+function heldLocally(id) {
+    return {
+        result: reaFailure('http', { status: 401, message: 'no token held', method: null, url: id }),
+        sent: false,
+    };
+}
+
 function tokenState(token) {
     if (!token) return NO_TOKEN_STATE;
     return Object.freeze({ saved: true, tail: token.length > 8 ? token.slice(-4) : '' });
@@ -75,12 +90,15 @@ function tokenState(token) {
  * The plugin management token, read from and written to `tokenStore`, and the one place
  * that puts it on a request. A route that is not a change is refused, not sent. The token
  * goes out only after the app asked for one: an app that allows changes without it never
- * receives it.
+ * receives it. It is kept with the app address it was saved for, goes only to that
+ * address, and is read again before each change.
  */
-export function createManageToken({ tokenStore = null } = {}) {
+export function createManageToken({ tokenStore = null, host = null } = {}) {
     let token = null;
     let asked = false;
     let issue = Object.freeze({});
+    let reading = null;
+    let written = 0;
     const listeners = new Set();
     const reissue = () => { issue = Object.freeze({}); };
     const tell = () => {
@@ -88,21 +106,41 @@ export function createManageToken({ tokenStore = null } = {}) {
             try { listener(); } catch {  }
         }
     };
+    const readable = Boolean(tokenStore && typeof tokenStore.get === 'function');
 
-    const ready = (async () => {
-        if (!tokenStore || typeof tokenStore.get !== 'function') return;
+    async function readStored() {
         let stored = null;
         try {
             stored = await tokenStore.get(MANAGE_TOKEN_KEY);
         } catch {
-            stored = null;
+            return token;
         }
-        if (token === null && typeof stored === 'string' && stored.trim()) {
-            token = stored.trim();
+        const record = readRecord(stored);
+        if (!record) return null;
+        if (record.addressless) {
+            if (typeof tokenStore.remove === 'function') {
+                try { await tokenStore.remove(MANAGE_TOKEN_KEY); } catch {  }
+            }
+            return null;
+        }
+        return record.host === host ? record.token : null;
+    }
+
+    function reload() {
+        if (!readable) return Promise.resolve(false);
+        if (reading) return reading;
+        const since = written;
+        reading = readStored().then((next) => {
+            if (since !== written || next === token) return false;
+            token = next;
             reissue();
             tell();
-        }
-    })();
+            return true;
+        }).finally(() => { reading = null; });
+        return reading;
+    }
+
+    const ready = reload().then(() => undefined);
 
     return {
         ready,
@@ -126,12 +164,20 @@ export function createManageToken({ tokenStore = null } = {}) {
         /** True when nothing that decides what a change carries moved since `ticket`. */
         current(ticket) { return ticket === issue; },
 
+        /** Make every earlier ticket stale. */
+        renew() { reissue(); },
+
+        /** Read the stored token again, and answer whether it changed. */
+        reload,
+
         async call(transport, id, options = {}, { bare = false } = {}) {
             if (!MANAGE_ROUTE_IDS.includes(id)) {
                 throw new Error(`createManageToken: ${id} is not a change, so it carries no token`);
             }
             await ready;
+            await reload();
             const ticket = issue;
+            if (!bare && asked && token === null) return { ...heldLocally(id), ticket };
             const sent = !bare && asked ? token : null;
             const headers = sent ? { Authorization: `Bearer ${sent}` } : null;
             const result = await callRoute(transport, id, headers ? { ...options, headers } : options);
@@ -145,12 +191,13 @@ export function createManageToken({ tokenStore = null } = {}) {
             if (tokenStore && typeof tokenStore.set === 'function') {
                 let stored = false;
                 try {
-                    stored = (await tokenStore.set(MANAGE_TOKEN_KEY, next)) !== false;
+                    stored = (await tokenStore.set(MANAGE_TOKEN_KEY, { token: next, host })) !== false;
                 } catch {
                     stored = false;
                 }
                 if (!stored) return false;
             }
+            written += 1;
             token = next;
             reissue();
             tell();
@@ -168,6 +215,7 @@ export function createManageToken({ tokenStore = null } = {}) {
                 }
                 if (!removed) return false;
             }
+            written += 1;
             token = null;
             reissue();
             tell();

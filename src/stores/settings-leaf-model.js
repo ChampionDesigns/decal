@@ -14,7 +14,9 @@ import {
     leafReadsMachineDoc,
 } from '../lib/settings-leaves.js';
 import { hasLimit, step as stepLimit, clamp, padBand } from '../lib/machine-limits.js';
+import { unitLabel } from '../lib/i18n.js';
 import { rowShownOn } from '../lib/settings-nav.js';
+import { hostOffers } from '../lib/host-exit.js';
 import { SAVED_IMMEDIATELY_NOTE } from '../lib/header-commit.js';
 import {
     TEMP_UNIT, TEMP_UNIT_KEY, DEFAULT_TEMP_UNIT, normaliseUnit, unitSymbol,
@@ -52,7 +54,7 @@ export const OUT_OF_RANGE_NOTE = 'The machine holds a value outside the range th
 
 export function createSettingsLeafModel({
     settings, machine = null, limits = null, machineClass = null, panel = null,
-    logger = NOOP_LOGGER,
+    host = null, logger = NOOP_LOGGER,
 } = {}) {
     /* THE TABLE, RESOLVED AT EVERY USE. A plain object is still accepted and still
      * behaves as it did — it is simply a table that never changes. */
@@ -171,8 +173,8 @@ export function createSettingsLeafModel({
         const limits = limitsNow();
         if (!row.limit || !limits || !hasLimit(limits, row.limit)) return '';
         return displayRangeHint(limits[row.limit], displayUnitFor(row), variant?.unit
-            ? { unit: variant.unit, zeroMeans: variant.zeroMeans }
-            : undefined);
+            ? { unit: variant.unit, zeroMeans: variant.zeroMeans, label: unitLabel }
+            : { label: unitLabel });
     }
 
     /** min / max / step / unit for a stepper. Absent limit -> unbounded, and it says so. */
@@ -579,7 +581,10 @@ export function createSettingsLeafModel({
             live: row.live ?? null,
             staged: row.source === SOURCE.MACHINE && stagedRows().has(row.id),
             savesAtOnce: savesAtOnce(row),
-            surface: row.supportedBy && fieldNow(row.supportedBy) === false ? 'hidden' : gate.surface,
+            surface: (row.supportedBy && fieldNow(row.supportedBy) === false)
+                || (row.host && !hostOffers(typeof host === 'function' ? host() : null, row.host))
+                ? 'hidden'
+                : gate.surface,
             capability: gate.capability,
             verdict: gate.verdict,
         });
@@ -626,7 +631,7 @@ export function createSettingsLeafModel({
                 if (!Number.isFinite(Number(value))) return null;
                 const shown = view.bounds?.format ? view.bounds.format(value) : String(value);
                 const unit = view.bounds?.unit ?? '';
-                return unit ? `${shown} ${unit}` : String(shown);
+                return unit ? `${shown} ${unitLabel(unit)}` : String(shown);
             }
             return null;
         },

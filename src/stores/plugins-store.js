@@ -44,6 +44,14 @@ const EMPTY_STATE = Object.freeze({
     token: Object.freeze({ saved: false, tail: '' }),
 });
 
+function hostOf(transport) {
+    try {
+        return new URL(transport.url('/')).origin;
+    } catch {
+        return null;
+    }
+}
+
 export function createPluginsStore({ transport, logger = null, tokenStore = null, manageToken = null } = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createPluginsStore: a transport must be injected (see createReaTransport)');
@@ -55,7 +63,7 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
     let probingRound = 0;
     let manageRound = 0;
     let probesSent = 0;
-    const manager = manageToken ?? createManageToken({ tokenStore });
+    const manager = manageToken ?? createManageToken({ tokenStore, host: hostOf(transport) });
     const canManage = () => store.get().manage === MANAGE.ALLOWED;
 
     const manageCall = (id, options, how) => manager.call(transport, id, options, how);
@@ -102,12 +110,11 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
     }, { bare });
 
     async function askApp(round) {
-        const knownToAsk = manager.asked && manager.saved;
-        let answer = await probeOnce(!knownToAsk);
+        let answer = await probeOnce(true);
         if (round !== manageRound) return;
         const first = manageVerdict(answer.result);
-        if (!knownToAsk && first === MANAGE.ALLOWED) manager.require(false);
-        if (!knownToAsk && first === MANAGE.REFUSED) {
+        if (first === MANAGE.ALLOWED) manager.require(false);
+        if (first === MANAGE.REFUSED) {
             manager.require(true);
             if (manager.saved) {
                 answer = await probeOnce(false);
@@ -119,6 +126,7 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
         if (manage !== MANAGE.ALLOWED && log && log.warn) {
             log.warn(`plugin changes are not allowed: ${manage} (${result.status ?? result.kind})`);
         }
+        manager.renew();
         publish({ manage, manageReason: refusalReason(result, withToken) });
     }
 
@@ -148,6 +156,31 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
         manageRound += 1;
         probing = null;
         return probe();
+    }
+
+    async function sendChange(id, options) {
+        let answer = await manageCall(id, options);
+        const refused = refusedFor(answer.result);
+        if (!refused) return answer;
+        if (manager.current(answer.ticket)) {
+            if (refused !== MANAGE.REFUSED || answer.sent || !manager.saved) {
+                noteRefusal(answer.result, answer.sent, answer.ticket);
+                return answer;
+            }
+            await probeAgain();
+        } else if (probing) {
+            await probing;
+        }
+        if (!canManage()) return answer;
+        if (log && log.info) log.info(`${id} refused before the last check of the app; sent once more`);
+        answer = await manageCall(id, options);
+        if (refusedFor(answer.result)) noteRefusal(answer.result, answer.sent, answer.ticket);
+        return answer;
+    }
+
+    function failedWrite(answer) {
+        if (refusedFor(answer.result) && !manager.current(answer.ticket)) return;
+        publish({ writeError: answer.result });
     }
 
     return {
@@ -218,11 +251,11 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
             if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
             if (!patch || typeof patch !== 'object') return false;
-            const { result, sent, ticket } = await manageCall('postPluginsByIdSettings', { params: { id }, body: patch });
+            const answer = await sendChange('postPluginsByIdSettings', { params: { id }, body: patch });
+            const { result } = answer;
             if (!result.ok) {
                 if (log && log.warn) log.warn(`plugin settings write refused for ${id}`);
-                noteRefusal(result, sent, ticket);
-                publish({ writeError: result });
+                failedWrite(answer);
                 return false;
             }
             const settled = result.data && typeof result.data === 'object' ? Object.freeze({ ...result.data }) : null;
@@ -250,6 +283,14 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
             return true;
         },
 
+        unstageSetting(id, key) {
+            const drafts = store.get().drafts;
+            if (!drafts[id] || !Object.hasOwn(drafts[id], key)) return false;
+            const left = { ...drafts[id] };
+            delete left[key];
+            publishDrafts({ ...drafts, [id]: left });
+            return true;
+        },
         draftFor(id) {
             return store.get().drafts[id] ?? null;
         },
@@ -292,14 +333,14 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
             if (!canManage()) return false;
             if (typeof id !== 'string' || !id) return false;
             if (typeof enabled !== 'boolean') return false;
-            const { result, sent, ticket } = await manageCall(
+            const answer = await sendChange(
                 enabled ? 'postPluginsByIdEnable' : 'postPluginsByIdDisable',
                 { params: { id }, body: {} },
             );
+            const { result } = answer;
             if (!result.ok) {
                 if (log && log.warn) log.warn(`plugin ${enabled ? 'enable' : 'disable'} refused for ${id}`);
-                noteRefusal(result, sent, ticket);
-                publish({ writeError: result });
+                failedWrite(answer);
                 return false;
             }
             publish({ writeError: null });
@@ -314,6 +355,17 @@ export function createPluginsStore({ transport, logger = null, tokenStore = null
 
         /** A change refused by the app, sent by another store with the same token. */
         reportRefusal(result, withToken, ticket) { noteRefusal(result, withToken, ticket); },
+
+        /** Send a change for another store: with the token when the app asks for it, and once more after a refusal that a new check of the app clears. */
+        sendChange,
+
+        /** Read the saved token again, after another page changed it. */
+        async reloadToken() {
+            if (!(await manager.reload())) return false;
+            publish({ writeError: null });
+            await probeAgain();
+            return true;
+        },
 
         async saveToken(text) {
             if (!(await manager.save(text))) return false;

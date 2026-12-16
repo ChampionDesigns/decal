@@ -1053,6 +1053,22 @@ describe('the installed skins, read once for two leaves', () => {
         }
     });
 
+    test('the contract table names the skins store as a caller only of routes the store sends', () => {
+        const store = CODE['src/stores/skins-store.js'];
+        const claimed = CONTRACTS.rest.filter((row) => (row.consumedBy || [])
+            .some((by) => by.startsWith('src/stores/skins-store.js')));
+        assert.ok(claimed.length > 0);
+        for (const row of claimed) {
+            assert.match(store, new RegExp(`\\b${row.id}\\b`),
+                `${row.id} lists skins-store.js as its caller, but the store never sends it`);
+        }
+        for (const id of ['postWebuiServerStart', 'postWebuiServerStop']) {
+            const row = CONTRACTS.rest.find((r) => r.id === id);
+            assert.equal(row.status, 'recorded', `${id} has no caller in src`);
+            assert.doesNotMatch(JSON.stringify(row.gates), /switchTo/, `${id} still says switchTo sends it`);
+        }
+    });
+
     test('the Skin page offers no reload after a switch, because the app serves the new skin only after its skin server starts again', () => {
         const leaf = CODE['src/screens/settings-bespoke-leaf.js'];
         assert.doesNotMatch(leaf, /hostEntryUrl\(/, 'the Skin page still sends the user to the entry point');
@@ -1223,13 +1239,13 @@ describe('plugin-pages: the destination lives where a screen AND a store can bot
     });
 });
 
-describe('bespoke-leaves-nine: TWENTY, named, and each one a leaf the tree has', () => {
+describe('bespoke-leaves-nine: TWENTY-TWO, named, and each one a leaf the tree has', () => {
     const BESPOKE_IDS = Object.keys(BESPOKE_LEAVES);
     const LEAF = SOURCE['src/screens/settings-bespoke-leaf.js'];
     const LEAF_CODE = CODE['src/screens/settings-bespoke-leaf.js'];
 
-    test('the registry declares TWENTY bespoke leaves', () => {
-        assert.equal(BESPOKE_IDS.length, 20);
+    test('the registry declares TWENTY-TWO bespoke leaves', () => {
+        assert.equal(BESPOKE_IDS.length, 22);
         const known = new Set(allLeaves().map((leaf) => leaf.id));
         for (const id of BESPOKE_IDS) {
             assert.ok(known.has(id), `${id} is not a leaf settings-nav.js has`);
@@ -1237,13 +1253,13 @@ describe('bespoke-leaves-nine: TWENTY, named, and each one a leaf the tree has',
         }
     });
 
-    test('every one of the twenty-one has a section, and nothing else does', () => {
+    test('every one of the twenty-two has a section, and nothing else does', () => {
         for (const id of BESPOKE_IDS) {
             assert.match(LEAF_CODE, new RegExp(`case '${id}':`), `${id} has no section`);
         }
         const cases = [...LEAF_CODE.matchAll(/case '([a-z0-9-]+)':\s*return this\.#/g)].map((m) => m[1]);
         assert.deepEqual([...cases].sort(), [...BESPOKE_IDS].sort(),
-            'a twenty-second section would be a registry change, not a branch');
+            'a twenty-third section would be a registry change, not a branch');
     });
 
     test('THE BESPOKE HALF RENDERS NO ROW AND NO HEADING — the primitive owns both', () => {

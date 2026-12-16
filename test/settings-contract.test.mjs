@@ -59,7 +59,7 @@ describe('0. the check is running against the pin, not against HEAD', () => {
     });
 });
 
-describe('1. KV store — kv_store_handler.dart:7-51, read as written', () => {
+describe('1. KV store — kv_store_handler.dart, read as written', () => {
     test('all four routes are registered, with the verbs the rows claim', () => {
         assert.match(kv, /app\.get\(\s*'\/api\/v1\/store\/<namespace>'/);
         assert.match(kv, /app\.get\(\s*'\/api\/v1\/store\/<namespace>\/<key>'/);
@@ -76,7 +76,7 @@ describe('1. KV store — kv_store_handler.dart:7-51, read as written', () => {
     });
 
     test('a missing key answers 200 with a null body — there is NO 404 path', () => {
-        assert.match(kv, /return jsonOk\(await store\.get\(namespace: namespace, key: key\)\);/);
+        assert.match(kv, /\(\) => store\.get\(namespace: namespace, key: key\),\s*jsonOk,/);
         assert.doesNotMatch(kv, /jsonNotFound/);
         assert.match(row('getStoreByNamespaceByKey').responseShape, /200 carrying null/);
     });
@@ -100,7 +100,7 @@ describe('1. KV store — kv_store_handler.dart:7-51, read as written', () => {
          * so the KV write is no longer the unbounded one. What still separates them is the
          * try: de1handler wraps its jsonDecode and turns an undecodable body into a 400,
          * rethrowing only the body-read failure so it can become its own 413/408. The KV
-         * handler's jsonDecode (kv_store_handler.dart:45) sits bare after the bounded read,
+         * handler's jsonDecode (kv_store_handler.dart:159) sits bare after the bounded read,
          * so the same body is still a 500 there. */
         assert.match(de1, /try \{\s*json = jsonDecode\(\s*await readBoundedRequestBodyString\(\s*r,\s*maxBytes: smallRequestBodyBytes,\s*timeout: smallRequestBodyTimeout,\s*\),\s*\);\s*\} on RequestBodyReadException \{\s*rethrow;\s*\} catch \(e\) \{\s*return jsonBadRequest\(\{'error': 'Invalid JSON body'\}\);\s*\}/);
         assert.match(kv, /final value = await readBoundedRequestBodyString\(/,
@@ -110,8 +110,9 @@ describe('1. KV store — kv_store_handler.dart:7-51, read as written', () => {
     });
 
     test('the conditional (ETag) path is ?full=1 ONLY', () => {
-        assert.match(kv, /if \(req\.url\.queryParameters\['full'\] == '1'\) \{\s*return jsonOkConditional/);
-        assert.match(kv, /return jsonOk\(await store\.keys\(namespace: namespace\)\);/);
+        assert.match(kv, /if \(req\.url\.queryParameters\['full'\] == '1'\) \{\s*return _coordinatedRead\([^;]*\(all\) => jsonOkConditional\(req, all\),/);
+        assert.match(kv, /\(\) => store\.keys\(namespace: namespace\),\s*jsonOk,/);
+        assert.equal((kv.match(/jsonOkConditional/g) ?? []).length, 1, 'a second conditional answer appeared');
         assert.equal(isConditionalRoute('/store/decal', { full: '1' }), true);
         assert.equal(isConditionalRoute('/store/decal', {}), false);
         assert.equal(isConditionalRoute('/store/decal/theme', {}), false, 'the per-key read is not conditional');
@@ -119,16 +120,28 @@ describe('1. KV store — kv_store_handler.dart:7-51, read as written', () => {
     });
 
     test('writes and deletes answer 200 with a body, not 204', () => {
-        assert.match(kv, /await store\.delete\(key: key, namespace: namespace\);\s*return jsonOk\(\{\}\);/);
+        assert.match(kv, /\(\) => store\.delete\(key: key, namespace: namespace\),/);
+        assert.match(kv, /await coordinator\.write\([\s\S]*?\);\s*return jsonOk\(\{\}\);/);
         assert.match(row('postStoreByNamespaceByKey').responseShape, /200 \{\}/);
         assert.match(row('deleteStoreByNamespaceByKey').responseShape, /200 \{\}/);
     });
 
     test('THE HANDLER WINS over the generated client where they disagree', () => {
-        assert.equal(generated.postStoreByNamespaceByKey.successStatus, '204');
-        assert.match(row('postStoreByNamespaceByKey').responseShape, /200/, 'the row must follow the handler, not the spec');
+        assert.equal(generated.postStoreByNamespaceByKey.successStatus, '200');
+        assert.match(row('postStoreByNamespaceByKey').responseShape, /^200 \{\}/);
+        assert.ok(!generated.deleteStoreByNamespaceByKey.statuses.includes('404'));
         assert.ok(generated.getStoreByNamespaceByKey.statuses.includes('404'));
         assert.doesNotMatch(kv, /jsonNotFound/, 'the spec 404 has no handler path to come from');
+    });
+
+    test('every store route answers 503 while plugin storage owners are not known', () => {
+        assert.match(kv, /if \(ownership != null && !ownership\.isReady\) \{\s*return jsonServiceUnavailable\(\{\s*'error': 'plugin_storage_ownership_unavailable',\s*\}\);/);
+        assert.equal((kv.match(/final refusal = await _authorizeNamespace\(req, namespace\);/g) ?? []).length, 4,
+            'each of the four routes asks before it reads or writes');
+        for (const id of SETTINGS_ROUTE_IDS.filter((i) => /Store/.test(i))) {
+            assert.ok(generated[id].statuses.includes('503'), `${id} no longer documents 503`);
+            assert.match(row(id).responseShape, /503 \{error:'plugin_storage_ownership_unavailable'\}/);
+        }
     });
 });
 

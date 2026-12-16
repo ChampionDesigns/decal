@@ -4,6 +4,7 @@ export const NOTICE = Object.freeze({
     CONNECTION: 'connection',
     FRONT_SWITCH: 'frontSwitch',
     OUT_OF_WATER: 'outOfWater',
+    PURGE_NEEDED: 'purgeNeeded',
     REFUSAL: 'refusal',
     COMMAND: 'command',
     TARE: 'tare',
@@ -24,6 +25,18 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
         chipTone: 'attention',
         bannerTone: 'water',
     }),
+    [NOTICE.PURGE_NEEDED]: Object.freeze({
+        headline: 'The pump needs a Piston Purge',
+        remedy: 'Run the Piston Purge in Settings, under Maintenance. The drink buttons stay off until it is done.',
+        status: 'Piston Purge needed',
+        chipTone: 'attention',
+        bannerTone: null,
+    }),
+});
+
+export const DRINK_LOCK_WORDS = Object.freeze({
+    pistonPurgeNeeded: 'Off until the Piston Purge is done.',
+    pistonPurgeRunning: 'Off while the Piston Purge runs.',
 });
 
 const RESTING = new Set([MACHINE_STATE.IDLE, MACHINE_STATE.SCHED_IDLE]);
@@ -42,12 +55,33 @@ export function isOutOfWater(reading) {
     return believable(reading) && reading.state === MACHINE_STATE.NEEDS_WATER;
 }
 
+export function isPistonPurgeNeeded(purge, machineState = null) {
+    return Boolean(purge) && purge.supported === true && purge.needed === true
+        && machineState !== MACHINE_STATE.PISTON_PURGE;
+}
+
+export function drinkLock(purge, machineState) {
+    if (!purge || purge.supported !== true) return null;
+    if (machineState === MACHINE_STATE.PISTON_PURGE) return 'pistonPurgeRunning';
+    if (purge.needed === true) return 'pistonPurgeNeeded';
+    return null;
+}
+
+const DRINK_STATES = new Set([
+    MACHINE_STATE.ESPRESSO, MACHINE_STATE.HOT_WATER, MACHINE_STATE.STEAM, MACHINE_STATE.FLUSH,
+]);
+
+export function isDrinkRequestLocked(state, purge, machineState) {
+    return DRINK_STATES.has(state) && drinkLock(purge, machineState) !== null;
+}
+
 const isAlert = (outcome) => Boolean(outcome) && Boolean(outcome.alert);
 
 export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'alert' }),
     Object.freeze({ notice: NOTICE.FRONT_SWITCH, when: (s) => s.machine === NOTICE.FRONT_SWITCH }),
     Object.freeze({ notice: NOTICE.OUT_OF_WATER, when: (s) => s.machine === NOTICE.OUT_OF_WATER }),
+    Object.freeze({ notice: NOTICE.PURGE_NEEDED, when: (s) => s.machine === NOTICE.PURGE_NEEDED }),
     Object.freeze({ notice: NOTICE.REFUSAL, when: (s) => s.refusal === true }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => isAlert(s.command) }),
     Object.freeze({ notice: NOTICE.TARE, when: (s) => isAlert(s.tare) }),

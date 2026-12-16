@@ -92,3 +92,95 @@ test('the state it publishes is the whole state, every time', async () => {
     assert.equal(store.get().problem, null);
     assert.equal(store.get().status, REQUEST_STATUS.SENT);
 });
+
+const SUPERSEDED = Object.freeze({
+    ok: false,
+    kind: 'http',
+    status: 409,
+    message: 'Machine write was superseded',
+    problem: {
+        error: 'Machine write was superseded',
+        message: 'MachineStateRequestSupersededException: an idle request superseded the queued espresso request; it was not sent to the machine',
+    },
+});
+
+function heldTransport() {
+    const calls = [];
+    return {
+        calls,
+        request: (path, options = {}) => new Promise((resolve) => {
+            calls.push({ path, method: options.method ?? 'GET', resolve });
+        }),
+    };
+}
+
+for (const dropped of [MACHINE_STATE.ESPRESSO, MACHINE_STATE.SLEEPING]) {
+    test(`a dropped ${dropped} request leaves the Stop on record`, async () => {
+        const transport = heldTransport();
+        const store = createMachineStateStore({ transport });
+        const first = store.request(dropped);
+        const stop = store.request(MACHINE_STATE.IDLE);
+        transport.calls[1].resolve(OK);
+        await stop;
+        assert.equal(store.get().status, REQUEST_STATUS.SENT);
+        assert.equal(store.get().requested, MACHINE_STATE.IDLE);
+        transport.calls[0].resolve(SUPERSEDED);
+        await first;
+        assert.equal(store.get().status, REQUEST_STATUS.SENT);
+        assert.equal(store.get().requested, MACHINE_STATE.IDLE);
+        assert.equal(store.get().error, null);
+    });
+
+    test(`a dropped ${dropped} request answered while the Stop is still sending leaves the Stop on record`, async () => {
+        const transport = heldTransport();
+        const store = createMachineStateStore({ transport });
+        const first = store.request(dropped);
+        const stop = store.request(MACHINE_STATE.IDLE);
+        transport.calls[0].resolve(SUPERSEDED);
+        await first;
+        assert.equal(store.get().status, REQUEST_STATUS.SENDING);
+        assert.equal(store.get().requested, MACHINE_STATE.IDLE);
+        transport.calls[1].resolve(OK);
+        await stop;
+        assert.equal(store.get().status, REQUEST_STATUS.SENT);
+        assert.equal(store.get().requested, MACHINE_STATE.IDLE);
+    });
+}
+
+test('a superseded request with no later request here shows no fault', async () => {
+    const store = createMachineStateStore({ transport: scriptedTransport(SUPERSEDED) });
+    const state = await store.request(MACHINE_STATE.ESPRESSO);
+    assert.equal(state.status, REQUEST_STATUS.IDLE);
+    assert.equal(state.requested, null);
+    assert.equal(state.error, null);
+    assert.equal(state.problem, null);
+});
+
+for (const [name, result] of [
+    ['another body', { ok: false, kind: 'http', status: 409, message: 'busy', problem: { error: 'Machine is busy' } }],
+    ['no body', { ok: false, kind: 'http', status: 409, message: 'conflict', problem: null }],
+    ['a text body', { ok: false, kind: 'http', status: 409, message: 'conflict', problem: 'Machine write was superseded' }],
+    ['the superseded text with another status', { ...SUPERSEDED, status: 500 }],
+]) {
+    test(`a failure with ${name} is still a failure`, async () => {
+        const store = createMachineStateStore({ transport: scriptedTransport(result) });
+        const state = await store.request(MACHINE_STATE.ESPRESSO);
+        assert.equal(state.status, REQUEST_STATUS.FAILED);
+        assert.equal(state.requested, MACHINE_STATE.ESPRESSO);
+        assert.deepEqual(state.error, result);
+    });
+}
+
+test('an older app that answers a dropped request with a plain 409 still shows the failure', async () => {
+    const transport = heldTransport();
+    const store = createMachineStateStore({ transport });
+    const first = store.request(MACHINE_STATE.ESPRESSO);
+    const stop = store.request(MACHINE_STATE.IDLE);
+    transport.calls[1].resolve(OK);
+    await stop;
+    const conflict = { ok: false, kind: 'http', status: 409, message: 'conflict', problem: null };
+    transport.calls[0].resolve(conflict);
+    await first;
+    assert.equal(store.get().status, REQUEST_STATUS.FAILED);
+    assert.equal(store.get().requested, MACHINE_STATE.ESPRESSO);
+});

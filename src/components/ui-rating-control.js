@@ -17,6 +17,7 @@ import { ENJOYMENT_MAX, ENJOYMENT_MIN } from 'src/data/rea-shot-record.js';
 
 export const RATING_MIN = ENJOYMENT_MIN;
 export const RATING_MAX = ENJOYMENT_MAX;
+const OUT_OF_MARK = '/';
 export const RATING_STEP = 0.5;
 
 const LABEL_KEY = 'Rate this shot';
@@ -227,7 +228,7 @@ export class UiRatingControl extends UiElement {
                     <span class="cap">${capLabel}</span>
                     <span class="num">${scoreText ?? NO_READING_MARK}${scoreText === null
                         ? nothing
-                        : html`<span class="of">/${RATING_MAX}</span>`}</span>
+                        : html`<span class="of">${OUT_OF_MARK}${RATING_MAX}</span>`}</span>
                 </span>
             </ui-button>
 

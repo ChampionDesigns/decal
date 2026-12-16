@@ -1,7 +1,7 @@
 import { css, html, nothing, svg } from 'lit';
 import { UiElement } from 'src/components/base.js';
 import { typeRoles } from 'src/components/type-roles.js';
-import { I18nController } from 'src/lib/i18n.js';
+import { I18nController, unitLabel } from 'src/lib/i18n.js';
 import { backIcon } from 'src/lib/icons.js';
 import { deepActiveElement, flatTabbables, trapTarget } from 'src/lib/focus-trap.js';
 import { bandHint } from 'src/lib/machine-limits.js';
@@ -120,7 +120,7 @@ function padBand(limits, unit, perUnit) {
         step: limits.step,
         decimals: String(limits.step).split('.')[1]?.length ?? 0,
         unit,
-        label: bandHint(limits, { unit }),
+        label: bandHint(limits, { unit, label: unitLabel }),
         clamp: (value) => onStep(Math.min(limits.max, Math.max(limits.min, Number(value))), perUnit),
     });
 }

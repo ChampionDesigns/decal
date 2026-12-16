@@ -7,11 +7,11 @@ import { join } from 'node:path';
 /** The ReaPrime checkout the contract is generated from. Set REA_ROOT to point at one. */
 export const REA_ROOT = process.env.REA_ROOT || '../reaprime';
 
-export const PINNED_COMMIT = 'a7ac5e4525d57e23b171f7c957d79655eecbc757';
+export const PINNED_COMMIT = '1be297a406da7355a037ade7d5a29cc737e17c44';
 
 /**
- * Whether REA_ROOT resolves to a checkout. The suites that read Dart source are a
- * maintainer's freshness check; without a checkout they skip rather than fail.
+ * Whether REA_ROOT resolves to a checkout. Without one, the gates and the suites that
+ * read Dart source fail; they do not skip.
  */
 export const REA_SOURCE_PRESENT = existsSync(join(REA_ROOT, 'pubspec.yaml'));
 

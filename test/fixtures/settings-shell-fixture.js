@@ -56,6 +56,7 @@ const [
     { createMachineInfoStore },
     { createLedStripStore },
     { createCalibrationStore },
+    { createSensorCalibrationStore },
     { createSkinsStore },
     { createMachineFieldsPort, presenceDoorFor, cupWarmerDoorFor, machineInfoDoorFor },
     { createThemeController },
@@ -69,6 +70,7 @@ const [
     { createFeedbackStore },
     { createScaleConnectStore },
     { createMachineStateStore },
+    { createSteamHeaterSwitch },
     { createAppSettingsStore },
     { createCupWarmerStore },
     { createFirmwareStore },
@@ -89,6 +91,7 @@ const [
     import('../../src/stores/machine-info-store.js'),
     import('../../src/stores/led-strip-store.js'),
     import('../../src/stores/calibration-store.js'),
+    import('../../src/stores/sensor-calibration-store.js'),
     import('../../src/stores/skins-store.js'),
     import('../../src/stores/machine-fields-port.js'),
     import('../../src/lib/theme.js'),
@@ -100,6 +103,7 @@ const [
     import('../../src/stores/feedback-store.js'),
     import('../../src/stores/scale-connect-store.js'),
     import('../../src/stores/machine-state-store.js'),
+    import('../../src/stores/steam-heater-switch.js'),
     import('../../src/stores/app-settings-store.js'),
     import('../../src/stores/cup-warmer.js'),
     import('../../src/stores/firmware-store.js'),
@@ -111,6 +115,7 @@ const [
     import('../../src/stores/feed-store.js'),
     import('../../src/data/rea-ws-channels.js'),
 ]);
+const { createPistonPurgeStore, RESULT_WINDOW_MS } = await import('../../src/stores/piston-purge-store.js');
 
 /** What the machine says its settings are. A recording, not a guess: the nine keys
  *  `GET /api/v1/machine/settings` returns, at values inside the declared ranges. */
@@ -171,17 +176,29 @@ let themeRoot = null;
  *
  * WHAT THE LEAF READS OFF A FEED IS `state.value.state` — the address layer's reading of
  * one `/ws/v1/machine/snapshot` frame (`readMachineSnapshot`), which is a `{ok, state,
- * substate, …ten channels}` object. Not one of those channels is drawn on a maintenance
- * page, so what is modelled here is the state NAME and the `ok` flag beside it, and
- * nothing else is invented: a fixture frame carrying ten fabricated readings would be a
- * machine nobody has, on a page that never shows one.
+ * substate, …ten channels}` object. The maintenance pages read the steam heater
+ * temperature, and the sensor calibration page reads the readings a test arms with
+ * `machineReadings(...)`, so what is modelled here is the state NAME, those channels and
+ * the `ok` flag beside them, and nothing else is invented: a fixture frame carrying ten
+ * fabricated readings would be a machine nobody has.
  *
  * `null` WHEN THE MACHINE HAS SAID NOTHING, which is what a feed with no frame answers and
- * is a different thing from a machine reporting `idle`. */
+ * is a different thing from a machine reporting `idle`. A frame held after its source went
+ * away carries the feed's own `stale` status, as the real feed store does. */
 const machineFeedListeners = new Set();
-const machineFeedState = () => (SERVER.machineFrame === null
-    ? null
-    : { value: { ok: true, state: SERVER.machineFrame } });
+const pistonPurgeChannels = new Set();
+let pistonPurge = null;
+const pistonPurgeTimers = new Set();
+const machineFeedState = () => {
+    if (SERVER.machineFrame === null && SERVER.steamFrame === null && SERVER.machineReadings === null) {
+        return null;
+    }
+    const value = { ok: true, state: SERVER.machineFrame, ...(SERVER.machineReadings ?? {}) };
+    if (SERVER.machineSubstate !== null) value.substate = SERVER.machineSubstate;
+    if (SERVER.steamFrame !== null) value.steamTemperature = SERVER.steamFrame.celsius;
+    const stale = SERVER.steamFrame?.stale === true;
+    return { status: stale ? FEED_STATUS.STALE : FEED_STATUS.LIVE, receivedAt: 1, value };
+};
 const publishMachineFeed = () => {
     for (const listener of [...machineFeedListeners]) {
         try { listener(machineFeedState()); } catch { /* a subscriber's own problem */ }
@@ -272,6 +289,7 @@ const refusable = (backend) => Object.freeze({
     },
 });
 const heldWrites = [];
+const heldPluginSettings = [];
 const heldWrite = () => (SERVER.rememberHold
     ? new Promise((resolve) => { heldWrites.push(resolve); })
     : Promise.resolve());
@@ -293,6 +311,14 @@ const SKIN_CHANGES = [
     /^DELETE \/webui\/skins\/[^/]+$/,
     /^POST \/webui\/server\/(start|stop)$/,
 ];
+
+const HOST_WAITS = new Map();
+let hostWaitId = 0;
+const HOST_DEPS = Object.freeze({
+    host: () => window,
+    setTimer: (fn) => { hostWaitId += 1; HOST_WAITS.set(hostWaitId, fn); return hostWaitId; },
+    clearTimer: (id) => { HOST_WAITS.delete(id); },
+});
 
 function buildModel({ canManage = false, skinAccess = false } = {}) {
     SERVER.pluginProbe = canManage ? 404 : 401;
@@ -356,14 +382,18 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         now: () => Date.now() + SERVER.calibrationClock,
     });
     const machineInfo = createMachineInfoStore({ transport });
+    const sensorCalibration = createSensorCalibrationStore({
+        transport,
+        machineClass: () => capabilities.machineClass(),
+    });
     /* THE EIGHT THAT CAME WITH THE 24 AUG 2026 SETTINGS PASS. Real stores over the same
      * fixture transport, exactly as the four above — a fixture that faked them would
      * prove the fixture renders rather than that the leaves read. */
     const presence = createPresenceStore({ transport });
     const plugins = createPluginsStore({ transport, tokenStore: storage });
     const skins = skinAccess
-        ? createSkinsStore({ transport, access: plugins })
-        : createSkinsStore({ transport, canManage });
+        ? createSkinsStore({ transport, access: plugins, ...HOST_DEPS })
+        : createSkinsStore({ transport, canManage, ...HOST_DEPS });
     const account = createDecentAccountStore({ transport });
     /* THE MESSAGE BOX'S STORE, WITH A BEARER, because a fixture without one could only
      * ever exercise the "this page was not served by ReaPrime" branch. The app reads the
@@ -374,6 +404,33 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
     const feedback = createFeedbackStore({ transport });
     const scaleConnect = createScaleConnectStore({ transport });
     const machineState = createMachineStateStore({ transport });
+    pistonPurgeChannels.clear();
+    pistonPurge = createPistonPurgeStore({
+        transport,
+        sockets: {
+            channel: () => ({
+                subscribe(listener) {
+                    pistonPurgeChannels.add(listener);
+                    return () => pistonPurgeChannels.delete(listener);
+                },
+            }),
+        },
+        machine: {
+            get: () => machineFeedState(),
+            subscribe: (listener) => {
+                machineFeedListeners.add(listener);
+                return () => machineFeedListeners.delete(listener);
+            },
+        },
+        requestIdle: async () => (await machineState.request('idle')).status === 'sent',
+        later: (fn, ms) => {
+            const timer = { fn, ms, id: null };
+            timer.id = setTimeout(() => { pistonPurgeTimers.delete(timer); fn(); }, ms);
+            pistonPurgeTimers.add(timer);
+            return () => { clearTimeout(timer.id); pistonPurgeTimers.delete(timer); };
+        },
+    });
+    pistonPurge.attach();
     const app = createAppSettingsStore({ transport });
     /* THE DE1 CLIENT, for the reset leaf alone. The two DE1 documents themselves are
      * still scripted below — this fixture has always answered them by hand — so what
@@ -409,11 +466,25 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
     themeRoot.setAttribute('data-theme', 'dark');
     theme = createThemeController({ root: themeRoot, storage });
 
+    const libraryRecords = SERVER.profiles.map((record) => Object.freeze({ ...record }));
+    const libraryState = Object.freeze({
+        status: 'ready',
+        records: Object.freeze(libraryRecords),
+        listable: Object.freeze(libraryRecords.filter((record) => record.visibility === 'visible')),
+    });
+    const library = {
+        get: () => libraryState,
+        subscribe: (listener) => { listener(libraryState); return () => {}; },
+        load: async () => libraryState,
+    };
+
     bespoke = {
         settings,
+        library,
         machineInfo,
         led,
         calibration,
+        sensorCalibration,
         skins,
         presence,
         plugins,
@@ -422,6 +493,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         feedback,
         scaleConnect,
         machineState,
+        pistonPurge,
         app,
         cupWarmer,
         de1Settings,
@@ -545,6 +617,25 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         reloadMachine: () => undefined,
     };
 
+    const machineWorkflowDoor = {
+        read: async () => ({ ...MACHINE_WORKFLOW }),
+        /* REFUSABLE TOO, on the same lever as the DE1 settings door: a save the
+         * machine refuses has to be reachable whichever door the staged field takes,
+         * or the refusal case silently stops being tested the day a row moves. */
+        write: async (patch) => {
+            if (SERVER.settingsRefuse) return false;
+            if (SERVER.steamOffHold && patch.steamTargetTemperature === 0) {
+                const hold = SERVER.steamOffHold;
+                SERVER.steamOffHold = null;
+                await hold.promise;
+            }
+            SERVER.workflowWrites += 1;
+            SERVER.workflowPatches.push({ ...patch });
+            Object.assign(MACHINE_WORKFLOW, patch);
+            return true;
+        },
+    };
+
     const model = createSettingsLeafModel({
         settings,
         /* EIGHT DOORS HERE, NOT FIVE. `settings`, `advanced` and `workflow` are scripted
@@ -569,18 +660,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
                 write: async (patch) => { Object.assign(MACHINE_ADVANCED, patch); return true; },
             },
             app,
-            workflow: {
-                read: async () => ({ ...MACHINE_WORKFLOW }),
-                /* REFUSABLE TOO, on the same lever as the DE1 settings door: a save the
-                 * machine refuses has to be reachable whichever door the staged field takes,
-                 * or the refusal case silently stops being tested the day a row moves. */
-                write: async (patch) => {
-                    if (SERVER.settingsRefuse) return false;
-                    SERVER.workflowWrites += 1;
-                    Object.assign(MACHINE_WORKFLOW, patch);
-                    return true;
-                },
-            },
+            workflow: machineWorkflowDoor,
             presence: presenceDoorFor(presence),
             cupWarmer: cupWarmerDoorFor(cupWarmer),
             machineInfo: machineInfoDoorFor(machineInfo),
@@ -618,6 +698,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
                 return typeof held === 'boolean' ? held : undefined;
             },
         },
+        host: () => window,
     });
 
     /* THE HALF THAT WAS MISSING, and the page it left blank. `settings-model.js` hands
@@ -637,6 +718,12 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
      * ask the model again or it goes on printing the pre-reset numbers under a button that
      * says it worked. The fixture wires the same function the app does. */
     bespoke.reloadMachine = () => model.loadMachine();
+    bespoke.steamHeater = createSteamHeaterSwitch({
+        settings,
+        machine: createMachineFieldsPort({ workflow: machineWorkflowDoor }),
+        limits: limitsNow,
+        machineClass: () => capabilities.machineClass(),
+    });
 
     return model;
 }
@@ -689,6 +776,11 @@ const CAL_IDLE = {
 };
 
 const SERVER = {
+    profiles: [
+        { id: 'profile-turbo', visibility: 'visible', profile: { title: 'Turbo shot' } },
+        { id: 'profile-classic', visibility: 'visible', profile: { title: 'Classic' } },
+        { id: 'profile-hidden', visibility: 'hidden', profile: { title: 'Old blend' } },
+    ],
     capabilitiesFail: true,
     capabilities: [...SERVED_CAPABILITIES],
     machineInfo: { version: '282', model: 'Bengle', serialNumber: '888888', GHC: true },
@@ -930,6 +1022,17 @@ const SERVER = {
      * known". `machineState(...)` arms it.
      */
     machineFrame: null,
+    machineReadings: null,
+    sensorCal: {
+        temperature: { current: 0, factory: 0 },
+        pressure: { current: 1, factory: 1 },
+    },
+    sensorCalPuts: [],
+    /**
+     * THE STEAM HEATER TEMPERATURE THE SNAPSHOT CARRIES, as `{ celsius, stale }`, or null
+     * for "no frame has carried one". `steamTemperature(...)` arms it.
+     */
+    steamFrame: null,
     /**
      * THE LAST `/ws/v1/update` FRAME, RAW, or null for "the socket has said nothing".
      *
@@ -960,6 +1063,7 @@ const SERVER = {
     localWriteRefuse: false,
     readRefuse: false,
     rememberHold: false,
+    pluginSettingsHold: false,
     /**
      * `GET /api/v1/info`, at the shape `tools/rea-fixtures/api__v1__info.json` records
      * which is a REAL capture off a bench tablet, branch and commit included.
@@ -989,6 +1093,10 @@ const SERVER = {
     cupWarmerPreheat: { enabled: false, leadMinutes: 20, active: false },
     /** Every machine state the leaves asked for, in order. Descaling reads it. */
     stateRequests: [],
+    machineSubstate: null,
+    pistonPurge: { supported: false, status: null },
+    pistonPurgePost: null,
+    pistonPurgePosts: 0,
     /** Every command the Decaid block sent on the update socket, in order. */
     updateCommands: [],
     /** What the update channel answers a command with — null is `{ok: true}`. F-035. */
@@ -1014,7 +1122,11 @@ const SERVER = {
     resets: 0,
     /** Make the machine settings door refuse, so a commit can fail. */
     settingsRefuse: false,
+    stateRefuse: false,
+    steamOffHold: null,
+    steamOffHeld: null,
     workflowWrites: 0,
+    workflowPatches: [],
     wire: [],
 
     /** Every PUT /machine/ledStrip the store has issued, in order. The drill reads it. */
@@ -1069,7 +1181,7 @@ function createFixtureTransport() {
          * PARAMETER: the real signature takes one and its single caller here passes none,
          * and a fixture that accepted a query it encoded differently from `reaQuery` would
          * be modelling a shape rather than the behaviour. */
-        url: (path) => `http://fixture${String(path).startsWith('/') ? path : `/${path}`}`,
+        url: (path) => `http://${globalThis.location?.hostname || 'fixture'}${String(path).startsWith('/') ? path : `/${path}`}`,
         onWrite(listener) {
             writeListeners.push(listener);
             return () => {
@@ -1149,6 +1261,34 @@ function createFixtureTransport() {
                 case 'POST /machine/ledStrip/reset':
                     SERVER.ledResets += 1;
                     return ok(JSON.parse(JSON.stringify(SERVER.led)));
+
+                case 'GET /machine/calibration/temperature':
+                case 'GET /machine/calibration/pressure': {
+                    const target = path.split('/').pop();
+                    const source = query?.source ?? 'current';
+                    const offset = target === 'temperature';
+                    return ok({
+                        target,
+                        source,
+                        de1ReportedValue: offset ? 0 : 1,
+                        measuredValue: SERVER.sensorCal[target][source === 'factory' ? 'factory' : 'current'],
+                    });
+                }
+
+                case 'PUT /machine/calibration/temperature':
+                case 'PUT /machine/calibration/pressure': {
+                    const target = path.split('/').pop();
+                    const reported = body?.de1ReportedValue;
+                    const measured = body?.measuredValue;
+                    const inRange = (v) => typeof v === 'number' && Number.isFinite(v) && v >= -32768 && v < 32768;
+                    if (!inRange(reported) || !inRange(measured)) return fail(400, { error: 'calibration values must be finite and in range' });
+                    SERVER.sensorCalPuts.push({ target, ...body });
+                    const entry = SERVER.sensorCal[target];
+                    entry.current = target === 'temperature'
+                        ? entry.current + (measured - reported)
+                        : entry.current * (measured / reported);
+                    return reaSuccess({ status: 202, data: null, method, url: 'fixture' });
+                }
 
                 case 'GET /machine/scaleCalibration':
                     if (SERVER.calibrationLater) {
@@ -1395,6 +1535,25 @@ function createFixtureTransport() {
                     MACHINE_ADVANCED.refillKitSetting = 2;
                     return reaSuccess({ status: 202, data: null, method, url: 'fixture' });
 
+                case 'GET /machine/pistonPurge':
+                    return ok(JSON.parse(JSON.stringify(SERVER.pistonPurge)));
+
+                case 'POST /machine/pistonPurge':
+                    SERVER.pistonPurgePosts += 1;
+                    if (SERVER.pistonPurgePost === 409) {
+                        return fail(409, {
+                            error: 'pistonPurge not supported by the connected machine',
+                            type: 'piston_purge_unsupported',
+                        });
+                    }
+                    if (SERVER.pistonPurgePost === 'superseded') {
+                        return fail(409, {
+                            error: 'Machine write was superseded',
+                            message: 'MachineStateRequestSupersededException: idle',
+                        });
+                    }
+                    return ok({ requestSent: true }, 202);
+
                 case 'GET /machine/cupWarmer':
                     return ok({ ...SERVER.cupWarmer });
 
@@ -1419,6 +1578,7 @@ function createFixtureTransport() {
                      * here, and the fixture records what was asked for. */
                     if (method === 'PUT' && path.startsWith('/machine/state/')) {
                         SERVER.stateRequests.push(path.slice('/machine/state/'.length));
+                        if (SERVER.stateRefuse) return fail(400, { error: 'refused' });
                         return ok(null);
                     }
                     if (SERVER.pluginTokens && method === 'POST'
@@ -1435,6 +1595,7 @@ function createFixtureTransport() {
                     }
                     if (method === 'POST' && /^\/plugins\/[^/]+\/settings$/.test(path)) {
                         const id = path.split('/')[2];
+                        if (SERVER.pluginSettingsHold) await new Promise((resolve) => { heldPluginSettings.push(resolve); });
                         const settled = { ...(SERVER.pluginSettings[id] ?? {}) };
                         for (const [key_, value] of Object.entries(body ?? {})) {
                             /* A SECURE FIELD COMES BACK AS ITS STATE, never as the value
@@ -1690,6 +1851,7 @@ const api = {
         cupWarmerPreheat: { ...SERVER.cupWarmerPreheat },
         machineAdvanced: { ...MACHINE_ADVANCED },
         workflowWrites: SERVER.workflowWrites,
+        workflowPatches: SERVER.workflowPatches.map((patch) => ({ ...patch })),
         machineWorkflow: { ...MACHINE_WORKFLOW },
         resets: SERVER.resets,
         /* THE 26 AUG 2026 SURFACES. The device list, the two halves of a skin switch, and
@@ -1725,6 +1887,14 @@ const api = {
         return true;
     },
 
+    async endHostWait() {
+        const waits = [...HOST_WAITS.values()];
+        HOST_WAITS.clear();
+        for (const fn of waits) fn();
+        api.bespokeEl()?.requestUpdate?.();
+        await api.bespokeEl()?.updateComplete;
+        return waits.length;
+    },
     pluginProbe(status, body = null) {
         SERVER.pluginProbe = status;
         SERVER.pluginProbeBody = body;
@@ -1876,8 +2046,73 @@ const api = {
      * not a state change — so a driver that only pressed Start could never see a running
      * or a finished sentence, which is exactly how both went missing.
      */
-    async machineState(state) {
+    async machineReadings(readings) {
+        SERVER.machineReadings = readings === null || readings === undefined ? null : { ...readings };
+        publishMachineFeed();
+        await settle();
+        return true;
+    },
+
+    sensorCalibration(values) {
+        if (values) {
+            for (const [target, entry] of Object.entries(values)) {
+                SERVER.sensorCal[target] = { ...SERVER.sensorCal[target], ...entry };
+            }
+        }
+        return {
+            values: JSON.parse(JSON.stringify(SERVER.sensorCal)),
+            puts: SERVER.sensorCalPuts.map((put) => ({ ...put })),
+            wire: SERVER.wire.filter((key) => key.includes('/machine/calibration/')),
+        };
+    },
+
+    async machineState(state, substate = null) {
         SERVER.machineFrame = state === null || state === undefined ? null : String(state);
+        SERVER.machineSubstate = substate === null || substate === undefined ? null : String(substate);
+        publishMachineFeed();
+        await settle();
+        return true;
+    },
+
+    async pistonPurge(body, { post = null } = {}) {
+        SERVER.pistonPurge = JSON.parse(JSON.stringify(body));
+        SERVER.pistonPurgePost = post;
+        if (pistonPurgeChannels.size === 0) {
+            await pistonPurge.load();
+        } else {
+            for (const listener of [...pistonPurgeChannels]) listener(JSON.parse(JSON.stringify(body)));
+        }
+        await settle();
+        return { supported: pistonPurge.get().supported, phase: pistonPurge.get().phase };
+    },
+
+    async endPistonPurgeWait() {
+        for (const timer of [...pistonPurgeTimers]) {
+            if (timer.ms !== RESULT_WINDOW_MS) continue;
+            clearTimeout(timer.id);
+            pistonPurgeTimers.delete(timer);
+            await timer.fn();
+        }
+        return pistonPurge.get().outcome?.kind ?? null;
+    },
+
+    pistonPurgeState() {
+        const { supported, needed, phase, step, steps, refusal, outcome } = pistonPurge.get();
+        return {
+            supported, needed, phase, step, steps, refusal,
+            outcome: outcome ? { ...outcome } : null,
+            posts: SERVER.pistonPurgePosts,
+        };
+    },
+
+    /**
+     * Say what the steam heater reads, in °C, or `null` for a snapshot that carries no
+     * reading. `stale` holds the reading and marks the feed's source gone.
+     */
+    async steamTemperature(celsius, { stale = false } = {}) {
+        SERVER.steamFrame = celsius === null || celsius === undefined
+            ? null
+            : { celsius, stale: stale === true };
         publishMachineFeed();
         await settle();
         return true;
@@ -2013,6 +2248,16 @@ const api = {
         return true;
     },
 
+    installSkin(record) {
+        SERVER.skins.push({ ...record });
+        return true;
+    },
+
+    saveDefaultSkin(id) {
+        SERVER.skinDefault = id;
+        return true;
+    },
+
     /**
      * Say what `GET /account/decent` answers, and re-read through the real store.
      *
@@ -2131,14 +2376,41 @@ const api = {
      */
     /** Make the next machine write fail, or let it succeed again. */
     refuseWrites(on = true) { SERVER.settingsRefuse = Boolean(on); },
+    refuseStateRequests(on = true) { SERVER.stateRefuse = Boolean(on); },
+    holdSteamOffWrite() {
+        let release;
+        const promise = new Promise((resolve) => { release = resolve; });
+        SERVER.steamOffHold = { promise };
+        SERVER.steamOffHeld = release;
+        return true;
+    },
+    releaseSteamOffWrite() {
+        const release = SERVER.steamOffHeld;
+        SERVER.steamOffHeld = null;
+        release?.();
+        return true;
+    },
+    async steamTarget(celsius) {
+        MACHINE_WORKFLOW.steamTargetTemperature = celsius;
+        await model.loadMachine();
+        await settle();
+        return true;
+    },
     servePluginSettings(id, values) { SERVER.pluginSettings[id] = { ...values }; return true; },
     refuseRemembered(on = true) { SERVER.rememberRefuse = Boolean(on); },
     refuseLocalWrites(on = true) { SERVER.localWriteRefuse = Boolean(on); },
     refuseReads(on = true) { SERVER.readRefuse = Boolean(on); },
     reread(key) { return settingsStore.load(key); },
     seedStored(key, value) { return fixtureStorage.set(key, value); },
+    readStored(key) { return fixtureStorage.get(key); },
     settingValue(key) { return settingsStore.value(key); },
     holdRemembered(on = true) { SERVER.rememberHold = Boolean(on); },
+    holdPluginSettings(on = true) { SERVER.pluginSettingsHold = Boolean(on); },
+    heldPluginSettings: () => heldPluginSettings.length,
+    releasePluginSettings() {
+        while (heldPluginSettings.length) heldPluginSettings.shift()();
+        return true;
+    },
     heldRemembered: () => heldWrites.length,
     releaseRemembered() {
         while (heldWrites.length) heldWrites.pop()();

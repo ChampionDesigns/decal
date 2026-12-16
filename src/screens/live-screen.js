@@ -9,7 +9,8 @@ import { seams } from 'src/components/seams.js';
 import { typeRoles } from 'src/components/type-roles.js';
 import { ChartFeed } from 'src/lib/chart-feed.js';
 import { CLOCK_TICK_MS, DEFAULT_CLOCK_FORMAT, wallClock } from 'src/lib/wall-clock.js';
-import { scalarText, shotClock, shotGrind, shotName } from 'src/lib/shot-summary.js';
+import { ratioText, scalarText, shotClock, shotGrind, shotName } from 'src/lib/shot-summary.js';
+import { shotStopText } from 'src/lib/stop-reason.js';
 import { hasReading } from 'src/data/reading.js';
 import { readShotAnnotations } from 'src/data/rea-shot-record.js';
 import { I18nController } from 'src/lib/i18n.js';
@@ -35,6 +36,7 @@ const CHANNEL_END_LABELS = Object.freeze({
 import { liveDimming, railDimGroup, railKeepsInput } from 'src/screens/live-dimming.js';
 import { isMachineAsleep } from 'src/lib/screensaver-policy.js';
 import { LiveWiring } from 'src/screens/live-wiring.js';
+import { causeLabel } from 'src/lib/piston-purge.js';
 
 import 'src/screens/live-header.js';
 import 'src/screens/live-rail.js';
@@ -44,7 +46,8 @@ import { bannerRoleFor } from 'src/screens/live-connection.js';
 import { connectionSurface } from 'src/lib/connection-surface.js';
 import 'src/screens/live-refusal.js';
 import {
-    NOTICE, MACHINE_NOTICE_WORDS, isFrontSwitchOff, isOutOfWater, noticeFor,
+    NOTICE, MACHINE_NOTICE_WORDS, DRINK_LOCK_WORDS, isFrontSwitchOff, isOutOfWater, isPistonPurgeNeeded,
+    drinkLock, noticeFor,
 } from 'src/screens/live-notices.js';
 import { DEFAULT_CHANNELS } from 'src/components/ui-chart-card.js';
 import 'src/components/ui-stat-tile.js';
@@ -119,11 +122,11 @@ const statTileStyle = (gauge) => {
 
 const gaugeSize = (gauge) => gauge.size || 'lg';
 
-const OLDER_GLYPH = svg`<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"
+const OLDER_GLYPH = svg`<svg class="glyph inline" viewBox="0 0 24 24" aria-hidden="true"
     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
     stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`;
 
-const NEWER_GLYPH = svg`<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"
+const NEWER_GLYPH = svg`<svg class="glyph inline" viewBox="0 0 24 24" aria-hidden="true"
     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
     stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>`;
 
@@ -235,6 +238,7 @@ export class LiveScreen extends UiElement {
 
         /** The R2 limits table. No range is read from anywhere else. */
         limits: { attribute: false },
+        machineClass: { attribute: false },
 
         /** limit key -> the machine's current target. A key with no value is a control
          *  with nothing to show, and it renders as an absence rather than as a zero. */
@@ -274,6 +278,7 @@ export class LiveScreen extends UiElement {
          * Written by `LiveWiring` from `weather-store.js` and by nothing else.
          */
         weather: { attribute: false },
+        pistonPurge: { attribute: false },
         _ratingOpen: { state: true },
         historyCount: { type: Number, attribute: 'history-count' },
 
@@ -388,7 +393,7 @@ export class LiveScreen extends UiElement {
         }
 
         ui-stepper[data-stop] {
-            --_ui-stepper-label-wrap: normal;
+            --_ui-stepper-label-wrap: break-word;
         }
 
         ui-stepper[data-continuation] {
@@ -403,6 +408,10 @@ export class LiveScreen extends UiElement {
         .glyph {
             inline-size: var(--ui-icon);
             block-size: var(--ui-icon);
+        }
+
+        .glyph.inline {
+            scale: var(--ui-inline-sign, 1) 1;
         }
 
         .clock {
@@ -458,6 +467,9 @@ export class LiveScreen extends UiElement {
 
         .gauges > ui-stat-tile {
             flex: 1 1 0;
+
+            --_ui-stat-label-wrap: normal;
+            --_ui-stat-label-row: minmax(var(--_ui-stat-label-h), auto);
         }
 
         .stats-block {
@@ -582,6 +594,12 @@ export class LiveScreen extends UiElement {
             display: grid;
         }
 
+        .ghc-strip .drink-lock {
+            grid-row: 2;
+            grid-column: 1 / span 4;
+            text-align: center;
+        }
+
         #hold-menu {
             display: contents;
         }
@@ -651,6 +669,14 @@ export class LiveScreen extends UiElement {
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
             line-height: 1.25;
+        }
+
+        .foot-shot .shot-stop {
+            color: var(--ui-muted);
+            font-size: var(--ui-text-md);
+            line-height: 1.25;
+            white-space: normal;
+            overflow-wrap: anywhere;
         }
 
         .shot-charge {
@@ -805,6 +831,7 @@ export class LiveScreen extends UiElement {
         this.milkPresent = false;
         this.readings = null;
         this.weather = null;
+        this.pistonPurge = null;
         this._ratingOpen = false;
         this.warmer = null;
         this.limits = null;
@@ -968,6 +995,7 @@ export class LiveScreen extends UiElement {
             case 'idle': return 'Machine idle';
             case 'steam': return 'Steaming';
             case 'espresso': return 'Pulling a shot';
+            case 'pistonPurge': return 'Piston Purge';
             default: return this.machineState || 'No reading';
         }
     }
@@ -988,6 +1016,7 @@ export class LiveScreen extends UiElement {
         };
         if (isFrontSwitchOff(reading)) return NOTICE.FRONT_SWITCH;
         if (isOutOfWater(reading)) return NOTICE.OUT_OF_WATER;
+        if (!reading.stale && isPistonPurgeNeeded(this.pistonPurge, reading.state)) return NOTICE.PURGE_NEEDED;
         return null;
     }
 
@@ -1382,6 +1411,7 @@ export class LiveScreen extends UiElement {
         const shot = this.storedShot;
         const clock = shotClock(shot ? shot.timestamp : null);
         const title = shot ? shotName(shot) : '';
+        const stop = shotStopText(shot, this.storedDerivation, this.machineClass);
         const dose = this.#bandDerivation && this.#bandDerivation.ok
             ? this.#bandDerivation.scalars.dose : null;
         return html`
@@ -1397,7 +1427,8 @@ export class LiveScreen extends UiElement {
                                 })}</span>
                             </p>
                         </div>
-                        ${title ? html`<p class="shot-profile">${title}</p>` : nothing}`
+                        ${title ? html`<p class="shot-profile">${title}</p>` : nothing}
+                        ${stop ? html`<p id="shot-stop" class="shot-stop">${t(stop)}</p>` : nothing}`
                     : nothing}
                 <div class="shot-nav">
                     <ui-icon-button id="shot-older" size="md"
@@ -1424,7 +1455,7 @@ export class LiveScreen extends UiElement {
         const s = derivation && derivation.ok ? derivation.scalars : null;
         const pair = (a, b) => [a, b].map((value) => scalarText(value)).join(' / ');
         const rows = [
-            [t('Ratio'), s && s.ratio !== null ? `1:${scalarText(s.ratio)}` : DEFAULT_DATA_GRID_DASH],
+            [t('Ratio'), s ? ratioText(s.ratio, { dash: DEFAULT_DATA_GRID_DASH }) : DEFAULT_DATA_GRID_DASH],
             [t('First drop'), scalarText(s ? s.timeToFirstDrop : null)],
             [t('Flow avg/peak'), pair(s ? s.averageFlow : null, s ? s.peakFlowAfterFirstDrop : null)],
             [t('Press avg/peak'), pair(s ? s.averagePressure : null, s ? s.peakPressure : null)],
@@ -1640,21 +1671,27 @@ export class LiveScreen extends UiElement {
     #renderMachineKeys() {
         const t = this.#i18n.t;
         const gate = machineKeyGate(this.machineState);
+        const lock = gate.stop ? null : drinkLock(this.pistonPurge, this.machineState);
+        const lockWords = lock ? t(DRINK_LOCK_WORDS[lock]) : null;
         return html`
             <div slot="ghc" class="ghc-strip"
                 role="group"
                 aria-label=${t('Machine controls')}
                 data-r-tag=${this.#wiring.ghcGate().tag ?? nothing}
                 data-r-adapter=${this.#wiring.ghcGate().adapter ?? nothing}
+                data-lock=${lock ?? nothing}
             >${gate.stop
                 ? html`<ui-stop-button running></ui-stop-button>`
                 : MACHINE_KEYS.map((key) => html`
                     <ui-button tall
                         data-state=${key.state}
                         data-key=${key.id}
-                        ?disabled=${!gate.actions}
+                        ?disabled=${!gate.actions || lock !== null}
+                        title=${lockWords ?? nothing}
                         @click=${this.#onMachineKey}
-                    >${t(key.label)}</ui-button>`)}
+                    >${t(key.label)}</ui-button>`)}${lockWords
+                    ? html`<span id="drink-lock" class="drink-lock ui-caption" role="status">${lockWords}</span>`
+                    : nothing}
             </div>`;
     }
 
@@ -1685,8 +1722,14 @@ export class LiveScreen extends UiElement {
             data-notice=${notice}
             tone=${words.bannerTone ?? nothing}
             >${t(words.headline)}<span slot="remedy" class="remedy"
-                ><span id="machine-remedy">${t(words.remedy)}</span></span
+                >${this.#purgeCause(notice)}<span id="machine-remedy">${t(words.remedy)}</span></span
             ></ui-alert-banner>`;
+    }
+
+    #purgeCause(notice) {
+        if (notice !== NOTICE.PURGE_NEEDED) return nothing;
+        const cause = causeLabel(this.pistonPurge?.status?.cause);
+        return cause ? html`<span id="machine-cause">${this.#i18n.t(cause)} </span>` : nothing;
     }
 
     #renderCommand() {

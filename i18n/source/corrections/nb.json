@@ -1,0 +1,290 @@
+{
+  "Add schedule": {
+    "text": "Legg til tidsplan",
+    "reason": "Imperative on the button"
+  },
+  "Adjust screen brightness level": {
+    "text": "Juster skjermens lysstyrkenivå",
+    "reason": "Imperative"
+  },
+  "Adjust the display size for better readability": {
+    "text": "Juster skjermstørrelsen for bedre lesbarhet",
+    "reason": "Imperative"
+  },
+  "Adjust the flow multiplier for shot timing": {
+    "text": "Juster flowmultiplikatoren for ekstraksjonstid",
+    "reason": "Imperative"
+  },
+  "After preinfusion stop the shot at": {
+    "text": "Etter preinfusjon, stopp ekstraksjonen ved",
+    "reason": "Danish 'Efter' and 'brygging'"
+  },
+  "Apply {value}": {
+    "text": "Bruk {value}",
+    "reason": "Imperative, natural"
+  },
+  "Assign to favourite {n}": {
+    "text": "Tildel favoritt {n}",
+    "reason": "matches 'Assign favourite' = 'Tildel favoritt'"
+  },
+  "Auto-upload shots to Visualizer": {
+    "text": "Last opp ekstraksjoner automatisk til Visualizer",
+    "reason": "Verb phrase is more natural on a toggle"
+  },
+  "Automatically manage machine sleep/wake based on user presence and schedules.": {
+    "text": "Styrer dvale og vekking av maskinen automatisk ut fra tilstedeværelse og tidsplaner.",
+    "reason": "Current says 'sleep/wake schedules'"
+  },
+  "Beverage type": {
+    "text": "Drikketype",
+    "reason": "Standard compound form"
+  },
+  "Cancel": {
+    "text": "Avbryt",
+    "reason": "Current 'Koble fra' means Disconnect on every Cancel button"
+  },
+  "Charge conservatively overnight between a sleep and morning time": {
+    "text": "Lad skånsomt om natten mellom dvaletid og vekketid",
+    "reason": "uses 'dvale' for sleep"
+  },
+  "Check for Updates": {
+    "text": "Se etter oppdateringer",
+    "reason": "'Kontroller for' is a calque"
+  },
+  "Check for app updates every 12 hours automatically": {
+    "text": "Ser automatisk etter appoppdateringer hver 12. time",
+    "reason": "clearer wording"
+  },
+  "Check for application updates": {
+    "text": "Se etter appoppdateringer",
+    "reason": "'Kontroller for' is a calque"
+  },
+  "Check for current skin updates": {
+    "text": "Se etter oppdateringer for gjeldende tema",
+    "reason": "clearer wording"
+  },
+  "Check for firmware updates": {
+    "text": "Se etter firmwareoppdateringer",
+    "reason": "'Kontroller for' is a calque"
+  },
+  "Control screen wake-lock to prevent the display from sleeping during operation.": {
+    "text": "Holder skjermen på, så den ikke går i dvale under bruk.",
+    "reason": "Infinitive"
+  },
+  "Default Load Settings": {
+    "text": "Gjenopprett standardverdier",
+    "reason": "Calibration nav item that opens 'Restore default settings'"
+  },
+  "Delete": {
+    "text": "Slett",
+    "reason": "delete must be distinct"
+  },
+  "Dim the screen when low battery": {
+    "text": "Demp skjermen ved lavt batterinivå",
+    "reason": "Natural verb"
+  },
+  "Disconnected": {
+    "text": "Frakoblet",
+    "reason": "Current 'Avbrutt' means interrupted"
+  },
+  "Enable presence detection": {
+    "text": "Aktiver tilstedeværelsesdeteksjon",
+    "reason": "Imperative"
+  },
+  "Enable wake lock": {
+    "text": "Hold skjermen på",
+    "reason": "Current suggests the whole device stays awake"
+  },
+  "Enter a 4-character code.": {
+    "text": "Skriv inn en kode på 4 tegn.",
+    "reason": "Current restricts the code to letters"
+  },
+  "Failed to load flush settings": {
+    "text": "Kunne ikke laste inn skylleinnstillingene",
+    "reason": "Same flush term as 'Skylling'"
+  },
+  "Fetching build metadata...": {
+    "text": "Henter byggmetadata...",
+    "reason": "Danish 'konfiguration' and wrong meaning"
+  },
+  "Fill the tank with descaling solution.": {
+    "text": "Fyll tanken med avkalkingsløsning.",
+    "reason": "Descaling preparation step"
+  },
+  "Firmware Update": {
+    "text": "Firmwareoppdatering",
+    "reason": "Split compound"
+  },
+  "Flow (mL/s)": {
+    "text": "Flow (mL/s)",
+    "reason": "Keep the unit mL/s as written"
+  },
+  "Flush": {
+    "text": "Skylling",
+    "reason": "English 'Flush' on the machine strip and nav"
+  },
+  "Flush flow rate": {
+    "text": "Skylleflow",
+    "reason": "clearer wording"
+  },
+  "Grind": {
+    "text": "Malegrad",
+    "reason": "Current 'Kverner' means grinders"
+  },
+  "Heater idle temperature": {
+    "text": "Varmeelementets tomgangstemperatur",
+    "reason": "clearer wording"
+  },
+  "Hidden": {
+    "text": "Skjult",
+    "reason": "clearer wording"
+  },
+  "Hot water stop": {
+    "text": "Varmtvannsstopp",
+    "reason": "Heading of the Volume/Weight choice"
+  },
+  "Learn how to get started with your espresso machine": {
+    "text": "Slik kommer du i gang med espressomaskinen",
+    "reason": "Danish 'Vejledning'"
+  },
+  "Learn how to use Decent.app to create custom skins and more.": {
+    "text": "Slik lager du egne temaer og mer i Decent.app.",
+    "reason": "Danish 'Vejledning' and dropped meaning"
+  },
+  "Metric": {
+    "text": "Metrisk",
+    "reason": "Current 'Måling' means measurement"
+  },
+  "Normal purges the wand as soon as steam stops. Two Tap Stop waits for a second tap, so the wand can stay in the jug.": {
+    "text": "Normal blåser ut dampdysen så snart dampen stopper. Stopp med to trykk venter på et nytt trykk, så dysen kan bli stående i mugga.",
+    "reason": "Steam purge mode caption"
+  },
+  "Now": {
+    "text": "Nå",
+    "reason": "Current 'Nåværende' is an adjective before a live value"
+  },
+  "Now removing water from your espresso machine.": {
+    "text": "Maskinen tømmes for vann.",
+    "reason": "Current tells the user to remove the water tank during the Transport drain"
+  },
+  "Out": {
+    "text": "Vekt ut",
+    "reason": "History yield column (g)"
+  },
+  "Out of water": {
+    "text": "Tomt for vann",
+    "reason": "'Ingen vann' has the wrong gender"
+  },
+  "Preinfusion ends after": {
+    "text": "Preinfusjonen avsluttes etter",
+    "reason": "Matches 'Preinfusion' = Preinfusjon"
+  },
+  "Prepare your espresso machine for transport": {
+    "text": "Forbered espressomaskinen til transport",
+    "reason": "Definite form"
+  },
+  "Press stop to purge and clean it.": {
+    "text": "Trykk på stopp for å blåse ut og rengjøre dampdysen.",
+    "reason": "Steam-guard remedy"
+  },
+  "Prevent shots from starting when no scale is connected.": {
+    "text": "Forhindre at ekstraksjon starter når ingen vekt er tilkoblet.",
+    "reason": "nb shot term is ekstraksjon"
+  },
+  "Ramp": {
+    "text": "Endre gradvis",
+    "reason": "The rest of the sentence is still English"
+  },
+  "Reconnect": {
+    "text": "Koble til på nytt",
+    "reason": "Shorter, imperative"
+  },
+  "Resolution": {
+    "text": "Oppløsning",
+    "reason": "Current 'Løsning' means solution"
+  },
+  "Restores fan threshold, heater idle temp, heater phase flows, phase 2 timeout, refill kit mode, flow multiplier, and steam purge to factory defaults.": {
+    "text": "Tilbakestiller vifteterskel, varmeelementets tomgangstemperatur, faseflyt for varmeelementet, tidsgrense for fase 2, modus for påfyllingssett, flowmultiplikator og damputblåsning til fabrikkinnstillinger.",
+    "reason": "clearer wording"
+  },
+  "Scale lost — stop at weight disabled": {
+    "text": "Mistet forbindelsen med vekten – stopp ved vekt deaktivert",
+    "reason": "'Vekt mistet' reads as 'weight lost'"
+  },
+  "Screen Saver": {
+    "text": "Skjermsparer",
+    "reason": "Matches 'Vis skjermsparer'"
+  },
+  "Select a sub-category from the menu": {
+    "text": "Velg en underkategori fra menyen",
+    "reason": "Imperative"
+  },
+  "Select measurement units for the application": {
+    "text": "Velg måleenheter for applikasjonen",
+    "reason": "Imperative"
+  },
+  "Select measurement units used throughout the application": {
+    "text": "Velg måleenheter som brukes i hele applikasjonen",
+    "reason": "Imperative"
+  },
+  "Send Feedback": {
+    "text": "Send tilbakemelding",
+    "reason": "Imperative on a nav action"
+  },
+  "Set the display resolution": {
+    "text": "Still inn skjermoppløsningen",
+    "reason": "Imperative"
+  },
+  "Set to match your local mains voltage. Incorrect setting may affect heater performance.": {
+    "text": "Still inn så den samsvarer med din lokale nettspenning. Feil innstilling kan påvirke varmeelementenes ytelse.",
+    "reason": "Imperative"
+  },
+  "Sets the verbosity of application logging output": {
+    "text": "Angir detaljnivået for applikasjonens loggføring",
+    "reason": "Description in present tense"
+  },
+  "Skin": {
+    "text": "Skin",
+    "reason": "use 'Skin' as pt, da and sv do"
+  },
+  "Sleep time": {
+    "text": "Dvaletid",
+    "reason": "shorter, and uses 'dvale' like 'Sleep' = Dvale (current mixes in 'hvilemodus')"
+  },
+  "Start writing your own skin.": {
+    "text": "Begynn å utvikle ditt eget tema.",
+    "reason": "Adds the full stop of the sentence"
+  },
+  "Steam is still on": {
+    "text": "Dampen er fortsatt på",
+    "reason": "Safety warning shown after a steam session"
+  },
+  "Steam temperature": {
+    "text": "Damptemperatur",
+    "reason": "Split compound"
+  },
+  "Steaming": {
+    "text": "Damping",
+    "reason": "Current 'Dampstang' (steam wand) labels the live steaming state"
+  },
+  "Stop at volume": {
+    "text": "Stopp ved volum",
+    "reason": "Imperative matches 'Stopp ved vekt'"
+  },
+  "Temp": {
+    "text": "Temp.",
+    "reason": "Short profile-summary tile"
+  },
+  "This cannot be stopped once it has started.": {
+    "text": "Dette kan ikke stoppes etter at det har startet.",
+    "reason": "missing translation"
+  },
+  "Track user presence to automatically sleep the machine": {
+    "text": "Spor brukertilstedeværelse for å sette maskinen automatisk i dvale",
+    "reason": "Imperative"
+  },
+  "Wake Lock": {
+    "text": "Hold skjermen på",
+    "reason": "the setting keeps the tablet screen on"
+  }
+}

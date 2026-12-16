@@ -8,6 +8,7 @@ import {
     MAX_AGE_MINUTES, CORNER_PERIODS, MODAL_PERIODS, WEATHER_STATE, WET_THRESHOLD,
     weatherState, windowOf, wetIndex, unitsOf, markFor, conditionWord, hoursOf, rangeOf,
     canSetWeatherPlace, cornerTakesFoot,
+    sameFrame,
 } from '../src/lib/weather-model.js';
 
 const period = (over = {}) => ({
@@ -227,5 +228,25 @@ describe('who holds the Live foot corner: the weather or the shot actions', () =
 
     test('in use means nothing when there are no shot actions on screen', () => {
         assert.equal(cornerTakesFoot(READING, { shotActions: false, inUse: true }), true);
+    });
+});
+
+describe('sameFrame tells a copy of a frame from a new one', () => {
+    test('two copies with the same fields, in any key order, are the same frame', () => {
+        const { place, ...rest } = reading();
+        assert.equal(sameFrame(reading(), { ...rest, place }), true);
+        assert.equal(sameFrame(reading({ ageMinutes: null }), reading({ ageMinutes: null })), true);
+    });
+
+    test('a change in any field, the age and nested fields too, is a new frame', () => {
+        assert.equal(sameFrame(reading({ ageMinutes: 3 }), reading({ ageMinutes: 4 })), false);
+        assert.equal(sameFrame(reading(), reading({ temperature: 21.5 })), false);
+        assert.equal(sameFrame(reading({ periods: [{ probability: 10 }] }), reading({ periods: [{ probability: 20 }] })), false);
+        assert.equal(sameFrame(reading(), { ...reading(), extra: 1 }), false);
+    });
+
+    test('anything that is not an object is never the same frame', () => {
+        assert.equal(sameFrame(null, reading()), false);
+        assert.equal(sameFrame(reading(), 'reading'), false);
     });
 });

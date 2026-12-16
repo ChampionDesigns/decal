@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { WEATHER_MAX_ATTEMPTS, createWeatherStore } from '../src/stores/weather-store.js';
 import { WEATHER_STATE, weatherState } from '../src/lib/weather-model.js';
 import { WS_CHANNELS } from '../src/data/rea-ws-channels.js';
+import { WS_SIGNAL } from '../src/data/rea-sockets.js';
 
 const MINUTE = 60000;
 
@@ -11,16 +12,23 @@ function fakeSockets() {
     const opened = [];
     let listener = null;
     let released = 0;
+    const signals = new Set();
     return {
         opened,
         released: () => released,
+        signalListeners: () => signals.size,
         send: (frame) => { if (listener) listener(frame); },
+        reopen: () => { for (const fn of [...signals]) fn({ kind: WS_SIGNAL.OPEN, url: 'ws://test' }); },
         channel(spec) {
             opened.push(spec);
             return {
                 subscribe(fn) {
                     listener = fn;
                     return () => { released += 1; listener = null; };
+                },
+                onSignal(fn) {
+                    signals.add(fn);
+                    return () => { signals.delete(fn); };
                 },
             };
         },
@@ -180,5 +188,177 @@ describe('a reading still ages when its frames stop', () => {
         sockets.send(reading());
         store.detach();
         assert.equal(clock.pending(), 0);
+    });
+});
+
+describe('a replayed payload after a connect is not a new reading', () => {
+    test('a reconnect that sends the last payload again does not make the reading younger', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        store.detach();
+        clock.advance(25 * MINUTE);
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        assert.equal(store.get().ageMinutes, 35);
+        clock.advance(86 * MINUTE);
+        assert.equal(weatherState(store.get()), WEATHER_STATE.HIDDEN, 'the two-hour rule counts from the first arrival');
+        assert.equal(store.get().ageMinutes, 121);
+    });
+
+    test('a replay that states an older age than the held reading keeps the older age', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 4 }));
+        clock.advance(3 * MINUTE);
+        sockets.reopen();
+        sockets.send(reading({ ageMinutes: 9 }));
+        assert.equal(store.get().ageMinutes, 9);
+    });
+
+    test('a replay of a reading that was already hidden stays hidden', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 100 }));
+        clock.advance(30 * MINUTE);
+        assert.equal(weatherState(store.get()), WEATHER_STATE.HIDDEN);
+        sockets.reopen();
+        sockets.send(reading({ ageMinutes: 100 }));
+        assert.equal(weatherState(store.get()), WEATHER_STATE.HIDDEN);
+        assert.equal(store.get().ageMinutes, 130);
+    });
+
+    test('a replay of a reading with no stated age keeps the count from its first arrival', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: null }));
+        clock.advance(100 * MINUTE);
+        sockets.reopen();
+        sockets.send(reading({ ageMinutes: null }));
+        clock.advance(21 * MINUTE);
+        assert.equal(weatherState(store.get()), WEATHER_STATE.HIDDEN);
+    });
+
+    test('the beat of the same reading keeps its own stated age', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 0 }));
+        for (let i = 1; i <= 6; i += 1) {
+            clock.advance(MINUTE / 2);
+            sockets.send(reading({ ageMinutes: Math.round(i / 2) }));
+            assert.equal(store.get().ageMinutes, Math.round(i / 2));
+        }
+        assert.equal(clock.pending(), 1);
+    });
+
+    test('a real new reading after the replay still makes the age smaller', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        store.detach();
+        clock.advance(25 * MINUTE);
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        clock.advance(1 * MINUTE);
+        sockets.send(reading({ ageMinutes: 0, temperature: 23.1, observedAt: '2026-01-02T10:45' }));
+        assert.equal(store.get().ageMinutes, 0);
+        assert.equal(store.get().temperature, 23.1);
+        clock.advance(120 * MINUTE);
+        assert.equal(weatherState(store.get()), WEATHER_STATE.READING);
+    });
+
+    test('a different reading is taken at its stated age even when it states an older age', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 2 }));
+        clock.advance(1 * MINUTE);
+        sockets.send(reading({ ageMinutes: 40, temperature: 15 }));
+        assert.equal(store.get().ageMinutes, 40);
+    });
+
+    test('a socket that opens again without a detach does not make the reading younger', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        clock.advance(25 * MINUTE);
+        sockets.reopen();
+        sockets.send(reading({ ageMinutes: 10 }));
+        assert.equal(store.get().ageMinutes, 35);
+    });
+
+    test('a failed read replayed after a connect does not hide the age of the reading before it', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        clock.advance(5 * MINUTE);
+        sockets.reopen();
+        sockets.send({ ok: false, reason: 'offline' });
+        assert.equal(weatherState(store.get()), WEATHER_STATE.HIDDEN);
+        clock.advance(5 * MINUTE);
+        sockets.send(reading({ ageMinutes: 0 }));
+        assert.equal(store.get().ageMinutes, 0, 'only the first frame after a connect is the replay');
+    });
+
+    test('the same reading with a lower age and no connect between is a new fetch', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        clock.advance(25 * MINUTE);
+        sockets.send(reading({ ageMinutes: 0 }));
+        assert.equal(store.get().ageMinutes, 0);
+    });
+
+    test('a replay of a beat that the store missed is taken at its stated age', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        store.detach();
+        clock.advance(2.4 * MINUTE);
+        store.attach();
+        sockets.send(reading({ ageMinutes: 12 }));
+        assert.equal(store.get().ageMinutes, 12);
+    });
+
+    test('a new fetch with the same fields as the first frame after a reconnect is taken as new', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        clock.advance(25 * MINUTE);
+        sockets.reopen();
+        sockets.send(reading({ ageMinutes: 0 }));
+        assert.equal(store.get().ageMinutes, 0);
+    });
+
+    test('a socket that reopens often with the same payload with no age still hides it after two hours', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: null }));
+        for (let i = 0; i < 150; i += 1) {
+            clock.advance(50 * 1000);
+            sockets.reopen();
+            sockets.send(reading({ ageMinutes: null }));
+        }
+        assert.equal(weatherState(store.get()), WEATHER_STATE.HIDDEN);
+    });
+
+    test('a socket that reopens often with the same payload with an age still hides it after two hours', () => {
+        const { sockets, clock, store } = rig();
+        store.attach();
+        sockets.send(reading({ ageMinutes: 10 }));
+        for (let i = 0; i < 140; i += 1) {
+            clock.advance(50 * 1000);
+            sockets.reopen();
+            sockets.send(reading({ ageMinutes: 10 }));
+        }
+        assert.equal(weatherState(store.get()), WEATHER_STATE.HIDDEN);
+        assert.equal(store.get().ageMinutes, 126);
+    });
+
+    test('detach lets the signal listener go', () => {
+        const { sockets, store } = rig();
+        store.attach();
+        assert.equal(sockets.signalListeners(), 1);
+        store.detach();
+        assert.equal(sockets.signalListeners(), 0);
     });
 });

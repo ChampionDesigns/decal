@@ -2,7 +2,7 @@
  * The nine bespoke leaves, measured off the engine.
  */
 
-import { test, describe, before, after } from 'node:test';
+import { test, describe, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
@@ -1501,12 +1501,13 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         value: select.value,
                     };
                 });
-                assert.deepEqual(shown.options, ['en', 'fr', 'ja'], 'the picker offers what it is given');
-                assert.equal(shown.value, 'en', 'and the current one is selected');
+                assert.deepEqual(shown.options, ['auto', 'en', 'fr', 'ja'], 'the picker offers Automatic, then what it is given');
+                assert.equal(shown.value, 'auto', 'with no saved choice, Automatic is selected');
+                assert.equal(shown.labels[0], 'Automatic');
                 /* THE NAME A READER LOOKS FOR IS THE ONE THEY USE, with the English name
                  * beside it — and a half-translated language says so before it is chosen. */
-                assert.match(shown.labels[1], /français \(French\)/);
-                assert.match(shown.labels[2], /partial/);
+                assert.match(shown.labels[2], /français \(French\)/);
+                assert.match(shown.labels[3], /partial/);
 
                 const after = await page.evalFn(async () => {
                     const select = window.__settings.bespokeEl().shadowRoot.getElementById('language-select');
@@ -1517,6 +1518,24 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     return window.__settings.stores().settings.value('language');
                 });
                 assert.equal(after, 'fr', 'choosing writes the one language key');
+
+                const chosen = await page.evalFn(async () => {
+                    await new Promise((r) => setTimeout(r, 0));
+                    return window.__settings.bespokeEl().shadowRoot.getElementById('language-select').value;
+                });
+                assert.equal(chosen, 'fr', 'the saved choice is selected');
+
+                const cleared = await page.evalFn(async () => {
+                    const select = window.__settings.bespokeEl().shadowRoot.getElementById('language-select');
+                    select.dispatchEvent(new CustomEvent('change', {
+                        detail: { value: 'auto' }, bubbles: true, composed: true,
+                    }));
+                    await new Promise((r) => setTimeout(r, 0));
+                    const settings = window.__settings.stores().settings;
+                    return { stored: settings.storedValue('language') ?? null, shown: select.value };
+                });
+                assert.equal(cleared.stored, null, 'Automatic removes the saved language, so the device language leads again');
+                assert.equal(cleared.shown, 'auto');
             });
 
             test('the page gives its one instruction ONCE, exactly as its sibling does', async () => {
@@ -2431,6 +2450,76 @@ for (const geometry of GATE_A_GEOMETRIES) {
             });
         });
 
+        describe('the profile on wake is one machine key, off until chosen', () => {
+            const wakeSelect = () => page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot;
+                const select = root.getElementById('wake-profile-select');
+                const missing = root.getElementById('wake-profile-missing');
+                return {
+                    options: [...select.shadowRoot.querySelectorAll('option')].map((o) => o.value),
+                    labels: [...select.shadowRoot.querySelectorAll('option')].map((o) => o.textContent.trim()),
+                    value: select.value,
+                    label: select.getAttribute('label'),
+                    height: select.getBoundingClientRect().height,
+                    missing: missing ? missing.textContent.trim() : null,
+                };
+            });
+            const pick = (value) => page.evalFn(async (v) => {
+                const select = window.__settings.bespokeEl().shadowRoot.getElementById('wake-profile-select');
+                select.dispatchEvent(new CustomEvent('change', { detail: { value: v }, bubbles: true, composed: true }));
+                await new Promise((r) => setTimeout(r, 0));
+                return (await window.__settings.readStored('wakeProfileId')) ?? null;
+            }, value);
+
+            test('the list is Off, then the visible profiles by name, and Off is chosen', async () => {
+                await serve(['wakeSchedule']);
+                await show('machine', 'machine-sleep-wake-schedules');
+                const shown = await wakeSelect();
+                assert.deepEqual(shown.options, ['', 'profile-classic', 'profile-turbo'],
+                    'a hidden profile is not offered');
+                assert.deepEqual(shown.labels, ['Off', 'Classic', 'Turbo shot']);
+                assert.equal(shown.value, '', 'nothing is stored, so nothing loads on wake');
+                assert.equal(shown.label, 'Profile on wake');
+                assert.ok(shown.height > 0, 'the list is drawn');
+                assert.equal(shown.missing, null);
+            });
+
+            test('choosing writes the one key, and Off removes it', async () => {
+                await serve(['wakeSchedule']);
+                await show('machine', 'machine-sleep-wake-schedules');
+                assert.equal(await pick('profile-turbo'), 'profile-turbo');
+                await page.settle();
+                assert.equal((await wakeSelect()).value, 'profile-turbo');
+                assert.equal(await pick(''), null);
+                await page.settle();
+                assert.equal((await wakeSelect()).value, '');
+            });
+
+            test('a chosen profile that is no longer listed is shown as missing', async () => {
+                await serve(['wakeSchedule']);
+                await page.evalFn(() => window.__settings.seedStored('wakeProfileId', 'profile-hidden'));
+                await page.evalFn(() => window.__settings.reread('wakeProfileId'));
+                await show('machine', 'machine-sleep-wake-schedules');
+                const shown = await wakeSelect();
+                assert.equal(shown.value, 'profile-hidden');
+                assert.equal(shown.labels[shown.options.indexOf('profile-hidden')], 'Missing profile');
+                assert.match(shown.missing ?? '', /not in the library/);
+                assert.equal(await pick(''), null);
+                await page.settle();
+                assert.equal((await wakeSelect()).missing, null);
+            });
+
+            test('with no wake scheduling the section is not drawn', async () => {
+                await serve([]);
+                await show('machine', 'machine-sleep-wake-schedules');
+                const drawn = await page.evalFn(() => {
+                    const bespoke = window.__settings.bespokeEl();
+                    return Boolean(bespoke?.shadowRoot?.getElementById('wake-profile-select'));
+                });
+                assert.equal(drawn, false);
+            });
+        });
+
         describe('a tap on a bespoke stepper number opens the keypad', () => {
             /** Press the stepper's value cell the way a finger does, and report the pad. */
             const tapNumber = (p, stepperId) => p.evalFn(async (id) => {
@@ -2847,8 +2936,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.match(blocked.blocked, /stop button/i,
                     'the remedy is stated, or the block is just another dead end');
 
+                await page.evalFn(() => window.__settings.steamTemperature(40).then(() => true));
                 await show('maintenance', 'maintenance-machine-descaling');
                 const descale = await reportOf('descale');
+                await page.evalFn(() => window.__settings.steamTemperature(null).then(() => true));
                 assert.equal(descale.startDisabled, false, 'a descale starts from a full tank');
                 assert.equal(descale.blocked, null);
 
@@ -2861,6 +2952,698 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await startProcedure('air-purge');
                 assert.deepEqual(await stateRequestsSince(before), ['airPurge'],
                     'a page that is no longer blocked asks for the state it always meant to');
+            });
+
+            describe('descaling turns the steam heater off and waits for it to cool', () => {
+                const steamIs = async (celsius, options) => {
+                    await page.evalFn((c, o) => window.__settings.steamTemperature(c, o).then(() => true),
+                        celsius, options ?? {});
+                    await page.settle();
+                };
+                const serveDefault = () => page.evalFn(async () => {
+                    const { SERVED_CAPABILITIES } = await import('/src/stores/capabilities-store.js');
+                    await window.__settings.capabilities(SERVED_CAPABILITIES);
+                    return true;
+                });
+                const machineClass = () => page.evalFn(() => window.__settings.stores().machineClass());
+                const server = () => page.evalFn(() => window.__settings.server());
+                const mark = async () => {
+                    const now = await server();
+                    return { requests: now.stateRequests.length, patches: now.workflowPatches.length };
+                };
+                const since = async (before) => {
+                    const now = await server();
+                    return {
+                        requests: now.stateRequests.slice(before.requests),
+                        steam: now.workflowPatches.slice(before.patches)
+                            .filter((patch) => 'steamTargetTemperature' in patch)
+                            .map((patch) => patch.steamTargetTemperature),
+                    };
+                };
+                const until = async (what, check, ms = 3000) => {
+                    const end = Date.now() + ms;
+                    let last = null;
+                    while (Date.now() < end) {
+                        last = await check();
+                        if (last.ok) return last;
+                        await new Promise((r) => setTimeout(r, 25));
+                    }
+                    assert.fail(`${what}: ${JSON.stringify(last)}`);
+                };
+                const writesAre = (before, wanted, what) => until(what, async () => {
+                    const got = await since(before);
+                    return {
+                        ok: JSON.stringify(got.requests) === JSON.stringify(wanted.requests)
+                            && JSON.stringify(got.steam) === JSON.stringify(wanted.steam),
+                        got,
+                    };
+                });
+                const descaleView = () => page.evalFn(() => {
+                    const root = window.__settings.bespokeEl().shadowRoot;
+                    const text = (el) => (el ? el.textContent.trim() : null);
+                    const start = root.getElementById('descale-start');
+                    return {
+                        action: text(start),
+                        startDisabled: start ? start.disabled === true : null,
+                        status: text(root.getElementById('descale-status')),
+                        note: text(root.getElementById('descale-note')),
+                        blocked: text(root.getElementById('descale-blocked')),
+                        refusal: text(root.getElementById('descale-refusal')),
+                    };
+                });
+                const viewShows = (what, field, pattern) => until(what, async () => {
+                    const view = await descaleView();
+                    return { ok: pattern.test(view[field] ?? ''), view };
+                });
+                const pressStop = async () => {
+                    await page.evalFn(() => {
+                        window.__settings.bespokeEl().shadowRoot.getElementById('descale-start').click();
+                        return true;
+                    });
+                    await page.settle();
+                };
+                const cycleRuns = async () => {
+                    await machineIs('descaling');
+                    await machineIs('idle');
+                };
+
+                for (const machine of [
+                    { name: 'a DE1', served: [], cls: 'de1' },
+                    { name: 'a Bengle', served: ['scaleCalibration'], cls: 'bengle' },
+                ]) {
+                    describe(`on ${machine.name}`, () => {
+                        before(async () => {
+                            await serve(machine.served);
+                            await machineIs('idle');
+                        });
+                        after(async () => {
+                            await steamIs(null);
+                            await machineIs(null);
+                            await serveDefault();
+                        });
+
+                        test('above 60 °C, Start turns the heater off and descaling waits for 60 °C', async () => {
+                            assert.equal(await machineClass(), machine.cls);
+                            await steamIs(140);
+                            await revisit('maintenance-machine-descaling');
+                            const ready = await descaleView();
+                            assert.equal(ready.startDisabled, false, 'a hot heater no longer blocks Start');
+                            assert.equal(ready.blocked, null);
+                            assert.match(ready.note ?? '', /Start turns the steam heater off/);
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: [], steam: [0] }, 'one off write and no request');
+                            const cooling = await viewShows('the wait shows its progress',
+                                'status', /Cooling the steam heater: 140°C → 60°C/);
+                            assert.equal(cooling.view.action, 'Stop');
+                            await steamIs(75);
+                            await viewShows('the progress follows the reading', 'status', /75°C → 60°C/);
+                            assert.deepEqual((await since(before)).requests, [], 'no request at 75 °C');
+                            await steamIs(60.5);
+                            await new Promise((r) => setTimeout(r, 1200));
+                            assert.deepEqual((await since(before)).requests, [], 'no request at 60.5 °C');
+                            await steamIs(60);
+                            await writesAre(before, { requests: ['descaling'], steam: [0] },
+                                'exactly one descaling request at 60 °C');
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] },
+                                'the heater is back on at its own temperature when the cycle ends');
+                        });
+
+                        test('at or below 60 °C, Start turns the heater off and descaling starts at once', async () => {
+                            await steamIs(25);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: ['descaling'], steam: [0] }, 'off, then descaling');
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] }, 'on after the cycle');
+                        });
+
+                        test('no reading, or a stale one, waits like a hot heater', async () => {
+                            await steamIs(null);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: [], steam: [0] }, 'no reading sends nothing');
+                            await viewShows('the wait has no number to show', 'status', /Cooling the steam heater: — → 60°C/);
+                            await steamIs(25, { stale: true });
+                            await new Promise((r) => setTimeout(r, 1200));
+                            assert.deepEqual((await since(before)).requests, [], 'a stale reading is not cool');
+                            await steamIs(40);
+                            await writesAre(before, { requests: ['descaling'], steam: [0] }, 'a fresh reading starts it');
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] }, 'on after the cycle');
+                        });
+
+                        test('Stop during the wait turns the heater back on and sends nothing', async () => {
+                            await steamIs(120);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: [], steam: [0] }, 'cooling');
+                            await pressStop();
+                            await writesAre(before, { requests: [], steam: [0, 160] }, 'Stop turns it back on');
+                            const view = await descaleView();
+                            assert.equal(view.action, 'Start');
+                            assert.equal(view.status, null);
+                            await steamIs(40);
+                            await new Promise((r) => setTimeout(r, 200));
+                            assert.deepEqual(await since(before), { requests: [], steam: [0, 160] },
+                                'a heater that cools after Stop starts nothing');
+                        });
+
+                        test('Start stays off while the machine has not yet reported the cycle it was asked for', async () => {
+                            await steamIs(30);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: ['descaling'], steam: [0] }, 'off, then descaling');
+                            const asked = await descaleView();
+                            assert.equal(asked.action, 'Start');
+                            assert.equal(asked.startDisabled, true, 'no second start while the first is not answered');
+                            await page.evalFn(() => { window.__settings.refuseStateRequests(true); return true; });
+                            try {
+                                await page.evalFn(async () => {
+                                    const root = window.__settings.bespokeEl().shadowRoot;
+                                    root.getElementById('descale-start').click();
+                                    await new Promise((r) => setTimeout(r, 0));
+                                    root.getElementById('descale-confirm')
+                                        ?.dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+                                    await new Promise((r) => setTimeout(r, 40));
+                                    return true;
+                                });
+                                await page.settle();
+                                await new Promise((r) => setTimeout(r, 300));
+                                assert.deepEqual(await since(before), { requests: ['descaling'], steam: [0] },
+                                    'one request, and the heater stays off for the cycle');
+                            } finally {
+                                await page.evalFn(() => { window.__settings.refuseStateRequests(false); return true; });
+                            }
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] }, 'on after the cycle');
+                            assert.equal((await descaleView()).startDisabled, false, 'Start comes back after the cycle');
+                        });
+
+                        test('leaving the page during the off write and starting again keeps the heater off', async () => {
+                            await steamIs(30);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await page.evalFn(() => window.__settings.holdSteamOffWrite());
+                            try {
+                                await startProcedure('descale');
+                                await show('maintenance', 'maintenance-transport-mode');
+                                await show('maintenance', 'maintenance-machine-descaling');
+                                await page.evalFn(() => {
+                                    window.__settings.bespokeEl().shadowRoot.getElementById('descale-start').click();
+                                    return true;
+                                });
+                                await page.settle();
+                                await page.evalFn(async () => {
+                                    const root = window.__settings.bespokeEl().shadowRoot;
+                                    root.getElementById('descale-confirm')
+                                        .dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+                                    await new Promise((r) => setTimeout(r, 40));
+                                    return true;
+                                });
+                            } finally {
+                                await page.evalFn(() => window.__settings.releaseSteamOffWrite());
+                            }
+                            await writesAre(before, { requests: ['descaling'], steam: [0] },
+                                'one off write, then descaling, with the heater still off');
+                            await new Promise((r) => setTimeout(r, 300));
+                            assert.deepEqual(await since(before), { requests: ['descaling'], steam: [0] },
+                                'no on write during the cycle');
+                            await cycleRuns();
+                            await writesAre(before, { requests: ['descaling'], steam: [0, 160] }, 'on after the cycle');
+                        });
+
+                        test('a start the machine refuses turns the heater back on', async () => {
+                            await page.evalFn(() => { window.__settings.refuseStateRequests(true); return true; });
+                            try {
+                                await steamIs(30);
+                                await revisit('maintenance-machine-descaling');
+                                const before = await mark();
+                                await startProcedure('descale');
+                                await writesAre(before, { requests: ['descaling'], steam: [0, 160] },
+                                    'the refused request puts the heater back on');
+                                await viewShows('the refusal is said', 'refusal', /machine refused/i);
+                            } finally {
+                                await page.evalFn(() => { window.__settings.refuseStateRequests(false); return true; });
+                            }
+                        });
+
+                        test('leaving the page during the wait turns the heater back on', async () => {
+                            await steamIs(120);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await startProcedure('descale');
+                            await writesAre(before, { requests: [], steam: [0] }, 'cooling');
+                            await show('maintenance', 'maintenance-transport-mode');
+                            await writesAre(before, { requests: [], steam: [0, 160] }, 'leaving turns it back on');
+                            await steamIs(40);
+                            await new Promise((r) => setTimeout(r, 200));
+                            assert.deepEqual((await since(before)).requests, [], 'and nothing starts after');
+                        });
+
+                        test('20 minutes without 60 °C ends the wait with a note and the heater back on', async () => {
+                            await steamIs(95);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await page.evalFn(() => {
+                                const realNow = Date.now;
+                                window.__realDateNow = realNow;
+                                window.__dateOffset = 0;
+                                Date.now = () => realNow() + window.__dateOffset;
+                                return true;
+                            });
+                            try {
+                                await startProcedure('descale');
+                                await writesAre(before, { requests: [], steam: [0] }, 'cooling');
+                                await page.evalFn(() => { window.__dateOffset = 20 * 60 * 1000 + 1000; return true; });
+                                await writesAre(before, { requests: [], steam: [0, 160] }, 'the limit turns it back on');
+                                const view = await viewShows('the page says why', 'note',
+                                    /The steam heater did not cool down\. Try again once it is cold\./);
+                                assert.equal(view.view.action, 'Start');
+                                assert.equal(view.view.status, null);
+                            } finally {
+                                await page.evalFn(() => { Date.now = window.__realDateNow; return true; });
+                            }
+                        });
+
+                        test('a heater the user had off is not turned on by the page', async () => {
+                            await page.evalFn(() => window.__settings.steamTarget(0));
+                            try {
+                                await steamIs(120);
+                                await revisit('maintenance-machine-descaling');
+                                const before = await mark();
+                                await startProcedure('descale');
+                                await viewShows('it still waits', 'status', /Cooling the steam heater/);
+                                await pressStop();
+                                await new Promise((r) => setTimeout(r, 200));
+                                assert.deepEqual(await since(before), { requests: [], steam: [] }, 'no write on Stop');
+                                await startProcedure('descale');
+                                await steamIs(40);
+                                await writesAre(before, { requests: ['descaling'], steam: [] }, 'no off write');
+                                await cycleRuns();
+                                await new Promise((r) => setTimeout(r, 200));
+                                assert.deepEqual(await since(before), { requests: ['descaling'], steam: [] },
+                                    'no on write when the cycle ends');
+                            } finally {
+                                await page.evalFn(() => window.__settings.steamTarget(160));
+                            }
+                        });
+
+                        test('a heater that warms up while the confirm is open is turned off and waited for', async () => {
+                            await steamIs(30);
+                            await revisit('maintenance-machine-descaling');
+                            const before = await mark();
+                            await page.evalFn(async () => {
+                                window.__settings.bespokeEl().shadowRoot.getElementById('descale-start').click();
+                                await new Promise((r) => setTimeout(r, 0));
+                                return true;
+                            });
+                            await steamIs(90);
+                            await page.evalFn(async () => {
+                                window.__settings.bespokeEl().shadowRoot.getElementById('descale-confirm')
+                                    .dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+                                await new Promise((r) => setTimeout(r, 40));
+                                return true;
+                            });
+                            await page.settle();
+                            await writesAre(before, { requests: [], steam: [0] }, 'off, and no request at 90 °C');
+                            await pressStop();
+                            await writesAre(before, { requests: [], steam: [0, 160] }, 'Stop turns it back on');
+                        });
+
+                        test('a running cycle shows no note about starting one, and Start waits for it to end', async () => {
+                            await steamIs(null);
+                            await revisit('maintenance-machine-descaling');
+                            await machineIs('descaling');
+                            const view = await descaleView();
+                            await machineIs('idle');
+                            assert.match(view.status ?? '', /descaling/i);
+                            assert.equal(view.note, null);
+                            assert.equal(view.blocked, null);
+                            assert.equal(view.startDisabled, true, 'a second start could turn the heater on during the cycle');
+                        });
+
+                        test('a hot steam heater does not block Transport Mode or turn the heater off', async () => {
+                            await steamIs(140);
+                            await revisit('maintenance-transport-mode');
+                            const report = await reportOf('air-purge');
+                            assert.equal(report.startDisabled, false);
+                            assert.equal(report.blocked, null);
+                            const before = await mark();
+                            await startProcedure('air-purge');
+                            assert.deepEqual(await since(before), { requests: ['airPurge'], steam: [] });
+                        });
+                    });
+                }
+
+                test('the wait shows the temperatures in the unit the reader chose', async () => {
+                    await steamIs(90);
+                    await page.evalFn(() => window.__settings.stores().settings.set('tempUnit', 'F').then(() => true));
+                    try {
+                        await revisit('maintenance-machine-descaling');
+                        assert.match((await descaleView()).note ?? '', /at 140°F or below/);
+                        const before = await mark();
+                        await startProcedure('descale');
+                        await viewShows('the progress is in °F', 'status', /Cooling the steam heater: 194°F → 140°F/);
+                        await pressStop();
+                        await writesAre(before, { requests: [], steam: [0, 160] }, 'Stop turns it back on');
+                    } finally {
+                        await page.evalFn(() => window.__settings.stores().settings.remove('tempUnit').then(() => true));
+                        await steamIs(null);
+                    }
+                });
+            });
+        });
+
+        describe('the Piston Purge page', () => {
+            const NEEDED = {
+                supported: true,
+                status: {
+                    purgeRequired: true, cause: 'transport', causeCode: 1, stage: 'idle', stageCode: 0,
+                    lastResult: 'none', lastResultCode: 0, raw: 257,
+                },
+            };
+            const withResult = (lastResult, purgeRequired, raw) => ({
+                supported: true,
+                status: { ...NEEDED.status, purgeRequired, lastResult, lastResultCode: 9, raw },
+            });
+            const BENGLE = ['scaleCalibration', 'pistonPurge'];
+            const OLD_BENGLE = ['scaleCalibration'];
+
+            const serve = async (entries) => {
+                await page.evalFn((e) => window.__settings.capabilities(e).then(() => true), entries);
+                await page.settle();
+            };
+            const purgeIs = async (body, options = {}) => {
+                const got = await page.evalFn((b, o) => window.__settings.pistonPurge(b, o), body, options);
+                await page.settle();
+                return got;
+            };
+            const machineIs = async (state, substate = null) => {
+                await page.evalFn((s, sub) => window.__settings.machineState(s, sub).then(() => true), state, substate);
+                await page.settle();
+            };
+            const reachable = () => page.evalFn(async () => {
+                const { SETTINGS_TREE, leavesFor } = await import('/src/lib/settings-nav.js');
+                const stores = window.__settings.stores();
+                const cls = stores.machineClass();
+                const ids = SETTINGS_TREE.flatMap((category) => leavesFor(category, cls, stores.capability))
+                    .map((leaf) => leaf.id);
+                return { cls, ids };
+            });
+            const view = () => page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot;
+                const text = (id) => root.getElementById(id)?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+                const start = root.getElementById('piston-purge-start');
+                const progress = root.getElementById('piston-purge-progress');
+                const dialog = root.getElementById('piston-purge-confirm');
+                return {
+                    section: Boolean(root.getElementById('piston-purge')),
+                    action: start ? start.textContent.trim() : null,
+                    actionDisabled: start ? start.disabled === true : null,
+                    needed: text('piston-purge-needed'),
+                    status: text('piston-purge-status'),
+                    result: text('piston-purge-result'),
+                    outcome: root.getElementById('piston-purge-result')?.getAttribute('data-outcome') ?? null,
+                    refusal: text('piston-purge-refusal'),
+                    progress: progress ? progress.getAttribute('value-text') : null,
+                    steps: [...root.querySelectorAll('#piston-purge .steps li')].map((li) => li.textContent.trim()),
+                    question: dialog?.getAttribute('question') ?? null,
+                    detail: dialog?.getAttribute('detail') ?? null,
+                    open: dialog ? dialog.open === true : null,
+                };
+            });
+            const press = async () => {
+                await page.evalFn(() => {
+                    window.__settings.bespokeEl().shadowRoot.getElementById('piston-purge-start').click();
+                    return true;
+                });
+                await page.settle();
+            };
+            const confirm = async () => {
+                await page.evalFn(async () => {
+                    window.__settings.bespokeEl().shadowRoot.getElementById('piston-purge-confirm')
+                        .dispatchEvent(new CustomEvent('confirm', { bubbles: true, composed: true }));
+                    await new Promise((r) => setTimeout(r, 40));
+                    return true;
+                });
+                await page.settle();
+            };
+            const state = () => page.evalFn(() => window.__settings.pistonPurgeState());
+            const stateRequests = () => page.evalFn(() => window.__settings.server().stateRequests);
+            const open = async () => {
+                await show('maintenance', 'maintenance-transport-mode');
+                await show('maintenance', 'maintenance-piston-purge');
+            };
+            const transportDetail = async () => {
+                await show('maintenance', 'maintenance-machine-descaling');
+                await show('maintenance', 'maintenance-transport-mode');
+                return page.evalFn(() => window.__settings.bespokeEl().shadowRoot
+                    .getElementById('air-purge-confirm')?.getAttribute('detail') ?? null);
+            };
+
+            afterEach(async () => {
+                await page.evalFn(() => { window.__settings.refuseStateRequests(false); return true; });
+                await purgeIs({ supported: false, status: null });
+                await machineIs(null);
+                await page.evalFn(async () => {
+                    const { SERVED_CAPABILITIES } = await import('/src/stores/capabilities-store.js');
+                    await window.__settings.capabilities(SERVED_CAPABILITIES);
+                    return true;
+                });
+                await page.settle();
+            });
+
+            test('a supported Bengle has the page, the prompt with its cause, and a confirm that names water and time', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                const nav = await reachable();
+                assert.equal(nav.cls, 'bengle');
+                assert.ok(nav.ids.includes('maintenance-piston-purge'), 'the page is in a supported Bengle nav');
+                await open();
+                const shown = await view();
+                assert.equal(shown.section, true);
+                assert.equal(shown.action, 'Start');
+                assert.equal(shown.needed,
+                    'The pump needs a Piston Purge — Cause: Transport Mode.');
+                assert.match(shown.steps.join(' '), /water tank/i);
+                await press();
+                const asked = await view();
+                assert.equal(asked.open, true, 'Start opens the confirm');
+                assert.equal(asked.question, 'Start a Piston Purge?');
+                assert.equal(asked.detail, 'The water tank must have water. The purge takes about 3 min.');
+                assert.equal((await state()).posts, 0, 'nothing is sent before the confirm');
+            });
+
+            test('a confirmed purge walks queued, the step list, the park and the result', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                assert.equal((await state()).posts, 1);
+                assert.match((await view()).status, /asked to start/);
+
+                await machineIs('busy', 'pumpZeroing');
+                const queued = await view();
+                assert.equal((await state()).phase, 'queued');
+                assert.equal(queued.action, 'Stop');
+                assert.match(queued.status, /getting ready/);
+
+                await machineIs('pistonPurge', 'pistonPurgeCheck');
+                assert.equal((await view()).progress, 'Step 1 of 19');
+                await machineIs('pistonPurge', 'pistonPurgeSeatM2');
+                assert.equal((await view()).progress, 'Step 11 of 19');
+                await machineIs('pistonPurge', 'pistonPurgeRetractM2');
+                assert.equal((await view()).progress, 'Step 12 of 19',
+                    'the second pass over a substate moves forward, it does not jump back');
+                await machineIs('pistonPurge', 'pistonPurgeFlush');
+                assert.equal((await view()).progress, 'Step 19 of 19');
+
+                await machineIs('busy', 'pumpZeroing');
+                assert.equal((await state()).phase, 'finishing');
+                assert.match((await view()).status, /parking the pump/);
+
+                await machineIs('idle', 'idle');
+                assert.match((await view()).status, /Reading the result/);
+                await purgeIs(withResult('done', false, 256));
+                const done = await view();
+                assert.equal(done.outcome, 'success');
+                assert.equal(done.result, 'The Piston Purge is complete. The machine is ready.');
+                assert.equal(done.needed, null, 'the prompt goes when the flag clears');
+            });
+
+            test('Stop asks for idle, and a stopped purge names its result and keeps the prompt', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await machineIs('pistonPurge', 'pistonPurgeFill');
+                const before = (await stateRequests()).length;
+                await press();
+                assert.deepEqual((await stateRequests()).slice(before), ['idle'], 'Stop is one idle request');
+                await machineIs('idle', 'idle');
+                await purgeIs(withResult('stopped', true, 300));
+                const stopped = await view();
+                assert.equal(stopped.result, 'The Piston Purge ended: Stopped.');
+                assert.equal(stopped.outcome, 'result');
+                assert.match(stopped.needed ?? '', /needs a Piston Purge/);
+                assert.equal(stopped.action, 'Start');
+            });
+
+            test('a Stop the machine does not take is shown, and the purge stays stoppable', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await machineIs('busy', 'pumpZeroing');
+                await page.evalFn(() => { window.__settings.refuseStateRequests(true); return true; });
+                await press();
+                const shown = await page.evalFn(() => window.__settings.bespokeEl().shadowRoot
+                    .getElementById('piston-purge-stop-failed')?.textContent.trim() ?? null);
+                assert.equal(shown, 'The machine did not take Stop. Try again.');
+                assert.equal((await view()).action, 'Stop');
+                assert.equal((await state()).phase, 'queued');
+            });
+
+            test('Stop while queued ends the purge without a refusal', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await machineIs('busy', 'pumpZeroing');
+                await press();
+                await machineIs('idle', 'idle');
+                const ended = await view();
+                assert.equal(ended.refusal, null);
+                assert.equal((await state()).phase, 'finished');
+                assert.equal(ended.outcome, 'result');
+                assert.equal(ended.result, 'The Piston Purge ended: Stopped.');
+            });
+
+            test('a result the machine does not report is said, and the page stops waiting', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await machineIs('pistonPurge', 'pistonPurgeCheck');
+                await machineIs('idle', 'idle');
+                assert.equal(await page.evalFn(() => window.__settings.endPistonPurgeWait()), 'unknown');
+                await page.settle();
+                const ended = await view();
+                assert.equal(ended.outcome, 'unknown');
+                assert.equal(ended.result, 'The Piston Purge ended. The machine did not report its result.');
+                assert.equal(ended.status, null);
+            });
+
+            test('needs setup and old firmware say call service', async () => {
+                await serve(BENGLE);
+                for (const [result, label, raw] of [['needsSetup', 'Needs setup', 310], ['oldFirmware', 'Old firmware', 320]]) {
+                    await machineIs('idle', 'idle');
+                    await purgeIs(NEEDED);
+                    await open();
+                    await press();
+                    await confirm();
+                    await machineIs('pistonPurge', 'pistonPurgeCheck');
+                    await machineIs('idle', 'idle');
+                    await purgeIs(withResult(result, true, raw));
+                    const shown = await view();
+                    assert.equal(shown.outcome, 'service', result);
+                    assert.equal(shown.result, `The Piston Purge ended: ${label}. Call service.`);
+                }
+            });
+
+            test('no reply in the start window is a refusal, with the front switch as its reason', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'errorFrontSwitchOff');
+                await purgeIs(NEEDED);
+                await open();
+                await press();
+                await confirm();
+                await new Promise((r) => setTimeout(r, 5400));
+                await page.settle();
+                const refused = await view();
+                assert.equal((await state()).phase, 'refused');
+                assert.equal(refused.refusal,
+                    'The machine refused: the front switch is off. Turn it on, then try again.');
+                assert.equal(refused.action, 'Start');
+            });
+
+            test('a 409 takes the page away, because the machine says it has no purge', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED, { post: 409 });
+                await open();
+                await press();
+                await confirm();
+                assert.equal((await state()).supported, false);
+                assert.equal((await view()).section, false);
+            });
+
+            test('a start that a Stop superseded keeps the page, the prompt and the Start button', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED, { post: 'superseded' });
+                await open();
+                const { posts } = await state();
+                await press();
+                await confirm();
+                const after = await state();
+                assert.equal(after.posts, posts + 1);
+                assert.equal(after.supported, true);
+                assert.equal(after.needed, true);
+                assert.equal(after.phase, 'idle');
+                const shown = await view();
+                assert.equal(shown.section, true);
+                assert.equal(shown.needed, 'The pump needs a Piston Purge — Cause: Transport Mode.');
+                assert.equal(shown.action, 'Start');
+                assert.equal(shown.actionDisabled, false);
+                assert.equal(shown.refusal, null);
+                assert.equal(shown.result, null);
+                assert.equal(shown.status, null);
+                assert.equal(await page.evalFn(() => {
+                    const node = window.__settings.bespokeEl().shadowRoot.getElementById('piston-purge-needed');
+                    return node ? node.getBoundingClientRect().height > 0 : false;
+                }), true, 'the prompt is on screen');
+            });
+
+            test('Transport Mode warns about the purge only where the machine has one', async () => {
+                await serve(BENGLE);
+                await purgeIs(NEEDED);
+                assert.match(await transportDetail(), /needs a Piston Purge before the next drink/);
+                await purgeIs({ supported: false, status: null });
+                assert.doesNotMatch(await transportDetail(), /Piston Purge/);
+            });
+
+            test('an unsupported Bengle and a DE1 have no page and no prompt', async () => {
+                for (const [served, cls] of [[OLD_BENGLE, 'bengle'], [[], 'de1']]) {
+                    await serve(served);
+                    await machineIs('idle', 'pumpPurgeNeeded');
+                    await purgeIs({ supported: false, status: null });
+                    const nav = await reachable();
+                    assert.equal(nav.cls, cls);
+                    assert.equal(nav.ids.includes('maintenance-piston-purge'), false, `${cls}: the page is not in the nav`);
+                    await open();
+                    const shown = await view();
+                    assert.equal(shown.section, false, `${cls}: the page draws nothing`);
+                    assert.equal((await state()).needed, false);
+                    assert.doesNotMatch(await transportDetail(), /Piston Purge/);
+                }
             });
         });
 

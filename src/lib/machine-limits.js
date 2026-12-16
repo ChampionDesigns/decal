@@ -123,6 +123,12 @@ export function clamp(limits, key, value) {
     return n;
 }
 
+const VALUE_DECIMALS_MAX = 2;
+
+function decimalsOf(n) {
+    return String(n).split('.')[1]?.length ?? 0;
+}
+
 export function step(limits, key, value, direction) {
     const range = rangeOf(limits, key);
     const current = Number.isFinite(Number(value)) ? Number(value) : range.min;
@@ -136,17 +142,16 @@ export function step(limits, key, value, direction) {
         if (current <= range.min && delta > 0) return range.floor;
         if (current <= range.floor && delta < 0) return range.min;
     }
-    // Round to the step's own precision: 2.1 + 0.1 is 2.2000000000000002.
-    const decimals = String(size).split('.')[1]?.length ?? 0;
+    const decimals = Math.max(decimalsOf(size), decimalsOf(Number(current.toFixed(VALUE_DECIMALS_MAX))));
     return clamp(limits, key, Number((current + delta).toFixed(decimals)));
 }
 
-export function bandHint(range, { format = (n) => String(n), unit, zeroMeans } = {}) {
+export function bandHint(range, { format = (n) => String(n), unit, zeroMeans, label = (word) => word } = {}) {
     /* NO RANGE IS NO SENTENCE, not an empty band. A caller with nothing to describe gets
      * nothing to print, and the caller decides what it draws in that space instead. */
     if (!range) return '';
     const word = unit === undefined ? range.unit : unit;
-    const suffix = word ? ` ${word}` : '';
+    const suffix = word ? ` ${label(word)}` : '';
     const means = zeroMeans === undefined ? range.zeroMeans : zeroMeans;
     if (range.floor !== undefined) {
         if (!means) return `${format(range.floor)}–${format(range.max)}${suffix}`;
@@ -173,13 +178,13 @@ export function padBand(range) {
     };
 }
 
-export function numpadRange(limits, key) {
+export function numpadRange(limits, key, { label } = {}) {
     const band = padBand(rangeOf(limits, key));
     return Object.freeze({
         min: band.min,
         max: band.max,
         step: band.step,
-        label: bandHint(band),
+        label: bandHint(band, { label }),
         /* Only ever present on a band `padBand` narrowed — see it for why one row refuses
          * where every other one corrects. */
         ...(band.refuseOutside ? { refuseOutside: true } : null),

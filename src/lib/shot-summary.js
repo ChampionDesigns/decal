@@ -76,6 +76,12 @@ export function scalarText(value, { decimals = 1, unit = null, scale = null, das
     return unit ? `${round(value, decimals)} ${unit}` : round(value, decimals);
 }
 
+export function ratioText(value, { dash = DEFAULT_DASH } = {}) {
+    if (!hasReading(value)) return dash;
+    const two = round(value, 2);
+    return `1:${two.endsWith('0') ? round(value, 1) : two}`;
+}
+
 /* ──────────────────────────────────────────────────────────────────────── the clock */
 
 const pad2 = (n) => String(n).padStart(2, '0');

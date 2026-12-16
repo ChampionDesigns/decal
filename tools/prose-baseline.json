@@ -475,11 +475,6 @@
         "D20:b2655748d826"
       ]
     },
-    "test/i18n-freshness.test.js": {
-      "a decision id": [
-        "D2:0da6c8ec5e7f"
-      ]
-    },
     "test/live-connection-gates.test.mjs": {
       "a decision id": [
         "A3:39f91949315b",
@@ -2872,8 +2867,7 @@
         "A3:26f1ae882d41"
       ],
       "a spec section": [
-        "spec:462859d540c3",
-        "spec:ff11a6191e1f"
+        "spec:462859d540c3"
       ],
       "another skin": [
         "the old skin:3dd01ac64626"

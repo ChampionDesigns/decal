@@ -12,6 +12,7 @@ import { createMemoryBackend } from '../src/lib/storage-backends.js';
 import { LAYERS } from '../src/lib/storage-routes.js';
 import { FAVOURITES_KEY, FAVOURITES_SEEDED_KEY } from '../src/lib/profile-rules.js';
 import { SAVE_STATUS } from '../src/stores/profile-editor-store.js';
+import { WAKE_PROFILE_KEY } from '../src/stores/wake-profile-store.js';
 
 const LOCATION = { hostname: '127.0.0.1', protocol: 'http:' };
 
@@ -93,6 +94,9 @@ function profileServer(records, { failVisibility = [] } = {}) {
             return new Response(null, { status: 200 });
         }
         if (target.pathname === '/api/v1/workflow' && method === 'GET') return json(workflowDoc);
+        if (target.pathname === '/api/v1/machine/capabilities' && method === 'GET') {
+            return json({ capabilities: ['wakeSchedule'] });
+        }
         if (target.pathname === '/api/v1/workflow' && method === 'PUT') {
             workflowDoc = { ...workflowDoc, ...JSON.parse(options.body) };
             return json(workflowDoc);
@@ -136,9 +140,10 @@ async function until(check, rounds = 200) {
 
 async function saveFromEditor({
     records, slot0, slots = null, openId, savedProfile, failVisibility = [], between = null,
+    logger = undefined, stored = {},
 }) {
     const fetchImpl = profileServer(records, { failVisibility });
-    const kv = countingKv({ [FAVOURITES_KEY]: slots ?? { 0: slot0 }, [FAVOURITES_SEEDED_KEY]: true });
+    const kv = countingKv({ [FAVOURITES_KEY]: slots ?? { 0: slot0 }, [FAVOURITES_SEEDED_KEY]: true, ...stored });
     const boot = createAppBoot({
         fetch: fetchImpl,
         createSocket: fakeSocket(),
@@ -146,8 +151,10 @@ async function saveFromEditor({
         importModule: async () => ({}),
         wait: async () => {},
         backends: { [LAYERS.kv]: kv },
+        logger,
     });
     await boot.library.load();
+    await boot.capabilities.load();
     kv.writes.length = 0;
 
     boot.profileEditor.open(boot.library.recordFor(openId));
@@ -169,6 +176,8 @@ async function saveFromEditor({
         slot0: boot.library.get().favourites.assignments[0] ?? null,
         stored: kv.snapshot()[FAVOURITES_KEY]?.[0] ?? null,
         loadedId: boot.library.get().loaded?.id ?? null,
+        wakeStored: kv.snapshot()[WAKE_PROFILE_KEY] ?? null,
+        wakeWrites: kv.writes.filter((w) => w.key === WAKE_PROFILE_KEY).length,
     };
     boot.library.stop();
     return result;
@@ -340,5 +349,77 @@ describe('one record holds at most one favourite slot', () => {
         assert.equal(run.fetchImpl.held.get('bundled-b').visibility, 'visible');
         assert.deepEqual([run.assignments[0], run.assignments[1]], ['copy-c', 'bundled-b']);
         assert.equal(run.favouriteWrites.length, 0);
+    });
+});
+
+describe('a save while the stored rail cannot be read', () => {
+    test('the warning names the save and no slot, and nothing is written', async () => {
+        const lines = [];
+        const logger = {
+            scope() { return logger; },
+            debug() {}, info() {},
+            warn(message) { lines.push(String(message)); },
+            error(message) { lines.push(String(message)); },
+        };
+        const run = await saveFromEditor({
+            records: [PARENT, OLDER_CHILD, NEWER_CHILD],
+            slot0: 'parent-p',
+            openId: 'parent-p',
+            savedProfile: recipe('Extractamundo Dos!', 7),
+            logger,
+            between(kv) {
+                const get = kv.get.bind(kv);
+                kv.get = (key) => {
+                    if (key === FAVOURITES_KEY) throw new Error('KV read failed: 503');
+                    return get(key);
+                };
+            },
+        });
+        assert.equal(run.favouriteWrites.length, 0, 'the rail was not written');
+        const note = lines.find((line) => line.includes('no slot follows the save'));
+        assert.ok(note, `no unread-rail warning in: ${lines.join(' | ')}`);
+        assert.ok(note.includes(run.savedId), 'the warning names the saved record');
+        assert.ok(!lines.some((line) => line.includes('undefined')), 'no warning prints undefined');
+    });
+});
+
+describe('the wake profile follows an editor save', () => {
+    test('a wake profile on the edited record moves to the saved record', async () => {
+        const run = await saveFromEditor({
+            records: [PARENT, OLDER_CHILD, NEWER_CHILD],
+            slot0: null,
+            openId: 'parent-p',
+            savedProfile: recipe('Extractamundo Dos!', 7),
+            stored: { [WAKE_PROFILE_KEY]: 'parent-p' },
+        });
+        assert.equal(run.savedId, 'new-1');
+        assert.equal(run.wakeStored, 'new-1', 'the hidden record is no longer the wake profile');
+        assert.equal(run.wakeWrites, 1);
+    });
+
+    test('a wake profile on another record is not written', async () => {
+        const run = await saveFromEditor({
+            records: [PARENT, OLDER_CHILD, NEWER_CHILD],
+            slot0: null,
+            openId: 'parent-p',
+            savedProfile: recipe('Extractamundo Dos!', 7),
+            stored: { [WAKE_PROFILE_KEY]: 'child-s' },
+        });
+        assert.equal(run.wakeStored, 'child-s');
+        assert.equal(run.wakeWrites, 0);
+    });
+
+    test('a save that stays hidden leaves the wake profile on the edited record', async () => {
+        const run = await saveFromEditor({
+            records: [PARENT, OLDER_CHILD, NEWER_CHILD],
+            slot0: null,
+            openId: 'child-s',
+            savedProfile: recipe('Extractamundo Dos!', 5.5),
+            failVisibility: ['child-c'],
+            stored: { [WAKE_PROFILE_KEY]: 'child-s' },
+        });
+        assert.equal(run.state.savedHidden, true);
+        assert.equal(run.wakeStored, 'child-s');
+        assert.equal(run.wakeWrites, 0);
     });
 });

@@ -86,6 +86,7 @@ const NO_DEFAULT_AND_WHY = Object.freeze({
     screensaverImages: 'a LIST of images the user added; nothing to decide in advance',
     keyboardBindings: 'a MAP, and the shipped bindings live in key-bindings.js where they are used',
     theme: 'decided by theme.js DEFAULT_THEME, behind prefers-color-scheme, and stamped before paint',
+    wakeProfileId: 'absent is off; the Sleep and wake list draws it, and only a chosen profile is stored',
 });
 
 describe('a stored key with no control either has a decision or names why it has none', () => {

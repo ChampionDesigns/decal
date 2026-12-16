@@ -44,11 +44,13 @@ export const BESPOKE_LEAVES = Object.freeze({
     'updates-skin-app': 'update list — the progress track lives here',
     'units-language-select-language': 'auto-fill tile grid',
     'calibration-load-cells': 'wizard column + step chips',
+    'calibration-sensors': 'one block per sensor: the stored and factory values, a capture of the machine reading, a reference entry and a confirmed write',
     'accessories-lighting': 'two-column, with the LED live preview',
     'updates-firmware-update': 'catalog + install — a Latest button over `recommendedArtifactId`, a file picker, and the flash progress',
 
     'maintenance-machine-descaling': 'an irreversible action behind a confirmation, over `PUT /machine/state/descaling` — the preparation list is the surface, not a control',
     'maintenance-transport-mode': 'as descaling, over `PUT /machine/state/airPurge`',
+    'maintenance-piston-purge': 'as descaling, over `POST /machine/pistonPurge`, with the progress, Stop and the result of the purge',
     'extensions-plugins': 'the installed-plugin list — one row per manifest, each with its own generated settings form',
     'extensions-visualizer': 'ONE plugin\u2019s settings form, generated from its manifest (`plugins-store.js` `settingFields`)',
     'help-talk-to-decent': 'the account status, and behind a linked account a message thread and a compose box over `GET /account/proxy/support/api/<endpoint>`',
@@ -709,6 +711,18 @@ export const SETTINGS_ROWS = Object.freeze([
         heading: 'Leave this skin',
         caption: 'Closes the skin and shows Decaid Lab underneath. Only the app can do this — a browser tab stays where it is. Nothing is uninstalled.',
         control: 'Leave',
+    }),
+
+    Object.freeze({
+        id: 'display-skin-close-app',
+        leaf: 'display-skin',
+        archetype: ARCHETYPE.BUTTON,
+        source: SOURCE.ACTION,
+        action: 'close-app',
+        host: 'exitApp',
+        heading: 'Close Decaid Lab',
+        caption: 'Closes the app. On a tablet the app moves to the background. Open it again to return to this skin.',
+        control: 'Close',
     }),
 
     Object.freeze({

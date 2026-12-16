@@ -299,7 +299,7 @@ export class UiNumericKeypad extends UiElement {
         const band = this.#usableBand;
         if (band) return band;
         return hasLimit(this.limits, this.limitKey)
-            ? numpadRange(this.limits, this.limitKey)
+            ? numpadRange(this.limits, this.limitKey, { label: this.i18n.unit })
             : null;
     }
 
@@ -521,7 +521,7 @@ export class UiNumericKeypad extends UiElement {
                 aria-invalid=${this.outOfBand ? 'true' : nothing}
                 >${this._buffer}</span
             >${this.unit
-                ? html`<span id="unit" class="unit">${this.unit}</span>`
+                ? html`<span id="unit" class="unit">${this.i18n.unit(this.unit)}</span>`
                 : nothing}</div>${this.outOfBand ? html`<p id="validation" class="validation ui-caption" role="status"
                     >${this.i18n.t('Enter a value within {range}.', { range: this.rangeText })}</p>` : nothing}`;
     }
@@ -558,7 +558,7 @@ export class UiNumericKeypad extends UiElement {
                 id=${`previous-${i}`}
                 data-value=${String(raw)}
                 @click=${this.#onPreviousPress}
-                >${String(raw)}${this.unit ? ` ${this.unit}` : ''}</ui-button>`)}</div></div>`;
+                >${String(raw)}${this.unit ? ` ${this.i18n.unit(this.unit)}` : ''}</ui-button>`)}</div></div>`;
     }
 
     #renderUnavailable() {

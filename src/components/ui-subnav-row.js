@@ -88,6 +88,7 @@ export class UiSubnavRow extends UiElement {
             text-overflow: clip;
             white-space: normal;
             overflow-wrap: break-word;
+            hyphens: auto;
         }
 
         .summary {

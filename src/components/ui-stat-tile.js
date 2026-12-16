@@ -53,7 +53,7 @@ export class UiStatTile extends UiElement {
             --_ui-stat-ink: var(--ui-text);
 
             grid-template-rows:
-                var(--_ui-stat-label-h)
+                var(--_ui-stat-label-row, var(--_ui-stat-label-h))
                 minmax(var(--_ui-stat-value-reserve), 1fr);
 
             row-gap: var(--ui-space-1);
@@ -81,6 +81,8 @@ export class UiStatTile extends UiElement {
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: var(--_ui-stat-label-wrap, nowrap);
+            overflow-wrap: break-word;
+            hyphens: auto;
 
             color: var(--ui-muted);
 
@@ -185,12 +187,12 @@ export class UiStatTile extends UiElement {
                     >${this.dash}</span
                     >${this.unit
                         ? html`<small id="unit" class="unit" aria-hidden="true"
-                            >${this.unit}</small>`
+                            >${this.i18n.unit(this.unit)}</small>`
                         : nothing
                     }<span id="a11y" class="a11y">${this.i18n.t(ABSENT_KEY)}</span>`
                 : html`<span id="reading" class="reading">${this.value}</span
                     >${this.unit
-                        ? html`<small id="unit" class="unit">${this.unit}</small>`
+                        ? html`<small id="unit" class="unit">${this.i18n.unit(this.unit)}</small>`
                         : nothing}`;
 
         /* Tabular figures: proportional digits jitter sideways on every frame. */

@@ -45,13 +45,28 @@ const handler = (name) => read(`${WEBSERVER}/${name}`);
 const walkDart = (dir) => readdirSync(dir, { withFileTypes: true })
     .flatMap((e) => (e.isDirectory() ? walkDart(join(dir, e.name)) : (e.name.endsWith('.dart') ? [join(dir, e.name)] : [])));
 
-/** Every `app.<verb>('/api/v1/…')` registration in ReaPrime, as `METHOD path`. */
+/**
+ * Every `app.<verb>('/api/v1/…')` registration in ReaPrime, as `METHOD path`, and every
+ * `app.<verb>(name, …)` whose name is a string constant of the same file.
+ */
 const registrations = (() => {
-    const text = walkDart(join(REA_ROOT, 'lib/src')).map((f) => readFileSync(f, 'utf8')).join('\n');
     const exact = new Set();
     const wildcards = new Set();
-    for (const m of text.matchAll(/app\.(get|put|post|delete|all|head|patch)\(\s*['"]((?:\/(?:api|ws)\/v1)[^'"]*)['"]/g)) {
-        const [, verb, path] = m;
+    const found = [];
+    for (const file of walkDart(join(REA_ROOT, 'lib/src'))) {
+        const text = readFileSync(file, 'utf8');
+        const constants = new Map();
+        for (const c of text.matchAll(/static const String (\w+) = ['"]((?:\/(?:api|ws)\/v1)[^'"]*)['"];/g)) {
+            constants.set(c[1], c[2]);
+        }
+        for (const m of text.matchAll(/app\.(get|put|post|delete|all|head|patch)\(\s*['"]((?:\/(?:api|ws)\/v1)[^'"]*)['"]/g)) {
+            found.push([m[1], m[2]]);
+        }
+        for (const m of text.matchAll(/app\.(get|put|post|delete|all|head|patch)\(\s*(\w+)\s*,/g)) {
+            if (constants.has(m[2])) found.push([m[1], constants.get(m[2])]);
+        }
+    }
+    for (const [verb, path] of found) {
         if (verb === 'all') for (const v of ['GET', 'PUT', 'POST', 'DELETE']) exact.add(`${v} ${path}`);
         else exact.add(`${verb.toUpperCase()} ${path}`);
         if (/<[^>]*\|/.test(path) || /<command>/.test(path)) wildcards.add(`${verb.toUpperCase()} ${path}`);

@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { stripComments } from './lib/source-scan.js';
+import { regexLiterals, stripComments } from './lib/source-scan.js';
 import { PINNED_COMMIT, REA_ROOT, resolveReaCommit } from './lib/rea-source.js';
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -60,31 +60,117 @@ export function buildIndex(table) {
     };
 }
 
+const isLineEnd = (c) => c === '\n' || c === '\r' || c === '\u2028' || c === '\u2029';
+const endsString = (c) => c === '\n' || c === '\r';
+const plain = (c) => (c === '\0' ? '\ufffd' : c);
+
+function escapeEnd(code, j) {
+    const next = code[j + 1];
+    if (next === '\r' && code[j + 2] === '\n') return j + 2;
+    return j + 1;
+}
+
+function escaped(code, j) {
+    const next = code[j + 1] ?? '';
+    return isLineEnd(next) ? '' : next;
+}
+
+function skipQuoted(code, start, regexes) {
+    const quote = code[start];
+    for (let j = start + 1; j < code.length; j += 1) {
+        const ch = code[j];
+        if (ch === '\\') { j = escapeEnd(code, j); continue; }
+        if (quote === '`' && ch === '$' && code[j + 1] === '{') { j = skipInterpolation(code, j + 2, regexes); continue; }
+        if (ch === quote) return j;
+        if (quote !== '`' && endsString(ch)) return j;
+    }
+    return code.length;
+}
+
+function skipInterpolation(code, start, regexes) {
+    let depth = 0;
+    for (let j = start; j < code.length; j += 1) {
+        const ch = code[j];
+        if (ch === '/' && regexes.has(j)) { j = regexes.get(j); continue; }
+        if (ch === "'" || ch === '"' || ch === '`') { j = skipQuoted(code, j, regexes); continue; }
+        if (ch === '{') { depth += 1; continue; }
+        if (ch === '}') { if (depth === 0) return j; depth -= 1; }
+    }
+    return code.length;
+}
+
 export function extractStringLiterals(source) {
     const code = stripComments(source);
+    const regexes = new Map(regexLiterals(code));
+    const out = [];
+    scanLiterals(code, 0, code.length, out, regexes);
+    const seen = new Set(out.map((s) => `${s.index}:${s.value}`));
+    for (const s of scanLiteralsByBraceCount(code, regexes)) {
+        if (!seen.has(`${s.index}:${s.value}`)) out.push(s);
+    }
+    return out.sort((a, b) => a.index - b.index);
+}
+
+function scanLiteralsByBraceCount(code, regexes) {
     const out = [];
     let i = 0;
     while (i < code.length) {
         const c = code[i];
+        if (c === '/' && regexes.has(i)) { i = regexes.get(i) + 1; continue; }
         if (c !== "'" && c !== '"' && c !== '`') { i += 1; continue; }
         const quote = c;
         let value = '';
+        let text = '';
         let interpolated = false;
         let j = i + 1;
         let depth = 0;
         for (; j < code.length; j += 1) {
             const ch = code[j];
-            if (ch === '\\') { value += code[j + 1] ?? ''; j += 1; continue; }
-            if (quote === '`' && ch === '$' && code[j + 1] === '{') { interpolated = true; depth += 1; j += 1; continue; }
+            if (ch === '/' && depth > 0 && regexes.has(j)) { j = regexes.get(j); continue; }
+            if (ch === '\\') { const e = escaped(code, j); value += e; text += plain(e); j = escapeEnd(code, j); continue; }
+            if (quote === '`' && ch === '$' && code[j + 1] === '{') { if (depth === 0) text += '\0'; interpolated = true; depth += 1; j += 1; continue; }
             if (depth > 0) { if (ch === '}') depth -= 1; continue; }
             if (ch === quote) break;
-            if (quote !== '`' && ch === '\n') break;
+            if (quote !== '`' && endsString(ch)) break;
             value += ch;
+            text += plain(ch);
         }
-        out.push({ value, quote, interpolated, index: i });
+        out.push({ value, text, quote, interpolated, index: i });
         i = j + 1;
     }
     return out;
+}
+
+function scanLiterals(code, from, to, out, regexes) {
+    let i = from;
+    while (i < to) {
+        const c = code[i];
+        if (c === '/' && regexes.has(i)) { i = regexes.get(i) + 1; continue; }
+        if (c !== "'" && c !== '"' && c !== '`') { i += 1; continue; }
+        const quote = c;
+        let value = '';
+        let text = '';
+        let interpolated = false;
+        let j = i + 1;
+        for (; j < code.length; j += 1) {
+            const ch = code[j];
+            if (ch === '\\') { const e = escaped(code, j); value += e; text += plain(e); j = escapeEnd(code, j); continue; }
+            if (quote === '`' && ch === '$' && code[j + 1] === '{') {
+                interpolated = true;
+                text += '\0';
+                const end = skipInterpolation(code, j + 2, regexes);
+                scanLiterals(code, j + 2, end, out, regexes);
+                j = end;
+                continue;
+            }
+            if (ch === quote) break;
+            if (quote !== '`' && endsString(ch)) break;
+            value += ch;
+            text += plain(ch);
+        }
+        out.push({ value, text, quote, interpolated, index: i });
+        i = j + 1;
+    }
 }
 
 const looksLikeRoute = (v) => /^\/[A-Za-z0-9<{]/.test(v) && !/\s/.test(v) && v.length > 1;
@@ -117,9 +203,15 @@ export function collectRouteIds(source) {
 }
 
 export function collectConstructedPaths(source) {
-    const pathShaped = (v) => v.includes('/') && !/[\n;{]/.test(v) && v.length < 200;
+    const code = stripComments(source);
+    const markup = (s) => /\b(?:html|svg)\s*$/.test(code.slice(Math.max(0, s.index - 8), s.index)) || /^[\s\0]*<(?!\0)/.test(s.text);
+    const removable = (tag) => /^(?:<\/?[A-Za-z][\w-]*(?:\s[^<>/]*[^<>/=\s])?\s*>|<[A-Za-z][\w-]*(?:\s(?:[^<>/]*(?:["']|[^<>/=\s]\s+))?)?\/>)$/.test(tag.replace(/"[^"/]*"|'[^'/]*'/g, '""'));
+    const tags = /(<\/?[A-Za-z][\w-]*(?:[^<>"']|"[^"]*"|'[^']*')*>)/;
+    const withoutSeparators = (t) => t.split(tags).map((part, k) => (k % 2 ? part : part.replace(/(^|\s)\/(?=[\s\0]|$)/g, '$1').replace(/\0\/(?=\s|$)/g, '\0'))).join('');
+    const withoutTags = (t) => t.replace(/(?<!<)\0/g, '').replace(new RegExp(tags.source, 'g'), (tag) => (removable(tag) ? '' : tag));
+    const pathShaped = (s) => (markup(s) ? withoutTags(withoutSeparators(s.text)) : s.value).includes('/') && !/[\n;{]/.test(s.value) && s.value.length < 200;
     return extractStringLiterals(source)
-        .filter((s) => s.quote === '`' && s.interpolated && pathShaped(s.value))
+        .filter((s) => s.quote === '`' && s.interpolated && pathShaped(s))
         .map((s) => s.value);
 }
 

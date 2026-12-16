@@ -5,7 +5,7 @@
 import { css, html, nothing } from 'lit';
 
 import { UiElement, visuallyHidden } from 'src/components/base.js';
-import { I18nController } from 'src/lib/i18n.js';
+import { I18nController, translations } from 'src/lib/i18n.js';
 import {
     DISPLAY_ACTION,
     SCREENSAVER_ACTION,
@@ -620,9 +620,13 @@ export function attachScreensaver(host, { machine = null, display = null, settin
             slides.setCycle(Number.isFinite(value) && value > 0 ? value : null);
         });
 
-        decided('language', (value) => {
-            host.language = typeof value === 'string' ? value : '';
-        });
+        const followLanguage = () => {
+            const stored = typeof settings.storedValue === 'function'
+                ? settings.storedValue('language') : undefined;
+            host.language = typeof stored === 'string' && stored ? stored : translations.language;
+        };
+        offs.push(settings.subscribe('language', followLanguage));
+        offs.push(translations.subscribe(followLanguage));
 
         decided('clockFormat', (value) => {
             host.clockFormat = normaliseClockFormat(value);

@@ -787,12 +787,15 @@ for (const geometry of GATE_A_GEOMETRIES) {
             () => mounted(async (page) => {
                 const result = await page.evalFn(async () => {
                     const [{ attachScreensaver }, { createSettingsStore }, { createStorageRouter },
-                        { defaultFor }] = await Promise.all([
+                        { defaultFor }, { translations }] = await Promise.all([
                         import('/src/components/ui-screensaver.js'),
                         import('/src/stores/settings-store.js'),
                         import('/src/lib/storage-router.js'),
                         import('/src/lib/settings-defaults.js'),
+                        import('/src/lib/i18n.js'),
                     ]);
+                    const languageBefore = translations.language;
+                    translations.set('de', {});
 
                     const memory = new Map();
                     const backend = {
@@ -829,11 +832,18 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     await el.updateComplete;
                     const chosen = { clock: el.clock, image: el.image };
 
+                    await settings.set('language', 'fr');
+                    await new Promise((r) => setTimeout(r, 30));
+                    await el.updateComplete;
+                    const chosenLanguage = el.language;
+
                     detach();
+                    translations.set(languageBefore, {});
                     return {
                         sync,
                         settled,
                         chosen,
+                        chosenLanguage,
                         table: {
                             type: defaultFor('screensaverType'),
                             language: defaultFor('language'),
@@ -854,9 +864,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 assert.equal(result.sync.enabled, result.table.enabled,
                     'the switch\'s default, from the table');
-                assert.equal(result.sync.language, result.table.language,
-                    'the clock is spelled in the decided language, not in the empty string — '
-                    + '\'\' is not a locale, it is Intl\'s door to the BROWSER\'s');
+                assert.equal(result.sync.language, 'de',
+                    'with no stored language the clock is spelled in the language the skin shows, '
+                    + 'not in the table default and not in the empty string');
+                assert.equal(result.settled.language, 'de', 'and the reads landing do not move it');
+                assert.equal(result.chosenLanguage, 'fr', 'a chosen language still wins');
                 assert.equal(result.sync.clockFormat, result.table.clockFormat,
                     'and in his 12-hour, which wall-clock.js already read from this table');
 
