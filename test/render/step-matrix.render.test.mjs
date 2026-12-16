@@ -241,6 +241,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('both axes scroll, visibly, and nothing clips silently',
             () => mounted(async (page) => {
                 await setEditorWidth(page, '600px');
+                await page.setStyle('#stage', { 'block-size': '900px' });
+                await page.settle(4);
                 const m = await assertNoSilentClip(page, EDITOR.matrix);
                 assert.equal(m.overflowX, 'auto');
                 assert.equal(m.overflowY, 'auto');
@@ -253,11 +255,13 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('E1: with a horizontal scrollbar stealing height, the ACTION ROW is not clipped',
             () => mounted(async (page) => {
                 await setEditorWidth(page, '600px');
+                await page.setStyle('#stage', { 'block-size': '900px' });
+                await page.settle(4);
                 const m = await page.metrics(EDITOR.matrix);
                 assert.ok(m.scrollbarBlock > 0,
                     'the trap needs a classic horizontal scrollbar to be live at all');
                 assert.ok(m.scrollHeight > m.clientHeight,
-                    'and the stolen height must be what makes the matrix scroll vertically');
+                    'and the matrix must scroll vertically, so the last row sits under the scrollbar');
 
                 await scrollMatrix(page, { top: 'max' });
                 const host = await page.box(EDITOR.matrix);

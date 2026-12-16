@@ -348,15 +348,14 @@ for (const geometry of GEOMETRIES) {
             }
 
             const gaps = rows.slice(1).map((row, i) => +(row.top - rows[i].bottom).toFixed(2));
-            const declared = [gapToken, +(gapToken + presetPull).toFixed(2),
-                +(gapToken + openingPull).toFixed(2)];
-            const deltas = gaps.map((gap) => {
-                const over = declared.map((d) => gap - d).filter((d) => d > -0.51);
-                assert.ok(over.length > 0,
-                    `a rail gap of ${gap} is UNDER every constant the sheet declares `
-                    + `(${declared.join(' / ')}): ${gaps.join(', ')} — space-between cannot `
+            const declared = rows.slice(1).map((row) => +(gapToken + px(row.margins[0])).toFixed(2));
+            const deltas = gaps.map((gap, i) => {
+                const over = +(gap - declared[i]).toFixed(2);
+                assert.ok(over > -0.51,
+                    `a rail gap of ${gap} is UNDER the constant of the row below it `
+                    + `(${declared[i]}): ${gaps.join(', ')} — space-between cannot `
                     + 'tighten a gap, so this is a correction margin or a lost declaration');
-                return +Math.min(...over).toFixed(2);
+                return over;
             });
             const spread = Math.max(...deltas) - Math.min(...deltas);
             assert.ok(spread < 0.51,

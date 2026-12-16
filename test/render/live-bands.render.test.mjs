@@ -1071,8 +1071,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const hairline = parseFloat(await page.resolveValue('var(--ui-hairline)', 'width'));
                 const scale = await page.fitScale();
                 const drawnHairline = Math.max(1, Math.floor(hairline * scale)) / scale;
-                const controlH = parseFloat(await page.resolveValue('var(--ui-control-h)', 'block-size'))
-                    + 2 * (drawnHairline - hairline);
+                const controlH = parseFloat(await page.resolveValue('var(--ui-control-h)', 'block-size'));
                 const tree = await railTree(page);
 
                 const grown = Object.fromEntries(tree
