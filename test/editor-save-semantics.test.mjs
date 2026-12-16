@@ -342,7 +342,9 @@ describe('the editor store reaches the routes it says it reaches', () => {
     });
 
     test('saveAsNewVersion() POSTs a WRAPPED body carrying parentId', async () => {
-        const saved = recordLike(PLAIN, { id: 'profile:v2', parentId: 'profile:seed' });
+        const saved = recordLike(PLAIN, {
+            id: 'profile:v2', parentId: 'profile:seed', profile: { title: 'Draft', steps: [] },
+        });
         const transport = recordingTransport({ 'POST /profiles': ok(saved, 201) });
         const store = createProfileEditorStore({ transport });
         store.open(seed);
@@ -730,7 +732,7 @@ describe('a save that the server answers with a record it already held', () => {
             [`PUT ${PATH_OF('profile:older')}`]: ok({ ...shown, profile: renamed }),
         });
         const store = createProfileEditorStore({ transport });
-        store.open(seed);
+        store.open(recordLike(seed, { parentId: 'profile:older' }));
         await store.saveAsNewVersion(renamed);
 
         const put = transport.calls.find((c) => c.method === 'PUT' && c.path === PATH_OF('profile:older'));
@@ -775,6 +777,240 @@ describe('a save that the server answers with a record it already held', () => {
         store.open(bundled);
         await store.saveAsNewVersion({ ...structuredClone(bundled.profile), title: 'Renamed' });
         assert.deepEqual(transport.calls.filter((c) => c.method === 'PUT'), []);
+        store.stop();
+    });
+});
+
+describe('a save that matches another profile changes nothing on that profile', () => {
+    const LINEAGE_OF = (id) => `${PATH_OF(id)}/lineage`;
+    const textOf = (title) => ({ title, notes: `${title} notes`, author: `${title} author` });
+    const edited = recordLike(PLAIN, {
+        id: 'profile:x', parentId: null, visibility: 'visible', isDefault: false,
+        profile: { ...structuredClone(PLAIN.profile), ...textOf('Mine') },
+    });
+    const other = recordLike(PLAIN, {
+        id: 'profile:y', parentId: null, visibility: 'visible', isDefault: false,
+        profile: { ...structuredClone(PLAIN.profile), ...textOf('Theirs'), target_weight: 41 },
+    });
+    const draft = { ...structuredClone(other.profile), ...textOf('Mine') };
+    const writes = (transport) => transport.calls
+        .filter((c) => c.method === 'PUT' || c.method === 'DELETE')
+        .map((c) => `${c.method} ${c.path}`);
+
+    test('a draft whose content equals a visible profile of another lineage writes nothing to it', async () => {
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(other), 201),
+            [`GET ${LINEAGE_OF('profile:x')}`]: ok([structuredClone(edited)]),
+            [`PUT ${PATH_OF('profile:y')}`]: ok(recordLike(other, { profile: draft })),
+            [`PUT ${PATH_OF('profile:x')}/visibility`]: ok(recordLike(edited, { visibility: 'hidden' })),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(edited);
+        await store.saveAsNewVersion(draft);
+
+        assert.deepEqual(writes(transport), [], 'the other profile keeps its name and the edited one stays listed');
+        const state = store.get();
+        assert.equal(state.save, SAVE_STATUS.MATCHED);
+        assert.deepEqual(state.match, { id: 'profile:y', title: 'Theirs', visible: true });
+        assert.equal(state.record.id, 'profile:x');
+        assert.equal(state.baseline.title, 'Mine');
+        assert.equal(state.hidRecordId, null);
+        store.stop();
+    });
+
+    test('a match with a profile further up the same lineage takes the draft text', async () => {
+        const root = recordLike(other, { id: 'profile:root', visibility: 'hidden' });
+        const middle = recordLike(edited, { id: 'profile:mid', parentId: 'profile:root', visibility: 'hidden' });
+        const tip = recordLike(edited, { parentId: 'profile:mid' });
+        const shown = recordLike(root, { visibility: 'visible', profile: draft });
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(root), 201),
+            [`GET ${LINEAGE_OF('profile:x')}`]: ok([root, middle, tip].map((r) => structuredClone(r))),
+            [`PUT ${PATH_OF('profile:root')}`]: ok(recordLike(root, { profile: draft })),
+            [`PUT ${PATH_OF('profile:root')}/visibility`]: ok(shown),
+            [`PUT ${PATH_OF('profile:x')}/visibility`]: ok(recordLike(tip, { visibility: 'hidden' })),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(tip);
+        await store.saveAsNewVersion(draft);
+
+        assert.deepEqual(writes(transport), [
+            `PUT ${PATH_OF('profile:root')}`,
+            `PUT ${PATH_OF('profile:root')}/visibility`,
+            `PUT ${PATH_OF('profile:x')}/visibility`,
+        ]);
+        assert.equal(store.get().save, SAVE_STATUS.SAVED);
+        assert.equal(store.get().baseline.title, 'Mine');
+        assert.equal(store.get().match, null);
+        store.stop();
+    });
+
+    test('a match with a later version of the edited profile takes the draft text', async () => {
+        const later = recordLike(other, { id: 'profile:later', parentId: 'profile:x', visibility: 'visible' });
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(later), 201),
+            [`PUT ${PATH_OF('profile:later')}`]: ok(recordLike(later, { profile: draft })),
+            [`PUT ${PATH_OF('profile:x')}/visibility`]: ok(recordLike(edited, { visibility: 'hidden' })),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(edited);
+        await store.saveAsNewVersion(draft);
+
+        assert.equal(transport.calls.some((c) => c.method === 'GET'), false, 'the parent link is enough');
+        assert.equal(writes(transport)[0], `PUT ${PATH_OF('profile:later')}`);
+        assert.equal(store.get().save, SAVE_STATUS.SAVED);
+        store.stop();
+    });
+
+    test('a new profile whose content equals a hidden profile writes nothing and names it', async () => {
+        const hidden = recordLike(other, { visibility: 'hidden' });
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(hidden), 201),
+            [`PUT ${PATH_OF('profile:y')}`]: ok(recordLike(hidden, { profile: draft })),
+            [`PUT ${PATH_OF('profile:y')}/visibility`]: ok(recordLike(hidden, { visibility: 'visible' })),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open({ profile: structuredClone(draft) });
+        await store.saveAsNewVersion(draft);
+
+        assert.deepEqual(writes(transport), [], 'the hidden profile keeps its name and stays hidden');
+        assert.equal(transport.calls.some((c) => c.method === 'GET'), false);
+        assert.equal(store.get().save, SAVE_STATUS.MATCHED);
+        assert.deepEqual(store.get().match, { id: 'profile:y', title: 'Theirs', visible: false });
+        store.stop();
+    });
+
+    test('a bundled profile that the draft matches is not another version of the edited one', async () => {
+        const bundled = recordLike(other, { id: 'profile:bundled', isDefault: true });
+        const derived = recordLike(edited, { parentId: 'profile:bundled' });
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(bundled), 201),
+            [`PUT ${PATH_OF('profile:x')}/visibility`]: ok(recordLike(derived, { visibility: 'hidden' })),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(derived);
+        await store.saveAsNewVersion(draft);
+
+        assert.deepEqual(writes(transport), []);
+        assert.equal(store.get().save, SAVE_STATUS.MATCHED);
+        assert.equal(store.get().match.id, 'profile:bundled');
+        store.stop();
+    });
+
+    test('a lineage that cannot be read is a failed save, so the draft stays to save again', async () => {
+        const transport = recordingTransport({ 'POST /profiles': ok(structuredClone(other), 201) });
+        const store = createProfileEditorStore({ transport });
+        store.open(edited);
+        await store.saveAsNewVersion(draft);
+
+        assert.deepEqual(writes(transport), []);
+        assert.equal(store.get().save, SAVE_STATUS.FAILED);
+        assert.equal(store.get().record.id, 'profile:x');
+        store.stop();
+    });
+
+    test('a visible profile of another lineage with the same name and notes is still another profile', async () => {
+        const twin = recordLike(other, { profile: structuredClone(draft) });
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(twin), 201),
+            [`GET ${LINEAGE_OF('profile:x')}`]: ok([structuredClone(edited)]),
+            [`PUT ${PATH_OF('profile:x')}/visibility`]: ok(recordLike(edited, { visibility: 'hidden' })),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(edited);
+        await store.saveAsNewVersion(draft);
+
+        assert.deepEqual(writes(transport), [], 'the edited profile stays listed');
+        assert.equal(store.get().save, SAVE_STATUS.MATCHED);
+        assert.deepEqual(store.get().match, { id: 'profile:y', title: 'Mine', visible: true });
+        store.stop();
+    });
+
+    test('a hidden sibling under the same parent is a version of the edited profile', async () => {
+        const parent = recordLike(edited, { id: 'profile:p', visibility: 'hidden' });
+        const tip = recordLike(edited, { parentId: 'profile:p' });
+        const sibling = recordLike(other, { id: 'profile:s', parentId: 'profile:p', visibility: 'hidden' });
+        const shown = recordLike(sibling, { visibility: 'visible', profile: draft });
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(sibling), 201),
+            [`GET ${LINEAGE_OF('profile:x')}`]: ok([structuredClone(parent), structuredClone(tip)]),
+            [`PUT ${PATH_OF('profile:s')}`]: ok(recordLike(sibling, { profile: draft })),
+            [`PUT ${PATH_OF('profile:s')}/visibility`]: ok(shown),
+            [`PUT ${PATH_OF('profile:x')}/visibility`]: ok(recordLike(tip, { visibility: 'hidden' })),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(tip);
+        await store.saveAsNewVersion(draft);
+
+        assert.deepEqual(writes(transport), [
+            `PUT ${PATH_OF('profile:s')}`,
+            `PUT ${PATH_OF('profile:s')}/visibility`,
+            `PUT ${PATH_OF('profile:x')}/visibility`,
+        ]);
+        assert.equal(store.get().save, SAVE_STATUS.SAVED);
+        store.stop();
+    });
+
+    test('a visible sibling under the same parent is another profile', async () => {
+        const parent = recordLike(edited, { id: 'profile:p', visibility: 'hidden' });
+        const tip = recordLike(edited, { parentId: 'profile:p' });
+        const sibling = recordLike(other, { id: 'profile:s', parentId: 'profile:p' });
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(sibling), 201),
+            [`GET ${LINEAGE_OF('profile:x')}`]: ok([structuredClone(parent), structuredClone(tip)]),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(tip);
+        await store.saveAsNewVersion(draft);
+
+        assert.deepEqual(writes(transport), []);
+        assert.equal(store.get().save, SAVE_STATUS.MATCHED);
+        assert.equal(store.get().match.id, 'profile:s');
+        store.stop();
+    });
+
+    test('a hidden sibling under a bundled parent is another profile', async () => {
+        const bundled = recordLike(edited, { id: 'profile:b', isDefault: true });
+        const tip = recordLike(edited, { parentId: 'profile:b' });
+        const sibling = recordLike(other, { id: 'profile:s', parentId: 'profile:b', visibility: 'hidden' });
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(sibling), 201),
+            [`GET ${LINEAGE_OF('profile:x')}`]: ok([structuredClone(bundled), structuredClone(tip)]),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(tip);
+        await store.saveAsNewVersion(draft);
+
+        assert.deepEqual(writes(transport), []);
+        assert.equal(store.get().save, SAVE_STATUS.MATCHED);
+        store.stop();
+    });
+
+    test('a new profile whose text and content equal a hidden profile writes nothing and names it', async () => {
+        const hidden = recordLike(other, { visibility: 'hidden', profile: structuredClone(draft) });
+        const transport = recordingTransport({ 'POST /profiles': ok(structuredClone(hidden), 201) });
+        const store = createProfileEditorStore({ transport });
+        store.open({ profile: structuredClone(draft) });
+        await store.saveAsNewVersion(draft);
+
+        assert.deepEqual(writes(transport), []);
+        assert.equal(store.get().save, SAVE_STATUS.MATCHED);
+        assert.deepEqual(store.get().match, { id: 'profile:y', title: 'Mine', visible: false });
+        store.stop();
+    });
+
+    test('a later save and clearSave forget the match', async () => {
+        const transport = recordingTransport({
+            'POST /profiles': ok(structuredClone(other), 201),
+            [`GET ${LINEAGE_OF('profile:x')}`]: ok([structuredClone(edited)]),
+        });
+        const store = createProfileEditorStore({ transport });
+        store.open(edited);
+        await store.saveAsNewVersion(draft);
+        assert.equal(store.get().match.id, 'profile:y');
+        store.clearSave();
+        assert.equal(store.get().match, null);
+        assert.equal(store.get().save, SAVE_STATUS.IDLE);
         store.stop();
     });
 });
