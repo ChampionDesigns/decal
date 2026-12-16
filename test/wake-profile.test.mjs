@@ -616,6 +616,24 @@ describe('loading the wake profile', () => {
         assert.equal(p.wake.get().status, WAKE_STATUS.IDLE);
     });
 
+    test('a machine change drops the sleep mark of the machine before it', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        await asleep(p, clock);
+        assert.notEqual(await p.storage.get(WAKE_MARK_KEY), null);
+        await p.wake.forget();
+        assert.equal(await p.storage.get(WAKE_MARK_KEY) ?? null, null);
+
+        server.workflow = { ...server.workflow, profile: structuredClone(OTHER.profile) };
+        p.feed.emit('sleeping');
+        await clock.flush();
+        p.feed.emit('idle');
+        await clock.advance(WAKE_SETTLED_MS);
+        assert.equal(server.loads(), 1, 'the next machine is judged by its own workflow');
+    });
+
     test('a machine change stops a wake load that waits for rest', async () => {
         const clock = fakeClock();
         const server = fakeDecaid();

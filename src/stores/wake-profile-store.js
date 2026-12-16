@@ -429,6 +429,7 @@ export function createWakeProfileStore({
             timers.clear();
             for (const waiter of [...restWaiters]) waiter(null);
             publish({ status: WAKE_STATUS.IDLE });
+            return writeMark(null);
         },
 
         clearFailure() {
