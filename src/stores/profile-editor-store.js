@@ -31,6 +31,7 @@ export const SAVE_STATUS = Object.freeze({
     REFUSED: 'refused',
     /** Anything else. Never a refusal. */
     FAILED: 'failed',
+    MATCHED: 'matched',
 });
 
 export const VISIBILITY_WRITE = Object.freeze({
@@ -85,6 +86,7 @@ function carriedMetadata(before, profile) {
 
 const SAVE_STARTED = Object.freeze({
     save: SAVE_STATUS.SAVING, refusal: null, error: null, savedHidden: false, hidRecordId: null,
+    match: null,
 });
 
 const NOOP_LOGGER = Object.freeze({
@@ -110,12 +112,20 @@ const EMPTY_STATE = Object.freeze({
     version: null,
     savedHidden: false,
     hidRecordId: null,
+    match: null,
     /** The library-visibility write. Reset with the record — see `seat`. */
     visibility: NO_VISIBILITY_WRITE,
     at: null,
 });
 
 const DRAFT_TEXT_KEYS = Object.freeze(['title', 'notes', 'author']);
+
+function sameDraftText(record, sentProfile) {
+    const held = record && record.profile && typeof record.profile === 'object' ? record.profile : {};
+    return DRAFT_TEXT_KEYS.every((key) => (held[key] ?? '') === (sentProfile[key] ?? ''));
+}
+
+const OWN_ANSWER = Object.freeze({ other: null, failed: null });
 
 export function createProfileEditorStore({
     transport, logger = null, now = () => Date.now(), readOutcome = undefined,
@@ -164,12 +174,53 @@ export function createProfileEditorStore({
         });
     }
 
+    async function answerOwner(result, before, sentProfile) {
+        const saved = result && typeof result.data === 'object' ? result.data : null;
+        const savedId = profileRecordIdOf(saved);
+        if (!saved || !savedId || !sentProfile) return OWN_ANSWER;
+        const beforeId = profileRecordIdOf(before);
+        if (savedId === beforeId) return OWN_ANSWER;
+        const created = sameDraftText(saved, sentProfile) && lineageFactsOf(saved).parentId === beforeId
+            && (beforeId !== null || profileVisibilityOf(saved) === PROFILE_VISIBILITY.VISIBLE);
+        if (created) return OWN_ANSWER;
+        if (!beforeId || isDefaultProfile(saved) || isDefaultProfile(before)) return { other: saved, failed: null };
+        if (lineageFactsOf(saved).parentId === beforeId || lineageFactsOf(before).parentId === savedId) {
+            return OWN_ANSWER;
+        }
+        const lineage = await callRoute(transport, 'getProfilesByIdLineage', { params: { id: beforeId } });
+        if (!lineage.ok) return { other: null, failed: lineage };
+        const family = new Map((Array.isArray(lineage.data) ? lineage.data : [])
+            .map((record) => [profileRecordIdOf(record), record]));
+        if (family.has(savedId)) return OWN_ANSWER;
+        const parent = family.get(lineageFactsOf(saved).parentId) ?? null;
+        const hiddenSibling = parent !== null && !isDefaultProfile(parent)
+            && profileVisibilityOf(saved) !== PROFILE_VISIBILITY.VISIBLE;
+        return hiddenSibling ? OWN_ANSWER : { other: saved, failed: null };
+    }
+
+    function publishMatched(other) {
+        const title = other.profile && typeof other.profile.title === 'string' ? other.profile.title : '';
+        log.info(`the save matched ${profileRecordIdOf(other)}, outside the edited lineage; nothing was written`);
+        return patch({
+            save: SAVE_STATUS.MATCHED,
+            report: null,
+            refusal: null,
+            error: null,
+            version: null,
+            match: Object.freeze({
+                id: profileRecordIdOf(other),
+                title,
+                visible: profileVisibilityOf(other) === PROFILE_VISIBILITY.VISIBLE,
+            }),
+            at: now(),
+        });
+    }
+
     async function withDraftText(result, sentProfile) {
         const saved = result && typeof result.data === 'object' ? result.data : null;
         const savedId = profileRecordIdOf(saved);
         if (!saved || !savedId || isDefaultProfile(saved) || !sentProfile) return result;
-        const held = saved.profile && typeof saved.profile === 'object' ? saved.profile : {};
-        if (DRAFT_TEXT_KEYS.every((key) => (held[key] ?? '') === (sentProfile[key] ?? ''))) return result;
+        if (sameDraftText(saved, sentProfile)) return result;
         const put = await callRoute(transport, 'putProfilesById', {
             params: { id: savedId },
             body: profileUpdateBody({ profile: sentProfile }),
@@ -279,6 +330,9 @@ export function createProfileEditorStore({
             const body = profileCreateBody(profile, { parentId: parent, metadata: sent });
             const posted = await callRoute(transport, 'postProfiles', { body });
             if (!posted.ok) return publishFailure(posted, 'postProfiles');
+            const owner = await answerOwner(posted, before, body.profile);
+            if (owner.failed) return publishFailure(owner.failed, 'getProfilesByIdLineage');
+            if (owner.other) return publishMatched(owner.other);
             const result = await withDraftText(posted, body.profile);
             if (!result.ok) return publishFailure(result, 'putProfilesById');
             const settled = await settleToOneRow(result, before);
@@ -396,7 +450,7 @@ export function createProfileEditorStore({
         clearSave() {
             return patch({
                 save: SAVE_STATUS.IDLE, report: null, refusal: null, error: null, version: null,
-                savedHidden: false, hidRecordId: null,
+                savedHidden: false, hidRecordId: null, match: null,
             });
         },
 

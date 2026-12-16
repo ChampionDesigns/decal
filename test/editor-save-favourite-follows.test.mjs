@@ -73,6 +73,20 @@ function profileServer(records, { failVisibility = [] } = {}) {
             found.visibility = JSON.parse(options.body).visibility;
             return json(found);
         }
+        const lineage = target.pathname.match(/^\/api\/v1\/profiles\/(.+)\/lineage$/);
+        if (lineage && method === 'GET') {
+            const start = held.get(decodeURIComponent(lineage[1]));
+            if (!start) return json({ error: 'Profile not found' }, 404);
+            const line = [start];
+            for (let up = held.get(start.parentId); up; up = held.get(up.parentId)) line.unshift(up);
+            const down = (id) => {
+                for (const child of held.values()) {
+                    if (child.parentId === id) { line.push(child); down(child.id); }
+                }
+            };
+            down(start.id);
+            return json(line);
+        }
         if (target.pathname === '/api/v1/profiles' && method === 'POST') {
             const body = JSON.parse(options.body);
             const existing = [...held.values()]

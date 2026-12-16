@@ -1761,6 +1761,19 @@ export class EditorScreen extends UiElement {
             toast.show(message || t('The server refused the save.'), { tone: 'danger' });
             return;
         }
+        if (state.save === SAVE_STATUS.MATCHED) {
+            const matched = state.match?.title ?? '';
+            let message;
+            if (!matched) {
+                message = t('Not saved. These settings match another profile.');
+            } else if (state.match.visible) {
+                message = t('Not saved. These settings match {name}.', { name: matched });
+            } else {
+                message = t('Not saved. These settings match the hidden profile {name}.', { name: matched });
+            }
+            toast.show(message, { tone: 'warn' });
+            return;
+        }
         if (state.save === SAVE_STATUS.FAILED) {
             const status = state.report?.status ?? null;
             const said = profileFailureSentence(state.report?.error);

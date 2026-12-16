@@ -1307,6 +1307,9 @@
     {"key":"The machine is left empty of water afterwards. The pump then needs a Piston Purge before the next drink.","note":"Settings, Transport Mode page: confirm detail, on a machine that has the Piston Purge."},
     {"key":"The machine did not take Stop. Try again.","note":"Settings, Maintenance, Piston Purge page: the Stop request did not reach the machine or the machine refused it. The purge goes on."},
     {"key":"The Piston Purge ended. The machine did not report its result.","note":"Settings, Maintenance, Piston Purge page: the purge ended, but the result could not be read from the machine."},
-    {"key":"A firmware install is running.","note":"Screen saver: a line at the foot of the blank. A touch does not wake the machine while its firmware installs."}
+    {"key":"A firmware install is running.","note":"Screen saver: a line at the foot of the blank. A touch does not wake the machine while its firmware installs."},
+    {"key":"Not saved. These settings match {name}.","note":"Editor: the edited settings equal another profile in the list, so the save changed nothing. {name} is that profile's name."},
+    {"key":"Not saved. These settings match the hidden profile {name}.","note":"Editor: the edited settings equal a hidden profile, so the save changed nothing. {name} is that profile's name."},
+    {"key":"Not saved. These settings match another profile.","note":"Editor: the edited settings equal another profile that has no name, so the save changed nothing."}
   ]
 }
