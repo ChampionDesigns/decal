@@ -64,6 +64,14 @@ export async function readDocumentShell(root = REPO_ROOT) {
     return { importmap: importmap[1].trim(), links, viewport: viewport[0], defaultTheme: theme };
 }
 
+export const SCREEN_FIT_SCRIPT = `import { computeFit, applyFit, HIT_FLOOR_PROPERTY, DEVICE_PX_PROPERTY } from '/src/lib/app-fit.js';
+import { installScreenFit } from '/test/harness/screen-fit.js';
+window.__screenFit = installScreenFit(window, {
+    computeFit,
+    applyFit,
+    fitProperties: ['--ui-app-scale', '--ui-app-w', '--ui-app-h', HIT_FLOOR_PROPERTY, DEVICE_PX_PROPERTY],
+});`;
+
 /**
  * The mount document. Body is empty on purpose — `page.mount()` fills it.
  * `#mount` is a plain block with no styling of its own so it cannot influence the
@@ -81,6 +89,9 @@ ${shell.viewport}
 ${shell.importmap}
 </script>
 ${shell.links.join('\n')}
+<script type="module">
+${SCREEN_FIT_SCRIPT}
+</script>
 </head>
 <body>
 <div id="mount"></div>

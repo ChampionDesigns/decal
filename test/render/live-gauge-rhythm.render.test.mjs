@@ -9,26 +9,9 @@ import assert from 'node:assert/strict';
 
 import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
 
-const MODULE = ['/src/screens/live-screen.js', '/src/lib/app-fit.js'];
+const MODULE = ['/src/screens/live-screen.js'];
 
-/**
- * The stage is the design canvas in its own units: `app-fit.js` lays the app out at a
- * 1200-unit reference height and scales the result, so `computeFit` is asked for the box.
- */
 const STAGE = '<div id="stage"><live-screen></live-screen></div>';
-
-const fitStage = (page) => page.evalFn(async () => {
-    const { computeFit } = await import('/src/lib/app-fit.js');
-    const { designWidth, designHeight } = computeFit({
-        width: window.innerWidth, height: window.innerHeight,
-    });
-    const stage = document.getElementById('stage');
-    stage.style.inlineSize = `${designWidth}px`;
-    stage.style.blockSize = `${designHeight}px`;
-    const screen = window.__h.q('live-screen');
-    await screen.updateComplete;
-    return { designWidth, designHeight };
-});
 
 const SCREEN = 'live-screen';
 
@@ -96,7 +79,6 @@ for (const geometry of GATE_A_GEOMETRIES) {
     describe(`the gauge row's rhythm @ ${geometry.name} (${geometry.width}x${geometry.height})`, () => {
         const mounted = (fn) => browser.withPage({ geometry }, async (page) => {
             await page.mount(STAGE, MODULE);
-            await fitStage(page);
             await page.settle(4);
             assert.deepEqual(page.pageErrors, [], 'the screen must mount without throwing');
             await fn(page);

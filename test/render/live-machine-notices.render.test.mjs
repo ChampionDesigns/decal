@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 
 import { launch, BENCH, GATE_A_GEOMETRIES } from '../harness/index.js';
 import { WebSocketClient } from '../harness/ws.js';
-import { fitStage } from './app-fit-stage.mjs';
 
 const REPO = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 
@@ -489,10 +488,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
 describe(`live notices with the app fit @ ${BENCH.name} (${BENCH.width}x${BENCH.height})`, () => {
     const fitted = (fn) => browser.withPage({ geometry: BENCH }, async (page) => {
         await page.mount(STAGE, MODULES);
-        const fit = await fitStage(page);
-        assert.ok(fit.scale < 1, `the bench fit draws the design smaller: ${fit.scale}`);
         await page.evalFn(() => window.__live.mount());
         await page.settle(6);
+        const scale = await page.fitScale();
+        assert.ok(scale < 1, `the bench fit draws the design smaller: ${scale}`);
         assert.deepEqual(page.pageErrors, [], 'the screen must mount with its stores attached');
         await page.evalFn((frame) => window.__live.pushDevices(frame), READY);
         await settleHold(page);
