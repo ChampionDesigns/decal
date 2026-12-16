@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "8d55f7dfd5a8e608d525f495c3b99e3ba2e23949ef2594a69e1cb80b8008d8bd",
+  "sourceSha256": "31fb8d0b9f114fea77200a4f2ee2142df0fb4c39b3e7978c0c52a45ba6c87d6a",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1311,6 +1311,7 @@
     "Off while the Piston Purge runs.": "Off while the Piston Purge runs.",
     "The machine is left empty of water afterwards. The pump then needs a Piston Purge before the next drink.": "The machine is left empty of water afterwards. The pump then needs a Piston Purge before the next drink.",
     "The machine did not take Stop. Try again.": "The machine did not take Stop. Try again.",
-    "The Piston Purge ended. The machine did not report its result.": "The Piston Purge ended. The machine did not report its result."
+    "The Piston Purge ended. The machine did not report its result.": "The Piston Purge ended. The machine did not report its result.",
+    "A firmware install is running.": "A firmware install is running."
   }
 }
