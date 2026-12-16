@@ -171,16 +171,47 @@ for (const [name, result] of [
     });
 }
 
-test('an older app that answers a dropped request with a plain 409 still shows the failure', async () => {
-    const transport = heldTransport();
-    const store = createMachineStateStore({ transport });
-    const first = store.request(MACHINE_STATE.ESPRESSO);
-    const stop = store.request(MACHINE_STATE.IDLE);
-    transport.calls[1].resolve(OK);
-    await stop;
+test('a plain 409 for the only request still shows the failure', async () => {
     const conflict = { ok: false, kind: 'http', status: 409, message: 'conflict', problem: null };
-    transport.calls[0].resolve(conflict);
-    await first;
-    assert.equal(store.get().status, REQUEST_STATUS.FAILED);
-    assert.equal(store.get().requested, MACHINE_STATE.ESPRESSO);
+    const store = createMachineStateStore({ transport: scriptedTransport(conflict) });
+    const state = await store.request(MACHINE_STATE.ESPRESSO);
+    assert.equal(state.status, REQUEST_STATUS.FAILED);
+    assert.equal(state.requested, MACHINE_STATE.ESPRESSO);
 });
+
+for (const [name, late] of [
+    ['OK', OK],
+    ['400', { ok: false, kind: 'http', status: 400, message: 'refused', problem: { error: 'block_no_scale' } }],
+    ['plain 409', { ok: false, kind: 'http', status: 409, message: 'conflict', problem: null }],
+    ['failure', { ok: false, kind: 'network', status: null, message: 'offline', problem: null }],
+]) {
+    test(`a late ${name} answer for an earlier request leaves the later one on record`, async () => {
+        const transport = heldTransport();
+        const store = createMachineStateStore({ transport });
+        const first = store.request(MACHINE_STATE.ESPRESSO);
+        const stop = store.request(MACHINE_STATE.IDLE);
+        transport.calls[1].resolve(OK);
+        await stop;
+        const before = store.get();
+        transport.calls[0].resolve(late);
+        const answer = await first;
+        assert.equal(store.get(), before);
+        assert.equal(answer, before);
+        assert.equal(store.get().status, REQUEST_STATUS.SENT);
+        assert.equal(store.get().requested, MACHINE_STATE.IDLE);
+    });
+
+    test(`a late ${name} answer for an earlier request leaves a later one that still sends`, async () => {
+        const transport = heldTransport();
+        const store = createMachineStateStore({ transport });
+        const first = store.request(MACHINE_STATE.ESPRESSO);
+        const stop = store.request(MACHINE_STATE.IDLE);
+        transport.calls[0].resolve(late);
+        await first;
+        assert.equal(store.get().status, REQUEST_STATUS.SENDING);
+        assert.equal(store.get().requested, MACHINE_STATE.IDLE);
+        transport.calls[1].resolve(OK);
+        await stop;
+        assert.equal(store.get().status, REQUEST_STATUS.SENT);
+    });
+}
