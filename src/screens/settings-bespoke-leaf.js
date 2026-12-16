@@ -621,9 +621,11 @@ export class SettingsBespokeLeaf extends UiElement {
         }
 
         .chip {
+            --_ui-chip-edge: max(var(--ui-border-w), var(--_ui-device-px, 0px));
             block-size: var(--ui-control-h);
             border-radius: var(--ui-radius);
-            border: var(--ui-border-w) solid var(--ui-line);
+            border: 0;
+            box-shadow: inset 0 0 0 var(--_ui-chip-edge) var(--ui-line);
             background-color: var(--_ui-chip-fill, var(--ui-fascia));
             min-inline-size: 0;
 
@@ -635,8 +637,8 @@ export class SettingsBespokeLeaf extends UiElement {
 
         .chip[aria-pressed="true"] {
             background-color: var(--_ui-chip-fill, var(--ui-fascia));
-            border-width: var(--ui-border-w-strong);
-            border-color: var(--ui-line-strong);
+            border: var(--ui-border-w) solid var(--ui-line-strong);
+            box-shadow: inset 0 0 0 var(--_ui-chip-edge) var(--ui-line-strong);
         }
 
         #status {
