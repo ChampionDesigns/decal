@@ -3655,6 +3655,25 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal((await view()).section, true);
             });
 
+            test('while the capability read has failed, a purge the machine reports keeps its page', async () => {
+                await serve(null);
+                await purgeIs(NEEDED);
+                await show('maintenance', 'maintenance-piston-purge');
+                const shown = await page.evalFn(() => {
+                    const screen = __settings.screen();
+                    return {
+                        selected: screen.leafId,
+                        listed: [...screen.shadowRoot.querySelectorAll('ui-nav-row, ui-subnav-row')]
+                            .some((row) => row.dataset.id === 'maintenance-piston-purge'),
+                    };
+                });
+                assert.equal(shown.listed, true, 'the Live notice sends the user to this page');
+                assert.equal(shown.selected, 'maintenance-piston-purge');
+                const drawn = await view();
+                assert.equal(drawn.section, true);
+                assert.equal(drawn.needed, 'The pump needs a Piston Purge — Cause: Transport Mode.');
+            });
+
             test('an unsupported Bengle and a DE1 have no page and no prompt', async () => {
                 for (const [served, cls] of [[OLD_BENGLE, 'bengle'], [[], 'de1']]) {
                     await serve(served);
