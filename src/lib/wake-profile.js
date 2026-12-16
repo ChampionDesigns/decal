@@ -62,7 +62,7 @@ export function wakeReadiness(state) {
 
 /**
  * The settled state a frame carries, or null. An error frame or a frame with no state is
- * a lost link, not a state, so a wake seen through a disconnect still counts.
+ * a gap, not a state, so a wake seen across it still counts.
  */
 export function settledState(state) {
     if (!isMachineState(state) || state === MACHINE_STATE.ERROR) return null;

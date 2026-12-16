@@ -245,6 +245,14 @@ function machineFeed() {
             last = { status: 'stale', value: undefined };
             for (const listener of listeners) listener(last);
         },
+        closed() {
+            last = { ...last, status: 'stale', staleLatched: true, sourceOpen: false };
+            for (const listener of listeners) listener(last);
+        },
+        unavailable() {
+            last = { ...last, status: 'unavailable', sourceOpen: false };
+            for (const listener of listeners) listener(last);
+        },
     };
 }
 
@@ -550,7 +558,7 @@ describe('loading the wake profile', () => {
         assert.equal(p.wake.get().reason, WAKE_SKIP.NEVER_AT_REST);
     });
 
-    test('a wake seen through a lost link still loads', async () => {
+    test('a wake seen across frames with no state still loads', async () => {
         const clock = fakeClock();
         const server = fakeDecaid();
         const p = page(server, clock);
@@ -561,6 +569,101 @@ describe('loading the wake profile', () => {
         p.feed.emit('idle');
         await clock.advance(WAKE_SETTLED_MS);
         assert.equal(server.loads(), 1);
+    });
+
+    for (const how of ['closed', 'unavailable']) {
+        test(`a link that comes back ${how} with the machine at rest loads nothing`, async () => {
+            const clock = fakeClock();
+            const server = fakeDecaid();
+            const p = page(server, clock);
+            await choose(p, WAKE.id);
+            await asleep(p, clock);
+            p.feed[how]();
+            await clock.flush();
+            p.feed.emit('idle');
+            await clock.advance(WAKE_SETTLE_LIMIT_MS);
+            assert.deepEqual(server.writes, []);
+            assert.equal(p.wake.get().status, WAKE_STATUS.IDLE);
+        });
+    }
+
+    test('a link that comes back with the machine asleep still loads on the next wake', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        await asleep(p, clock);
+        p.feed.closed();
+        await clock.flush();
+        p.feed.emit('sleeping');
+        await clock.flush();
+        p.feed.emit('idle');
+        await clock.advance(WAKE_SETTLED_MS);
+        assert.equal(server.loads(), 1);
+        assert.equal(p.wake.get().status, WAKE_STATUS.LOADED);
+    });
+
+    test('a machine change makes the next frame no wake', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        await asleep(p, clock);
+        p.wake.forget();
+        p.feed.emit('idle');
+        await clock.advance(WAKE_SETTLE_LIMIT_MS);
+        assert.deepEqual(server.writes, []);
+        assert.equal(p.wake.get().status, WAKE_STATUS.IDLE);
+    });
+
+    test('a machine change does not reuse the sleep mark of the machine before it', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        await asleep(p, clock);
+        const before = await p.storage.get(WAKE_MARK_KEY);
+        assert.notEqual(before ?? null, null);
+        p.wake.forget();
+
+        server.workflow = { ...server.workflow, profile: structuredClone(OTHER.profile) };
+        p.feed.emit('sleeping');
+        await clock.flush();
+        p.feed.emit('idle');
+        await clock.advance(WAKE_SETTLED_MS);
+        assert.equal(server.loads(), 1, 'the next machine is judged by its own workflow');
+    });
+
+    test('a machine change sends nothing to the store until the next machine sleeps', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        await asleep(p, clock);
+        const before = await p.storage.get(WAKE_MARK_KEY);
+        p.wake.forget();
+        await clock.flush();
+        assert.equal(await p.storage.get(WAKE_MARK_KEY), before);
+        p.feed.emit('idle');
+        await clock.flush();
+        assert.equal(await p.storage.get(WAKE_MARK_KEY), before);
+    });
+
+    test('a machine change stops a wake load that waits for rest', async () => {
+        const clock = fakeClock();
+        const server = fakeDecaid();
+        const p = page(server, clock);
+        await choose(p, WAKE.id);
+        await asleep(p, clock);
+        p.feed.emit('heating');
+        await clock.flush();
+        assert.equal(p.wake.get().status, WAKE_STATUS.WAITING);
+        p.wake.forget();
+        p.feed.emit('idle');
+        await clock.advance(WAKE_SETTLE_LIMIT_MS);
+        assert.deepEqual(server.writes, []);
+        assert.equal(p.wake.get().status, WAKE_STATUS.IDLE);
+        assert.equal(clock.pending(), 0);
     });
 
     test('a page started while the machine sleeps keeps the mark from before its reload', async () => {

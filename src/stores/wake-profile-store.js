@@ -4,6 +4,7 @@
 
 import { ARM_STATUS } from './profile-arm-store.js';
 import { LIBRARY_STATUS } from './profile-library-store.js';
+import { FEED_STATUS } from './feed-store.js';
 import { createStore } from './store.js';
 import { SURFACE } from './settings-store.js';
 import {
@@ -97,6 +98,7 @@ export function createWakeProfileStore({
     const publish = (fields) => store.set(Object.freeze({ ...EMPTY_STATE, ...fields, at: now() }));
 
     let lastSettled = null;
+    let replaced = false;
     let current = null;
     let generation = 0;
     let mark;
@@ -375,13 +377,24 @@ export function createWakeProfileStore({
         publish({ status: WAKE_STATUS.FAILED, profileId, title, attempts: WAKE_LOAD_ATTEMPTS, reached });
     }
 
+    function linkLost(state) {
+        if (!state || typeof state !== 'object') return false;
+        return state.sourceOpen === false || state.staleLatched === true
+            || state.status === FEED_STATUS.UNAVAILABLE;
+    }
+
     function onFrame(state) {
         if (stopped) return;
+        if (linkLost(state)) {
+            lastSettled = null;
+            return;
+        }
         const value = state && state.value && typeof state.value === 'object' ? state.value.state : undefined;
         const edge = sleepEdge(lastSettled, value);
-        const firstFrame = lastSettled === null;
+        const firstFrame = lastSettled === null && !replaced;
         const settled = settledState(value);
         if (settled !== null) {
+            replaced = false;
             lastSettled = settled;
             current = settled;
         }
@@ -406,6 +419,19 @@ export function createWakeProfileStore({
         start() {
             if (unwatch || stopped) return;
             unwatch = machine.subscribe(onFrame);
+        },
+
+        forget() {
+            if (stopped) return;
+            generation += 1;
+            lastSettled = null;
+            replaced = true;
+            current = null;
+            mark = undefined;
+            for (const cancel of timers) cancel();
+            timers.clear();
+            for (const waiter of [...restWaiters]) waiter(null);
+            publish({ status: WAKE_STATUS.IDLE });
         },
 
         clearFailure() {

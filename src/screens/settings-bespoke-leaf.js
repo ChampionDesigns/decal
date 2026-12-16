@@ -2650,7 +2650,11 @@ export class SettingsBespokeLeaf extends UiElement {
 
     #sensorConfirm(store, snapshot) {
         const t = this.#i18n.t;
-        const ask = this._sensorAsk?.shown?.generation === snapshot.generation ? this._sensorAsk : null;
+        const asked = this._sensorAsk;
+        const ask = asked?.shown?.generation === snapshot.generation
+            && (asked.action === 'reset' || snapshot.targets?.[asked.id]?.captured === asked.shown.captured)
+            ? asked
+            : null;
         const target = ask ? sensorTarget(ask.id) : null;
         const entry = target ? ask.shown : null;
         let question = '';

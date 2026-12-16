@@ -52,9 +52,12 @@ export function createMachineStateStore({ transport, logger = null, now = () => 
             const result = await callRoute(transport, 'putMachineStateByNewState', {
                 params: { newState: state },
             });
+            if (ticket !== latest) {
+                if (log && log.info) log.info(`state '${state}' answered after a later request`);
+                return store.get();
+            }
             if (isSuperseded(result)) {
                 if (log && log.info) log.info(`state '${state}' superseded`);
-                if (ticket !== latest) return store.get();
                 return store.set({ ...EMPTY_STATE, at: now() });
             }
             if (result.ok) {
