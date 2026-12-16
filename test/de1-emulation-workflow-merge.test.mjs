@@ -105,28 +105,16 @@ function build(startProfile) {
     return { transport, workflow, library };
 }
 
-describe('a profile load over a workflow that runs as a DE1', () => {
-    test('a profile without the key turns DE1 emulation off on the merged workflow', async () => {
-        const { transport, workflow, library } = build(EMULATED);
+describe('a profile load over a workflow that still carries the old DE1 emulation key', () => {
+    test('the loaded profile after the load is the record, though the workflow keeps the old key', async () => {
+        const { transport, library, workflow } = build(EMULATED);
         await workflow.load();
         await library.load();
         assert.equal(transport.current().profile.de1_emulation, true);
 
-        await library.arm('plain');
-
-        const merged = transport.current().profile;
-        assert.equal(merged.title, 'Plain');
-        assert.equal(merged.de1_emulation === true, false);
-        assert.equal(workflow.get().workflow.profile.de1_emulation === true, false);
-    });
-
-    test('the loaded profile after the load is the record without emulation', async () => {
-        const { library, workflow } = build(EMULATED);
-        await workflow.load();
-        await library.load();
-
         const state = await library.arm('plain');
         assert.ok(state);
+        assert.equal(transport.current().profile.title, 'Plain');
         assert.equal(library.get().loaded.id, 'plain');
     });
 
@@ -137,11 +125,19 @@ describe('a profile load over a workflow that runs as a DE1', () => {
 
         await library.arm('own-yield');
         assert.equal(transport.current().profile.target_weight, 40);
-        assert.equal('de1_emulation' in transport.current().profile, false);
         assert.equal(library.get().loaded.id, 'own-yield');
     });
 
-    test('every workflow body with a profile carries a boolean DE1 emulation value', async () => {
+    test('a record that has the old key is the loaded profile after its load', async () => {
+        const { library, workflow } = build(PLAIN);
+        await workflow.load();
+        await library.load();
+
+        await library.arm('emulated');
+        assert.equal(library.get().loaded.id, 'emulated');
+    });
+
+    test('no workflow body sends the old DE1 emulation key', async () => {
         const { transport, workflow, library } = build(EMULATED);
         await workflow.load();
         await library.load();
@@ -151,15 +147,6 @@ describe('a profile load over a workflow that runs as a DE1', () => {
 
         const withProfile = transport.puts.filter((body) => isObject(body.profile));
         assert.equal(withProfile.length, 3);
-        assert.deepEqual(withProfile.map((body) => body.profile.de1_emulation), [false, true, false]);
-    });
-
-    test('a profile with the key turns DE1 emulation on', async () => {
-        const { transport, workflow, library } = build(PLAIN);
-        await workflow.load();
-        await library.load();
-        await library.arm('emulated');
-        assert.equal(transport.current().profile.de1_emulation, true);
-        assert.equal(library.get().loaded.id, 'emulated');
+        assert.deepEqual(withProfile.map((body) => Object.hasOwn(body.profile, 'de1_emulation')), [false, false, false]);
     });
 });

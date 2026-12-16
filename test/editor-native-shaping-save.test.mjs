@@ -9,7 +9,6 @@ import { SAVE_STATUS } from '../src/stores/profile-editor-store.js';
 import {
     CHANGE_TELL, COMMIT_GESTURE, SAVE_OPERATION, changeCountOf, commitPlan,
 } from '../src/lib/editor-commit.js';
-import { withDe1Emulation } from '../src/lib/de1-emulation.js';
 import { checkNativeShaping } from '../src/lib/native-shaping-rules.js';
 
 const LOCATION = { hostname: '127.0.0.1', protocol: 'http:' };
@@ -224,17 +223,16 @@ describe('the native shaping block is saved with the profile', () => {
         });
     });
 
-    test('the block survives the DE1 emulation switch, on and off', async () => {
-        await withEditor(recipe({ native_shaping: SPEC_BLOCK }), async ({ boot, server }) => {
-            const on = withDe1Emulation(boot.profileEditor.get().record.profile, true);
-            const first = await save(boot, server, on);
-            assert.equal(first.sent.profile.de1_emulation, true);
-            assert.deepEqual(first.sent.profile.native_shaping, SPEC_BLOCK);
-            assert.deepEqual(server.workflowPuts.at(-1).profile.native_shaping, SPEC_BLOCK);
-            const off = withDe1Emulation(boot.profileEditor.get().record.profile, false);
-            const second = await save(boot, server, off);
-            assert.equal(second.sent.profile.de1_emulation, false);
-            assert.deepEqual(second.sent.profile.native_shaping, SPEC_BLOCK);
+    test('a profile loaded with the old DE1 emulation key saves the block and no key', async () => {
+        await withEditor(recipe({ native_shaping: SPEC_BLOCK, de1_emulation: true }), async ({ boot, server }) => {
+            const open = boot.profileEditor.get().record.profile;
+            assert.equal(open.de1_emulation, true, 'the record keeps the old key until it is saved');
+            const { sent } = await save(boot, server, { ...open, target_weight: 40 });
+            assert.equal(Object.hasOwn(sent.profile, 'de1_emulation'), false);
+            assert.deepEqual(sent.profile.native_shaping, SPEC_BLOCK);
+            const put = server.workflowPuts.at(-1);
+            assert.equal(Object.hasOwn(put.profile, 'de1_emulation'), false);
+            assert.deepEqual(put.profile.native_shaping, SPEC_BLOCK);
         });
     });
 

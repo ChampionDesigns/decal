@@ -263,7 +263,7 @@ test('the native shaping page at 1280x800', async (t) => {
             }));
             assert.deepEqual(both, {
                 caption: 'Pump curve on, 5 points · flow τ 0.50 s, both · pressure τ 0.50 s, both · τ₂ 0.00 s · ramp pressure 1.00 s, flow 0.00 s',
-                note: 'Bengle only; hidden in DE1 emulation.',
+                note: null,
             });
             const other = await row(block([], {
                 flow_tau: 2.5, flow_mode: 'rise', pressure_tau: 0, pressure_mode: 'fall',
@@ -306,7 +306,7 @@ test('the native shaping page at 1280x800', async (t) => {
             await page.evalFn(() => __ux.setBlock(null));
         });
 
-        await t.test('in DE1 emulation the button and the row are hidden and the Grind card takes the width', async () => {
+        await t.test('with the old DE1 emulation key true the button and the row stay and the Grind card keeps its width', async () => {
             await page.evalFn(async () => { __ux.screen().tab = 'chart'; await __ux.settle(); });
             const before = await page.box(`${CHART} >>> #grind-card`);
             await page.evalFn(async () => {
@@ -314,13 +314,13 @@ test('the native shaping page at 1280x800', async (t) => {
                 s._draft = { ...s._draft, de1_emulation: true };
                 await __ux.settle();
             });
-            const hidden = await page.evalFn(() => ({
+            const shown = await page.evalFn(() => ({
                 entry: Boolean(__ux.chart().shadowRoot.getElementById('shaping-entry')),
                 row: Boolean(__ux.screen().shadowRoot.querySelector('[data-row="native-shaping"]')),
             }));
-            assert.deepEqual(hidden, { entry: false, row: false });
+            assert.deepEqual(shown, { entry: true, row: true });
             const after = await page.box(`${CHART} >>> #grind-card`);
-            assert.ok(after.width > before.width + 40, `grind ${before.width} -> ${after.width}`);
+            assert.ok(Math.abs(after.width - before.width) < 1, `grind ${before.width} -> ${after.width}`);
             await page.evalFn(async () => {
                 const s = __ux.screen();
                 const next = { ...s._draft };

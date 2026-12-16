@@ -40,15 +40,11 @@ const VERSION_FIELD_WORDS = Object.freeze({
     target_weight: 'target weight',
     target_volume_count_start: 'volume count start',
     tank_temperature: 'tank temperature',
-    [DE1_EMULATION_KEY]: 'DE1 emulation',
     [NATIVE_SHAPING_KEY]: 'Native shaping',
 });
 import { EDITOR_LOAD_STATUS, SAVE_STATUS, VISIBILITY_WRITE } from 'src/stores/profile-editor-store.js';
 import { recordToEdit } from 'src/lib/app-intents.js';
-import {
-    DE1_EMULATION_KEY, de1EmulationBlockOf, de1EmulationOf, de1EmulationSupported,
-    nativeShapingShown, withDe1Emulation,
-} from 'src/lib/de1-emulation.js';
+import { isBengleMachine } from 'src/lib/bengle-machine.js';
 import { shownProfileName } from 'src/lib/profile-name.js';
 import { discardLine } from 'src/lib/editor-wording.js';
 import { CAPABILITY } from 'src/stores/capabilities-store.js';
@@ -439,7 +435,6 @@ export class EditorScreen extends UiElement {
 
     /** The draft as it was sent, so a later edit to it can be seen. */
     #submitted = null;
-    #sentDe1Emulation = null;
 
     /** The last save status announced, so one outcome is announced exactly once. */
     #announced = SAVE_STATUS.IDLE;
@@ -670,7 +665,7 @@ export class EditorScreen extends UiElement {
         const identity = this._draft !== null;
         const steps = this._draft && Array.isArray(this._draft.steps) ? this._draft.steps : null;
         const unseated = this.#unseated;
-        const shownName = identity ? shownProfileName(this._draft, this.boot?.capabilities, t('Untitled')) : '';
+        const shownName = identity ? shownProfileName(this._draft, t('Untitled')) : '';
 
         return html`
             <ui-page-header
@@ -775,7 +770,7 @@ export class EditorScreen extends UiElement {
                     .baseline=${this._state?.baseline ?? null}
                     .source=${this._opened}
                     ?active=${this.tab === CHART_TAB && !unseated}
-                    ?shaping=${nativeShapingShown(this._draft, this.boot?.capabilities)}
+                    ?shaping=${isBengleMachine(this.boot?.capabilities)}
                     ?dirty=${this.#count > 0}
                     ?saving=${this.#saving}
                     @chart-shot-load=${this.#onChartShotLoad}
@@ -993,14 +988,12 @@ export class EditorScreen extends UiElement {
             if (status !== SAVE_STATUS.SAVING && status !== SAVE_STATUS.IDLE) {
                 this.#pending = null;
                 this.#submitted = null;
-                const sentDe1Emulation = this.#sentDe1Emulation;
-                this.#sentDe1Emulation = null;
                 if (status === SAVE_STATUS.SAVED && editedSinceSubmitting) {
                     this.#sayNewerEditsKept();
                 } else {
                     this.#announce(state);
                 }
-                if (status === SAVE_STATUS.SAVED) this.#sayWhatWasNotStored(state, sentDe1Emulation);
+                if (status === SAVE_STATUS.SAVED) this.#sayWhatWasNotStored(state);
 
                 if (status === SAVE_STATUS.SAVED && editedSinceSubmitting) {
                     this.#closeOnSaved = false;
@@ -1247,7 +1240,6 @@ export class EditorScreen extends UiElement {
                     'The machine takes this from the profile each time it loads.',
                     this.#onTankTemperature,
                 )}
-                ${this.#de1EmulationRow()}
                 ${this.#nativeShapingRow()}
 
                 <p class="group ui-microcap">${t('The limiters')}</p>
@@ -1316,40 +1308,15 @@ export class EditorScreen extends UiElement {
             </ui-settings-row>`;
     }
 
-    #de1EmulationRow() {
-        if (!de1EmulationSupported(this.boot?.capabilities)) return nothing;
-        const t = this.#i18n.t;
-        const draft = this._draft;
-        const blocked = de1EmulationBlockOf(draft?.steps) !== null;
-        return html`
-            <ui-settings-row
-                data-row="de1-emulation"
-                heading=${t('DE1 emulation')}
-                caption=${blocked
-                    ? t('Not available: this profile has a power, lever or hold step.')
-                    : t('Makes this profile behave like a 240 V Decent DE1: the pump flow falls as the pressure rises, and pressure steps rise slowly. Off uses the Bengle\'s own control.')}
-            >
-                <ui-switch
-                    id="field-de1-emulation"
-                    data-profile-key=${DE1_EMULATION_KEY}
-                    data-blocked=${blocked ? 'true' : 'false'}
-                    .checked=${de1EmulationOf(draft)}
-                    ?disabled=${blocked}
-                    @change=${this.#onDe1EmulationSwitch}
-                ></ui-switch>
-            </ui-settings-row>`;
-    }
-
     #nativeShapingRow() {
         const draft = this._draft;
-        if (!draft || !nativeShapingShown(draft, this.boot?.capabilities)) return nothing;
+        if (!draft || !isBengleMachine(this.boot?.capabilities)) return nothing;
         const t = this.#i18n.t;
         return html`
             <ui-settings-row
                 data-row="native-shaping"
                 heading=${t('Native shaping')}
                 caption=${this.#nativeShapingSummary(draft[NATIVE_SHAPING_KEY])}
-                note=${t('Bengle only; hidden in DE1 emulation.')}
             >
                 <ui-button
                     id="shaping-edit-settings"
@@ -1404,12 +1371,6 @@ export class EditorScreen extends UiElement {
         if (block === null) delete next[NATIVE_SHAPING_KEY];
         else next[NATIVE_SHAPING_KEY] = block;
         this._draft = next;
-    };
-
-    #onDe1EmulationSwitch = (event) => {
-        event.stopPropagation();
-        if (!this._draft || de1EmulationBlockOf(this._draft.steps) !== null) return;
-        this._draft = withDe1Emulation(this._draft, event.detail?.checked === true);
     };
 
     get #libraryFace() {
@@ -1563,7 +1524,7 @@ export class EditorScreen extends UiElement {
         }
         return others.map((record) => {
             const when = shotClock(record.updatedAt ?? record.createdAt);
-            const title = shownProfileName(record.profile, this.boot?.capabilities, t('Untitled'));
+            const title = shownProfileName(record.profile, t('Untitled'));
             const stamp = when.ok ? `${title} · ${when.dateSummary} ${when.time}` : title;
             const changed = this.#versionChangeLine(record, state?.records ?? []);
 
@@ -1718,8 +1679,6 @@ export class EditorScreen extends UiElement {
         if (!body) return this.#nothingToSave(plan);
         this.#pending = plan.operation;
         this.#submitted = plan.operation === SAVE_OPERATION.NEW_VERSION ? body : null;
-        this.#sentDe1Emulation = typeof body?.[DE1_EMULATION_KEY] === 'boolean'
-            ? body[DE1_EMULATION_KEY] : null;
         Promise.resolve(this.#store[plan.operation](body))
             .catch((error) => this.#saveThrew(error));
 
@@ -1748,7 +1707,6 @@ export class EditorScreen extends UiElement {
     #saveThrew(error) {
         this.#pending = null;
         this.#submitted = null;
-        this.#sentDe1Emulation = null;
         this.#closeOnSaved = false;
         this.#log('error', `editor: the save threw — ${error?.message ?? error}`);
         this.#store?.clearSave?.();
@@ -1761,15 +1719,11 @@ export class EditorScreen extends UiElement {
         );
     }
 
-    #sayWhatWasNotStored(state, sentDe1Emulation) {
+    #sayWhatWasNotStored(state) {
         const t = this.#i18n.t;
         if (state?.savedHidden === true) {
             this.#toast(t('The saved version is still hidden, so favourites stay on the version you opened.'),
                 'warn');
-        }
-        const served = state?.record?.profile ?? null;
-        if (sentDe1Emulation !== null && served && de1EmulationOf(served) !== sentDe1Emulation) {
-            this.#toast(t('This Decaid Lab did not store DE1 emulation.'), 'warn');
         }
     }
 
