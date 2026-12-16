@@ -147,10 +147,14 @@ export function shownOnMachine(node, machineClass) {
     return node.machines.includes(machineClass);
 }
 
+const SHOWN_ONLY_WHEN_PRESENT = new Set(['pistonPurge']);
+
 export function leafShownOn(leaf, machineClass, capability = null) {
     const required = LEAF_CAPABILITIES[leaf?.id];
-    return shownOnMachine(leaf, machineClass)
-        && (!required || capability?.(required) !== 'absent');
+    if (!shownOnMachine(leaf, machineClass)) return false;
+    if (!required || typeof capability !== 'function') return true;
+    const answer = capability(required);
+    return SHOWN_ONLY_WHEN_PRESENT.has(required) ? answer === 'present' : answer !== 'absent';
 }
 
 export function rowShownOn(row, machineClass) {

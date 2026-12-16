@@ -396,7 +396,7 @@ describe('progress, stop and the result', () => {
         machine.show(MACHINE_STATE.IDLE);
         assert.equal(store.get().outcome, null);
         assert.deepEqual(clock.pending(), [RESULT_WINDOW_MS]);
-        body = { supported: true, status: stopped };
+        body = { supported: true, status: { ...stopped, cause: 'service', causeCode: 2, raw: 0x03000201 } };
         await clock.fire();
         await tick();
         assert.equal(store.get().outcome.kind, OUTCOME.RESULT);
@@ -668,14 +668,208 @@ describe('a purge that ends with a park', () => {
         assert.equal(store.get().outcome?.kind, OUTCOME.SUCCESS);
     });
 
-    test('done with the flag still set at the end of the wait shows the result Done, not a success', async () => {
+    test('done with the flag still set at the end of the wait is the park read: not known, and not a success', async () => {
         const { store, machine, clock } = await runToPark();
         machine.show(MACHINE_STATE.IDLE);
         await tick();
         await clock.fire();
         await tick();
-        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'done' });
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.UNKNOWN, result: null });
         assert.equal(store.get().needed, true);
         assert.deepEqual(clock.pending(), []);
+    });
+});
+
+describe('a Stop whose answer is still open when the queue ends', () => {
+    async function queuedWithOpenStop() {
+        let release;
+        const parts = rig({ idleAnswer: () => new Promise((done) => { release = done; }) });
+        await parts.store.load();
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await parts.store.start();
+        parts.machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
+        assert.equal(parts.store.get().phase, PURGE_PHASE.QUEUED);
+        const seen = [];
+        parts.store.subscribe((s) => seen.push(s));
+        const pending = parts.store.stop();
+        parts.machine.show(MACHINE_STATE.IDLE);
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        return { ...parts, seen, pending, release: (value) => release(value) };
+    }
+
+    const showedStopped = (seen) => seen.some((s) => s.phase === PURGE_PHASE.FINISHED
+        && s.outcome && s.outcome.result === 'stopped');
+
+    test('no Stopped before the answer, and Stopped when the answer says the stop took', async () => {
+        const { store, seen, pending, release } = await queuedWithOpenStop();
+        assert.equal(showedStopped(seen), false, 'nothing says Stopped while the answer is open');
+        assert.notEqual(store.get().phase, PURGE_PHASE.REFUSED);
+        release(true);
+        await pending;
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'stopped' });
+        assert.equal(store.get().stopFailed, false);
+        assert.equal(store.get().refusal, null);
+    });
+
+    test('a Stop the app does not take shows the failure, and never Stopped', async () => {
+        const { store, seen, pending, release } = await queuedWithOpenStop();
+        release(false);
+        await pending;
+        assert.equal(showedStopped(seen), false, 'Stopped is never shown');
+        assert.equal(store.get().stopFailed, true);
+        assert.equal(store.get().phase, PURGE_PHASE.REFUSED);
+        assert.equal(store.get().outcome, null);
+    });
+
+    test('a Stop request that throws shows the failure, and never Stopped', async () => {
+        let fail;
+        const { store, machine } = rig({ idleAnswer: () => new Promise((_, reject) => { fail = reject; }) });
+        await store.load();
+        machine.show(MACHINE_STATE.IDLE);
+        await store.start();
+        machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
+        const seen = [];
+        store.subscribe((s) => seen.push(s));
+        const pending = store.stop();
+        machine.show(MACHINE_STATE.IDLE);
+        fail(new Error('down'));
+        await pending;
+        assert.equal(showedStopped(seen), false);
+        assert.equal(store.get().stopFailed, true);
+        assert.equal(store.get().phase, PURGE_PHASE.REFUSED);
+    });
+});
+
+describe('a read at the end of the wait that is not this purge\'s result', () => {
+    async function runWithBody(first, last) {
+        let body = { supported: true, status: first };
+        const parts = rig({ get: () => ok(body) });
+        await parts.store.load();
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await parts.store.start();
+        parts.machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_CHECK);
+        body = { supported: true, status: last };
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        assert.equal(parts.store.get().outcome, null);
+        await parts.clock.fire();
+        await tick();
+        return parts;
+    }
+
+    test('an earlier purge that ended done is not shown as this purge\'s success', async () => {
+        const earlier = status({ purgeRequired: false, lastResult: 'done', lastResultCode: 1, raw: 0x01000000 });
+        const { store, clock } = await runWithBody(earlier, earlier);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.UNKNOWN, result: null });
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('an earlier result that is the same as the start read is not known', async () => {
+        const earlier = status({ lastResult: 'timeLimit', lastResultCode: 2, raw: 0x02000101 });
+        const { store } = await runWithBody(earlier, earlier);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.UNKNOWN, result: null });
+    });
+
+    test('a read with a purge stage at the end of the wait is not known', async () => {
+        const staged = status({ stage: 'pistonPurgeFlush', stageCode: 0x55, lastResult: 'stopped', lastResultCode: 3, raw: 0x03550101 });
+        const { store } = await runWithBody(status(), staged);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.UNKNOWN, result: null });
+    });
+
+    test('a new result at the end of the wait is still this purge\'s result', async () => {
+        const earlier = status({ purgeRequired: false, lastResult: 'done', lastResultCode: 1, raw: 0x01000000 });
+        let body = { supported: true, status: earlier };
+        const { store, machine, clock } = rig({ get: () => ok(body) });
+        await store.load();
+        machine.show(MACHINE_STATE.IDLE);
+        await store.start();
+        machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_CHECK);
+        machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        body = { supported: true, status: status({ lastResult: 'lowWater', lastResultCode: 9, raw: 0x09000101 }) };
+        await clock.fire();
+        await tick();
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'lowWater' });
+    });
+});
+
+describe('two Stop presses', () => {
+    async function queuedWithTwoStops() {
+        const answers = [];
+        const parts = rig({ idleAnswer: () => new Promise((done) => { answers.push(done); }) });
+        await parts.store.load();
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await parts.store.start();
+        parts.machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
+        const seen = [];
+        parts.store.subscribe((s) => seen.push(s));
+        const first = parts.store.stop();
+        const second = parts.store.stop();
+        await tick();
+        return { ...parts, seen, first, second, answers };
+    }
+
+    test('a taken Stop, then a Stop not taken, while queued: Stopped when the queue ends', async () => {
+        const { store, machine, first, second, answers } = await queuedWithTwoStops();
+        answers[0](true);
+        await first;
+        answers[1](false);
+        await second;
+        machine.show(MACHINE_STATE.IDLE);
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'stopped' });
+        assert.equal(store.get().stopFailed, false);
+    });
+
+    test('a Stop not taken while another is open, then the queue ends, then the other is taken: Stopped', async () => {
+        const { store, machine, seen, first, second, answers } = await queuedWithTwoStops();
+        answers[1](false);
+        await second;
+        machine.show(MACHINE_STATE.IDLE);
+        assert.equal(store.get().phase, PURGE_PHASE.QUEUED, 'the open Stop is still waited for');
+        answers[0](true);
+        await first;
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'stopped' });
+        assert.ok(!seen.some((s) => s.phase === PURGE_PHASE.REFUSED));
+    });
+
+    test('both Stops not taken after the queue ends: the failure, and never Stopped', async () => {
+        const { store, machine, seen, first, second, answers } = await queuedWithTwoStops();
+        machine.show(MACHINE_STATE.IDLE);
+        answers[0](false);
+        await first;
+        assert.equal(store.get().phase, PURGE_PHASE.QUEUED);
+        answers[1](false);
+        await second;
+        assert.equal(store.get().phase, PURGE_PHASE.REFUSED);
+        assert.equal(store.get().stopFailed, true);
+        assert.ok(!seen.some((s) => s.outcome && s.outcome.result === 'stopped'));
+    });
+});
+
+describe('the contract row for the start', () => {
+    test('it names both 409 bodies, and the store reads them as the row says', async () => {
+        const { readFileSync } = await import('node:fs');
+        const contracts = JSON.parse(readFileSync(new URL('../src/data/CONTRACTS.json', import.meta.url), 'utf8'));
+        const row = contracts.rest.find((entry) => entry.id === 'postMachinePistonPurge');
+        assert.match(row.responseShape, new RegExp(`type:'${UNSUPPORTED_BODY.type}'`));
+        assert.match(row.responseShape, new RegExp(`error:'${SUPERSEDED_BODY.error}'`));
+        const gate = row.gates.find((g) => g.kind === 'two-409-bodies');
+        assert.ok(gate.meaning.includes(UNSUPPORTED_BODY.type));
+        assert.ok(gate.meaning.includes(SUPERSEDED_BODY.error));
+
+        const unsupported = rig({ post: conflict(UNSUPPORTED_BODY) });
+        await unsupported.store.load();
+        await unsupported.store.start();
+        assert.equal(unsupported.store.get().supported, false);
+
+        const superseded = rig({ post: conflict(SUPERSEDED_BODY) });
+        await superseded.store.load();
+        await superseded.store.start();
+        assert.equal(superseded.store.get().supported, true);
+        assert.equal(superseded.store.get().phase, PURGE_PHASE.IDLE);
     });
 });

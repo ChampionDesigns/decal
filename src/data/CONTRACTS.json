@@ -2277,7 +2277,7 @@
         "query": [],
         "body": null
       },
-      "responseShape": "202 {requestSent:true} once _controller.requestMachineState(MachineState.pistonPurge) resolves (de1handler.dart:204-210); 409 {error:'pistonPurge not supported by the connected machine', type:'piston_purge_unsupported'} when the machine does not support it, answered before the request (:206, :875-878), and again from _mapDe1WriteErrors (:807-808) if the machine changes before the write; 503 {error:'Machine write queue is full', message} (:781-785); 503 {error:'Machine operation refused', message} (:802-806); 504 {error} on a BLE or endpoint timeout (:796-799); 500 {error} with no machine connected (:800-801); 500 {error, st} otherwise (:809-810), new at 1be297a4",
+      "responseShape": "202 {requestSent:true} once _controller.requestMachineState(MachineState.pistonPurge) resolves (de1handler.dart:204-210); 409 {error:'pistonPurge not supported by the connected machine', type:'piston_purge_unsupported'} when the machine does not support it, answered before the request (:206, :875-878), and again from _mapDe1WriteErrors (:807-808) if the machine changes before the write; 409 {error:'Machine write was superseded', message} from the same mapper (:786-790), which this pin cannot reach on this route: requestMachineState sends every state but idle through runDeviceWrite (de1_controller.dart:869), which sets no coalescingKey (:477-487), and only a write with a key is superseded (de1_controller.governor.dart:83-104); 503 {error:'Machine write queue is full', message} (:781-785); 503 {error:'Machine operation refused', message} (:802-806); 504 {error} on a BLE or endpoint timeout (:796-799); 500 {error} with no machine connected (:800-801); 500 {error, st} otherwise (:809-810), new at 1be297a4",
       "handlerSymbol": "De1Handler.addRoutes (inline POST /api/v1/machine/pistonPurge)",
       "handlerFile": "lib/src/services/webserver/de1handler.dart",
       "checkedCommit": "1be297a406da7355a037ade7d5a29cc737e17c44",
@@ -2290,6 +2290,11 @@
           "kind": "a-202-is-not-a-purge",
           "meaning": "the 202 says the state request was sent. The firmware sends no reply when it refuses the request, so the machine state on the snapshot is the only answer",
           "action": "wait a few seconds for the pistonPurge state (or Busy, then pistonPurge); without it, show that the machine refused."
+        },
+        {
+          "kind": "two-409-bodies",
+          "meaning": "a 409 has two bodies. type piston_purge_unsupported (de1handler.dart:875-878) says the connected machine has no Piston Purge. error 'Machine write was superseded' (de1handler.dart:786-790) says a later state request replaced the start before it was sent",
+          "action": "on piston_purge_unsupported, mark the purge unsupported and close the pistonPurge socket. On any other 409, the superseded body included, end the start and go back to idle with support kept, so the notice and the start control stay."
         }
       ],
       "retires": [],
