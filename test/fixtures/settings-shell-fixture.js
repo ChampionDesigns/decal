@@ -1546,6 +1546,12 @@ function createFixtureTransport() {
                             type: 'piston_purge_unsupported',
                         });
                     }
+                    if (SERVER.pistonPurgePost === 'superseded') {
+                        return fail(409, {
+                            error: 'Machine write was superseded',
+                            message: 'MachineStateRequestSupersededException: idle',
+                        });
+                    }
                     return ok({ requestSent: true }, 202);
 
                 case 'GET /machine/cupWarmer':

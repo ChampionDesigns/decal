@@ -3595,6 +3595,33 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal((await view()).section, false);
             });
 
+            test('a start that a Stop superseded keeps the page, the prompt and the Start button', async () => {
+                await serve(BENGLE);
+                await machineIs('idle', 'idle');
+                await purgeIs(NEEDED, { post: 'superseded' });
+                await open();
+                const { posts } = await state();
+                await press();
+                await confirm();
+                const after = await state();
+                assert.equal(after.posts, posts + 1);
+                assert.equal(after.supported, true);
+                assert.equal(after.needed, true);
+                assert.equal(after.phase, 'idle');
+                const shown = await view();
+                assert.equal(shown.section, true);
+                assert.equal(shown.needed, 'The pump needs a Piston Purge — Cause: Transport Mode.');
+                assert.equal(shown.action, 'Start');
+                assert.equal(shown.actionDisabled, false);
+                assert.equal(shown.refusal, null);
+                assert.equal(shown.result, null);
+                assert.equal(shown.status, null);
+                assert.equal(await page.evalFn(() => {
+                    const node = window.__settings.bespokeEl().shadowRoot.getElementById('piston-purge-needed');
+                    return node ? node.getBoundingClientRect().height > 0 : false;
+                }), true, 'the prompt is on screen');
+            });
+
             test('Transport Mode warns about the purge only where the machine has one', async () => {
                 await serve(BENGLE);
                 await purgeIs(NEEDED);

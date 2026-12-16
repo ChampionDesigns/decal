@@ -21,6 +21,12 @@ export const START_WINDOW_MS = 5000;
 export const QUEUED_WINDOW_MS = 30000;
 export const RESULT_WINDOW_MS = 10000;
 
+const UNSUPPORTED_TYPE = 'piston_purge_unsupported';
+
+const saysUnsupported = (result) => result.status === 409
+    && Boolean(result.problem) && typeof result.problem === 'object'
+    && result.problem.type === UNSUPPORTED_TYPE;
+
 const EMPTY = Object.freeze({
     supported: null,
     status: null,
@@ -285,9 +291,15 @@ export function createPistonPurgeStore({
             if (mine !== epoch) return store.get();
             if (store.get().phase !== PURGE_PHASE.SENDING) return store.get();
             if (!result.ok) {
-                if (result.status === 409) {
+                if (saysUnsupported(result)) {
                     closeSocket();
                     return patch({ supported: false, status: null, phase: PURGE_PHASE.IDLE });
+                }
+                if (result.status === 409) {
+                    stopRequested = false;
+                    return patch({
+                        phase: PURGE_PHASE.IDLE, step: -1, refusal: null, outcome: null, error: null, stopFailed: false,
+                    });
                 }
                 if (log && log.warn) log.warn(`piston purge request failed: ${result.message}`);
                 return patch({ phase: PURGE_PHASE.FAILED, error: result.status ?? null });
