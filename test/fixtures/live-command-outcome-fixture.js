@@ -65,6 +65,13 @@ const BLOCK_NO_SCALE = {
     details: 'No scale detected, blocking espresso request', type: 'block_no_scale',
 };
 
+const SUPERSEDED = {
+    error: 'Machine write was superseded',
+    message: 'MachineStateRequestSupersededException: an idle request superseded the queued request; it was not sent to the machine',
+};
+
+const queued = [];
+
 const kv = new Map();
 
 const scriptedFetch = async (input, init = {}) => {
@@ -194,6 +201,7 @@ const api = {
         tareAnswer = null;
         commands.length = 0;
         tares.length = 0;
+        queued.length = 0;
         kv.clear();
         dialled.clear();
         boot = null;
@@ -236,6 +244,31 @@ const api = {
     hangCommands() { stateAnswer = () => new Promise(() => {}); return true; },
 
     acceptCommands() { stateAnswer = null; return true; },
+
+    queueCommands() {
+        stateAnswer = (state) => (state === 'idle'
+            ? json(null)
+            : new Promise((answer) => { queued.push(answer); }));
+        return true;
+    },
+
+    async supersedeQueued({ wait = 220 } = {}) {
+        for (const answer of queued.splice(0)) answer(json(SUPERSEDED, 409));
+        await settled(wait);
+        return notices();
+    },
+
+    shownText() {
+        const parts = [];
+        const walk = (root) => {
+            for (const node of root.querySelectorAll('*')) {
+                if (node.shadowRoot) walk(node.shadowRoot);
+            }
+            parts.push(root.textContent ?? '');
+        };
+        walk(screen.shadowRoot);
+        return parts.join(' ').replace(/\s+/g, ' ');
+    },
 
     refuseTare(details = 'Tare blocked: a shot is in progress') {
         tareAnswer = () => json({ details, type: 'block_tare_during_shot' }, 400);
