@@ -98,6 +98,7 @@ export function createWakeProfileStore({
     const publish = (fields) => store.set(Object.freeze({ ...EMPTY_STATE, ...fields, at: now() }));
 
     let lastSettled = null;
+    let replaced = false;
     let current = null;
     let generation = 0;
     let mark;
@@ -390,9 +391,10 @@ export function createWakeProfileStore({
         }
         const value = state && state.value && typeof state.value === 'object' ? state.value.state : undefined;
         const edge = sleepEdge(lastSettled, value);
-        const firstFrame = lastSettled === null;
+        const firstFrame = lastSettled === null && !replaced;
         const settled = settledState(value);
         if (settled !== null) {
+            replaced = false;
             lastSettled = settled;
             current = settled;
         }
@@ -423,13 +425,13 @@ export function createWakeProfileStore({
             if (stopped) return;
             generation += 1;
             lastSettled = null;
+            replaced = true;
             current = null;
             mark = undefined;
             for (const cancel of timers) cancel();
             timers.clear();
             for (const waiter of [...restWaiters]) waiter(null);
             publish({ status: WAKE_STATUS.IDLE });
-            return writeMark(null);
         },
 
         clearFailure() {
