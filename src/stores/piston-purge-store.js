@@ -77,6 +77,7 @@ export function createPistonPurgeStore({
     let stopRequested = false;
     let stopTaken = false;
     let leftQueue = false;
+    let openStops = 0;
     let before = null;
     let startRaw = null;
     let cancelTimer = null;
@@ -131,6 +132,7 @@ export function createPistonPurgeStore({
         stopRequested = false;
         stopTaken = false;
         leftQueue = false;
+        openStops = 0;
     };
 
     const refuse = (extra = {}) => {
@@ -328,6 +330,7 @@ export function createPistonPurgeStore({
             if (typeof requestIdle !== 'function') return store.get();
             const mine = epoch;
             stopRequested = true;
+            openStops += 1;
             let sent = false;
             try {
                 sent = (await requestIdle()) === true;
@@ -335,6 +338,7 @@ export function createPistonPurgeStore({
                 if (log && log.warn) log.warn(`piston purge stop threw: ${error && error.message}`);
             }
             if (mine !== epoch) return store.get();
+            openStops = Math.max(0, openStops - 1);
             const ended = leftQueue && store.get().phase === PURGE_PHASE.QUEUED;
             if (sent) {
                 stopTaken = true;
@@ -342,6 +346,8 @@ export function createPistonPurgeStore({
                 else patch({ stopFailed: false });
                 return store.get();
             }
+            if (openStops > 0) return store.get();
+            if (stopTaken && store.get().phase === PURGE_PHASE.QUEUED) return store.get();
             if (ended) {
                 refuse({ stopFailed: true });
                 return store.get();

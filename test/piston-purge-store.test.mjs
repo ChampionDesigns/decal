@@ -795,6 +795,61 @@ describe('a read at the end of the wait that is not this purge\'s result', () =>
     });
 });
 
+describe('two Stop presses', () => {
+    async function queuedWithTwoStops() {
+        const answers = [];
+        const parts = rig({ idleAnswer: () => new Promise((done) => { answers.push(done); }) });
+        await parts.store.load();
+        parts.machine.show(MACHINE_STATE.IDLE);
+        await parts.store.start();
+        parts.machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
+        const seen = [];
+        parts.store.subscribe((s) => seen.push(s));
+        const first = parts.store.stop();
+        const second = parts.store.stop();
+        await tick();
+        return { ...parts, seen, first, second, answers };
+    }
+
+    test('a taken Stop, then a Stop not taken, while queued: Stopped when the queue ends', async () => {
+        const { store, machine, first, second, answers } = await queuedWithTwoStops();
+        answers[0](true);
+        await first;
+        answers[1](false);
+        await second;
+        machine.show(MACHINE_STATE.IDLE);
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'stopped' });
+        assert.equal(store.get().stopFailed, false);
+    });
+
+    test('a Stop not taken while another is open, then the queue ends, then the other is taken: Stopped', async () => {
+        const { store, machine, seen, first, second, answers } = await queuedWithTwoStops();
+        answers[1](false);
+        await second;
+        machine.show(MACHINE_STATE.IDLE);
+        assert.equal(store.get().phase, PURGE_PHASE.QUEUED, 'the open Stop is still waited for');
+        answers[0](true);
+        await first;
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
+        assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'stopped' });
+        assert.ok(!seen.some((s) => s.phase === PURGE_PHASE.REFUSED));
+    });
+
+    test('both Stops not taken after the queue ends: the failure, and never Stopped', async () => {
+        const { store, machine, seen, first, second, answers } = await queuedWithTwoStops();
+        machine.show(MACHINE_STATE.IDLE);
+        answers[0](false);
+        await first;
+        assert.equal(store.get().phase, PURGE_PHASE.QUEUED);
+        answers[1](false);
+        await second;
+        assert.equal(store.get().phase, PURGE_PHASE.REFUSED);
+        assert.equal(store.get().stopFailed, true);
+        assert.ok(!seen.some((s) => s.outcome && s.outcome.result === 'stopped'));
+    });
+});
+
 describe('the contract row for the start', () => {
     test('it names both 409 bodies, and the store reads them as the row says', async () => {
         const { readFileSync } = await import('node:fs');
