@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "89eb6f516ba316763d62a1ecdf1acf3f452e830994fada1cabd8f005b44e472b",
+  "sourceSha256": "e2c9a8128feb5852bc82e44138e6b864024b0fda44dd85e70654cdfff177aa3e",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",

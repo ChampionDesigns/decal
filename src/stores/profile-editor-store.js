@@ -34,6 +34,17 @@ export const SAVE_STATUS = Object.freeze({
     MATCHED: 'matched',
 });
 
+export const UNTITLED_REFUSAL = Object.freeze({
+    kind: 'untitled',
+    error: 'A profile needs a name.',
+    message: '',
+});
+
+function hasNoName(profile) {
+    if (!profile || typeof profile !== 'object') return false;
+    return typeof profile.title !== 'string' || profile.title.trim() === '';
+}
+
 export const VISIBILITY_WRITE = Object.freeze({
     /** Nothing has been written this session — the RECORD is what the switch reads. */
     IDLE: 'idle',
@@ -146,6 +157,18 @@ export function createProfileEditorStore({
             baseline: record && typeof record === 'object' ? record.profile ?? null : null,
             lineage: lineageFactsOf(record),
             visibility: NO_VISIBILITY_WRITE,
+            at: now(),
+        });
+    }
+
+    function refuseUntitled() {
+        log.info('profile save refused before sending: the profile has no name');
+        patch({ ...SAVE_STARTED, at: now() });
+        return patch({
+            save: SAVE_STATUS.REFUSED,
+            report: null,
+            refusal: UNTITLED_REFUSAL,
+            error: null,
             at: now(),
         });
     }
@@ -321,6 +344,7 @@ export function createProfileEditorStore({
         },
 
         async saveAsNewVersion(profile, { metadata = undefined, parentId = undefined } = {}) {
+            if (hasNoName(profile ?? {})) return refuseUntitled();
             const before = store.get().record;
             const parent = parentId === undefined
                 ? (before && typeof before === 'object' ? before.id ?? null : null)
@@ -367,6 +391,7 @@ export function createProfileEditorStore({
                 ? (before && typeof before === 'object' ? before.id ?? null : null)
                 : id;
             if (!wanted) return store.get();
+            if (hasNoName(profile)) return refuseUntitled();
             patch({ ...SAVE_STARTED, at: now() });
             const result = await callRoute(transport, 'putProfilesById', {
                 params: { id: wanted },

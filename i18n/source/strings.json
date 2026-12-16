@@ -8,7 +8,7 @@
     {"key":"A preset sets Spring and Give together, and does not change the start pressure. Classic starts strong and then eases. Gentle has more give, so it is more forgiving of an uneven puck. Firm has less give, so the pressure follows the curve more closely.","note":"Lever dialog: help text for the three feel presets."},
     {"key":"A feel preset changes Spring and Give only. P0 stays as you set it.","note":"Lever dialog: the preset invariant, said on screen. A feel preset writes leverSpring and leverGive and never P0."},
     {"key":"A newer image is available","note":"the firmware headline when updateAvailable is true."},
-    {"key":"A profile needs a name.","note":"Editor rename dialog: the refusal shown at the field when Save is pressed with an empty or whitespace-only title. A full sentence with its stop, because it is a statement to the reader and not a field label."},
+    {"key":"A profile needs a name.","note":"Profile editor: the refusal shown when Save is pressed with an empty or whitespace-only title, at the field of the rename dialog and as a notice from the Settings panel. A full sentence with its stop, because it is a statement to the reader and not a field label."},
     {"key":"A value is stored.","note":"a secure plugin setting that holds a value, on a form this skin can only read."},
     {"key":"Above"},
     {"key":"Accessories"},
