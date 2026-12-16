@@ -1412,7 +1412,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.ok(got, 'the theme bank is not on the Skin leaf');
                 assert.deepEqual(got.items.map((item) => item.label), ['Dark', 'Light']);
                 assert.equal(got.role, 'radiogroup', 'the same aria spelling Slate used');
-                near(got.height, 64 - 2 * 1 + 2 * snapped(1, got.scale), 'the bank floor is --ui-control-h');
+                near(got.height, 64 - 2 * 1 + 2 * snapped(1, got.scale), 'the bank floor is --ui-control-h', 0.03);
                 /* cmp-sm-2's fix, on the leaf that landed after it: n equal cells with a
                  * real box, not two hairlines. */
                 assert.ok(got.width > 100, `the bank measured ${got.width}px`);

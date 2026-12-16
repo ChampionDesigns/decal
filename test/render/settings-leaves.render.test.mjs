@@ -440,7 +440,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const [bank] = (await bankWalk(page)).filter((b) => b.row === 'machine-steam-stop');
                 assert.ok(bank, 'the steam-stop row must carry a bank');
 
-                near(bank.height, 64 - 2 * 1 + 2 * snapped(1, bank.scale), 'the bank floor is --ui-control-h');
+                near(bank.height, 64 - 2 * 1 + 2 * snapped(1, bank.scale), 'the bank floor is --ui-control-h', 0.03);
                 assert.ok(Math.abs(bank.width - 348) <= 6,
                     `the steam-stop bank measured ${bank.width}, Slate's is 348`);
                 assert.ok(bank.rowBox && bank.width < bank.rowBox.right - bank.rowBox.x,

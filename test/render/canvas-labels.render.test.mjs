@@ -179,8 +179,6 @@ function assertLinesClear(got, what) {
     assert.ok(samples > 0, `${what}: the preview draws a curve`);
 }
 
-const BENCH_FIT = 0.6675;
-
 const fitTo = (page, scale) => page.evalFn(async (k) => {
     document.documentElement.style.setProperty('--ui-app-scale', String(k));
     window.dispatchEvent(new CustomEvent('ui-app-fit'));
@@ -468,7 +466,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     ['/test/fixtures/selector-loop-fixture.js']);
                 await page.evalFn((port) => window.__sel.mount({ port }), mock.port);
                 assert.ok(await page.evalFn((t) => window.__sel.selectByTitle(t), 'Default'), 'Default is listed');
-                await fitTo(page, BENCH_FIT);
+                await fitTo(page, await page.fitScale());
                 await page.settle(8);
                 const got = await drawnText(page,
                     "document.querySelector('selector-screen').shadowRoot.getElementById('preview')");
@@ -485,7 +483,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             try {
                 await mountEditing(page);
                 await selectPanel(page, 'review');
-                await fitTo(page, BENCH_FIT);
+                await fitTo(page, await page.fitScale());
                 await page.settle(6);
                 const got = await drawnText(page,
                     "window.__h.q('editor-preview').renderRoot.querySelector('ui-chart-card')");
