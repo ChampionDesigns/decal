@@ -794,3 +794,27 @@ describe('a read at the end of the wait that is not this purge\'s result', () =>
         assert.deepEqual(store.get().outcome, { kind: OUTCOME.RESULT, result: 'lowWater' });
     });
 });
+
+describe('the contract row for the start', () => {
+    test('it names both 409 bodies, and the store reads them as the row says', async () => {
+        const { readFileSync } = await import('node:fs');
+        const contracts = JSON.parse(readFileSync(new URL('../src/data/CONTRACTS.json', import.meta.url), 'utf8'));
+        const row = contracts.rest.find((entry) => entry.id === 'postMachinePistonPurge');
+        assert.match(row.responseShape, new RegExp(`type:'${UNSUPPORTED_BODY.type}'`));
+        assert.match(row.responseShape, new RegExp(`error:'${SUPERSEDED_BODY.error}'`));
+        const gate = row.gates.find((g) => g.kind === 'two-409-bodies');
+        assert.ok(gate.meaning.includes(UNSUPPORTED_BODY.type));
+        assert.ok(gate.meaning.includes(SUPERSEDED_BODY.error));
+
+        const unsupported = rig({ post: conflict(UNSUPPORTED_BODY) });
+        await unsupported.store.load();
+        await unsupported.store.start();
+        assert.equal(unsupported.store.get().supported, false);
+
+        const superseded = rig({ post: conflict(SUPERSEDED_BODY) });
+        await superseded.store.load();
+        await superseded.store.start();
+        assert.equal(superseded.store.get().supported, true);
+        assert.equal(superseded.store.get().phase, PURGE_PHASE.IDLE);
+    });
+});
