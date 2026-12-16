@@ -17,6 +17,12 @@ export const REQUEST_STATUS = Object.freeze({
     FAILED: 'failed',
 });
 
+const SUPERSEDED_ERROR = 'Machine write was superseded';
+
+const isSuperseded = (result) => result.status === 409
+    && Boolean(result.problem) && typeof result.problem === 'object'
+    && result.problem.error === SUPERSEDED_ERROR;
+
 const EMPTY_STATE = Object.freeze({
     status: REQUEST_STATUS.IDLE,
     /** The state name asked for, or null. */
@@ -33,6 +39,7 @@ export function createMachineStateStore({ transport, logger = null, now = () => 
     }
     const log = logger && logger.scope ? logger.scope('machineState') : logger;
     const store = createStore({ ...EMPTY_STATE }, { label: 'machineState', logger: log });
+    let latest = 0;
 
     return {
         subscribe(listener) { return store.subscribe(listener); },
@@ -40,10 +47,16 @@ export function createMachineStateStore({ transport, logger = null, now = () => 
 
         async request(state) {
             if (typeof state !== 'string' || state === '') return store.get();
+            const ticket = ++latest;
             store.set({ ...EMPTY_STATE, status: REQUEST_STATUS.SENDING, requested: state, at: now() });
             const result = await callRoute(transport, 'putMachineStateByNewState', {
                 params: { newState: state },
             });
+            if (isSuperseded(result)) {
+                if (log && log.info) log.info(`state '${state}' superseded`);
+                if (ticket !== latest) return store.get();
+                return store.set({ ...EMPTY_STATE, at: now() });
+            }
             if (result.ok) {
                 return store.set({ ...EMPTY_STATE, status: REQUEST_STATUS.SENT, requested: state, at: now() });
             }
