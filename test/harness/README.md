@@ -143,9 +143,10 @@ Each is off unless the variable is set, and `newPage()` applies them to every pa
 | `DECAL_RENDER_CLOCK_STEP=-1500@2000` | the page's `Date` steps by -1500 ms every 2000 ms of `performance.now()` | a wait timed on a timer and measured on `Date` |
 
 The clock step copies a loaded WSL2 host, where the wall clock steps back about
-1.5 s every 31 s while the monotonic clock does not. Timers run on the monotonic clock
-and the stores stamp arrivals with `Date.now()`, so a test that sleeps a fixed time and
-then expects an age has to wait on `Date` instead. A throttle also slows the frame
+1.5 s every 31 s while the monotonic clock does not. Timers, the live feed ages, the
+toast and the settings caches run on `performance.now()`, so the step must not change
+them. A test that measures a wait on `Date` and expects an age from a store on the
+monotonic clock has to wait on `performance.now()` instead. A throttle also slows the frame
 budget tests, which then fail for the reason they exist.
 
 ## Text fit
