@@ -233,16 +233,17 @@ describe('a shot that finished while the skin was away reaches the list', () => 
 
     test('a wall clock that steps back does not hold back the probe after the interval', async () => {
         const clocks = steppedClocks();
+        let h = null;
         try {
-            const h = await harness([OLD], { realClocks: true });
+            h = await harness([OLD], { realClocks: true });
             await h.resume();
             assert.equal(h.server.latestReads, 1);
             clocks.advance(MISSED_SHOT_INTERVAL_MS);
             clocks.stepWall(-3000);
             await h.resume();
             assert.equal(h.server.latestReads, 2, 'the probe was held back by a wall clock step');
-            h.boot.destroy();
         } finally {
+            h?.boot.destroy();
             clocks.restore();
         }
     });
