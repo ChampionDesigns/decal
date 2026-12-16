@@ -205,10 +205,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     fail(new Error('settleHold needs a push first'));
                     return;
                 }
-                const waitedAt = Date.now();
+                const waitedAt = performance.now();
                 const deadline = performance.now() + 20320;
                 const poll = () => {
-                    const now = Date.now();
+                    const now = performance.now();
                     if (now - pushedAt >= 320 && now - waitedAt >= 320) done();
                     else if (performance.now() > deadline) fail(new Error('the page clock never moved 320 ms'));
                     else setTimeout(poll, 15);

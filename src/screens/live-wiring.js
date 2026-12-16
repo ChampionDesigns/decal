@@ -2,6 +2,7 @@
  * The Live screen's controller for the connection-and-gates cluster.
  */
 
+import { monotonicNow } from 'src/lib/monotonic.js';
 import { FEED } from 'src/stores/live-stores.js';
 import { hasReading } from 'src/data/reading.js';
 import { valueOf } from 'src/stores/feed-store.js';
@@ -197,7 +198,7 @@ export class LiveWiring {
         this.clockFormat = DEFAULT_CLOCK_FORMAT;
         this.tankUnit = DEFAULT_TANK_UNIT;
         this.tempUnit = DEFAULT_TEMP_UNIT;
-        this.now = () => Date.now();
+        this.now = monotonicNow;
         this.steamNow = () => performance.timeOrigin + performance.now();
         this.setTimer = (fn, ms) => setTimeout(fn, ms);
         this.clearTimer = (id) => clearTimeout(id);

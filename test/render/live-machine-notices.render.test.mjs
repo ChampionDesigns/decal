@@ -114,7 +114,7 @@ after(async () => {
 const settleHold = (page) => page.evalFn(() => new Promise((done) => {
     const pushedAt = window.__live.lastPushAt;
     const poll = () => {
-        if (Date.now() - pushedAt >= 320) done(true);
+        if (performance.now() - pushedAt >= 320) done(true);
         else setTimeout(poll, 20);
     };
     poll();
