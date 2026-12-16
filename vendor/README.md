@@ -179,7 +179,8 @@ distributing this tree under GPL-3.0-or-later:
   §3.3 explicitly permits distributing the covered file as part of a Larger Work
   that combines it with GPL code, provided the covered file itself stays available
   under MPL-2.0 and its source is available - which is exactly what `vendor/iro.js` is:
-  unmodified, in source form, beside `iro.LICENSE`. It carries no Exhibit B
+  the unmodified dist build of `@jaames/iro` 5.5.2, beside `iro.LICENSE`, with its
+  source at https://github.com/jaames/iro.js at v5.5.2. It carries no Exhibit B
   "Incompatible With Secondary Licenses" notice, so that permission applies.
   The obligation this creates is small but real: **do not edit `iro.js` in place**;
   if it ever has to be patched, the patched file stays MPL-2.0 and its source must

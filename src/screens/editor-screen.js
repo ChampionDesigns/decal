@@ -42,7 +42,9 @@ const VERSION_FIELD_WORDS = Object.freeze({
     tank_temperature: 'tank temperature',
     [NATIVE_SHAPING_KEY]: 'Native shaping',
 });
-import { EDITOR_LOAD_STATUS, SAVE_STATUS, VISIBILITY_WRITE } from 'src/stores/profile-editor-store.js';
+import {
+    EDITOR_LOAD_STATUS, SAVE_STATUS, UNTITLED_REFUSAL, VISIBILITY_WRITE,
+} from 'src/stores/profile-editor-store.js';
 import { recordToEdit } from 'src/lib/app-intents.js';
 import { isBengleMachine } from 'src/lib/bengle-machine.js';
 import { shownProfileName } from 'src/lib/profile-name.js';
@@ -1104,6 +1106,7 @@ export class EditorScreen extends UiElement {
                 caption=${opts.caption ? t(opts.caption) : ''}
             >${control}</ui-settings-row>`;
 
+        const unnamed = typeof draft.title !== 'string' || draft.title.trim() === '';
         const text = (key, label) => row(
             { id: key, heading: label },
             html`
@@ -1112,6 +1115,7 @@ export class EditorScreen extends UiElement {
                     data-profile-key=${key}
                     label=${t(label)}
                     hide-label
+                    ?invalid=${key === 'title' && unnamed}
                     .value=${draft[key] ?? ''}
                     @change=${this.#onTextField}
                 ></ui-text-field>`,
@@ -1757,6 +1761,10 @@ export class EditorScreen extends UiElement {
 
         if (state.save === SAVE_STATUS.REFUSED) {
             const refusal = state.refusal ?? {};
+            if (refusal.kind === UNTITLED_REFUSAL.kind) {
+                toast.show(t('A profile needs a name.'), { tone: 'warn' });
+                return;
+            }
             const message = [refusal.error, refusal.message].filter(Boolean).join(' — ');
             toast.show(message || t('The server refused the save.'), { tone: 'danger' });
             return;
