@@ -2,9 +2,9 @@ import {
     flowSamplesFromRecord, samplesFromRecord, SHOT_NOT_USABLE, shotFromRecord, shotRanDe1Emulation, shotRanOnDe1Machine,
     shotTargetWeight,
 } from './puck-fit.js';
-import { settingsFromNativeShaping, stepsFromProfile } from './shot-model.js';
+import { settingsFromStepShaper, stepsFromProfile } from './shot-model.js';
 import { stepShaperBlockOf, stepShaperReportOf } from './step-shaper-key.js';
-import { checkNativeShaping, checkRecordedShaping } from './native-shaping-rules.js';
+import { checkStepShaper, checkRecordedShaping } from './step-shaper-rules.js';
 import { shotClock } from './shot-summary.js';
 import { lastValue } from './chart-series.js';
 import { holdsActiveRecipe } from '../stores/profile-library-store.js';
@@ -45,7 +45,7 @@ function shotDoseGrams(record) {
 }
 
 function validBlock(block) {
-    return isBody(block) && (checkNativeShaping(block).ok || checkRecordedShaping(block));
+    return isBody(block) && (checkStepShaper(block).ok || checkRecordedShaping(block));
 }
 
 export function shotShapingBlock(record) {
@@ -58,13 +58,13 @@ export function shotShapingBlock(record) {
 export function shotShapingSettings(record) {
     const report = stepShaperReportOf(record?.workflow?.machine);
     if (isBody(report) && validBlock(report.settings)) {
-        return { source: SHOT_SETTINGS_SOURCE.REPORT, settings: settingsFromNativeShaping(report.settings) };
+        return { source: SHOT_SETTINGS_SOURCE.REPORT, settings: settingsFromStepShaper(report.settings) };
     }
     const block = stepShaperBlockOf(record?.workflow?.profile);
     if (validBlock(block)) {
-        return { source: SHOT_SETTINGS_SOURCE.PROFILE, settings: settingsFromNativeShaping(block) };
+        return { source: SHOT_SETTINGS_SOURCE.PROFILE, settings: settingsFromStepShaper(block) };
     }
-    return { source: SHOT_SETTINGS_SOURCE.DEFAULT, settings: settingsFromNativeShaping(null) };
+    return { source: SHOT_SETTINGS_SOURCE.DEFAULT, settings: settingsFromStepShaper(null) };
 }
 
 function storedYield(record) {

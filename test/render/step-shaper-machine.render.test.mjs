@@ -42,7 +42,7 @@ const controls = (page) => page.evalFn(async () => {
     const screen = __ux.screen().shadowRoot;
     return {
         machine: __ux.boot.capabilities.machineClass(),
-        row: Boolean(screen.querySelector('[data-row="native-shaping"]')),
+        row: Boolean(screen.querySelector('[data-row="step-shaper"]')),
         edit: Boolean(screen.getElementById('shaping-edit-settings')),
         entry: Boolean(__ux.chart().shadowRoot.getElementById('shaping-entry')),
         emulation: Boolean(screen.querySelector('[data-row="de1-emulation"]')),
@@ -54,7 +54,7 @@ for (const [why, machineClass, shown] of [
     ['a DE1 hides', 'de1', false],
     ['a machine that is not known yet hides', null, false],
 ]) {
-    test(`${why} the native shaping row and the Chart button, and no machine draws a DE1 emulation row`, async () => {
+    test(`${why} the Step Shaper row and the Chart button, and no machine draws a DE1 emulation row`, async () => {
         await withApp(machineClass, async (page) => {
             const seen = await controls(page);
             assert.deepEqual(seen, {

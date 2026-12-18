@@ -447,7 +447,7 @@ function modeOr(value, fallback) {
     return SHAPING_MODES.includes(value) ? value : fallback;
 }
 
-export function settingsFromNativeShaping(block) {
+export function settingsFromStepShaper(block) {
     const d = FIRMWARE_DEFAULT_SETTINGS;
     if (!block || typeof block !== 'object' || Array.isArray(block)) return { ...d };
     const points = Array.isArray(block.pump_curve) ? block.pump_curve : [];

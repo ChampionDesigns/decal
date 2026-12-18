@@ -4,15 +4,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
-    checkNativeShaping,
+    checkStepShaper,
     checkRecordedShaping,
     isRetiredShapingBlock,
     pointLimits,
     movePoint,
     DEFAULT_PUMP_CURVE,
-    NATIVE_SHAPING_DEFAULTS,
-    NATIVE_SHAPING_RULE as RULE,
-} from '../src/lib/native-shaping-rules.js';
+    STEP_SHAPER_DEFAULTS,
+    STEP_SHAPER_RULE as RULE,
+} from '../src/lib/step-shaper-rules.js';
 import { parseYaml } from '../scripts/lib/yaml-subset.js';
 import { REA_ROOT } from '../scripts/lib/rea-source.js';
 import { REST_REL } from '../scripts/generate-rea-routes.js';
@@ -25,7 +25,7 @@ function curve(...pairs) {
 }
 
 function check(block) {
-    return checkNativeShaping(block);
+    return checkStepShaper(block);
 }
 
 function refused(block, field, rule) {
@@ -54,7 +54,7 @@ describe('defaults', () => {
     test('an empty object takes every default', () => {
         const r = check({});
         assert.equal(r.ok, true);
-        assert.deepEqual(r.block, { ...NATIVE_SHAPING_DEFAULTS, pump_curve: [] });
+        assert.deepEqual(r.block, { ...STEP_SHAPER_DEFAULTS, pump_curve: [] });
     });
 
     test('null values take the defaults', () => {
@@ -74,7 +74,7 @@ describe('defaults', () => {
     });
 
     test('the defaults are version 2 with every time constant at 0', () => {
-        assert.deepEqual({ ...NATIVE_SHAPING_DEFAULTS, pump_curve: [] }, {
+        assert.deepEqual({ ...STEP_SHAPER_DEFAULTS, pump_curve: [] }, {
             version: 2, pump_curve: [], flow_tau: 0, flow_mode: 'both', pressure_tau: 0, pressure_mode: 'both',
             pressure_filter_tau: 0, pressure_ramp_tau: 0, flow_ramp_tau: 0,
         });

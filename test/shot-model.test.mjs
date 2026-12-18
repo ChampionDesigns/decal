@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import {
     runShotModel,
-    settingsFromNativeShaping,
+    settingsFromStepShaper,
     stepsFromProfile,
     FIRMWARE_DEFAULT_SETTINGS,
     MODEL_HZ,
@@ -149,23 +149,23 @@ const FIRST_TEST_BLOCK = {
     ramp_factor: 1.0,
 };
 
-test('the native shaping block of the first test gives the first test settings', () => {
-    assert.deepEqual(settingsFromNativeShaping(FIRST_TEST_BLOCK), REF.settings.firstTest);
+test('the Step Shaper block of the first test gives the first test settings', () => {
+    assert.deepEqual(settingsFromStepShaper(FIRST_TEST_BLOCK), REF.settings.firstTest);
 });
 
-test('no native shaping block gives the firmware defaults', () => {
-    assert.deepEqual(settingsFromNativeShaping(undefined), REF.settings.fwDefaults);
-    assert.deepEqual(settingsFromNativeShaping(null), REF.settings.fwDefaults);
+test('no Step Shaper block gives the firmware defaults', () => {
+    assert.deepEqual(settingsFromStepShaper(undefined), REF.settings.fwDefaults);
+    assert.deepEqual(settingsFromStepShaper(null), REF.settings.fwDefaults);
     assert.deepEqual({ ...FIRMWARE_DEFAULT_SETTINGS }, REF.settings.fwDefaults);
 });
 
 test('an empty block and an empty curve run as the firmware defaults', () => {
-    assert.deepEqual(settingsFromNativeShaping({}), REF.settings.fwDefaults);
-    assert.equal(settingsFromNativeShaping({ ...FIRST_TEST_BLOCK, pump_curve: [] }).curve, null);
+    assert.deepEqual(settingsFromStepShaper({}), REF.settings.fwDefaults);
+    assert.equal(settingsFromStepShaper({ ...FIRST_TEST_BLOCK, pump_curve: [] }).curve, null);
 });
 
 test('each value runs as its wire step', () => {
-    const set = settingsFromNativeShaping({
+    const set = settingsFromStepShaper({
         ...FIRST_TEST_BLOCK,
         flow_tau: 0.509,
         pressure_tau: 0.511,
@@ -177,7 +177,7 @@ test('each value runs as its wire step', () => {
     assert.equal(set.pRamp, 0.98 * 0.52);
     assert.equal(set.fRamp, 0.98 * 0.5);
     assert.deepEqual(set.curve.slice(0, 2), [[1, 20], [3, 12]]);
-    const rounded = settingsFromNativeShaping({ ...FIRST_TEST_BLOCK, flow_tau: 0.509 });
+    const rounded = settingsFromStepShaper({ ...FIRST_TEST_BLOCK, flow_tau: 0.509 });
     const a = runShotModel(REF.steps, rounded, REF.puck, STOP);
     const b = runShotModel(REF.steps, REF.settings.firstTest, REF.puck, STOP);
     assert.equal(a.end.t, b.end.t);
@@ -185,22 +185,22 @@ test('each value runs as its wire step', () => {
 
 test('a value whose product lands just under a half step still rounds up', () => {
     for (const [value, wire] of [[0.29, 0.3], [0.57, 0.58], [1.13, 1.14], [2.01, 2.02]]) {
-        const set = settingsFromNativeShaping({ flow_tau: value, pressure_tau: value, ramp_factor: value });
+        const set = settingsFromStepShaper({ flow_tau: value, pressure_tau: value, ramp_factor: value });
         assert.equal(set.fTau, wire, `flow tau ${value}`);
         assert.equal(set.pTau, wire, `pressure tau ${value}`);
         assert.equal(set.pRamp, wire * wire, `pressure ramp from the ramp factor ${value}`);
         assert.equal(set.fRamp, wire * wire, `flow ramp from the ramp factor ${value}`);
-        const times = settingsFromNativeShaping({ pressure_ramp_tau: value, flow_ramp_tau: value, pressure_filter_tau: value });
+        const times = settingsFromStepShaper({ pressure_ramp_tau: value, flow_ramp_tau: value, pressure_filter_tau: value });
         assert.equal(times.pRamp, wire, `pressure ramp ${value}`);
         assert.equal(times.fRamp, wire, `flow ramp ${value}`);
         assert.equal(times.pFilt, wire, `second pressure filter ${value}`);
     }
-    const curve = settingsFromNativeShaping({ pump_curve: [{ pressure: 1.25, flow: 19.95 }, { pressure: 2.45, flow: 0.05 }] }).curve;
+    const curve = settingsFromStepShaper({ pump_curve: [{ pressure: 1.25, flow: 19.95 }, { pressure: 2.45, flow: 0.05 }] }).curve;
     assert.deepEqual(curve, [[1.3, 20], [2.5, 0.1]]);
 });
 
 test('an unknown mode runs as both', () => {
-    const set = settingsFromNativeShaping({ ...FIRST_TEST_BLOCK, flow_mode: 'up', pressure_mode: 'fall' });
+    const set = settingsFromStepShaper({ ...FIRST_TEST_BLOCK, flow_mode: 'up', pressure_mode: 'fall' });
     assert.equal(set.fMode, 'both');
     assert.equal(set.pMode, 'fall');
 });

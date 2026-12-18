@@ -7,7 +7,7 @@ import 'src/components/ui-dialog.js';
 import 'src/components/ui-slider.js';
 import 'src/components/ui-stepper.js';
 import 'src/components/ui-progress-track.js';
-import { runShotModel, settingsFromNativeShaping, stepsFromProfile } from 'src/lib/shot-model.js';
+import { runShotModel, settingsFromStepShaper, stepsFromProfile } from 'src/lib/shot-model.js';
 import { stepShaperBlockOf } from 'src/lib/step-shaper-key.js';
 import { DASH_PATTERNS, SERIES_LINE_CAP } from 'src/lib/chart-axis.js';
 import { parsePx } from 'src/lib/chart-tokens.js';
@@ -1339,8 +1339,8 @@ class EditorChartPanel extends UiElement {
     }
 
     #settingsOf(block) {
-        if (block && typeof block === 'object' && !Array.isArray(block)) return settingsFromNativeShaping(block);
-        return this._loaded?.plan?.settings ?? settingsFromNativeShaping(null);
+        if (block && typeof block === 'object' && !Array.isArray(block)) return settingsFromStepShaper(block);
+        return this._loaded?.plan?.settings ?? settingsFromStepShaper(null);
     }
 
     shapingPreview(block) {

@@ -1,9 +1,9 @@
 import { WIRE_STEPS_PER_UNIT, wireUnits } from './shot-model.js';
 import { STEP_SHAPER_KEY } from './step-shaper-key.js';
 
-export const NATIVE_SHAPING_MODES = Object.freeze(['both', 'rise', 'fall']);
+export const STEP_SHAPER_MODES = Object.freeze(['both', 'rise', 'fall']);
 
-export const NATIVE_SHAPING_LIMITS = Object.freeze({
+export const STEP_SHAPER_LIMITS = Object.freeze({
     version: 2,
     maxPoints: 8,
     fixedPoint: Object.freeze({ pressure: 0, flow: 20 }),
@@ -12,7 +12,7 @@ export const NATIVE_SHAPING_LIMITS = Object.freeze({
     tau: Object.freeze({ min: 0, max: 5, step: 0.02 }),
 });
 
-export const NATIVE_SHAPING_DEFAULTS = Object.freeze({
+export const STEP_SHAPER_DEFAULTS = Object.freeze({
     version: 2,
     pump_curve: Object.freeze([]),
     flow_tau: 0,
@@ -38,7 +38,7 @@ export const DEFAULT_PUMP_CURVE = Object.freeze([
     Object.freeze({ pressure: 12, flow: 4 }),
 ]);
 
-export const NATIVE_SHAPING_RULE = Object.freeze({
+export const STEP_SHAPER_RULE = Object.freeze({
     TYPE: 'type',
     NUMBER: 'number',
     RANGE: 'range',
@@ -50,8 +50,8 @@ export const NATIVE_SHAPING_RULE = Object.freeze({
     RETIRED: 'retired',
 });
 
-const R = NATIVE_SHAPING_RULE;
-const L = NATIVE_SHAPING_LIMITS;
+const R = STEP_SHAPER_RULE;
+const L = STEP_SHAPER_LIMITS;
 
 function absent(value) {
     return value === undefined || value === null;
@@ -79,7 +79,7 @@ function units(raw, field, perUnit, limits, errors, fallback) {
 
 function mode(raw, field, errors) {
     if (absent(raw)) return 'both';
-    if (NATIVE_SHAPING_MODES.includes(raw)) return raw;
+    if (STEP_SHAPER_MODES.includes(raw)) return raw;
     errors.push({ field, rule: R.MODE });
     return null;
 }
@@ -123,7 +123,7 @@ function common(input, errors) {
         });
     }
     const T = WIRE_STEPS_PER_UNIT.tau;
-    const D = NATIVE_SHAPING_DEFAULTS;
+    const D = STEP_SHAPER_DEFAULTS;
     const tau = (key) => units(input[key], key, T, L.tau, errors, D[key]);
     const flowTau = tau('flow_tau');
     const flowMode = mode(input.flow_mode, 'flow_mode', errors);
@@ -142,7 +142,7 @@ function common(input, errors) {
     };
 }
 
-export function checkNativeShaping(input) {
+export function checkStepShaper(input) {
     const errors = [];
     if (!isBody(input)) {
         return { ok: false, block: null, errors: [{ field: STEP_SHAPER_KEY, rule: R.TYPE }] };

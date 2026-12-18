@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 
 import {
     BENGLE_PUMP_END, DE1_240V_CURVE, benglePumpLine, pumpCurveLine, rampResponse, stepResponse,
-} from '../src/lib/native-shaping-curves.js';
+} from '../src/lib/step-shaper-curves.js';
 import { FLOW_ZERO_SNAP, MODEL_HZ, pumpCeiling, switchTick } from '../src/lib/shot-model.js';
-import { DEFAULT_PUMP_CURVE } from '../src/lib/native-shaping-rules.js';
+import { DEFAULT_PUMP_CURVE } from '../src/lib/step-shaper-rules.js';
 
-const VEC = JSON.parse(readFileSync(new URL('./fixtures/native-shaping-vectors.json', import.meta.url), 'utf8'));
+const VEC = JSON.parse(readFileSync(new URL('./fixtures/step-shaper-vectors.json', import.meta.url), 'utf8'));
 
 function along(line, P) {
     for (let i = 1; i < line.length; i++) {

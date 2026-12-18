@@ -6,7 +6,7 @@ import { FLOOR, TABLET } from '../harness/geometry.js';
 import { CHART, PICK, USABLE_ID, chartShotData, mountChartApp } from '../harness/chart-ux.js';
 
 const E = 'app-root >>> editor-screen';
-const D = `${E} >>> #shaping-page`;
+const D = `${E} >>> #step-shaper-page`;
 const ENTRY = `${CHART} >>> #shaping-entry`;
 const SETTINGS_EDIT = `${E} >>> #shaping-edit-settings`;
 const BAND_CANCEL = `${E} >>> #band >>> #cancel`;
@@ -41,7 +41,7 @@ const EIGHT = [1, 2.5, 4, 5.5, 7, 8.5, 10, 11.5].map((pressure, i) => ({ pressur
 
 async function setup(page) {
     await page.evalFn(async () => {
-        __ux.dialog = () => __ux.screen().shadowRoot.getElementById('shaping-page');
+        __ux.dialog = () => __ux.screen().shadowRoot.getElementById('step-shaper-page');
         __ux.droot = () => __ux.dialog().shadowRoot;
         __ux.isOpen = () => __ux.dialog().open === true;
         __ux.setBlock = async (value) => {
@@ -216,7 +216,7 @@ async function layout(page) {
     });
 }
 
-test('the native shaping page at 1280x800', async (t) => {
+test('the Step Shaper page at 1280x800', async (t) => {
     await withApp(TABLET, async (page) => {
         await t.test('the button sits between the Grind card and the key cards and opens the page at once', async () => {
             await page.evalFn(async () => { __ux.screen().tab = 'chart'; await __ux.settle(); });
@@ -240,7 +240,7 @@ test('the native shaping page at 1280x800', async (t) => {
         await t.test('the Settings row opens the same page', async () => {
             await page.evalFn(async () => { __ux.screen().tab = 'settings'; await __ux.settle(); });
             const row = await page.evalFn(() => {
-                const r = __ux.screen().shadowRoot.querySelector('[data-row="native-shaping"]');
+                const r = __ux.screen().shadowRoot.querySelector('[data-row="step-shaper"]');
                 return r ? r.getAttribute('heading') : null;
             });
             assert.equal(row, 'Step Shaper');
@@ -255,7 +255,7 @@ test('the native shaping page at 1280x800', async (t) => {
                 await __ux.setBlock(b);
                 __ux.screen().tab = 'settings';
                 await __ux.settle();
-                const r = __ux.screen().shadowRoot.querySelector('[data-row="native-shaping"]');
+                const r = __ux.screen().shadowRoot.querySelector('[data-row="step-shaper"]');
                 return { caption: r.getAttribute('caption'), note: r.getAttribute('note') };
             }, value);
             const both = await row(block(FIVE, {
@@ -296,8 +296,8 @@ test('the native shaping page at 1280x800', async (t) => {
             await page.click(`${D} >>> #curve-off`);
             await closeWith(page, 'shape-apply');
             const defaults = await page.evalFn(async () => {
-                const { checkNativeShaping } = await import('/src/lib/native-shaping-rules.js');
-                return checkNativeShaping({}).block;
+                const { checkStepShaper } = await import('/src/lib/step-shaper-rules.js');
+                return checkStepShaper({}).block;
             });
             const saved = await draftBlock(page);
             assert.deepEqual(saved, defaults);
@@ -317,7 +317,7 @@ test('the native shaping page at 1280x800', async (t) => {
             });
             const shown = await page.evalFn(() => ({
                 entry: Boolean(__ux.chart().shadowRoot.getElementById('shaping-entry')),
-                row: Boolean(__ux.screen().shadowRoot.querySelector('[data-row="native-shaping"]')),
+                row: Boolean(__ux.screen().shadowRoot.querySelector('[data-row="step-shaper"]')),
             }));
             assert.deepEqual(shown, { entry: true, row: true });
             const after = await page.box(`${CHART} >>> #grind-card`);
@@ -499,8 +499,8 @@ test('the native shaping page at 1280x800', async (t) => {
                 assert.equal(out.pump_curve.length, points.length);
                 assert.equal(Math.round(out.pump_curve[1].pressure * 10), Math.round(points[1].pressure * 10) - 1);
                 const ok = await page.evalFn(async (b) => {
-                    const { checkNativeShaping } = await import('/src/lib/native-shaping-rules.js');
-                    return checkNativeShaping(b).ok;
+                    const { checkStepShaper } = await import('/src/lib/step-shaper-rules.js');
+                    return checkStepShaper(b).ok;
                 }, out);
                 assert.equal(ok, true);
             }
@@ -597,7 +597,7 @@ test('the native shaping page at 1280x800', async (t) => {
     });
 });
 
-test('the native shaping page at 1000x600', async () => {
+test('the Step Shaper page at 1000x600', async () => {
     await withApp(FLOOR, async (page) => {
         await page.evalFn((b) => __ux.setBlock(b), SPEC_EXAMPLE);
         await openFromChart(page);
@@ -678,7 +678,7 @@ const NOT_SET = 'Not set: the machine uses its own settings.';
 const settingsCaption = (page) => page.evalFn(async () => {
     __ux.screen().tab = 'settings';
     await __ux.settle();
-    return __ux.screen().shadowRoot.querySelector('[data-row="native-shaping"]').getAttribute('caption');
+    return __ux.screen().shadowRoot.querySelector('[data-row="step-shaper"]').getAttribute('caption');
 });
 
 const clearState = (page) => page.evalFn(() => {
@@ -688,7 +688,7 @@ const clearState = (page) => page.evalFn(() => {
     return { disabled: el.disabled, text: el.textContent.trim(), w: r.width, h: r.height };
 });
 
-test('Clear in the native shaping page', async (t) => {
+test('Clear in the Step Shaper page', async (t) => {
     const ran = recordedV1(THREE, { flow_tau: 1.25, flow_mode: 'rise', pressure_tau: 0.75, ramp_factor: 1.5 });
     const own = block(EIGHT, { flow_tau: 2, pressure_tau: 0.5, pressure_ramp_tau: 0.5, flow_ramp_tau: 0.5 });
     await withApp(TABLET, async (page) => {
@@ -817,8 +817,8 @@ test('Clear in the native shaping page', async (t) => {
             assert.equal((await clearState(page)).disabled, false, 'Clear is enabled again after a change');
             await closeWith(page, 'shape-apply');
             const shown = await page.evalFn(async (b) => {
-                const { checkNativeShaping } = await import('/src/lib/native-shaping-rules.js');
-                return checkNativeShaping(b).block;
+                const { checkStepShaper } = await import('/src/lib/step-shaper-rules.js');
+                return checkStepShaper(b).block;
             }, block(THREE, {
                 flow_tau: 1.25, flow_mode: 'rise', pressure_tau: 2, pressure_ramp_tau: 1.14, flow_ramp_tau: 1.9,
             }));
@@ -989,7 +989,7 @@ const STEPPERS = Object.freeze([
     { id: 'framp', recent: 'stepShaperFlowRampTau', field: 'flow_ramp_tau', heading: 'Flow ramp time', unit: 's', limits: { min: 0, max: 5, step: 0.02 }, range: '0–5 s' },
 ]);
 
-test('the native shaping page and its number pad at 1280x800', async (t) => {
+test('the Step Shaper page and its number pad at 1280x800', async (t) => {
     await withApp(TABLET, async (page) => {
         await t.test('the page covers the editor, shows its title and content, and keeps the editor out of reach', async () => {
             await page.evalFn((b) => __ux.setBlock(b), SPEC_EXAMPLE);
@@ -1249,7 +1249,7 @@ const openWith = async (page, value) => {
 const miniPaths = (page, id) => page.evalFn((chart) => Object.fromEntries([...__ux.droot()
     .querySelectorAll(`#${chart} path`)].map((p) => [p.getAttribute('class'), p.getAttribute('d')])), id);
 
-test('the native shaping page with every field above 0', async (t) => {
+test('the Step Shaper page with every field above 0', async (t) => {
     await withApp(TABLET, async (page) => {
         await t.test('the page and each card fit at 1280x800 with no scroll', async () => {
             await openWith(page, EVERY_FIELD);

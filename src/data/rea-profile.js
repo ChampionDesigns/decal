@@ -2,7 +2,7 @@
 
 import { newStep } from '../lib/profile-modes.js';
 import { DE1_EMULATION_KEY } from '../lib/de1-emulation.js';
-import { isRetiredShapingBlock } from '../lib/native-shaping-rules.js';
+import { isRetiredShapingBlock } from '../lib/step-shaper-rules.js';
 import { STEP_SHAPER_KEY, OLD_STEP_SHAPER_KEY } from '../lib/step-shaper-key.js';
 
 /** `enum Visibility { visible, hidden, deleted }` (`profile_record.dart:6`). */
