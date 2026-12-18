@@ -321,6 +321,34 @@ describe('R1 — the loaded profile id, provisional by title match', () => {
         assert.equal(answer.value.source, R1_SOURCE.BODY_MATCH);
     });
 
+    test('a Step Shaper block counts once when the served body settles it', () => {
+        const block = { version: 2, pump_curve: [], flow_tau: 0.5 };
+        const report = workflow('Blooming');
+        report.profile.native_shaping = block;
+        const answer = r1LoadedProfileId(
+            report,
+            bodied('Blooming',
+                { steps: [], step_shaper: { ...block, flow_tau: 1 }, native_shaping: { ...block, flow_tau: 1 } },
+                { steps: [], step_shaper: block, native_shaping: block }),
+        );
+        assert.equal(answer.value.id, 'profile-1');
+        assert.equal(answer.value.source, R1_SOURCE.BODY_MATCH);
+    });
+
+    test('two records with one block under different keys are alike, so still ambiguous', () => {
+        const block = { version: 2, pump_curve: [], flow_tau: 0.5 };
+        const report = workflow('Blooming');
+        report.profile.step_shaper = block;
+        const answer = r1LoadedProfileId(
+            report,
+            bodied('Blooming', { steps: [], step_shaper: block }, { steps: [], native_shaping: block }),
+        );
+        assert.equal(answer.known, false);
+        assert.equal(answer.value.id, null);
+        assert.equal(answer.value.reason, R1_UNRESOLVED.AMBIGUOUS);
+        assert.match(answer.basis, /2 bodies match/);
+    });
+
     test('the WORKFLOW uuid is never read as the profile id', () => {
         const answer = r1LoadedProfileId(workflow('Missing'), listing('Other'));
         assert.equal(answer.value.id, null);

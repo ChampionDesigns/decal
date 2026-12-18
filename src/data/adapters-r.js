@@ -3,6 +3,7 @@
  */
 
 import { limitsFor } from '../lib/machine-limits.js';
+import { sameProfileBody } from '../lib/step-shaper-key.js';
 
 export const R_ADAPTERS = Object.freeze([
     Object.freeze({
@@ -236,18 +237,6 @@ export const R1_UNRESOLVED = Object.freeze({
     AMBIGUOUS: 'ambiguous',
 });
 
-function sameBody(a, b) {
-    if (Object.is(a, b)) return true;
-    if (Array.isArray(a) || Array.isArray(b)) {
-        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-        return a.every((item, i) => sameBody(item, b[i]));
-    }
-    if (!isObject(a) || !isObject(b)) return false;
-    const keys = Object.keys(a);
-    if (keys.length !== Object.keys(b).length) return false;
-    return keys.every((key) => hasOwn(b, key) && sameBody(a[key], b[key]));
-}
-
 export function r1LoadedProfileId(workflowReport, profileRecords) {
     const name = 'r1LoadedProfileId';
     const unresolved = (reason, basis) => answer(name, {
@@ -286,7 +275,7 @@ export function r1LoadedProfileId(workflowReport, profileRecords) {
         });
     }
     if (matches.length > 1) {
-        const byBody = matches.filter((record) => sameBody(profile, record.profile));
+        const byBody = matches.filter((record) => sameProfileBody(profile, record.profile));
         if (byBody.length === 1) {
             return answer(name, {
                 value: Object.freeze({

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
     STEP_SHAPER_KEY, OLD_STEP_SHAPER_KEY, STEP_SHAPER_REPORT_KEY, OLD_STEP_SHAPER_REPORT_KEY,
-    stepShaperBlockOf, stepShaperReportOf, withStepShaperBlock,
+    sameProfileBody, stepShaperBlockOf, stepShaperReportOf, withStepShaperBlock,
 } from '../src/lib/step-shaper-key.js';
 import { sanitizeProfileForRea } from '../src/data/rea-profile.js';
 
@@ -139,5 +139,41 @@ describe('the profile sent to the app', () => {
         const both = sanitizeProfileForRea({ title: 'x', steps: [], step_shaper: RETIRED, native_shaping: RETIRED });
         assert.equal(Object.hasOwn(both, 'step_shaper'), false);
         assert.equal(Object.hasOwn(both, 'native_shaping'), false);
+    });
+});
+
+describe('two profile bodies compare the block once, by its value', () => {
+    const BODY = Object.freeze({ title: 'P', steps: [{ pump: 'flow', flow: 2 }] });
+
+    test('the block under either key or both keys is the same block', () => {
+        const forms = [
+            { ...BODY, step_shaper: NEW_BLOCK },
+            { ...BODY, native_shaping: NEW_BLOCK },
+            { ...BODY, step_shaper: NEW_BLOCK, native_shaping: NEW_BLOCK },
+        ];
+        for (const a of forms) for (const b of forms) assert.equal(sameProfileBody(a, b), true);
+    });
+
+    test('the new key decides when both keys are present', () => {
+        assert.equal(sameProfileBody(
+            { ...BODY, step_shaper: NEW_BLOCK, native_shaping: OLD_BLOCK }, { ...BODY, native_shaping: NEW_BLOCK },
+        ), true);
+    });
+
+    test('another block, a missing block and a null block each differ', () => {
+        const shaped = { ...BODY, step_shaper: NEW_BLOCK };
+        assert.equal(sameProfileBody(shaped, { ...BODY, step_shaper: OLD_BLOCK }), false);
+        assert.equal(sameProfileBody(shaped, { ...BODY }), false);
+        assert.equal(sameProfileBody({ ...BODY, step_shaper: null }, { ...BODY }), false);
+        assert.equal(sameProfileBody({ ...BODY, step_shaper: null }, { ...BODY, native_shaping: null }), true);
+    });
+
+    test('the rest of the body still counts', () => {
+        assert.equal(sameProfileBody(
+            { ...BODY, step_shaper: NEW_BLOCK }, { ...BODY, title: 'Q', step_shaper: NEW_BLOCK },
+        ), false);
+        assert.equal(sameProfileBody({ ...BODY, extra: 1 }, { ...BODY }), false);
+        assert.equal(sameProfileBody(BODY, null), false);
+        assert.equal(sameProfileBody(null, null), true);
     });
 });
