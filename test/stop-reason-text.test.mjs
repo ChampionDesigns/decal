@@ -163,6 +163,11 @@ describe('a machine end shows a line only when the record names the machine that
         }
     });
 
+    test('a report under the new shot key names a Bengle', () => {
+        const shot = shotWith({ provenanceStatus: 'captured', stepShaper: { source: 'profile' } });
+        assert.equal(shotStopText(shot, atWeight(), 'bengle'), 'Stopped at target weight');
+    });
+
     test('each DE1 model name names a DE1', () => {
         for (const model of ['DE1', 'DE1Plus', 'DE1Pro', 'DE1XL', 'DE1Cafe', 'DE1XXL', 'DE1XXXL']) {
             const shot = shotWith({ provenanceStatus: 'captured', model });

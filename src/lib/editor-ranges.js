@@ -13,7 +13,7 @@ import { hasLimit, MACHINE_CLASSES } from './machine-limits.js';
 export const R2_INTERIM = Object.freeze({
     upstream: 'R2',
     landed: false,
-    checkedCommit: '1be297a406da7355a037ade7d5a29cc737e17c44',
+    checkedCommit: '10ef92b35c95ad5e88aa54927f3442ab771f7414',
     basis: 'no route registered at the pin matches limit/range/bound/envelope/constraint '
         + 'across the 161 registrations in lib/src/services/webserver/*.dart, and the three '
         + 'nearest candidates all refuse: capabilities answers feature names with no numbers, '

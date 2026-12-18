@@ -40,7 +40,7 @@ const VERSION_FIELD_WORDS = Object.freeze({
     target_weight: 'target weight',
     target_volume_count_start: 'volume count start',
     tank_temperature: 'tank temperature',
-    [NATIVE_SHAPING_KEY]: 'Step Shaper',
+    [STEP_SHAPER_KEY]: 'Step Shaper',
 });
 import {
     EDITOR_LOAD_STATUS, SAVE_STATUS, UNTITLED_REFUSAL, VISIBILITY_WRITE,
@@ -51,14 +51,14 @@ import { shownProfileName } from 'src/lib/profile-name.js';
 import { discardLine } from 'src/lib/editor-wording.js';
 import { CAPABILITY } from 'src/stores/capabilities-store.js';
 import { historyIcon, penIcon } from 'src/lib/icons.js';
-import { NATIVE_SHAPING_KEY } from 'src/lib/shot-model.js';
-import { checkNativeShaping } from 'src/lib/native-shaping-rules.js';
+import { STEP_SHAPER_KEY, stepShaperBlockOf, withStepShaperBlock } from 'src/lib/step-shaper-key.js';
+import { checkStepShaper } from 'src/lib/step-shaper-rules.js';
 
 import 'src/screens/editor-body.js';
 import 'src/screens/editor-settings-panel.js';
 import 'src/screens/editor-review-panel.js';
 import 'src/screens/editor-chart-panel.js';
-import 'src/screens/editor-shaping-page.js';
+import 'src/screens/editor-step-shaper-page.js';
 
 import 'src/screens/step-matrix.js';
 import 'src/screens/editor-preview.js';
@@ -795,10 +795,10 @@ export class EditorScreen extends UiElement {
                 </editor-review-panel>
             </editor-body>
 
-            <editor-shaping-page
-                id="shaping-page"
+            <editor-step-shaper-page
+                id="step-shaper-page"
                 @shaping-apply=${this.#onShapingApply}
-            ></editor-shaping-page>
+            ></editor-step-shaper-page>
 
             ${unseated ? html`
                 <div id="recovery">
@@ -1244,7 +1244,7 @@ export class EditorScreen extends UiElement {
                     'The machine takes this from the profile each time it loads.',
                     this.#onTankTemperature,
                 )}
-                ${this.#nativeShapingRow()}
+                ${this.#stepShaperRow()}
 
                 <p class="group ui-microcap">${t('The limiters')}</p>
                 ${tolerance(
@@ -1312,15 +1312,15 @@ export class EditorScreen extends UiElement {
             </ui-settings-row>`;
     }
 
-    #nativeShapingRow() {
+    #stepShaperRow() {
         const draft = this._draft;
         if (!draft || !isBengleMachine(this.boot?.capabilities)) return nothing;
         const t = this.#i18n.t;
         return html`
             <ui-settings-row
-                data-row="native-shaping"
+                data-row="step-shaper"
                 heading=${t('Step Shaper')}
-                caption=${this.#nativeShapingSummary(draft[NATIVE_SHAPING_KEY])}
+                caption=${this.#stepShaperSummary(stepShaperBlockOf(draft))}
             >
                 <ui-button
                     id="shaping-edit-settings"
@@ -1329,9 +1329,9 @@ export class EditorScreen extends UiElement {
             </ui-settings-row>`;
     }
 
-    #nativeShapingSummary(block) {
+    #stepShaperSummary(block) {
         const t = this.#i18n.t;
-        const result = block && typeof block === 'object' ? checkNativeShaping(block) : null;
+        const result = block && typeof block === 'object' ? checkStepShaper(block) : null;
         if (!result?.ok) return t('Not set: the machine uses its own settings.');
         const b = result.block;
         const n = b.pump_curve.length;
@@ -1351,7 +1351,7 @@ export class EditorScreen extends UiElement {
 
     #onShapingOpen = (event) => {
         event?.stopPropagation?.();
-        const page = this.renderRoot.getElementById('shaping-page');
+        const page = this.renderRoot.getElementById('step-shaper-page');
         const chart = this.renderRoot.getElementById('chart-panel');
         if (!page || !this._draft) return;
         if (this.#saving) {
@@ -1361,7 +1361,7 @@ export class EditorScreen extends UiElement {
         page.shot = chart?.shotPoints ?? null;
         page.previewer = chart ? (block) => chart.shapingPreview(block) : null;
         page.show({
-            block: this._draft[NATIVE_SHAPING_KEY] ?? null,
+            block: stepShaperBlockOf(this._draft) ?? null,
             start: chart?.shotShaping ?? null,
             invoker: event?.detail?.invoker ?? event?.currentTarget ?? null,
         });
@@ -1371,10 +1371,7 @@ export class EditorScreen extends UiElement {
         event.stopPropagation();
         if (!this._draft) return;
         const block = event.detail?.block ?? null;
-        const next = { ...this._draft };
-        if (block === null) delete next[NATIVE_SHAPING_KEY];
-        else next[NATIVE_SHAPING_KEY] = block;
-        this._draft = next;
+        this._draft = withStepShaperBlock(this._draft, block);
     };
 
     get #libraryFace() {

@@ -430,7 +430,7 @@ describe('rule 3\'s premise, re-read at the pin', () => {
          * would let a fourth argument arrive unseen. The call is pinned complete. */
         assert.match(
             controller,
-            /existing\.copyWith\(\s*profile: profile,\s*metadata: metadata,\s*clearMetadata: metadataPresent && metadata == null,\s*\)/);
+            /existing\.copyWith\(\s*id: keepsContent \? existing\.id : null,\s*profile: profile,\s*metadata: metadata,\s*clearMetadata: metadataPresent && metadata == null,\s*\)/);
     });
 
     test('an ABSENT metadata key keeps the stored map — which is why a null transform is refused', () => {

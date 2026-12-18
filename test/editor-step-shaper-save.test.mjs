@@ -9,7 +9,7 @@ import { SAVE_STATUS } from '../src/stores/profile-editor-store.js';
 import {
     CHANGE_TELL, COMMIT_GESTURE, SAVE_OPERATION, changeCountOf, commitPlan,
 } from '../src/lib/editor-commit.js';
-import { checkNativeShaping } from '../src/lib/native-shaping-rules.js';
+import { checkStepShaper } from '../src/lib/step-shaper-rules.js';
 
 const LOCATION = { hostname: '127.0.0.1', protocol: 'http:' };
 
@@ -160,7 +160,7 @@ async function save(boot, server, draft) {
 const editedBlock = () => {
     const points = SPEC_BLOCK.pump_curve.map((pt) => ({ ...pt }));
     points[2] = { pressure: 6.31, flow: 6.49 };
-    const result = checkNativeShaping({
+    const result = checkStepShaper({
         ...SPEC_BLOCK, pump_curve: points, pressure_tau: 1.239, pressure_mode: 'rise',
         pressure_filter_tau: 0.71, pressure_ramp_tau: 4.999, flow_ramp_tau: 2.5,
     });
@@ -168,94 +168,96 @@ const editedBlock = () => {
     return result.block;
 };
 
-describe('the native shaping block is saved with the profile', () => {
+describe('the Step Shaper block is saved with the profile', () => {
     test('a shaping edit is one change, Save makes a new version, and the body carries the rounded block', async () => {
-        await withEditor(recipe({ native_shaping: SPEC_BLOCK }), async ({ boot, server }) => {
+        await withEditor(recipe({ step_shaper: SPEC_BLOCK }), async ({ boot, server }) => {
             const block = editedBlock();
-            const draft = { ...boot.profileEditor.get().record.profile, native_shaping: block };
+            const draft = { ...boot.profileEditor.get().record.profile, step_shaper: block };
             const { change, sent, record: saved } = await save(boot, server, draft);
             assert.equal(change.count, 1);
             assert.equal(change.tell, CHANGE_TELL.COMPARED);
-            assert.deepEqual(sent.profile.native_shaping, block);
-            assert.equal(sent.profile.native_shaping.pressure_tau, 1.24);
-            assert.equal(sent.profile.native_shaping.version, 2);
-            assert.equal(sent.profile.native_shaping.pressure_filter_tau, 0.72);
-            assert.equal(sent.profile.native_shaping.pressure_ramp_tau, 5);
-            assert.equal(sent.profile.native_shaping.flow_ramp_tau, 2.5);
-            assert.equal(Object.hasOwn(sent.profile.native_shaping, 'ramp_factor'), false);
-            assert.deepEqual(sent.profile.native_shaping.pump_curve[2], { pressure: 6.3, flow: 6.5 });
+            assert.deepEqual(sent.profile.step_shaper, block);
+            assert.equal(sent.profile.step_shaper.pressure_tau, 1.24);
+            assert.equal(sent.profile.step_shaper.version, 2);
+            assert.equal(sent.profile.step_shaper.pressure_filter_tau, 0.72);
+            assert.equal(sent.profile.step_shaper.pressure_ramp_tau, 5);
+            assert.equal(sent.profile.step_shaper.flow_ramp_tau, 2.5);
+            assert.equal(Object.hasOwn(sent.profile.step_shaper, 'ramp_factor'), false);
+            assert.deepEqual(sent.profile.step_shaper.pump_curve[2], { pressure: 6.3, flow: 6.5 });
             assert.equal(sent.parentId, 'open-1');
             assert.notEqual(saved.id, 'open-1');
             const armed = server.workflowPuts.at(-1);
             assert.ok(armed, 'the saved record was armed');
-            assert.deepEqual(armed.profile.native_shaping, block);
+            assert.deepEqual(armed.profile.step_shaper, block);
         });
     });
 
     test('a curve turned off is sent as an empty curve', async () => {
-        await withEditor(recipe({ native_shaping: SPEC_BLOCK }), async ({ boot, server }) => {
+        await withEditor(recipe({ step_shaper: SPEC_BLOCK }), async ({ boot, server }) => {
             const block = { ...SPEC_BLOCK, pump_curve: [] };
-            const draft = { ...boot.profileEditor.get().record.profile, native_shaping: block };
+            const draft = { ...boot.profileEditor.get().record.profile, step_shaper: block };
             const { sent } = await save(boot, server, draft);
-            assert.deepEqual(sent.profile.native_shaping.pump_curve, []);
-            assert.equal(server.workflowPuts.at(-1).profile.native_shaping.pump_curve.length, 0);
+            assert.deepEqual(sent.profile.step_shaper.pump_curve, []);
+            assert.equal(server.workflowPuts.at(-1).profile.step_shaper.pump_curve.length, 0);
         });
     });
 
     test('the block survives a Save of another edit with no shaping edit', async () => {
-        await withEditor(recipe({ native_shaping: SPEC_BLOCK }), async ({ boot, server }) => {
+        await withEditor(recipe({ step_shaper: SPEC_BLOCK }), async ({ boot, server }) => {
             const draft = { ...boot.profileEditor.get().record.profile, target_weight: 40 };
             const { change, sent } = await save(boot, server, draft);
-            assert.deepEqual(change.fields.includes('native_shaping'), false);
-            assert.deepEqual(sent.profile.native_shaping, SPEC_BLOCK);
-            assert.deepEqual(server.workflowPuts.at(-1).profile.native_shaping, SPEC_BLOCK);
+            assert.deepEqual(change.fields.includes('step_shaper'), false);
+            assert.deepEqual(sent.profile.step_shaper, SPEC_BLOCK);
+            assert.deepEqual(server.workflowPuts.at(-1).profile.step_shaper, SPEC_BLOCK);
         });
     });
 
     test('the block survives a step edit', async () => {
-        await withEditor(recipe({ native_shaping: SPEC_BLOCK }), async ({ boot, server }) => {
+        await withEditor(recipe({ step_shaper: SPEC_BLOCK }), async ({ boot, server }) => {
             const open = boot.profileEditor.get().record.profile;
             const steps = open.steps.map((step) => ({ ...step, pressure: 8 }));
             const { sent } = await save(boot, server, { ...open, steps });
             assert.equal(sent.profile.steps[0].pressure, 8);
-            assert.deepEqual(sent.profile.native_shaping, SPEC_BLOCK);
-            assert.deepEqual(server.workflowPuts.at(-1).profile.native_shaping, SPEC_BLOCK);
+            assert.deepEqual(sent.profile.step_shaper, SPEC_BLOCK);
+            assert.deepEqual(server.workflowPuts.at(-1).profile.step_shaper, SPEC_BLOCK);
         });
     });
 
     test('a profile loaded with the old DE1 emulation key saves the block and no key', async () => {
-        await withEditor(recipe({ native_shaping: SPEC_BLOCK, de1_emulation: true }), async ({ boot, server }) => {
+        await withEditor(recipe({ step_shaper: SPEC_BLOCK, de1_emulation: true }), async ({ boot, server }) => {
             const open = boot.profileEditor.get().record.profile;
             assert.equal(open.de1_emulation, true, 'the record keeps the old key until it is saved');
             const { sent } = await save(boot, server, { ...open, target_weight: 40 });
             assert.equal(Object.hasOwn(sent.profile, 'de1_emulation'), false);
-            assert.deepEqual(sent.profile.native_shaping, SPEC_BLOCK);
+            assert.deepEqual(sent.profile.step_shaper, SPEC_BLOCK);
             const put = server.workflowPuts.at(-1);
             assert.equal(Object.hasOwn(put.profile, 'de1_emulation'), false);
-            assert.deepEqual(put.profile.native_shaping, SPEC_BLOCK);
+            assert.deepEqual(put.profile.step_shaper, SPEC_BLOCK);
         });
     });
 
     test('the body has the version 2 keys and no ramp_factor', async () => {
-        await withEditor(recipe({ native_shaping: SPEC_BLOCK }), async ({ boot, server }) => {
-            const draft = { ...boot.profileEditor.get().record.profile, native_shaping: editedBlock() };
+        await withEditor(recipe({ step_shaper: SPEC_BLOCK }), async ({ boot, server }) => {
+            const draft = { ...boot.profileEditor.get().record.profile, step_shaper: editedBlock() };
             const { sent } = await save(boot, server, draft);
-            assert.deepEqual(Object.keys(sent.profile.native_shaping).sort(), [
+            assert.deepEqual(Object.keys(sent.profile.step_shaper).sort(), [
                 'flow_mode', 'flow_ramp_tau', 'flow_tau', 'pressure_filter_tau', 'pressure_mode',
                 'pressure_ramp_tau', 'pressure_tau', 'pump_curve', 'version',
             ]);
-            assert.equal(Object.hasOwn(server.workflowPuts.at(-1).profile.native_shaping, 'ramp_factor'), false);
+            assert.equal(Object.hasOwn(server.workflowPuts.at(-1).profile.step_shaper, 'ramp_factor'), false);
         });
     });
 
     test('a block with the retired ramp_factor is never sent', async () => {
-        await withEditor(recipe({ native_shaping: V1_BLOCK }), async ({ boot, server }) => {
+        await withEditor(recipe({ step_shaper: V1_BLOCK }), async ({ boot, server }) => {
             const draft = { ...boot.profileEditor.get().record.profile, target_weight: 40 };
             const { sent } = await save(boot, server, draft);
             assert.equal(sent.profile.target_weight, 40);
+            assert.equal(Object.hasOwn(sent.profile, 'step_shaper'), false);
             assert.equal(Object.hasOwn(sent.profile, 'native_shaping'), false);
             const armed = server.workflowPuts.at(-1);
             assert.ok(armed, 'the saved record was armed');
+            assert.equal(Object.hasOwn(armed.profile, 'step_shaper'), false);
             assert.equal(Object.hasOwn(armed.profile, 'native_shaping'), false);
         });
     });
@@ -264,6 +266,7 @@ describe('the native shaping block is saved with the profile', () => {
         await withEditor(recipe(), async ({ boot, server }) => {
             const draft = { ...boot.profileEditor.get().record.profile, target_weight: 40 };
             const { sent } = await save(boot, server, draft);
+            assert.equal(Object.hasOwn(sent.profile, 'step_shaper'), false);
             assert.equal(Object.hasOwn(sent.profile, 'native_shaping'), false);
         });
     });

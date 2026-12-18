@@ -13,7 +13,7 @@ const OLD_KEY = Object.freeze({ ...editingProfile(), de1_emulation: true });
 const settingsRows = (page) => page.evalFn((sel) => {
     const screen = window.__h.need(sel);
     const rows = [...screen.renderRoot.querySelectorAll('ui-settings-row')];
-    const shaping = screen.renderRoot.querySelector('[data-row="native-shaping"]');
+    const shaping = screen.renderRoot.querySelector('[data-row="step-shaper"]');
     const inside = shaping?.renderRoot ?? shaping?.shadowRoot ?? null;
     const box = shaping?.getBoundingClientRect() ?? null;
     return {
@@ -46,13 +46,13 @@ describe('the Settings tab has no DE1 emulation row', () => {
     });
 
     for (const [why, profile] of [['a profile with the old key true', OLD_KEY], ['a profile without the key', editingProfile()]]) {
-        test(`on a Bengle, ${why} shows the native shaping row and no DE1 emulation row`,
+        test(`on a Bengle, ${why} shows the Step Shaper row and no DE1 emulation row`,
             () => staged({ machineClass: 'bengle', profile }, async (page) => {
                 const seen = await settingsRows(page);
                 assert.equal(seen.emulation, false);
                 assert.equal(seen.rows.includes('de1-emulation'), false, seen.rows.join(','));
                 assert.ok(seen.rows.includes('tank_temperature'), seen.rows.join(','));
-                assert.equal(seen.shaping, true, 'the native shaping row is on the glass');
+                assert.equal(seen.shaping, true, 'the Step Shaper row is on the glass');
                 assert.equal(seen.edit, true);
                 assert.equal(/DE1/.test(seen.shapingText), false, seen.shapingText);
             }));
@@ -72,7 +72,7 @@ describe('the Settings tab has no DE1 emulation row', () => {
 });
 
 describe('the editor follows a capability answer that arrives after it is drawn', () => {
-    test('a late Bengle answer draws the native shaping row and no prefix, and a forget takes the row away',
+    test('a late Bengle answer draws the Step Shaper row and no prefix, and a forget takes the row away',
         () => browser.withPage({ geometry }, async (page) => {
             await mountEditor(page, { matrix: null, fields: 0 });
             await seatProfile(page, { machineClass: 'bengle', late: true, profile: OLD_KEY });

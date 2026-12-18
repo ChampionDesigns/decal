@@ -2,7 +2,7 @@
  * What the profile editor sends when a draft is saved, and what it refuses to send.
  */
 
-import { NATIVE_SHAPING_KEY } from './shot-model.js';
+import { STEP_SHAPER_KEY, stepShaperBlockOf } from './step-shaper-key.js';
 
 export const OUTCOME_SOURCE = Object.freeze({
     /** The server said it. Only reachable once R8 lands and a reader is injected. */
@@ -32,7 +32,6 @@ export const PROFILE_RECORD_KEYS = Object.freeze([
 const PROFILE_SCALAR_KEYS = Object.freeze([
     'title', 'notes', 'author', 'beverage_type', 'version',
     'target_volume', 'target_weight', 'target_volume_count_start', 'tank_temperature',
-    NATIVE_SHAPING_KEY,
 ]);
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -93,6 +92,7 @@ export function changeGroupsOf(draft, baseline) {
     for (const key of PROFILE_SCALAR_KEYS) {
         if (!sameValue(draft[key], baseline[key])) scalars.push(key);
     }
+    if (!sameValue(stepShaperBlockOf(draft), stepShaperBlockOf(baseline))) scalars.push(STEP_SHAPER_KEY);
 
     const changed = [];
     const added = [];

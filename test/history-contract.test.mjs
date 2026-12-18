@@ -538,12 +538,12 @@ describe('the R5 absence is a finding, not a stub', () => {
         for (const scalar of absent) assert.ok(R5_ABSENT_SCALARS.includes(scalar), scalar);
         assert.match(r5.basis, /shot_list_summary\.dart:8-25/);
         assert.match(r5.basis, /shot_list_summary\.dart:27-30/);
-        assert.match(r5.basis, /shots_handler\.dart:154/);
-        assert.match(r5.servedFields.where, /shots_handler\.dart:154/);
+        assert.match(r5.basis, /shots_handler\.dart:155/);
+        assert.match(r5.servedFields.where, /shots_handler\.dart:155/);
         assert.doesNotMatch(r5.basis, /toJsonWithoutMeasurements \(shots_handler/);
 
         const handler = readReaFile('lib/src/services/webserver/shots_handler.dart').text.split('\n');
-        assert.match(handler[154 - 1], /shots\.map\(shotListItemJson\)/);
+        assert.match(handler[155 - 1], /shots\.map\(shotListItemJson\)/);
         const summary = readReaFile('lib/src/services/webserver/shot_list_summary.dart').text;
         const lines = summary.split('\n');
         assert.match(lines[8 - 1], /shotListSummary\(ShotRecord shot\)/);

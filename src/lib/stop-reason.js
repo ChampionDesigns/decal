@@ -2,6 +2,7 @@ import { shotRanOnDe1Machine, shotTargetWeight } from './puck-fit.js';
 import { profileTotals } from './profile-totals.js';
 import { shotRanAsDe1 } from './de1-emulation.js';
 import { machineClassFromModel } from './firmware-image.js';
+import { stepShaperReportOf } from './step-shaper-key.js';
 
 export const STOP_REASON = Object.freeze({
     TARGET_WEIGHT: 'targetWeight',
@@ -60,7 +61,7 @@ const MACHINE_CLASSES = Object.freeze(['de1', 'bengle']);
 
 function shotMachineClass(shot) {
     const machine = shot.workflow && typeof shot.workflow === 'object' ? shot.workflow.machine : null;
-    const report = machine ? machine.nativeShaping : null;
+    const report = machine ? stepShaperReportOf(machine) : null;
     const bengle = shotRanAsDe1(shot)
         || machine?.de1Emulation === true
         || (Boolean(report) && typeof report === 'object')

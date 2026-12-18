@@ -10,14 +10,14 @@ import 'src/components/ui-icon-button.js';
 import 'src/components/ui-numeric-keypad.js';
 import 'src/components/ui-stepper.js';
 import {
-    DEFAULT_PUMP_CURVE, NATIVE_SHAPING_DEFAULTS, NATIVE_SHAPING_LIMITS, NATIVE_SHAPING_MODES,
-    checkNativeShaping, movePoint,
-} from 'src/lib/native-shaping-rules.js';
+    DEFAULT_PUMP_CURVE, STEP_SHAPER_DEFAULTS, STEP_SHAPER_LIMITS, STEP_SHAPER_MODES,
+    checkStepShaper, movePoint,
+} from 'src/lib/step-shaper-rules.js';
 import {
     CURVE_AXES, DE1_240V_CURVE, benglePumpLine, pumpCurveLine, rampResponse, stepResponse,
-} from 'src/lib/native-shaping-curves.js';
+} from 'src/lib/step-shaper-curves.js';
 import { DASH_PATTERNS } from 'src/lib/chart-axis.js';
-import { WIRE_STEPS_PER_UNIT, settingsFromNativeShaping, wireUnits } from 'src/lib/shot-model.js';
+import { WIRE_STEPS_PER_UNIT, settingsFromStepShaper, wireUnits } from 'src/lib/shot-model.js';
 
 const GRAB_PX = 36;
 const PRESSURE_KEY_STEP = 0.1;
@@ -130,7 +130,7 @@ function isBlock(value) {
 }
 
 function draftFrom(block) {
-    const d = NATIVE_SHAPING_DEFAULTS;
+    const d = STEP_SHAPER_DEFAULTS;
     const b = block && typeof block === 'object' && !Array.isArray(block) ? block : {};
     const points = Array.isArray(b.pump_curve)
         ? b.pump_curve
@@ -138,11 +138,11 @@ function draftFrom(block) {
             .map((pt) => ({ pressure: Number(pt.pressure), flow: Number(pt.flow) }))
         : [];
     const num = (v, fallback) => (finite(Number(v)) && v !== null && v !== '' ? Number(v) : fallback);
-    const mode = (v) => (NATIVE_SHAPING_MODES.includes(v) ? v : 'both');
-    const L = NATIVE_SHAPING_LIMITS.tau;
+    const mode = (v) => (STEP_SHAPER_MODES.includes(v) ? v : 'both');
+    const L = STEP_SHAPER_LIMITS.tau;
     const T = WIRE_STEPS_PER_UNIT.tau;
     const time = (v) => onStep(Math.min(L.max, Math.max(L.min, v)), T);
-    const s = settingsFromNativeShaping(b);
+    const s = settingsFromStepShaper(b);
     return {
         on: points.length > 0,
         points,
@@ -158,7 +158,7 @@ function draftFrom(block) {
 
 function blockFromDraft(draft) {
     return {
-        version: NATIVE_SHAPING_LIMITS.version,
+        version: STEP_SHAPER_LIMITS.version,
         pump_curve: draft.on ? draft.points.map((pt) => ({ pressure: pt.pressure, flow: pt.flow })) : [],
         flow_tau: draft.flowTau,
         flow_mode: draft.flowMode,
@@ -174,7 +174,7 @@ function sameValue(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
 }
 
-export class EditorShapingPage extends UiElement {
+export class EditorStepShaperPage extends UiElement {
     static properties = {
         open: { type: Boolean, reflect: true },
         shot: { attribute: false },
@@ -677,7 +677,7 @@ export class EditorShapingPage extends UiElement {
 
     get result() {
         if (!this._draft) return null;
-        return checkNativeShaping(blockFromDraft(this._draft));
+        return checkStepShaper(blockFromDraft(this._draft));
     }
 
     show({ block = null, start = null, invoker = null } = {}) {
@@ -1105,7 +1105,7 @@ export class EditorShapingPage extends UiElement {
     #modeBank(prefix, label, value, field) {
         const t = this.#i18n.t;
         return html`<div
-            class="bank" role="group" aria-label=${label}>${NATIVE_SHAPING_MODES.map((m) => html`<button
+            class="bank" role="group" aria-label=${label}>${STEP_SHAPER_MODES.map((m) => html`<button
             type="button" id=${`${prefix}-${m}`} aria-pressed=${value === m ? 'true' : 'false'}
             @click=${() => this.#set({ [field]: m })}>${t(MODE_WORDS[m])}</button>`)}</div>`;
     }
@@ -1155,7 +1155,7 @@ export class EditorShapingPage extends UiElement {
         const t = this.#i18n.t;
         const d = this._draft;
         if (!d) return nothing;
-        const L = NATIVE_SHAPING_LIMITS;
+        const L = STEP_SHAPER_LIMITS;
         const curveSize = this._sizes['curve-box'] ?? { w: 0, h: 0 };
         const g = this.#geometry();
         const tau = { perUnit: WIRE_STEPS_PER_UNIT.tau, limits: L.tau, padUnit: 's' };
@@ -1189,18 +1189,18 @@ export class EditorShapingPage extends UiElement {
                 <div id="m-right"><div id="m-grid">
                     ${this.#card({
                         id: 'ftau', heading: 'Flow τ', unit: 's · 0 to 5', tip: 'ftau',
-                        stepper: { ...tau, id: 'ftau', heading: 'Flow τ', field: 'flowTau', recent: 'shapingFlowTau' },
+                        stepper: { ...tau, id: 'ftau', heading: 'Flow τ', field: 'flowTau', recent: 'stepShaperFlowTau' },
                         blocks: [this.#modeBank('fmode', t('Flow τ acts on'), d.flowMode, 'flowMode')],
                         chart: this.#miniSvg('ftau-chart', t('Flow target: a step up at 0 s and a step down at 2.5 s. Dashed: the step. Solid: the shaped target.'),
                             this.#mini('ftau-chart', [{ kind: 'flow', data: stepResponse('flow', d.flowTau, d.flowMode), color: 'var(--ui-channel-flow)' }], -0.5, 5, 9, 'mL/s · s')),
                     })}
                     ${this.#card({
                         id: 'ptau', heading: 'Pressure τ', unit: 's · 0 to 5', tip: 'ptau',
-                        stepper: { ...tau, id: 'ptau', heading: 'Pressure τ', field: 'pressureTau', recent: 'shapingPressureTau' },
+                        stepper: { ...tau, id: 'ptau', heading: 'Pressure τ', field: 'pressureTau', recent: 'stepShaperPressureTau' },
                         blocks: [
                             this.#sub({
                                 ...tau, id: 'pfilt', heading: 'Second filter τ₂', caption: 'Second filter τ₂ · 0 = off',
-                                field: 'pressureFilter', recent: 'shapingPressureFilterTau',
+                                field: 'pressureFilter', recent: 'stepShaperPressureFilterTau',
                             }),
                             this.#modeBank('pmode', t('Pressure τ acts on'), d.pressureMode, 'pressureMode'),
                         ],
@@ -1214,11 +1214,11 @@ export class EditorShapingPage extends UiElement {
                         blocks: [
                             this.#sub({
                                 ...tau, id: 'pramp', heading: 'Pressure ramp time', caption: 'Pressure',
-                                field: 'pressureRamp', recent: 'shapingPressureRampTau',
+                                field: 'pressureRamp', recent: 'stepShaperPressureRampTau',
                             }),
                             this.#sub({
                                 ...tau, id: 'framp', heading: 'Flow ramp time', caption: 'Flow',
-                                field: 'flowRamp', recent: 'shapingFlowRampTau',
+                                field: 'flowRamp', recent: 'stepShaperFlowRampTau',
                             }),
                             html`<p class="ui-caption follows" id="ramp-follows"
                                 >${t('Each ramp follows the mode of its kind.')}</p>`,
@@ -1276,4 +1276,4 @@ export class EditorShapingPage extends UiElement {
     }
 }
 
-customElements.define('editor-shaping-page', EditorShapingPage);
+customElements.define('editor-step-shaper-page', EditorStepShaperPage);

@@ -159,12 +159,15 @@ describe('the two real specs', () => {
         // 112 -> 120 paths and 97 -> 107 schemas at the 8fee86dd re-pin: nine paths added
         // (manifest, scale/info, scales/{id}/tare, six under grinder) and one removed
         // (machine/stopAtWeight, with its three schemas). 107 -> 109 schemas at the 2f831b54
-        // re-pin: NativeShaping and NativeShapingReport.
+        // re-pin: the Step Shaper block and its report. 130 -> 132 schemas at the 10ef92b3
+        // re-pin: MachineStateWriteError and MachineStateRequestSupersededError.
         assert.equal(Object.keys(rest.paths).length, 129);
-        assert.equal(Object.keys(rest.components.schemas).length, 130);
+        assert.equal(Object.keys(rest.components.schemas).length, 132);
         assert.ok(rest.components.schemas.ShotListItem);
-        assert.ok(rest.components.schemas.NativeShaping);
-        assert.ok(rest.components.schemas.NativeShapingReport);
+        assert.ok(rest.components.schemas.StepShaper);
+        assert.ok(rest.components.schemas.StepShaperReport);
+        assert.ok(rest.components.schemas.MachineStateWriteError);
+        assert.ok(rest.components.schemas.MachineStateRequestSupersededError);
         assert.ok(rest.components.schemas.StoreError);
         assert.ok(rest.components.schemas.DeferredImportStatus);
         assert.ok(rest.components.schemas.PistonPurgeState);

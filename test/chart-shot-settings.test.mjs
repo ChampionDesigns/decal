@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { CHART_NOT_USABLE, SHOT_SETTINGS_SOURCE, shotPlan, shotShapingBlock, shotShapingSettings } from '../src/lib/chart-shot-load.js';
-import { FIRMWARE_DEFAULT_SETTINGS, settingsFromNativeShaping } from '../src/lib/shot-model.js';
+import { FIRMWARE_DEFAULT_SETTINGS, settingsFromStepShaper } from '../src/lib/shot-model.js';
 import { parseYaml } from '../scripts/lib/yaml-subset.js';
 import { REA_ROOT } from '../scripts/lib/rea-source.js';
 import { REST_REL } from '../scripts/generate-rea-routes.js';
 import { convertedShot, RECORDED_SHOT_IDS, withProfile } from './fixtures/chart-shots.js';
 
 const SPEC = parseYaml(readFileSync(join(REA_ROOT, REST_REL), 'utf8'), { file: REST_REL });
-const SPEC_BLOCK = SPEC.components.schemas.NativeShaping.example;
+const SPEC_BLOCK = SPEC.components.schemas.StepShaper.example;
 
 const PROFILE_BLOCK = Object.freeze({
     version: 1,
@@ -36,9 +36,9 @@ function report(settings, source = 'cli') {
     return out;
 }
 
-function withReport(record, nativeShaping) {
+function withReport(record, oldReport) {
     const workflow = structuredClone(record.workflow);
-    workflow.machine = { ...(workflow.machine ?? {}), nativeShaping };
+    workflow.machine = { ...(workflow.machine ?? {}), nativeShaping: oldReport };
     return { ...record, workflow };
 }
 
@@ -60,18 +60,18 @@ test('the report settings win over the profile block', () => {
     const record = withReport(withBlock(BASE, PROFILE_BLOCK), report(SPEC_BLOCK));
     const r = shotShapingSettings(record);
     assert.equal(r.source, SHOT_SETTINGS_SOURCE.REPORT);
-    assert.deepEqual(r.settings, settingsFromNativeShaping(SPEC_BLOCK));
+    assert.deepEqual(r.settings, settingsFromStepShaper(SPEC_BLOCK));
     const plan = shotPlan(record);
     assert.equal(plan.usable, true);
     assert.equal(plan.settingsSource, SHOT_SETTINGS_SOURCE.REPORT);
-    assert.deepEqual(plan.settings, settingsFromNativeShaping(SPEC_BLOCK));
+    assert.deepEqual(plan.settings, settingsFromStepShaper(SPEC_BLOCK));
 });
 
 test('a report with settings null falls to the profile block', () => {
     const record = withReport(withBlock(BASE, PROFILE_BLOCK), report(null));
     const r = shotShapingSettings(record);
     assert.equal(r.source, SHOT_SETTINGS_SOURCE.PROFILE);
-    assert.deepEqual(r.settings, settingsFromNativeShaping(PROFILE_BLOCK));
+    assert.deepEqual(r.settings, settingsFromStepShaper(PROFILE_BLOCK));
     assert.equal(shotPlan(record).settingsSource, SHOT_SETTINGS_SOURCE.PROFILE);
 });
 
@@ -147,10 +147,10 @@ test('a version 2 block reads an absent ramp time as 0', () => {
     assert.equal(r.source, SHOT_SETTINGS_SOURCE.REPORT);
     assert.equal(r.settings.pRamp, 1);
     assert.equal(r.settings.fRamp, 0);
-    const bare = settingsFromNativeShaping({ version: 2, flow_tau: 1.2, pressure_tau: 0.4 });
+    const bare = settingsFromStepShaper({ version: 2, flow_tau: 1.2, pressure_tau: 0.4 });
     assert.equal(bare.pRamp, 0);
     assert.equal(bare.fRamp, 0);
-    const keyOnly = settingsFromNativeShaping({ flow_tau: 1.2, pressure_tau: 0.4, pressure_filter_tau: 0.5 });
+    const keyOnly = settingsFromStepShaper({ flow_tau: 1.2, pressure_tau: 0.4, pressure_filter_tau: 0.5 });
     assert.equal(keyOnly.pRamp, 0);
     assert.equal(keyOnly.fRamp, 0);
     assert.equal(keyOnly.pFilt, 0.5);
@@ -198,4 +198,45 @@ test('a shot whose report says the shaping was inactive is a DE1 emulation shot'
         assert.equal(plan.de1, true);
     }
     assert.equal(shotPlan(withReport(BASE, report(SPEC_BLOCK))).usable, true);
+});
+
+function withNewReport(record, stepShaper) {
+    const workflow = structuredClone(record.workflow);
+    workflow.machine = { ...(workflow.machine ?? {}), stepShaper };
+    return { ...record, workflow };
+}
+
+function withNewBlock(record, block) {
+    return withProfile(record, (profile) => ({ ...profile, step_shaper: structuredClone(block) }));
+}
+
+test('a report under the new shot key is read', () => {
+    const record = withNewReport(BASE, report(SPEC_BLOCK));
+    const r = shotShapingSettings(record);
+    assert.equal(r.source, SHOT_SETTINGS_SOURCE.REPORT);
+    assert.deepEqual(r.settings, settingsFromStepShaper(SPEC_BLOCK));
+    assert.equal(shotShapingBlock(record), record.workflow.machine.stepShaper.settings);
+});
+
+test('a block under the new profile key is read', () => {
+    const record = withNewBlock(BASE, PROFILE_BLOCK);
+    const r = shotShapingSettings(record);
+    assert.equal(r.source, SHOT_SETTINGS_SOURCE.PROFILE);
+    assert.deepEqual(r.settings, settingsFromStepShaper(PROFILE_BLOCK));
+    assert.deepEqual(shotShapingBlock(record), PROFILE_BLOCK);
+});
+
+test('the new keys win over the old keys on one shot', () => {
+    const old = { ...PROFILE_BLOCK, flow_tau: 0.3 };
+    const both = withNewReport(withReport(BASE, report(old)), report(SPEC_BLOCK));
+    assert.deepEqual(shotShapingSettings(both).settings, settingsFromStepShaper(SPEC_BLOCK));
+    const blocks = withNewBlock(withBlock(BASE, old), PROFILE_BLOCK);
+    assert.deepEqual(shotShapingSettings(blocks).settings, settingsFromStepShaper(PROFILE_BLOCK));
+});
+
+test('an inactive report under the new shot key is a DE1 emulation shot', () => {
+    const plan = shotPlan(withNewReport(BASE, { ...report(undefined, 'inactive'), sourceCode: 3 }));
+    assert.equal(plan.usable, false);
+    assert.equal(plan.reason, CHART_NOT_USABLE.DE1_EMULATION);
+    assert.equal(shotPlan(withNewReport(BASE, report(SPEC_BLOCK))).usable, true);
 });
