@@ -2035,7 +2035,7 @@ class EditorChartPanel extends UiElement {
                 </div>
 
                 ${shaping ? html`<button type="button" class="btn" id="shaping-entry" aria-haspopup="dialog"
-                    @click=${this.#onShapingOpen}>${t('Native shaping')}</button>` : nothing}
+                    @click=${this.#onShapingOpen}>${t('Step Shaper')}</button>` : nothing}
 
                 <div id="keys">
                     <button type="button" id="keys-btn" aria-haspopup="dialog"
