@@ -47,8 +47,9 @@ async function setup(page) {
         __ux.setBlock = async (value) => {
             const s = __ux.screen();
             const next = { ...s._draft };
-            if (value === null) delete next.native_shaping;
-            else next.native_shaping = value;
+            delete next.native_shaping;
+            if (value === null) delete next.step_shaper;
+            else next.step_shaper = value;
             s._draft = next;
             await __ux.settle();
         };
@@ -99,7 +100,7 @@ const MODAL_TEXT = [
     ['#ftau-sec .bank button', 11], ['#ftau-u', 12], ['#ftau-h', 13.33],
 ];
 
-const draftBlock = (page) => page.evalFn(() => structuredClone(__ux.screen()._draft.native_shaping ?? null));
+const draftBlock = (page) => page.evalFn(() => structuredClone(__ux.screen()._draft.step_shaper ?? null));
 
 async function withApp(geometry, fn, data = chartShotData()) {
     const browser = await launch();
@@ -275,7 +276,7 @@ test('the native shaping page at 1280x800', async (t) => {
         });
 
         await t.test('Apply with no change on a profile with no block leaves no block', async () => {
-            const stored = await page.evalFn(() => __ux.boot.profileEditor.get().record?.profile?.native_shaping ?? null);
+            const stored = await page.evalFn(() => __ux.boot.profileEditor.get().record?.profile?.step_shaper ?? null);
             assert.equal(stored, null);
             await page.evalFn(() => __ux.setBlock(null));
             const countNow = () => page.evalFn(() => __ux.boot.profileEditor.changeCount(__ux.screen()._draft));
@@ -284,7 +285,7 @@ test('the native shaping page at 1280x800', async (t) => {
             await closeWith(page, 'shape-apply');
             assert.equal(await draftBlock(page), null);
             const after = await countNow();
-            assert.equal(after.fields.includes('native_shaping'), false);
+            assert.equal(after.fields.includes('step_shaper'), false);
             assert.equal(after.count, before.count);
         });
 
@@ -302,7 +303,7 @@ test('the native shaping page at 1280x800', async (t) => {
             assert.deepEqual(saved, defaults);
             assert.deepEqual(saved.pump_curve, []);
             const fields = await page.evalFn(() => __ux.boot.profileEditor.changeCount(__ux.screen()._draft).fields);
-            assert.equal(fields.includes('native_shaping'), true);
+            assert.equal(fields.includes('step_shaper'), true);
             await page.evalFn(() => __ux.setBlock(null));
         });
 
@@ -577,19 +578,19 @@ test('the native shaping page at 1280x800', async (t) => {
         });
 
         await t.test('the editor Cancel discards an applied block that is not saved', async () => {
-            const stored = await page.evalFn(() => structuredClone(__ux.boot.profileEditor.get().record?.profile?.native_shaping ?? null));
-            assert.equal(await page.evalFn(() => __ux.boot.profileEditor.changeCount(__ux.screen()._draft).fields.includes('native_shaping')), true);
+            const stored = await page.evalFn(() => structuredClone(__ux.boot.profileEditor.get().record?.profile?.step_shaper ?? null));
+            assert.equal(await page.evalFn(() => __ux.boot.profileEditor.changeCount(__ux.screen()._draft).fields.includes('step_shaper')), true);
             await page.click(BAND_CANCEL);
             await page.settle(6);
             await page.click(`${E} >>> #discard-confirm`);
             await page.settle(6);
-            const after = await page.evalFn(() => structuredClone(__ux.boot.profileEditor.get().record?.profile?.native_shaping ?? null));
+            const after = await page.evalFn(() => structuredClone(__ux.boot.profileEditor.get().record?.profile?.step_shaper ?? null));
             assert.deepEqual(after, stored);
             const reopened = await page.evalFn(async () => {
                 __ux.boot.profileEditor.open(__ux.loaded);
                 __ux.root.goto('editor');
                 await __ux.until('__ux.root.route === "editor" && __ux.screen()?._draft');
-                return structuredClone(__ux.screen()._draft.native_shaping ?? null);
+                return structuredClone(__ux.screen()._draft.step_shaper ?? null);
             });
             assert.deepEqual(reopened, stored);
         });
@@ -618,7 +619,7 @@ function reportedShotData(settings) {
     const data = chartShotData();
     const record = structuredClone(data.shots[USABLE_ID]);
     const workflow = record.workflow ?? {};
-    workflow.machine = { ...(workflow.machine ?? {}), nativeShaping: { source: 1, settings } };
+    workflow.machine = { ...(workflow.machine ?? {}), stepShaper: { source: 1, settings } };
     record.workflow = workflow;
     data.shots[USABLE_ID] = record;
     return data;
@@ -835,6 +836,7 @@ test('Clear in the native shaping page', async (t) => {
             await page.click(`${D} >>> #shape-clear`);
             await closeWith(page, 'shape-apply');
             const keys = await page.evalFn(() => Object.keys(__ux.screen()._draft));
+            assert.equal(keys.includes('step_shaper'), false);
             assert.equal(keys.includes('native_shaping'), false);
             assert.equal(await settingsCaption(page), NOT_SET);
             await page.evalFn(async () => { __ux.screen().tab = 'chart'; await __ux.settle(); });
@@ -851,7 +853,7 @@ test('Save after Clear and Apply sends the profile and the workflow with no bloc
     await withApp(TABLET, async (page) => {
         await page.evalFn(async (b) => {
             const record = structuredClone(__ux.loaded);
-            record.profile = { ...record.profile, native_shaping: b };
+            record.profile = { ...record.profile, step_shaper: b };
             __ux.boot.profileEditor.open(record);
             await __ux.settle();
         }, SPEC_EXAMPLE);
@@ -860,7 +862,7 @@ test('Save after Clear and Apply sends the profile and the workflow with no bloc
         await page.click(`${D} >>> #shape-clear`);
         await closeWith(page, 'shape-apply');
         const fields = await page.evalFn(() => __ux.boot.profileEditor.changeCount(__ux.screen()._draft).fields);
-        assert.deepEqual(fields, ['native_shaping']);
+        assert.deepEqual(fields, ['step_shaper']);
         await page.evalFn(() => { __ux.calls.length = 0; });
         await page.click(`${E} >>> #band >>> #save`);
         assert.equal(await page.evalFn(async () => {
@@ -874,9 +876,11 @@ test('Save after Clear and Apply sends the profile and the workflow with no bloc
         const post = sent.find((c) => c.method === 'POST' && c.path === '/api/v1/profiles');
         assert.ok(post, sent.map((c) => `${c.method} ${c.path}`).join(','));
         assert.ok(post.body.profile && typeof post.body.profile === 'object');
+        assert.equal(Object.hasOwn(post.body.profile, 'step_shaper'), false);
         assert.equal(Object.hasOwn(post.body.profile, 'native_shaping'), false);
         const armed = sent.find((c) => c.method === 'PUT' && c.path === '/api/v1/workflow');
         assert.ok(armed.body.profile && typeof armed.body.profile === 'object');
+        assert.equal(Object.hasOwn(armed.body.profile, 'step_shaper'), false);
         assert.equal(Object.hasOwn(armed.body.profile, 'native_shaping'), false);
     });
 });
@@ -978,11 +982,11 @@ const editorInert = (page) => page.evalFn(() => {
 });
 
 const STEPPERS = Object.freeze([
-    { id: 'ftau', field: 'flow_tau', heading: 'Flow τ', unit: 's', limits: { min: 0, max: 5, step: 0.02 }, range: '0–5 s' },
-    { id: 'ptau', field: 'pressure_tau', heading: 'Pressure τ', unit: 's', limits: { min: 0, max: 5, step: 0.02 }, range: '0–5 s' },
-    { id: 'pfilt', field: 'pressure_filter_tau', heading: 'Second filter τ₂', unit: 's', limits: { min: 0, max: 5, step: 0.02 }, range: '0–5 s' },
-    { id: 'pramp', field: 'pressure_ramp_tau', heading: 'Pressure ramp time', unit: 's', limits: { min: 0, max: 5, step: 0.02 }, range: '0–5 s' },
-    { id: 'framp', field: 'flow_ramp_tau', heading: 'Flow ramp time', unit: 's', limits: { min: 0, max: 5, step: 0.02 }, range: '0–5 s' },
+    { id: 'ftau', recent: 'stepShaperFlowTau', field: 'flow_tau', heading: 'Flow τ', unit: 's', limits: { min: 0, max: 5, step: 0.02 }, range: '0–5 s' },
+    { id: 'ptau', recent: 'stepShaperPressureTau', field: 'pressure_tau', heading: 'Pressure τ', unit: 's', limits: { min: 0, max: 5, step: 0.02 }, range: '0–5 s' },
+    { id: 'pfilt', recent: 'stepShaperPressureFilterTau', field: 'pressure_filter_tau', heading: 'Second filter τ₂', unit: 's', limits: { min: 0, max: 5, step: 0.02 }, range: '0–5 s' },
+    { id: 'pramp', recent: 'stepShaperPressureRampTau', field: 'pressure_ramp_tau', heading: 'Pressure ramp time', unit: 's', limits: { min: 0, max: 5, step: 0.02 }, range: '0–5 s' },
+    { id: 'framp', recent: 'stepShaperFlowRampTau', field: 'flow_ramp_tau', heading: 'Flow ramp time', unit: 's', limits: { min: 0, max: 5, step: 0.02 }, range: '0–5 s' },
 ]);
 
 test('the native shaping page and its number pad at 1280x800', async (t) => {
@@ -1083,6 +1087,7 @@ test('the native shaping page and its number pad at 1280x800', async (t) => {
                     outOfBand: false,
                     confirmDisabled: undefined,
                 });
+                assert.equal(await page.evalFn(() => __ux.droot().getElementById('shape-pad').limitKey), s.recent);
                 assert.equal(await page.evalFn(() => __ux.isOpen()), true, 'the page stays open under the pad');
                 const stepperLimits = await page.evalFn((id) => {
                     const st = __ux.droot().getElementById(id);

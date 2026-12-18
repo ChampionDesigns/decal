@@ -2,7 +2,8 @@ import {
     flowSamplesFromRecord, samplesFromRecord, SHOT_NOT_USABLE, shotFromRecord, shotRanDe1Emulation, shotRanOnDe1Machine,
     shotTargetWeight,
 } from './puck-fit.js';
-import { settingsFromNativeShaping, stepsFromProfile, NATIVE_SHAPING_KEY } from './shot-model.js';
+import { settingsFromNativeShaping, stepsFromProfile } from './shot-model.js';
+import { stepShaperBlockOf, stepShaperReportOf } from './step-shaper-key.js';
 import { checkNativeShaping, checkRecordedShaping } from './native-shaping-rules.js';
 import { shotClock } from './shot-summary.js';
 import { lastValue } from './chart-series.js';
@@ -30,8 +31,6 @@ export const SHOT_SETTINGS_SOURCE = Object.freeze({
     DEFAULT: 'default',
 });
 
-const REPORT_KEY = 'nativeShaping';
-
 const isBody = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 function finite(v) {
@@ -50,18 +49,18 @@ function validBlock(block) {
 }
 
 export function shotShapingBlock(record) {
-    const report = record?.workflow?.machine?.[REPORT_KEY];
+    const report = stepShaperReportOf(record?.workflow?.machine);
     if (isBody(report) && validBlock(report.settings)) return report.settings;
-    const block = record?.workflow?.profile?.[NATIVE_SHAPING_KEY];
+    const block = stepShaperBlockOf(record?.workflow?.profile);
     return validBlock(block) ? block : null;
 }
 
 export function shotShapingSettings(record) {
-    const report = record?.workflow?.machine?.[REPORT_KEY];
+    const report = stepShaperReportOf(record?.workflow?.machine);
     if (isBody(report) && validBlock(report.settings)) {
         return { source: SHOT_SETTINGS_SOURCE.REPORT, settings: settingsFromNativeShaping(report.settings) };
     }
-    const block = record?.workflow?.profile?.[NATIVE_SHAPING_KEY];
+    const block = stepShaperBlockOf(record?.workflow?.profile);
     if (validBlock(block)) {
         return { source: SHOT_SETTINGS_SOURCE.PROFILE, settings: settingsFromNativeShaping(block) };
     }

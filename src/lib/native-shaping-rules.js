@@ -1,4 +1,5 @@
-import { NATIVE_SHAPING_KEY, WIRE_STEPS_PER_UNIT, wireUnits } from './shot-model.js';
+import { WIRE_STEPS_PER_UNIT, wireUnits } from './shot-model.js';
+import { STEP_SHAPER_KEY } from './step-shaper-key.js';
 
 export const NATIVE_SHAPING_MODES = Object.freeze(['both', 'rise', 'fall']);
 
@@ -144,7 +145,7 @@ function common(input, errors) {
 export function checkNativeShaping(input) {
     const errors = [];
     if (!isBody(input)) {
-        return { ok: false, block: null, errors: [{ field: NATIVE_SHAPING_KEY, rule: R.TYPE }] };
+        return { ok: false, block: null, errors: [{ field: STEP_SHAPER_KEY, rule: R.TYPE }] };
     }
     if (!absent(input.version) && input.version !== L.version) {
         errors.push({ field: 'version', rule: R.VERSION });

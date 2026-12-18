@@ -40,7 +40,7 @@ const VERSION_FIELD_WORDS = Object.freeze({
     target_weight: 'target weight',
     target_volume_count_start: 'volume count start',
     tank_temperature: 'tank temperature',
-    [NATIVE_SHAPING_KEY]: 'Step Shaper',
+    [STEP_SHAPER_KEY]: 'Step Shaper',
 });
 import {
     EDITOR_LOAD_STATUS, SAVE_STATUS, UNTITLED_REFUSAL, VISIBILITY_WRITE,
@@ -51,7 +51,7 @@ import { shownProfileName } from 'src/lib/profile-name.js';
 import { discardLine } from 'src/lib/editor-wording.js';
 import { CAPABILITY } from 'src/stores/capabilities-store.js';
 import { historyIcon, penIcon } from 'src/lib/icons.js';
-import { NATIVE_SHAPING_KEY } from 'src/lib/shot-model.js';
+import { STEP_SHAPER_KEY, stepShaperBlockOf, withStepShaperBlock } from 'src/lib/step-shaper-key.js';
 import { checkNativeShaping } from 'src/lib/native-shaping-rules.js';
 
 import 'src/screens/editor-body.js';
@@ -1320,7 +1320,7 @@ export class EditorScreen extends UiElement {
             <ui-settings-row
                 data-row="native-shaping"
                 heading=${t('Step Shaper')}
-                caption=${this.#nativeShapingSummary(draft[NATIVE_SHAPING_KEY])}
+                caption=${this.#nativeShapingSummary(stepShaperBlockOf(draft))}
             >
                 <ui-button
                     id="shaping-edit-settings"
@@ -1361,7 +1361,7 @@ export class EditorScreen extends UiElement {
         page.shot = chart?.shotPoints ?? null;
         page.previewer = chart ? (block) => chart.shapingPreview(block) : null;
         page.show({
-            block: this._draft[NATIVE_SHAPING_KEY] ?? null,
+            block: stepShaperBlockOf(this._draft) ?? null,
             start: chart?.shotShaping ?? null,
             invoker: event?.detail?.invoker ?? event?.currentTarget ?? null,
         });
@@ -1371,10 +1371,7 @@ export class EditorScreen extends UiElement {
         event.stopPropagation();
         if (!this._draft) return;
         const block = event.detail?.block ?? null;
-        const next = { ...this._draft };
-        if (block === null) delete next[NATIVE_SHAPING_KEY];
-        else next[NATIVE_SHAPING_KEY] = block;
-        this._draft = next;
+        this._draft = withStepShaperBlock(this._draft, block);
     };
 
     get #libraryFace() {

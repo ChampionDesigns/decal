@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NumericInputHistory } from '../src/lib/numeric-input-history.js';
+import { NumericInputHistory, RENAMED_RECENT_FIELDS } from '../src/lib/numeric-input-history.js';
 import { createStorageRouter } from '../src/lib/storage-router.js';
 import { LAYERS } from '../src/lib/storage-routes.js';
 
@@ -130,4 +130,64 @@ test('a failed field read does not discard another field whose read succeeded', 
     assert.deepEqual(await Promise.all([pressure, temperature]), [true, false]);
     assert.deepEqual(history.values('target', 'bar'), [9, 8, 7]);
     assert.deepEqual(history.values('temperature', '°C'), []);
+});
+
+test('the Step Shaper recents read the values of the old field names once', async () => {
+    assert.deepEqual(RENAMED_RECENT_FIELDS, {
+        stepShaperFlowTau: 'shapingFlowTau',
+        stepShaperPressureTau: 'shapingPressureTau',
+        stepShaperPressureFilterTau: 'shapingPressureFilterTau',
+        stepShaperPressureRampTau: 'shapingPressureRampTau',
+        stepShaperFlowRampTau: 'shapingFlowRampTau',
+    });
+    for (const [field, old] of Object.entries(RENAMED_RECENT_FIELDS)) {
+        const storage = memoryStorage();
+        storage.data.set(`v1:${old}:s`, [0.5, 1.25]);
+        const first = new NumericInputHistory();
+        first.attach(storage);
+        await first.load(field, 's');
+        assert.deepEqual(first.values(field, 's'), [0.5, 1.25], field);
+        await first.flush();
+        assert.deepEqual(storage.data.get(`v1:${field}:s`), [0.5, 1.25], field);
+        assert.deepEqual(storage.writes.map(write => write.field), [`v1:${field}:s`], field);
+
+        storage.data.set(`v1:${old}:s`, [9]);
+        const second = new NumericInputHistory();
+        second.attach(storage);
+        await second.load(field, 's');
+        assert.deepEqual(second.values(field, 's'), [0.5, 1.25], field);
+    }
+});
+
+test('a Step Shaper recents field with values of its own does not read the old field name', async () => {
+    const storage = memoryStorage();
+    storage.data.set('v1:shapingFlowTau:s', [0.5]);
+    storage.data.set('v1:stepShaperFlowTau:s', [2]);
+    const history = new NumericInputHistory();
+    history.attach(storage);
+    await history.load('stepShaperFlowTau', 's');
+    assert.deepEqual(history.values('stepShaperFlowTau', 's'), [2]);
+    await history.flush();
+    assert.deepEqual(storage.writes, []);
+});
+
+test('a value typed before the old field name is read stays first', async () => {
+    const storage = memoryStorage();
+    storage.data.set('v1:shapingPressureTau:s', [0.5, 1]);
+    const history = new NumericInputHistory();
+    history.attach(storage);
+    history.remember('stepShaperPressureTau', 's', 3);
+    await history.load('stepShaperPressureTau', 's');
+    await history.flush();
+    assert.deepEqual(history.values('stepShaperPressureTau', 's'), [3, 0.5, 1]);
+    assert.deepEqual(storage.data.get('v1:stepShaperPressureTau:s'), [3, 0.5, 1]);
+});
+
+test('other fields never read an old field name', async () => {
+    const storage = memoryStorage();
+    storage.data.set('v1:shapingFlowTau:s', [0.5]);
+    const history = new NumericInputHistory();
+    history.attach(storage);
+    await history.load('target', 's');
+    assert.deepEqual(history.values('target', 's'), []);
 });

@@ -1189,18 +1189,18 @@ export class EditorShapingPage extends UiElement {
                 <div id="m-right"><div id="m-grid">
                     ${this.#card({
                         id: 'ftau', heading: 'Flow τ', unit: 's · 0 to 5', tip: 'ftau',
-                        stepper: { ...tau, id: 'ftau', heading: 'Flow τ', field: 'flowTau', recent: 'shapingFlowTau' },
+                        stepper: { ...tau, id: 'ftau', heading: 'Flow τ', field: 'flowTau', recent: 'stepShaperFlowTau' },
                         blocks: [this.#modeBank('fmode', t('Flow τ acts on'), d.flowMode, 'flowMode')],
                         chart: this.#miniSvg('ftau-chart', t('Flow target: a step up at 0 s and a step down at 2.5 s. Dashed: the step. Solid: the shaped target.'),
                             this.#mini('ftau-chart', [{ kind: 'flow', data: stepResponse('flow', d.flowTau, d.flowMode), color: 'var(--ui-channel-flow)' }], -0.5, 5, 9, 'mL/s · s')),
                     })}
                     ${this.#card({
                         id: 'ptau', heading: 'Pressure τ', unit: 's · 0 to 5', tip: 'ptau',
-                        stepper: { ...tau, id: 'ptau', heading: 'Pressure τ', field: 'pressureTau', recent: 'shapingPressureTau' },
+                        stepper: { ...tau, id: 'ptau', heading: 'Pressure τ', field: 'pressureTau', recent: 'stepShaperPressureTau' },
                         blocks: [
                             this.#sub({
                                 ...tau, id: 'pfilt', heading: 'Second filter τ₂', caption: 'Second filter τ₂ · 0 = off',
-                                field: 'pressureFilter', recent: 'shapingPressureFilterTau',
+                                field: 'pressureFilter', recent: 'stepShaperPressureFilterTau',
                             }),
                             this.#modeBank('pmode', t('Pressure τ acts on'), d.pressureMode, 'pressureMode'),
                         ],
@@ -1214,11 +1214,11 @@ export class EditorShapingPage extends UiElement {
                         blocks: [
                             this.#sub({
                                 ...tau, id: 'pramp', heading: 'Pressure ramp time', caption: 'Pressure',
-                                field: 'pressureRamp', recent: 'shapingPressureRampTau',
+                                field: 'pressureRamp', recent: 'stepShaperPressureRampTau',
                             }),
                             this.#sub({
                                 ...tau, id: 'framp', heading: 'Flow ramp time', caption: 'Flow',
-                                field: 'flowRamp', recent: 'shapingFlowRampTau',
+                                field: 'flowRamp', recent: 'stepShaperFlowRampTau',
                             }),
                             html`<p class="ui-caption follows" id="ramp-follows"
                                 >${t('Each ramp follows the mode of its kind.')}</p>`,

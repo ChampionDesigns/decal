@@ -20,8 +20,6 @@ const SHAPER_SEED_MAX_W = 25.5;
 const SHAPER_MIRROR_STEP = 0.05;
 const LEVER_RAMP_SPEED = 2 / MODEL_HZ;
 
-export const NATIVE_SHAPING_KEY = 'native_shaping';
-
 export const FIRMWARE_DEFAULT_SETTINGS = Object.freeze({
     curve: null,
     fTau: 0,

@@ -7,7 +7,8 @@ import 'src/components/ui-dialog.js';
 import 'src/components/ui-slider.js';
 import 'src/components/ui-stepper.js';
 import 'src/components/ui-progress-track.js';
-import { runShotModel, settingsFromNativeShaping, stepsFromProfile, NATIVE_SHAPING_KEY } from 'src/lib/shot-model.js';
+import { runShotModel, settingsFromNativeShaping, stepsFromProfile } from 'src/lib/shot-model.js';
+import { stepShaperBlockOf } from 'src/lib/step-shaper-key.js';
 import { DASH_PATTERNS, SERIES_LINE_CAP } from 'src/lib/chart-axis.js';
 import { parsePx } from 'src/lib/chart-tokens.js';
 import {
@@ -1329,7 +1330,7 @@ class EditorChartPanel extends UiElement {
         const key = [fit, profile, this._grind, stopW, this._loaded];
         const memo = this.#memo;
         if (memo.key && memo.key.every((v, i) => v === key[i])) return memo.value;
-        const run = runShotModel(steps, this.#settingsOf(profile?.[NATIVE_SHAPING_KEY]), fit.best.puck, {
+        const run = runShotModel(steps, this.#settingsOf(stepShaperBlockOf(profile)), fit.best.puck, {
             grind: grindFactor(this._grind), stopW, tMax: MODEL_T_MAX,
         });
         const value = { run, steps, G: centredRate(run.out.t, run.out.W), stopW };

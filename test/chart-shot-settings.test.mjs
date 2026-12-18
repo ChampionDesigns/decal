@@ -199,3 +199,44 @@ test('a shot whose report says the shaping was inactive is a DE1 emulation shot'
     }
     assert.equal(shotPlan(withReport(BASE, report(SPEC_BLOCK))).usable, true);
 });
+
+function withNewReport(record, stepShaper) {
+    const workflow = structuredClone(record.workflow);
+    workflow.machine = { ...(workflow.machine ?? {}), stepShaper };
+    return { ...record, workflow };
+}
+
+function withNewBlock(record, block) {
+    return withProfile(record, (profile) => ({ ...profile, step_shaper: structuredClone(block) }));
+}
+
+test('a report under the new shot key is read', () => {
+    const record = withNewReport(BASE, report(SPEC_BLOCK));
+    const r = shotShapingSettings(record);
+    assert.equal(r.source, SHOT_SETTINGS_SOURCE.REPORT);
+    assert.deepEqual(r.settings, settingsFromNativeShaping(SPEC_BLOCK));
+    assert.equal(shotShapingBlock(record), record.workflow.machine.stepShaper.settings);
+});
+
+test('a block under the new profile key is read', () => {
+    const record = withNewBlock(BASE, PROFILE_BLOCK);
+    const r = shotShapingSettings(record);
+    assert.equal(r.source, SHOT_SETTINGS_SOURCE.PROFILE);
+    assert.deepEqual(r.settings, settingsFromNativeShaping(PROFILE_BLOCK));
+    assert.deepEqual(shotShapingBlock(record), PROFILE_BLOCK);
+});
+
+test('the new keys win over the old keys on one shot', () => {
+    const old = { ...PROFILE_BLOCK, flow_tau: 0.3 };
+    const both = withNewReport(withReport(BASE, report(old)), report(SPEC_BLOCK));
+    assert.deepEqual(shotShapingSettings(both).settings, settingsFromNativeShaping(SPEC_BLOCK));
+    const blocks = withNewBlock(withBlock(BASE, old), PROFILE_BLOCK);
+    assert.deepEqual(shotShapingSettings(blocks).settings, settingsFromNativeShaping(PROFILE_BLOCK));
+});
+
+test('an inactive report under the new shot key is a DE1 emulation shot', () => {
+    const plan = shotPlan(withNewReport(BASE, { ...report(undefined, 'inactive'), sourceCode: 3 }));
+    assert.equal(plan.usable, false);
+    assert.equal(plan.reason, CHART_NOT_USABLE.DE1_EMULATION);
+    assert.equal(shotPlan(withNewReport(BASE, report(SPEC_BLOCK))).usable, true);
+});
