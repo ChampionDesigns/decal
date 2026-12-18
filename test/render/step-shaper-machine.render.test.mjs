@@ -107,9 +107,9 @@ test('on a DE1 a profile with a block saves another edit with the block unchange
         const post = sent.find((c) => c.method === 'POST' && c.path === '/api/v1/profiles');
         assert.ok(post, sent.map((c) => `${c.method} ${c.path}`).join(','));
         assert.deepEqual(post.body.profile.step_shaper, BLOCK);
-        assert.equal(Object.hasOwn(post.body.profile, 'native_shaping'), false);
+        assert.deepEqual(post.body.profile.native_shaping, BLOCK);
         const armed = sent.find((c) => c.method === 'PUT' && c.path === '/api/v1/workflow');
         assert.deepEqual(armed.body.profile.step_shaper, BLOCK);
-        assert.equal(Object.hasOwn(armed.body.profile, 'native_shaping'), false);
+        assert.deepEqual(armed.body.profile.native_shaping, BLOCK);
     });
 });

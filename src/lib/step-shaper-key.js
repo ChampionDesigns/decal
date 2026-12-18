@@ -21,17 +21,10 @@ export function stepShaperReportOf(machine) {
     return newElseOld(machine, STEP_SHAPER_REPORT_KEY, OLD_STEP_SHAPER_REPORT_KEY);
 }
 
-function stepShaperKeysOf(profile) {
-    if (!isBody(profile)) return BOTH_KEYS;
-    const held = BOTH_KEYS.filter((key) => Object.hasOwn(profile, key));
-    return held.length ? Object.freeze(held) : BOTH_KEYS;
-}
-
 export function withStepShaperBlock(profile, block) {
-    const keys = stepShaperKeysOf(profile);
     const next = { ...profile };
     for (const key of BOTH_KEYS) delete next[key];
     if (block === null || block === undefined) return next;
-    for (const key of keys) next[key] = block;
+    for (const key of BOTH_KEYS) next[key] = block;
     return next;
 }

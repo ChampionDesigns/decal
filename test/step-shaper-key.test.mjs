@@ -66,18 +66,18 @@ describe('a shot report is read from the new key, else the old key', () => {
     });
 });
 
-describe('a block is written under the key that the app uses', () => {
-    test('a profile from the new app keeps the new key', () => {
+describe('a block is written under both keys, so that either app reads it', () => {
+    test('a profile from the new app gets both keys', () => {
         const next = withStepShaperBlock({ title: 'x', step_shaper: NEW_BLOCK }, OLD_BLOCK);
-        assert.deepEqual(next, { title: 'x', step_shaper: OLD_BLOCK });
+        assert.deepEqual(next, { title: 'x', step_shaper: OLD_BLOCK, native_shaping: OLD_BLOCK });
     });
 
-    test('a profile from an older app keeps the old key', () => {
+    test('a profile from an older app gets both keys', () => {
         const next = withStepShaperBlock({ title: 'x', native_shaping: OLD_BLOCK }, NEW_BLOCK);
-        assert.deepEqual(next, { title: 'x', native_shaping: NEW_BLOCK });
+        assert.deepEqual(next, { title: 'x', step_shaper: NEW_BLOCK, native_shaping: NEW_BLOCK });
     });
 
-    test('a profile with no block gets both keys, because either app can read it', () => {
+    test('a profile with no block gets both keys', () => {
         const next = withStepShaperBlock({ title: 'x' }, NEW_BLOCK);
         assert.deepEqual(next, { title: 'x', step_shaper: NEW_BLOCK, native_shaping: NEW_BLOCK });
         assert.deepEqual(withStepShaperBlock(null, NEW_BLOCK), { step_shaper: NEW_BLOCK, native_shaping: NEW_BLOCK });
@@ -96,16 +96,30 @@ describe('a block is written under the key that the app uses', () => {
 });
 
 describe('the profile sent to the app', () => {
-    test('a block under the new key is sent under the new key only', () => {
+    test('a block under the new key is sent under both keys', () => {
         const sent = sanitizeProfileForRea({ title: 'x', steps: [], step_shaper: NEW_BLOCK });
         assert.deepEqual(sent.step_shaper, NEW_BLOCK);
-        assert.equal(Object.hasOwn(sent, 'native_shaping'), false);
+        assert.deepEqual(sent.native_shaping, NEW_BLOCK);
     });
 
-    test('a block under the old key is sent under the old key only', () => {
+    test('a block under the old key is sent under both keys', () => {
         const sent = sanitizeProfileForRea({ title: 'x', steps: [], native_shaping: OLD_BLOCK });
+        assert.deepEqual(sent.step_shaper, OLD_BLOCK);
         assert.deepEqual(sent.native_shaping, OLD_BLOCK);
+    });
+
+    test('a null block is sent as null under both keys', () => {
+        for (const key of ['step_shaper', 'native_shaping']) {
+            const sent = sanitizeProfileForRea({ title: 'x', steps: [], [key]: null });
+            assert.equal(sent.step_shaper, null, key);
+            assert.equal(sent.native_shaping, null, key);
+        }
+    });
+
+    test('a profile with no block is sent with neither key', () => {
+        const sent = sanitizeProfileForRea({ title: 'x', steps: [] });
         assert.equal(Object.hasOwn(sent, 'step_shaper'), false);
+        assert.equal(Object.hasOwn(sent, 'native_shaping'), false);
     });
 
     test('when both keys differ, both carry the block of the new key', () => {

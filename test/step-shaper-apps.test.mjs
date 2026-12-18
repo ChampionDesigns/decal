@@ -175,8 +175,8 @@ for (const [name, app] of Object.entries(APPS)) {
                 const open = boot.profileEditor.get().record.profile;
                 const { change, sent, saved } = await save(boot, server, { ...open, target_weight: 40 });
                 assert.deepEqual(change.fields, ['target_weight']);
-                assert.deepEqual(sent.profile[app.storeKey], BLOCK);
-                assert.equal(Object.hasOwn(sent.profile, other), false);
+                assert.deepEqual(sent.profile.step_shaper, BLOCK);
+                assert.deepEqual(sent.profile.native_shaping, BLOCK);
                 assert.deepEqual(app.read(sent.profile), BLOCK);
                 assert.deepEqual(saved.profile[app.storeKey], BLOCK);
                 assert.deepEqual(app.read(server.workflowPuts.at(-1).profile), BLOCK);
@@ -190,7 +190,8 @@ for (const [name, app] of Object.entries(APPS)) {
                 const draft = withStepShaperBlock(open, EDITED);
                 const { change, sent, saved } = await save(boot, server, draft);
                 assert.deepEqual(change.fields, ['step_shaper']);
-                assert.equal(Object.hasOwn(sent.profile, other), false);
+                assert.deepEqual(sent.profile.step_shaper, EDITED);
+                assert.deepEqual(sent.profile.native_shaping, EDITED);
                 assert.deepEqual(app.read(sent.profile), EDITED);
                 assert.deepEqual(saved.profile[app.storeKey], EDITED);
                 assert.deepEqual(app.read(server.workflowPuts.at(-1).profile), EDITED);
@@ -207,6 +208,33 @@ for (const [name, app] of Object.entries(APPS)) {
                 assert.deepEqual(saved.profile[app.storeKey], BLOCK);
                 assert.equal(Object.hasOwn(saved.profile, other), false);
                 assert.deepEqual(app.read(server.workflowPuts.at(-1).profile), BLOCK);
+            });
+        });
+
+        test('a profile that carries the block under the new key only keeps it', async () => {
+            await withApp(app, recipe(), async ({ boot, server }) => {
+                const open = boot.profileEditor.get().record.profile;
+                const draft = { ...open, step_shaper: structuredClone(BLOCK) };
+                const { sent, saved } = await save(boot, server, draft);
+                assert.deepEqual(sent.profile.step_shaper, BLOCK);
+                assert.deepEqual(sent.profile.native_shaping, BLOCK);
+                assert.deepEqual(saved.profile[app.storeKey], BLOCK);
+                assert.deepEqual(app.read(server.workflowPuts.at(-1).profile), BLOCK);
+                assert.deepEqual(server.workflowProfile()[app.storeKey], BLOCK);
+            });
+        });
+
+        test('a profile that carries the block under the new key only is created with it', async () => {
+            await withApp(app, recipe(), async ({ boot, server }) => {
+                const open = boot.profileEditor.get().record.profile;
+                const { native_shaping: _old, ...rest } = open;
+                const draft = { ...rest, title: 'From a file', step_shaper: structuredClone(EDITED) };
+                const state = await boot.profileEditor.saveAsNewVersion(draft);
+                assert.equal(state.save, SAVE_STATUS.SAVED);
+                await settle();
+                const saved = server.held.get(state.record.id);
+                assert.deepEqual(saved.profile[app.storeKey], EDITED);
+                assert.deepEqual(stepShaperBlockOf(saved.profile), EDITED);
             });
         });
 
