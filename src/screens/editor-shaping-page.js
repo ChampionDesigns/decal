@@ -33,11 +33,11 @@ const RAMP_Y_MAX = 9.5;
 
 const TIPS = Object.freeze({
     modal: {
-        heading: 'Native shaping',
+        heading: 'Step Shaper',
         body: ['How the Bengle shapes the targets of this profile. Bengle only. Changes here show in the preview at once; Apply sends them to the Chart tab. Save stores them with the profile.'],
     },
     curve: {
-        heading: 'Pump curve',
+        heading: 'Pump Curve',
         body: [
             'Drag a point: the nearest point within about 36 px moves. With a keyboard, Tab to a point; the arrow keys move it (left and right: pressure, 0.1 bar; up and down: flow, 0.1 mL/s; Shift: 0.5 bar or 1 mL/s). This screen does not add or remove points.',
             'The point at 0 bar, 20 mL/s is fixed. Pressure 0.5 to 13.5 bar, each point at least 0.5 bar above the one before. Flow 0 to 20 mL/s, never rising. Curve off: no curve. Pale dots: the loaded shot, flow against pressure.',
@@ -716,7 +716,7 @@ export class EditorShapingPage extends UiElement {
     #applyInert() {
         this.setAttribute('role', 'dialog');
         this.setAttribute('aria-modal', 'true');
-        this.setAttribute('aria-label', this.#i18n.t('Native shaping'));
+        this.setAttribute('aria-label', this.#i18n.t('Step Shaper'));
         const marked = [];
         for (const sibling of this.parentNode?.children ?? []) {
             if (sibling === this || sibling.inert === true) continue;
@@ -1163,8 +1163,8 @@ export class EditorShapingPage extends UiElement {
             <div id="shape-body" class=${this._preview ? 'prev' : ''}>
                 <section class="panel" id="curve-sec">
                     <div class="head">
-                        <h3 class="ui-heading" id="curve-h">${t('Pump curve')}</h3>
-                        <ui-icon-button class="info" id="tip-curve-btn" label=${t('About the pump curve')}
+                        <h3 class="ui-heading" id="curve-h">${t('Pump Curve')}</h3>
+                        <ui-icon-button class="info" id="tip-curve-btn" label=${t('About the Pump Curve')}
                             @click=${(e) => this.#openTip('curve', e.currentTarget)}>${infoIcon()}</ui-icon-button>
                         <span class="spacer"></span>
                         <div class="bank" role="group" aria-labelledby="curve-h">
@@ -1178,7 +1178,7 @@ export class EditorShapingPage extends UiElement {
                         height=${g.h}
                         viewBox=${`0 0 ${g.w} ${g.h}`}
                         role="group"
-                        aria-label=${t('Pump curve: flow against pressure')}
+                        aria-label=${t('Pump Curve: flow against pressure')}
                         @pointerdown=${this.#onPointer}
                         @pointermove=${this.#onPointer}
                         @pointerup=${this.#onPointer}
@@ -1245,8 +1245,8 @@ export class EditorShapingPage extends UiElement {
                 <ui-icon-button id="shape-back" size="lg" label=${t('Back to the profile editor')}
                     @click=${() => this.hide()}>${backIcon()}</ui-icon-button>
                 <div class="title">
-                    <h2 id="dlg-title" class="ui-title">${t('Native shaping')}</h2>
-                    <ui-icon-button class="info" id="tip-modal-btn" label=${t('About native shaping')}
+                    <h2 id="dlg-title" class="ui-title">${t('Step Shaper')}</h2>
+                    <ui-icon-button class="info" id="tip-modal-btn" label=${t('About the Step Shaper')}
                         @click=${(e) => this.#openTip('modal', e.currentTarget)}>${infoIcon()}</ui-icon-button>
                 </div>
                 <span class="spacer"></span>

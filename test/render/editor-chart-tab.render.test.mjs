@@ -749,7 +749,7 @@ for (const geometry of [TABLET, FLOOR]) {
                 assert.deepEqual(seen.scroll, [0, 0]);
             });
 
-            await t.test('the strip is one row: Grind on one line, Native shaping, Peak pressure and Step targets', async () => {
+            await t.test('the strip is one row: Grind on one line, Step Shaper, Peak pressure and Step targets', async () => {
                 const seen = await page.evalFn(() => {
                     const c = __ux.chart().shadowRoot;
                     const box = (el) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, w: b.width, h: b.height }; };

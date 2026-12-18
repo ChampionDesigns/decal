@@ -242,7 +242,7 @@ test('the native shaping page at 1280x800', async (t) => {
                 const r = __ux.screen().shadowRoot.querySelector('[data-row="native-shaping"]');
                 return r ? r.getAttribute('heading') : null;
             });
-            assert.equal(row, 'Native shaping');
+            assert.equal(row, 'Step Shaper');
             await page.click(SETTINGS_EDIT);
             assert.equal(await page.evalFn(() => __ux.until('__ux.isOpen()')), true);
             await closeWith(page, 'shape-cancel');
@@ -262,7 +262,7 @@ test('the native shaping page at 1280x800', async (t) => {
                 pressure_filter_tau: 0, pressure_ramp_tau: 1, flow_ramp_tau: 0,
             }));
             assert.deepEqual(both, {
-                caption: 'Pump curve on, 5 points · flow τ 0.50 s, both · pressure τ 0.50 s, both · τ₂ 0.00 s · ramp pressure 1.00 s, flow 0.00 s',
+                caption: 'Pump Curve on, 5 points · flow τ 0.50 s, both · pressure τ 0.50 s, both · τ₂ 0.00 s · ramp pressure 1.00 s, flow 0.00 s',
                 note: null,
             });
             const other = await row(block([], {
@@ -270,7 +270,7 @@ test('the native shaping page at 1280x800', async (t) => {
                 pressure_filter_tau: 0.8, pressure_ramp_tau: 1.5, flow_ramp_tau: 4.98,
             }));
             assert.equal(other.caption,
-                'Pump curve off · flow τ 2.50 s, rise · pressure τ 0.00 s · τ₂ 0.80 s · ramp pressure 1.50 s, flow 4.98 s');
+                'Pump Curve off · flow τ 2.50 s, rise · pressure τ 0.00 s · τ₂ 0.80 s · ramp pressure 1.50 s, flow 4.98 s');
             await page.evalFn(async () => { await __ux.setBlock(null); __ux.screen().tab = 'chart'; await __ux.settle(); });
         });
 
@@ -1022,10 +1022,10 @@ test('the native shaping page and its number pad at 1280x800', async (t) => {
             });
             assert.deepEqual(seen, {
                 box: [0, 0, 1280, 800],
-                title: 'Native shaping',
+                title: 'Step Shaper',
                 role: 'dialog',
                 modal: 'true',
-                name: 'Native shaping',
+                name: 'Step Shaper',
                 back: 'Back to the profile editor',
                 parts: [],
                 head: ['shape-back', 'title', 'spacer', 'preview-btn', 'shape-clear', 'shape-cancel', 'shape-apply'],

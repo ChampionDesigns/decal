@@ -40,7 +40,7 @@ const VERSION_FIELD_WORDS = Object.freeze({
     target_weight: 'target weight',
     target_volume_count_start: 'volume count start',
     tank_temperature: 'tank temperature',
-    [NATIVE_SHAPING_KEY]: 'Native shaping',
+    [NATIVE_SHAPING_KEY]: 'Step Shaper',
 });
 import {
     EDITOR_LOAD_STATUS, SAVE_STATUS, UNTITLED_REFUSAL, VISIBILITY_WRITE,
@@ -1319,7 +1319,7 @@ export class EditorScreen extends UiElement {
         return html`
             <ui-settings-row
                 data-row="native-shaping"
-                heading=${t('Native shaping')}
+                heading=${t('Step Shaper')}
                 caption=${this.#nativeShapingSummary(draft[NATIVE_SHAPING_KEY])}
             >
                 <ui-button
@@ -1335,7 +1335,7 @@ export class EditorScreen extends UiElement {
         if (!result?.ok) return t('Not set: the machine uses its own settings.');
         const b = result.block;
         const n = b.pump_curve.length;
-        const curve = n === 0 ? t('Pump curve off') : t('Pump curve on, {n} points', { n });
+        const curve = n === 0 ? t('Pump Curve off') : t('Pump Curve on, {n} points', { n });
         const tau = (v, m) => (v > 0
             ? t('{tau} s, {mode}', { tau: v.toFixed(2), mode: t(SHAPING_MODE_WORDS[m] ?? SHAPING_MODE_WORDS.both) })
             : t('{tau} s', { tau: v.toFixed(2) }));
