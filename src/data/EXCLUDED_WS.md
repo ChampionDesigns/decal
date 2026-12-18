@@ -5,7 +5,7 @@ Companion to `EXCLUDED.md` (the REST dead surface), for this layer's socket half
 every omission is written down with a reason and a citation.
 
 Everything below was checked against ReaPrime **as written** at
-`1be297a406da7355a037ade7d5a29cc737e17c44`
+`10ef92b35c95ad5e88aa54927f3442ab771f7414`
 (the pinned ReaPrime checkout, read-only). Old-skin line numbers are from the previous
 skin's modules and go soft the moment anything moves — **re-anchor by symbol**.
 

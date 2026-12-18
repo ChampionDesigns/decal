@@ -18,7 +18,7 @@ import { REA_ROOT } from '../scripts/lib/rea-source.js';
 import { REST_REL } from '../scripts/generate-rea-routes.js';
 
 const SPEC = parseYaml(readFileSync(join(REA_ROOT, REST_REL), 'utf8'), { file: REST_REL });
-const SPEC_EXAMPLE = SPEC.components.schemas.NativeShaping.example;
+const SPEC_EXAMPLE = SPEC.components.schemas.StepShaper.example;
 
 function curve(...pairs) {
     return pairs.map(([pressure, flow]) => ({ pressure, flow }));

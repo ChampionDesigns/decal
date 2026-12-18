@@ -11,7 +11,7 @@ import { REST_REL } from '../scripts/generate-rea-routes.js';
 import { convertedShot, RECORDED_SHOT_IDS, withProfile } from './fixtures/chart-shots.js';
 
 const SPEC = parseYaml(readFileSync(join(REA_ROOT, REST_REL), 'utf8'), { file: REST_REL });
-const SPEC_BLOCK = SPEC.components.schemas.NativeShaping.example;
+const SPEC_BLOCK = SPEC.components.schemas.StepShaper.example;
 
 const PROFILE_BLOCK = Object.freeze({
     version: 1,
