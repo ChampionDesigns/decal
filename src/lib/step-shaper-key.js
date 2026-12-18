@@ -28,3 +28,27 @@ export function withStepShaperBlock(profile, block) {
     for (const key of BOTH_KEYS) next[key] = block;
     return next;
 }
+
+function sameValue(a, b) {
+    if (Object.is(a, b)) return true;
+    if (Array.isArray(a) || Array.isArray(b)) {
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+        return a.every((item, i) => sameValue(item, b[i]));
+    }
+    if (!isBody(a) || !isBody(b)) return false;
+    const keys = Object.keys(a);
+    if (keys.length !== Object.keys(b).length) return false;
+    return keys.every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key]));
+}
+
+function withoutStepShaperBlock(profile) {
+    const rest = { ...profile };
+    for (const key of BOTH_KEYS) delete rest[key];
+    return rest;
+}
+
+export function sameProfileBody(a, b) {
+    if (!isBody(a) || !isBody(b)) return sameValue(a, b);
+    return sameValue(stepShaperBlockOf(a), stepShaperBlockOf(b))
+        && sameValue(withoutStepShaperBlock(a), withoutStepShaperBlock(b));
+}
