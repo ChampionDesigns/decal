@@ -561,6 +561,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     assert.ok(row.host - row.control < 0.51,
                         `the row is ${row.host}px and its button is ${row.control}px — `
                         + 'the affordance is a small box at the left of a wide row');
+                    assert.ok(row.hit.tested > 0 && !row.hit.covered,
+                        `the ${row.hit.box.w} x ${row.hit.box.h} row is covered or has no point to test`);
                     assert.deepEqual(row.hit.misses, [],
                         `a ${MIN_GLASS_HIT}px square over the ${row.hit.box.w} x ${row.hit.box.h} row `
                         + 'must reach that row or a nearer control');

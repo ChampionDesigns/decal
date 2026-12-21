@@ -444,7 +444,7 @@ export const PAGE_HELPERS = String.raw`
                 if (hit && composedContains(el, hit)) continue;
                 if (hit && composedContains(hit, el) && boxDistance(r, x, y) === 0) continue;
                 var owner = controlOf(hit);
-                if (owner && boxDistance(owner.getBoundingClientRect(), x, y) <= boxDistance(r, x, y) + 2) continue;
+                if (owner && !composedContains(owner, el) && boxDistance(owner.getBoundingClientRect(), x, y) <= boxDistance(r, x, y) + 2) continue;
                 report.misses.push({ x: +x.toFixed(1), y: +y.toFixed(1), hit: nameOf(hit) });
             }
         }

@@ -426,6 +426,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         near(item.width, cell, `${bank.row}: "${item.label}" is not the same width as its siblings`, 1.01);
                         assert.ok(item.text <= item.width - item.padding + 1.01,
                             `${bank.row}: "${item.label}" wants ${item.text}px and has ${item.width - item.padding}px — it is ellipsised at the bank's own size`);
+                        assert.ok(item.square.tested > 0 && !item.square.covered,
+                            `${bank.row}: the cell "${item.label}" is covered or has no point to test`);
                         assert.deepEqual(item.square.misses, [],
                             `${bank.row}: a ${MIN_GLASS_HIT}px square over the ${item.square.box.w} x `
                             + `${item.square.box.h} cell "${item.label}" must reach that cell or a nearer control`);

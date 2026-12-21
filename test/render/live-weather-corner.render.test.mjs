@@ -60,7 +60,9 @@ const READ_BLOCK = `(() => {
   };
   const inRate = (id) => {
     const el = rate ? rate.shadowRoot.getElementById(id) : null;
-    return el ? { ...box(el), misses: window.__h.hitSquare(el, ${MIN_GLASS_HIT}).misses } : null;
+    if (!el) return null;
+    const hit = window.__h.hitSquare(el, ${MIN_GLASS_HIT});
+    return { ...box(el), misses: hit.misses, tested: hit.tested, covered: hit.covered };
   };
   return {
     children: [...controls.children].map((el) => el.tagName.toLowerCase()),
@@ -143,6 +145,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     for (const [key, el] of [['score', got.score], ['notes', got.notes], ['handoff', got.handoff]]) {
                         assert.ok(el && el.w > 0 && el.h > 0,
                             `${key} has no box: ${JSON.stringify(el)}`);
+                        assert.ok(el.tested > 0 && !el.covered,
+                            `${key} is covered or has no point to test: ${JSON.stringify(el)}`);
                         assert.deepEqual(el.misses, [],
                             `a ${MIN_GLASS_HIT}px square over ${key} must reach it or a nearer control: `
                             + JSON.stringify(el));
