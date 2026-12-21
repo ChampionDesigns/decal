@@ -67,8 +67,8 @@ export function isMachineError(reading) {
         && machineErrorFor(reading.substate) !== null;
 }
 
-export function machineErrorBanner(substate) {
-    const entry = machineErrorFor(substate);
+export function machineErrorBanner(substate, machineClass = null) {
+    const entry = machineErrorFor(substate, machineClass);
     const report = { id: 'report', key: MACHINE_ERROR_WORDS.report };
     if (!entry) {
         const named = typeof substate === 'string' && substate !== '' && substate !== MACHINE_SUBSTATE.IDLE;
@@ -100,7 +100,7 @@ export function machineErrorBanner(substate) {
                 { id: 'power-cycle', key: MACHINE_ERROR_WORDS.powerCycle },
                 { id: 'comes-back', key: MACHINE_ERROR_WORDS.comesBack },
             ] : []),
-            report,
+            ...(entry.report ? [report] : []),
         ],
     };
 }

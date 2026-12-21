@@ -1,7 +1,7 @@
 import { MACHINE_SUBSTATE as S } from './machine-state.js';
 
-const row = (substate, code, name, meaning, action, powerCycle) => Object.freeze({
-    substate, code, name, meaning, action, powerCycle,
+const row = (substate, code, name, meaning, action, powerCycle, report = true) => Object.freeze({
+    substate, code, name, meaning, action, powerCycle, report,
 });
 
 const CALCULATION = 'An internal calculation failed.';
@@ -53,6 +53,14 @@ export const MACHINE_ERROR_WORDS = Object.freeze({
 
 const BY_SUBSTATE = new Map(MACHINE_ERRORS.map((entry) => [entry.substate, entry]));
 
-export function machineErrorFor(substate) {
+const DE1_ROWS = new Map([
+    row(S.ERROR_DIP, 207, 'Error_DIP',
+        'A switch setting inside the machine holds it in the error state.',
+        BY_SUBSTATE.get(S.ERROR_DIP).action, false),
+    row(S.ERROR_NO_AC, 217, 'Error_NoAC', 'The front button is off.', 'Turn the front button on.', false, false),
+].map((entry) => [entry.substate, entry]));
+
+export function machineErrorFor(substate, machineClass = null) {
+    if (machineClass === 'de1' && DE1_ROWS.has(substate)) return DE1_ROWS.get(substate);
     return BY_SUBSTATE.get(substate) ?? null;
 }

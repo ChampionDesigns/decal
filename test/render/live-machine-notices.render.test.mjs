@@ -718,6 +718,77 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(stale.chip, 'No reading');
             }));
 
+        const machineClass = async (page, list) => {
+            const answer = await page.evalFn((entries) => window.__live.loadCapabilities(entries), list);
+            await page.settle(4);
+            return answer;
+        };
+
+        test('on a DE1, no mains power shows the front button words, with no report and no restart line', () =>
+            mounted(async (page) => {
+                assert.equal(await machineClass(page, []), 'de1');
+                const shot = await machine(page, ERROR_OF('errorNoAC'));
+                assert.equal(shot.showing, 'machineError');
+                assert.equal(shot.notice, 'machineError');
+                assert.equal(shot.code, '217');
+                assert.equal(shot.visible, true);
+                assert.equal(shot.headline, 'Machine Error: Error_NoAC (217)');
+                assert.deepEqual(shot.ids, ['meaning', 'action']);
+                assert.deepEqual(shot.lines, ['The front button is off.', 'Turn the front button on.']);
+                assert.equal(shot.ownRows, true, 'each line sits on its own row');
+                assert.equal(shot.chip, 'Machine error');
+            }));
+
+        test('on a DE1, the switch setting error holds the machine in the error state', () =>
+            mounted(async (page) => {
+                assert.equal(await machineClass(page, []), 'de1');
+                const shot = await machine(page, ERROR_OF('errorDip'));
+                assert.equal(shot.headline, 'Machine Error: Error_DIP (207)');
+                assert.deepEqual(shot.ids, ['meaning', 'action', 'report']);
+                assert.deepEqual(shot.lines, [
+                    'A switch setting inside the machine holds it in the error state.',
+                    'Update the firmware, or ask Decent support to change the switch setting.',
+                    REPORT,
+                ]);
+            }));
+
+        test('on a DE1, a pump fault keeps its restart and report lines', () =>
+            mounted(async (page) => {
+                assert.equal(await machineClass(page, []), 'de1');
+                const shot = await machine(page, ERROR_OF('errorPumpFault'));
+                assert.deepEqual(shot.lines, ['A pump board reported a fault.', RESTART, COMES_BACK, REPORT]);
+            }));
+
+        test('on a Bengle, the two errors keep the Bengle words', () =>
+            mounted(async (page) => {
+                assert.equal(await machineClass(page, ['cupWarmer']), 'bengle');
+                const noAc = await machine(page, ERROR_OF('errorNoAC'));
+                assert.deepEqual(noAc.lines, [
+                    'The heater has no power. The mains power is off or the power board does not answer.',
+                    'Check the mains power. The error clears by itself when the power is back.',
+                    REPORT,
+                ]);
+                const dip = await machine(page, ERROR_OF('errorDip'));
+                assert.equal(dip.lines[0], 'A switch setting inside the machine allows only a firmware update.');
+            }));
+
+        test('with no capability answer, the machine is not known and the Bengle words show', () =>
+            mounted(async (page) => {
+                assert.equal(await page.evalFn(() => window.__live.boot.capabilities.machineClass()), null);
+                const shot = await machine(page, ERROR_OF('errorNoAC'));
+                assert.equal(shot.lines[0],
+                    'The heater has no power. The mains power is off or the power board does not answer.');
+                assert.equal(shot.lines.at(-1), REPORT);
+            }));
+
+        test('the banner changes to the DE1 words when the capability answer arrives', () =>
+            mounted(async (page) => {
+                const before = await machine(page, ERROR_OF('errorNoAC'));
+                assert.equal(before.lines.at(-1), REPORT);
+                assert.equal(await machineClass(page, []), 'de1');
+                const after = await errorPicture(page);
+                assert.deepEqual(after.lines, ['The front button is off.', 'Turn the front button on.']);
+            }));
     });
 }
 
@@ -741,40 +812,61 @@ for (const geometry of GATE_A_GEOMETRIES) {
             return errorPicture(page);
         };
 
+        const useLanguage = async (page, language) => {
+            assert.ok(await page.evalFn(async (code) => {
+                const { translations } = await import('/src/lib/i18n.js');
+                const { strings } = await (await fetch(`/i18n/${code}.json`)).json();
+                translations.set(code, strings);
+                return translations.language === code;
+            }, language), `the ${language} strings were not installed`);
+        };
+
+        const assertFits = async (page) => {
+            const fit = await page.evalFn(() => {
+                const root = window.__h.q('live-screen').shadowRoot;
+                const layer = root.querySelector('.notice-layer');
+                const banner = root.querySelector('#machine-notice');
+                const face = banner.shadowRoot.querySelector('.banner').getBoundingClientRect();
+                const lines = [...banner.querySelectorAll('.error-line')]
+                    .map((line) => line.getBoundingClientRect());
+                const card = root.querySelector('#live-chart').getBoundingClientRect();
+                return {
+                    scrollHeight: layer.scrollHeight,
+                    clientHeight: layer.clientHeight,
+                    inside: lines.every((r) => r.bottom <= face.bottom + 0.5 && r.right <= face.right + 0.5),
+                    faceBottom: face.bottom,
+                    cardBottom: card.bottom,
+                };
+            });
+            assert.ok(fit.clientHeight > 0);
+            assert.ok(fit.scrollHeight <= fit.clientHeight,
+                `the layer scrolls: ${fit.scrollHeight} > ${fit.clientHeight}`);
+            assert.equal(fit.inside, true, 'a line runs out of the banner');
+            assert.ok(fit.faceBottom <= fit.cardBottom,
+                `the banner runs out of the chart card: ${fit.faceBottom} > ${fit.cardBottom}`);
+        };
+
         for (const language of ['en', 'de', 'fr']) {
             for (const substate of ['errorBootFill', 'errorNoAC', 'errorPumpNeedsCalibration', 'errorPumpFault']) {
                 test(`the ${substate} banner fits its layer with no scroll (${language})`, () =>
                     fitted(async (page) => {
-                        assert.ok(await page.evalFn(async (code) => {
-                            const { translations } = await import('/src/lib/i18n.js');
-                            const { strings } = await (await fetch(`/i18n/${code}.json`)).json();
-                            translations.set(code, strings);
-                            return translations.language === code;
-                        }, language), `the ${language} strings were not installed`);
+                        await useLanguage(page, language);
                         const shot = await machine(page, ERROR_OF(substate));
                         assert.equal(shot.notice, 'machineError');
-                        const fit = await page.evalFn(() => {
-                            const root = window.__h.q('live-screen').shadowRoot;
-                            const layer = root.querySelector('.notice-layer');
-                            const banner = root.querySelector('#machine-notice');
-                            const face = banner.shadowRoot.querySelector('.banner').getBoundingClientRect();
-                            const lines = [...banner.querySelectorAll('.error-line')]
-                                .map((line) => line.getBoundingClientRect());
-                            const card = root.querySelector('#live-chart').getBoundingClientRect();
-                            return {
-                                scrollHeight: layer.scrollHeight,
-                                clientHeight: layer.clientHeight,
-                                inside: lines.every((r) => r.bottom <= face.bottom + 0.5 && r.right <= face.right + 0.5),
-                                faceBottom: face.bottom,
-                                cardBottom: card.bottom,
-                            };
-                        });
-                        assert.ok(fit.clientHeight > 0);
-                        assert.ok(fit.scrollHeight <= fit.clientHeight,
-                            `the layer scrolls: ${fit.scrollHeight} > ${fit.clientHeight}`);
-                        assert.equal(fit.inside, true, 'a line runs out of the banner');
-                        assert.ok(fit.faceBottom <= fit.cardBottom,
-                            `the banner runs out of the chart card: ${fit.faceBottom} > ${fit.cardBottom}`);
+                        await assertFits(page);
+                    }));
+            }
+        }
+
+        for (const language of ['en', 'de', 'fr']) {
+            for (const substate of ['errorNoAC', 'errorDip']) {
+                test(`the ${substate} banner on a DE1 fits its layer with no scroll (${language})`, () =>
+                    fitted(async (page) => {
+                        await useLanguage(page, language);
+                        assert.equal(await page.evalFn(() => window.__live.loadCapabilities([])), 'de1');
+                        const shot = await machine(page, ERROR_OF(substate));
+                        assert.equal(shot.notice, 'machineError');
+                        await assertFits(page);
                     }));
             }
         }

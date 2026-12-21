@@ -1752,7 +1752,7 @@ export class LiveScreen extends UiElement {
 
     #renderMachineError(showing) {
         const t = this.#i18n.t;
-        const banner = machineErrorBanner(this.machineSubstate || null);
+        const banner = machineErrorBanner(this.machineSubstate || null, this.machineClass ?? null);
         return html`<ui-alert-banner id="machine-notice"
             class="machine-notice ${showing === NOTICE.MACHINE_ERROR ? '' : 'hushed'}"
             role="alert"

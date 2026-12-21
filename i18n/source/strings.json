@@ -1344,6 +1344,9 @@
     {"key":"The pump needs its one-time set-up.","note":"Live screen: machine error banner, what the error means. One plain sentence or two."},
     {"key":"This needs a service set-up.","note":"Live screen: machine error banner, what to do first about the error."},
     {"key":"The front switch is off.","note":"Live screen: machine error banner, what the error means. One plain sentence or two."},
+    {"key":"A switch setting inside the machine holds it in the error state.","note":"Live screen: machine error banner on a DE1, what the error means. One plain sentence or two."},
+    {"key":"The front button is off.","note":"Live screen: machine error banner on a DE1, what the error means. The button is on the front of the machine."},
+    {"key":"Turn the front button on.","note":"Live screen: machine error banner on a DE1, what to do first about the error."},
     {"key":"A pump board reported a fault.","note":"Live screen: machine error banner, what the error means. One plain sentence or two."},
     {"key":"A pump board stopped answering.","note":"Live screen: machine error banner, what the error means. One plain sentence or two."}
   ]

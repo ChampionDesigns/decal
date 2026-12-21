@@ -360,3 +360,73 @@ describe('the machine error banner', () => {
         assert.equal(isMachineError(reading(MACHINE_STATE.IDLE)), false);
     });
 });
+
+describe('the machine error banner on each machine', () => {
+    const REPORT = 'Report this error to Decent support.';
+    const words = (banner) => banner.lines.map((line) => line.key ?? line.text);
+    const SUBSTATES = [...ERRORS, SWITCH_OFF, MACHINE_SUBSTATE.IDLE, null, 'errorSomethingNew'];
+    const DE1_ONLY = new Set([MACHINE_SUBSTATE.ERROR_NO_AC, MACHINE_SUBSTATE.ERROR_DIP]);
+
+    test('on a DE1, no mains power is the front button, with no report and no restart line', () => {
+        const banner = machineErrorBanner(MACHINE_SUBSTATE.ERROR_NO_AC, 'de1');
+        assert.deepEqual(banner.headline, {
+            key: 'Machine Error: {name} ({code})', params: { name: 'Error_NoAC', code: 217 },
+        });
+        assert.equal(banner.code, 217);
+        assert.deepEqual(banner.lines, [
+            { id: 'meaning', key: 'The front button is off.' },
+            { id: 'action', key: 'Turn the front button on.' },
+        ]);
+    });
+
+    test('on a DE1, the switch setting error holds the machine in the error state', () => {
+        const banner = machineErrorBanner(MACHINE_SUBSTATE.ERROR_DIP, 'de1');
+        assert.deepEqual(banner.headline, {
+            key: 'Machine Error: {name} ({code})', params: { name: 'Error_DIP', code: 207 },
+        });
+        assert.deepEqual(words(banner), [
+            'A switch setting inside the machine holds it in the error state.',
+            'Update the firmware, or ask Decent support to change the switch setting.',
+            REPORT,
+        ]);
+    });
+
+    test('on a Bengle, the two errors keep the Bengle words', () => {
+        assert.deepEqual(words(machineErrorBanner(MACHINE_SUBSTATE.ERROR_NO_AC, 'bengle')), [
+            'The heater has no power. The mains power is off or the power board does not answer.',
+            'Check the mains power. The error clears by itself when the power is back.',
+            REPORT,
+        ]);
+        assert.deepEqual(words(machineErrorBanner(MACHINE_SUBSTATE.ERROR_DIP, 'bengle')), [
+            'A switch setting inside the machine allows only a firmware update.',
+            'Update the firmware, or ask Decent support to change the switch setting.',
+            REPORT,
+        ]);
+    });
+
+    test('with no known machine, the two errors keep the Bengle words', () => {
+        for (const machineClass of [null, undefined, 'somethingNew']) {
+            for (const substate of DE1_ONLY) {
+                assert.deepEqual(machineErrorBanner(substate, machineClass),
+                    machineErrorBanner(substate, 'bengle'), `${machineClass} ${substate}`);
+            }
+        }
+    });
+
+    test('a Bengle and a machine not known yet show the same banner for every substate', () => {
+        for (const substate of SUBSTATES) {
+            assert.deepEqual(machineErrorBanner(substate, 'bengle'), machineErrorBanner(substate),
+                String(substate));
+            assert.deepEqual(machineErrorBanner(substate, null), machineErrorBanner(substate),
+                String(substate));
+        }
+    });
+
+    test('on a DE1, every other substate shows the Bengle banner', () => {
+        for (const substate of SUBSTATES) {
+            if (DE1_ONLY.has(substate)) continue;
+            assert.deepEqual(machineErrorBanner(substate, 'de1'), machineErrorBanner(substate, 'bengle'),
+                String(substate));
+        }
+    });
+});
