@@ -181,16 +181,20 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'four cells and the bank\'s two hairlines are the whole row');
             }));
 
-        test('THE DEPARTURE, measured: the cell IS the hit box, and it clears --ui-hit-min',
+        test('THE DEPARTURE, measured: the cell box clears --ui-hit-min, and its hit overlay only grows outward',
             () => mounted(async (page) => {
 
                 const hitMin = parseFloat(await page.resolveValue('var(--ui-hit-min)', 'height'));
                 const box = await page.box(cell('dose', 0));
                 near(box.height, hitMin, 'the cell is --ui-hit-min tall, from #3\'s plain form');
                 await assertHitFloor(page, cell('dose', 0), { mode: 'box' });
-                const generated = await page.computed(cell('dose', 0), ['content'], { pseudo: '::before' });
-                assert.equal(generated.content, 'none',
-                    'and there is no hit overlay pretending otherwise — the box is the whole answer');
+                const overlay = await page.computed(cell('dose', 0),
+                    ['position', 'top', 'right', 'bottom', 'left'], { pseudo: '::before' });
+                assert.equal(overlay.position, 'absolute', 'the overlay takes no room in the layout');
+                for (const side of ['top', 'right', 'bottom', 'left']) {
+                    assert.ok(parseFloat(overlay[side]) <= 0.01,
+                        `the overlay ${side} inset is ${overlay[side]}: it may grow past the cell, never into it`);
+                }
             }));
 
         test('CONTAINER FLOOR: squeezed to 240px the row shrinks its cells, clips nothing and keeps the touch floor',

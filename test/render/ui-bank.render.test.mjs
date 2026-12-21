@@ -89,6 +89,14 @@ const near = (got, want, what, tol = 0.51) => assert.ok(
     `${what}: expected ${want}, got ${got}`,
 );
 
+const INNER_RADIUS = 'calc(var(--ui-radius) - var(--ui-border-w))';
+
+async function assertStartRadius(page, selector, first, what) {
+    const got = parseFloat(await page.prop(selector, 'border-top-left-radius'));
+    const want = first ? parseFloat(await page.resolveValue(INNER_RADIUS, 'border-top-left-radius')) : 0;
+    near(got, want, `${what}: the start corner follows the cell position, not its state`);
+}
+
 /** The dial's own shadow segment is always the LAST one (assertions.js, shadowSegments). */
 const lastSegment = (value) => shadowSegments(value).at(-1) ?? '';
 
@@ -132,7 +140,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(got['border-top-left-radius'], await page.resolveToken('--ui-radius', 'border-top-left-radius'));
             assert.equal(got['background-color'], await page.resolveToken('--ui-key', 'background-color'));
             assert.equal(got['min-height'], await page.resolveToken('--ui-control-h', 'min-height'));
-            assert.equal(got['overflow-x'], 'hidden');
+            assert.equal(got['overflow-x'], 'clip', 'the bank clips its cells without a scroll container');
             assert.equal(got.display, 'grid', 'one piece: the host IS the bank, and it is n equal columns');
         }));
 
@@ -230,8 +238,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.setToken('--ui-selected-weight', 'var(--ui-weight-regular)');
                 try {
                     for (const [bank, sel, unsel] of [['radio', 1, 0], ['tabs', 0, 1], ['tools', 0, 1]]) {
-                        const selected = await page.computed(item(bank, sel), NON_DIAL_PROPERTIES);
-                        const resting = await page.computed(item(bank, unsel), NON_DIAL_PROPERTIES);
+                        const compared = NON_DIAL_PROPERTIES.filter((k) => k !== 'border-top-left-radius');
+                        const selected = await page.computed(item(bank, sel), compared);
+                        const resting = await page.computed(item(bank, unsel), compared);
+                        await assertStartRadius(page, item(bank, sel), sel === 0, `${bank} selected`);
+                        await assertStartRadius(page, item(bank, unsel), unsel === 0, `${bank} resting`);
                         const differing = Object.keys(selected).filter((k) => selected[k] !== resting[k]);
 
                         assert.deepEqual(differing.filter((k) => k !== 'border-top-color'), [],

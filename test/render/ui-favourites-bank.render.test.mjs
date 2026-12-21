@@ -55,6 +55,14 @@ const near = (got, want, what, tol = 0.51) => assert.ok(
     `${what}: expected ${want}, got ${got}`,
 );
 
+const INNER_RADIUS = 'calc(var(--ui-radius) - var(--ui-border-w))';
+
+async function assertStartRadius(page, selector, first, what) {
+    const got = parseFloat(await page.prop(selector, 'border-top-left-radius'));
+    const want = first ? parseFloat(await page.resolveValue(INNER_RADIUS, 'border-top-left-radius')) : 0;
+    near(got, want, `${what}: the start corner follows the cell position, not its state`);
+}
+
 const NON_DIAL_PROPERTIES = [
     'font-size', 'font-family', 'letter-spacing', 'text-transform',
     'border-top-width', 'border-top-color', 'border-top-left-radius',
@@ -270,9 +278,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 ]) await page.setToken(token, value);
                 await page.settle(2);
 
-                const compared = [...NON_DIAL_PROPERTIES, 'font-weight'];
+                const compared = [...NON_DIAL_PROPERTIES, 'font-weight']
+                    .filter((k) => k !== 'border-top-left-radius');
                 const selected = await page.computed(cell(0), compared);
                 const resting = await page.computed(cell(1), compared);
+                await assertStartRadius(page, cell(0), true, 'the selected first cell');
+                await assertStartRadius(page, cell(1), false, 'the resting second cell');
                 assert.deepEqual(selected, resting,
                     'a property outside the five dials distinguishes selected from resting — that is a private "selected" look, which #36 forbids by name');
                 await page.setToken('--ui-selected-weight', null);
