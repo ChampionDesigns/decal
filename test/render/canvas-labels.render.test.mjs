@@ -216,8 +216,8 @@ const drawnText = (page, cardExpr) => page.eval(`(async () => {
 })()`);
 
 function assertStepNamesAtTokenSize(got, what) {
-    assert.ok(Math.abs(got.canvasRatio - got.vendor) < 0.01,
-        `${what}: the canvas backing is at the platform ratio (${got.canvasRatio})`);
+    assert.ok(Math.abs(got.canvasRatio - got.stateRatio) < 0.01,
+        `${what}: the canvas backing is at the plot's own ratio ${got.stateRatio} (${got.canvasRatio})`);
     assert.ok(got.steps.length > 0, `${what}: the plot draws step names`);
     for (const step of got.steps) {
         assert.notEqual(step.px, null, `${what}: "${step.text}" was drawn where its layout says`);

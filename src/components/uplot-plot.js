@@ -22,7 +22,7 @@ function rulesPlugin(state) {
         hooks: {
             draw: (u) => {
                 const { vRules, hRules } = state;
-                const pixelRatio = uPlot.pxRatio;
+                const pixelRatio = u.pxRatio;
                 if (!vRules.length && !hRules.length) return;
                 const ctx = u.ctx;
                 ctx.save();
@@ -93,7 +93,7 @@ function stepLabelPlugin(state) {
                 state.stepLabelLayout = [];
                 if (!state.labels.length) return;
                 const ctx = u.ctx;
-                const dpr = uPlot.pxRatio;
+                const dpr = u.pxRatio;
                 ctx.save();
                 const px = state.labelFontPx * dpr;
                 ctx.font = `${px}px ${state.fontFamily}`;
@@ -144,7 +144,7 @@ function bandsPlugin(state) {
                 const specs = state.bands;
                 if (!specs || !specs.length) return;
                 const ctx = u.ctx;
-                const dpr = uPlot.pxRatio;
+                const dpr = u.pxRatio;
                 ctx.save();
                 ctx.beginPath();
                 ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
@@ -181,7 +181,7 @@ function seriesDashPlugin(series) {
     const patterns = series.map((spec) => dashPattern(spec.dash));
     let previousRatio;
     return { hooks: { drawClear: (plot) => {
-        const ratio = uPlot.pxRatio;
+        const ratio = plot.pxRatio;
         if (ratio === previousRatio) return;
         previousRatio = ratio;
         patterns.forEach((pattern, index) => {
@@ -204,7 +204,7 @@ function marksPlugin(state) {
                 state.markLabelLayout = [];
                 if (!marks || !marks.length) return;
                 const ctx = u.ctx;
-                const dpr = uPlot.pxRatio;
+                const dpr = u.pxRatio;
                 ctx.save();
                 ctx.beginPath();
                 ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
@@ -264,7 +264,7 @@ function endLabelPlugin(state) {
             draw: (u) => {
                 if (!state.endLabels || !state.endLabels.length) return;
                 const ctx = u.ctx;
-                const dpr = uPlot.pxRatio;
+                const dpr = u.pxRatio;
                 ctx.save();
                 ctx.font = `${state.endLabelFontPx * dpr}px ${state.fontFamily}`;
                 ctx.textBaseline = 'middle';
@@ -410,7 +410,7 @@ export function createPlot(element, spec) {
             label: spec.xLabel,
             labelSize: spec.xLabel ? 26 : 0,
             labelFont: tickFont,
-            splits: (u, _i, min, max) => tickSplits(min, max, tickStepFor(max - min, u.bbox.width / uPlot.pxRatio, minGap)),
+            splits: (u, _i, min, max) => tickSplits(min, max, tickStepFor(max - min, u.bbox.width / u.pxRatio, minGap)),
             values: (u, splits) => splits.map((v) => String(v)),
         },
         {
@@ -447,6 +447,7 @@ export function createPlot(element, spec) {
     const opts = {
         width,
         height,
+        pxRatio: spec.pixelRatio,
         padding: [spec.padding.top, spec.y2Scale ? 8 : spec.padding.right, 0, 0],
         cursor: { show: spec.cursor?.show === true, drag: { x: false, y: false, setScale: false } },
         legend: { show: false },
