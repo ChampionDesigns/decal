@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
 import { WebSocketClient } from '../harness/ws.js';
 import { assertTokenDrill } from '../harness/assertions.js';
+import { MIN_GLASS_HIT } from '../../src/lib/app-fit.js';
 
 const REPO = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 
@@ -545,23 +546,26 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('the choice affordance FILLS the row the sheet says it fills', () =>
             mounted(async (page) => {
                 await show(page, 'machinePicker');
-                const rows = await page.evalFn(() => [...window.__h
+                const rows = await page.evalFn((size) => [...window.__h
                     .q('live-screen >>> live-connection').shadowRoot
                     .querySelectorAll('#choices ui-button')]
                     .map((host) => ({
                         host: +host.getBoundingClientRect().width.toFixed(2),
                         control: +host.shadowRoot.querySelector('button')
                             .getBoundingClientRect().width.toFixed(2),
-                        height: +host.shadowRoot.querySelector('button')
-                            .getBoundingClientRect().height.toFixed(2),
-                    })));
+                        hit: window.__h.hitSquare(host, size),
+                    })), MIN_GLASS_HIT);
 
                 assert.ok(rows.length >= 2, 'no choices to measure');
                 for (const row of rows) {
                     assert.ok(row.host - row.control < 0.51,
                         `the row is ${row.host}px and its button is ${row.control}px — `
                         + 'the affordance is a small box at the left of a wide row');
-                    assert.ok(row.height >= 48, `hit floor: ${row.height}px (L22)`);
+                    assert.ok(row.hit.tested > 0 && !row.hit.covered,
+                        `the ${row.hit.box.w} x ${row.hit.box.h} row is covered or has no point to test`);
+                    assert.deepEqual(row.hit.misses, [],
+                        `a ${MIN_GLASS_HIT}px square over the ${row.hit.box.w} x ${row.hit.box.h} row `
+                        + 'must reach that row or a nearer control');
                 }
             }));
 

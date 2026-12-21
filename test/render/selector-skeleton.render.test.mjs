@@ -40,6 +40,11 @@ const near = (got, want, what, tol = 0.51) => assert.ok(
     `${what}: expected ${want}, got ${got}`,
 );
 
+const box = async (page, selector) => {
+    const [rect, scale] = await Promise.all([page.box(selector), page.fitScale()]);
+    return Object.fromEntries(Object.entries(rect).map(([name, value]) => [name, value / scale]));
+};
+
 const tracks = (value) => String(value).trim().split(/\s+/);
 const px = (value) => parseFloat(value);
 
@@ -136,7 +141,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const band = px(await page.resolveToken('--ui-band-h', 'block-size'));
             near(px(rows[0]), band, 'row 1 is --ui-band-h, not a number');
 
-            const screen = await page.box(S);
+            const screen = await box(page, S);
             const seam = px(await page.resolveToken('--ui-seam', 'block-size'));
             near(px(rows[1]), screen.height - band - seam, 'row 2 is everything left over');
 
@@ -151,9 +156,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
         }));
 
         test('the header band and the split fill their rows, in order', () => mounted(async (page) => {
-            const screen = await page.box(S);
-            const header = await page.box(HEADER);
-            const split = await page.box(SPLIT);
+            const screen = await box(page, S);
+            const header = await box(page, HEADER);
+            const split = await box(page, SPLIT);
 
             near(header.y, screen.y, 'the band starts at the top of the screen');
             near(header.width, screen.width, 'the band spans the screen');
@@ -164,9 +169,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('the two panes are the split\'s grid items, and nothing wraps them',
             () => mounted(async (page) => {
-                const grid = await page.box(GRID);
-                const list = await page.box(LIST_PANE);
-                const detail = await page.box(DETAIL_PANE);
+                const grid = await box(page, GRID);
+                const list = await box(page, LIST_PANE);
+                const detail = await box(page, DETAIL_PANE);
 
                 near(list.y, grid.y, 'the list pane starts at the top of the grid');
                 near(list.height, grid.height, 'and is as tall as it');
@@ -203,17 +208,17 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }
             /* And there is no leftover track space to be ground either (trap 2): the two
              * tracks are the whole grid. */
-            const grid = await page.box(GRID);
-            const list = await page.box(LIST_PANE);
-            const detail = await page.box(DETAIL_PANE);
+            const grid = await box(page, GRID);
+            const list = await box(page, LIST_PANE);
+            const detail = await box(page, DETAIL_PANE);
             const seam = px(await page.resolveToken('--ui-seam-split', 'inline-size'));
             near(list.width + seam + detail.width, grid.width, 'the tracks fill the grid');
         }));
 
         test('the band\'s two buttons and the favourites bank land where §4.2 puts them',
             () => mounted(async (page) => {
-                const trail = await page.box(`${HEADER} >>> #trail`);
-                const confirm = await page.box(CONFIRM);
+                const trail = await box(page, `${HEADER} >>> #trail`);
+                const confirm = await box(page, CONFIRM);
                 assert.ok(confirm.x >= trail.x - 0.5 && confirm.x + confirm.width <= trail.x + trail.width + 0.5,
                     'Confirm is inside the header\'s trail region');
                 assert.notEqual(await page.prop(CONFIRM, 'display'), 'none',
@@ -223,9 +228,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 /* The favourites bank is the list pane's fourth row — auto, at the foot. */
                 const rows = tracks(await page.prop(LIST_PANE, 'grid-template-rows'));
-                const bank = await page.box(FAVOURITES);
+                const bank = await box(page, FAVOURITES);
                 near(px(rows[3]), bank.height, 'row 4 is the favourites bank');
-                const region = await page.box(LIST_REGION);
+                const region = await box(page, LIST_REGION);
                 assert.ok(bank.y > region.y, 'and it sits below the list, not above it');
             }));
 
@@ -233,15 +238,15 @@ for (const geometry of GATE_A_GEOMETRIES) {
             () => mounted(async (page) => {
                 assert.equal(await page.prop(SPLIT, 'container-type'), 'inline-size',
                     'spec §2.1 Rule 1 — the component reads its own container');
-                const split = await page.box(SPLIT);
-                const grid = await page.box(GRID);
+                const split = await box(page, SPLIT);
+                const grid = await box(page, GRID);
                 near(grid.width, split.width, 'the queried box IS this component\'s box');
             }));
 
         test('neither branch fires on the bench: the default is the wide one at both geometries',
             () => mounted(async (page) => {
                 const { collapse } = await authored(page);
-                const split = await page.box(SPLIT);
+                const split = await box(page, SPLIT);
                 assert.ok(split.width > collapse,
                     `the split is ${split.width}px at ${geometry.name} — above the ${collapse}px `
                     + 'threshold, so the narrow branch is unreachable on this hardware and '
@@ -255,9 +260,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const seen = [];
                 for (let width = 960; width >= 840; width -= 4) {
                     await setStage(page, `${width}px`);
-                    const grid = await page.box(GRID);
-                    const list = await page.box(LIST_PANE);
-                    const detail = await page.box(DETAIL_PANE);
+                    const grid = await box(page, GRID);
+                    const list = await box(page, LIST_PANE);
+                    const detail = await box(page, DETAIL_PANE);
                     seen.push({
                         width,
                         container: grid.width,
@@ -327,8 +332,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 /* The collapsed branch's divider is the SAME divider, turned on its side,
                  * so it reads the same token — one gap declaration serves both branches. */
                 const seam = px(await page.resolveToken('--ui-seam-split', 'block-size'));
-                const list = await page.box(LIST_PANE);
-                const detail = await page.box(DETAIL_PANE);
+                const list = await box(page, LIST_PANE);
+                const detail = await box(page, DETAIL_PANE);
                 near(detail.y - (list.y + list.height), seam,
                     'one row gap draws the divider in the collapsed branch — no second rule needed');
                 assert.equal(
@@ -351,10 +356,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('the chart is the only 1fr in the detail pane, and the notes are a fixed share',
             () => mounted(async (page) => {
-                const pane = await page.box(DETAIL_PANE);
+                const pane = await box(page, DETAIL_PANE);
                 const rows = tracks(await page.prop(DETAIL_PANE, 'grid-template-rows'));
-                const card = await page.box(CARD);
-                const notes = await page.box(NOTES_REGION);
+                const card = await box(page, CARD);
+                const notes = await box(page, NOTES_REGION);
 
                 near(px(rows[3]), notes.height, 'row 4 is the notes region');
 
@@ -395,9 +400,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 for (let height = 900; height >= 420; height -= 60) {
                     await page.setStyle('#stage', { 'block-size': `${height}px` });
                     await page.settle(3);
-                    const pane = await page.box(DETAIL_PANE);
-                    const card = await page.box(CARD);
-                    const notes = await page.box(NOTES_REGION);
+                    const pane = await box(page, DETAIL_PANE);
+                    const card = await box(page, CARD);
+                    const notes = await box(page, NOTES_REGION);
                     seen.push({
                         height,
                         pane: +pane.height.toFixed(1),
@@ -441,7 +446,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     selector: LIST_REGION,
                     squeezeSelector: '#stage',
                     squeeze: { 'block-size': '480px' },
-                    minBlockSize: `${floor}px`,
+                    minBlockSize: `${floor * await page.fitScale()}px`,
                 });
                 assert.equal(await page.prop(LIST_REGION, 'overflow-y'), 'auto');
             }));
@@ -461,7 +466,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const at = async (block) => {
                     await page.setStyle('#stage', { 'block-size': block });
                     await page.settle(3);
-                    return { notes: await page.box(NOTES_REGION), editor: await page.box(NOTES) };
+                    return { notes: await box(page, NOTES_REGION), editor: await box(page, NOTES) };
                 };
 
                 const stop420 = await at('420px');
@@ -493,42 +498,29 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('the design floor\'s overflow is measured against the siblings it lands on',
             () => mounted(async (page) => {
-                const list = await page.box(LIST_REGION);
-                const favourites = await page.box(FAVOURITES);
-                const card = await page.box(CARD);
-                const notes = await page.box(NOTES_REGION);
+                const list = await box(page, LIST_REGION);
+                const favourites = await box(page, FAVOURITES);
+                const card = await box(page, CARD);
+                const notes = await box(page, NOTES_REGION);
 
                 const listOntoBank = (list.top + list.height) - favourites.top;
                 const cardOntoNotes = (card.top + card.height) - notes.top;
 
-                if (geometry.name === 'floor') {
-                    const listTracks = tracks(await page.prop(LIST_PANE, 'grid-template-rows')).map(px);
-                    const listGap = px(await page.prop(LIST_PANE, 'row-gap'));
-                    near(listOntoBank, list.height - listTracks[2] - listGap,
-                        'the unscaled list overflow is its own floor minus its track and gap');
-                    near(cardOntoNotes, 6.19,
-                        'and the chart card covers the top of the notes region', 0.6);
-                                        assert.ok(listOntoBank > 0 && cardOntoNotes > 0,
-                        `two control surfaces are occluded at ${geometry.width}×${geometry.height}: `
-                        + `favourites bank by ${listOntoBank.toFixed(2)}px, `
-                        + `notes region by ${cardOntoNotes.toFixed(2)}px`);
-                } else {
-                    /* At BENCH there is room, and the gap is intact rather than merely
-                     * non-negative: both separations are exactly one --ui-space-3. */
-                    const gap = px(await page.resolveToken('--ui-space-3', 'block-size'));
-                    near(listOntoBank, -gap, 'no occlusion at bench — the row gap is intact');
-                    near(cardOntoNotes, -gap, 'nor in the detail pane at bench');
-                }
+                /* There is room, and the gap is intact rather than merely
+                 * non-negative: both separations are exactly one --ui-space-3. */
+                const gap = px(await page.resolveToken('--ui-space-3', 'block-size'));
+                near(listOntoBank, -gap, `no occlusion at ${geometry.name} — the row gap is intact`);
+                near(cardOntoNotes, -gap, `nor in the detail pane at ${geometry.name}`);
             }));
 
         test('the chart card resizes and is never a strip', () => mounted(async (page) => {
             const plotFloor = px(await page.resolveToken('--ui-chart-min-h', 'block-size'));
             await page.setStyle('#stage', { 'block-size': '900px' });
             await page.settle(3);
-            const tall = await page.box(CARD);
+            const tall = await box(page, CARD);
             await page.setStyle('#stage', { 'block-size': '560px' });
             await page.settle(3);
-            const short = await page.box(CARD);
+            const short = await box(page, CARD);
             await page.setStyle('#stage', { 'block-size': '100dvh' });
             await page.settle(3);
 
@@ -541,13 +533,13 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('P7 — the summary strip and the chart card share a left edge, exactly',
             () => mounted(async (page) => {
-                const pane = await page.box(DETAIL_PANE);
+                const pane = await box(page, DETAIL_PANE);
                 const inset = px(await page.prop(DETAIL_PANE, 'padding-left'));
                 const items = {
-                    title: await page.box(TITLE_ROW),
-                    summary: await page.box(SUMMARY),
-                    chart: await page.box(CARD),
-                    notes: await page.box(NOTES_REGION),
+                    title: await box(page, TITLE_ROW),
+                    summary: await box(page, SUMMARY),
+                    chart: await box(page, CARD),
+                    notes: await box(page, NOTES_REGION),
                 };
                 for (const [name, box] of Object.entries(items)) {
                     near(box.x, pane.x + inset, `${name} sits on the pane's one inset`);
@@ -600,7 +592,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('P5 — the list region has exactly one owner for its block size',
             () => mounted(async (page) => {
-                const region = await page.box(LIST_REGION);
+                const region = await box(page, LIST_REGION);
                 const rows = tracks(await page.prop(LIST_PANE, 'grid-template-rows'));
                 const floor = px(await page.resolveToken('--ui-selector-list-min-h', 'block-size'));
 
@@ -701,8 +693,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             () => mounted(async (page) => {
                 const gap = px(await page.prop(LIST_PANE, 'row-gap'));
                 assert.ok(gap > 0, 'the filter field does not sit flush on what follows it');
-                const filter = await page.box(FILTER);
-                const region = await page.box(LIST_REGION);
+                const filter = await box(page, FILTER);
+                const region = await box(page, LIST_REGION);
                 near(region.y - (filter.y + filter.height), gap,
                     'and the space under the filter field IS that gap, not a second number');
             }));
@@ -802,14 +794,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     const sel = `${S} >>> ${id} >>> .btn`;
                     near(px(await page.prop(sel, 'min-block-size')), lg,
                         `${id} reads --ui-control-lg`);
-                    near((await page.box(sel)).height, lg, `${id} RENDERS at --ui-control-lg`);
+                    near((await box(page, sel)).height, lg, `${id} RENDERS at --ui-control-lg`);
                 }
                 const band = px(await page.resolveToken('--ui-band-h', 'block-size'));
                 const inset = px(await page.resolveToken('--ui-band-inset', 'block-size'));
                 const density = parseFloat(await page.eval(
                     "getComputedStyle(document.documentElement).getPropertyValue('--ui-density')"));
                 near(band, (lg + 2 * inset) * density, '--ui-band-h IS control-lg + 2 x band-inset');
-                near((await page.box(`${S} >>> #cancel >>> .btn`)).y, (band - lg) / 2,
+                near((await box(page, `${S} >>> #cancel >>> .btn`)).y, (band - lg) / 2,
                     'the band centres its control, so a shorter one would leave (band - h) / 2 '
                     + 'of dead space on each side instead');
             }));
@@ -822,8 +814,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 })()`);
                 assert.equal(present, true, 'no caption element is rendered at all');
 
-                const first = await page.box(`${S} >>> #add-open`);
-                const pane = await page.box(LIST_PANE);
+                const first = await box(page, `${S} >>> #add-open`);
+                const pane = await box(page, LIST_PANE);
                 const inset = px(await page.resolveToken('--ui-space-5', 'block-size'));
                 near(first.x - pane.x, inset,
                     'and the first control starts at the pane inset, as Slate\'s does');
@@ -836,8 +828,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     await page.resolveToken('--ui-weight-semibold', 'font-weight'));
                 assert.equal(await page.prop(cap, 'text-transform'), 'uppercase');
 
-                const bar = await page.box(`${S} >>> .toolbar`);
-                const add = await page.box(`${S} >>> #add-open`);
+                const bar = await box(page, `${S} >>> .toolbar`);
+                const add = await box(page, `${S} >>> #add-open`);
                 assert.ok(host.width > bar.width * 0.6,
                     `the caption takes the slack: ${host.width} of a ${bar.width} line`);
                 assert.ok(host.width + add.width <= bar.width + 1,
@@ -871,10 +863,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     const pair = all.find((r) => r.nextElementSibling
                         && r.nextElementSibling.tagName === 'UI-LIST-ROW');
                     const list = pair ? [pair, pair.nextElementSibling] : [];
+                    const scale = window.__screenFit.scale();
                     return list.map((r) => {
                         const b = r.getBoundingClientRect();
                         const cs = getComputedStyle(r);
-                        return { y: b.y, h: b.height, border: cs.borderTopWidth,
+                        return { y: b.y / scale, h: b.height / scale, border: cs.borderTopWidth,
                                  ground: cs.backgroundColor };
                     });
                 });

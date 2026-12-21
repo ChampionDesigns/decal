@@ -241,10 +241,29 @@ static styles = [hitArea, css`...`];
 ```
 
 **`.hit-overlay`** — a **leaf** control whose ink is smaller than the floor. A
-transparent `::before` centred on the element grows the hit box without moving one
-pixel of paint; a pseudo-element's hits belong to its originating element. Both axes
-reach the floor by default. Per-axis escape hatches for a control in a
-shoulder-to-shoulder row: `--_ui-hit-inline: 100%`, `--_ui-hit-block`.
+transparent `::before` around the element grows the hit box without moving one
+pixel of paint; a pseudo-element's hits belong to its originating element. Each side
+reaches the floor by default. A press goes to the nearest control, so where two
+controls are closer than the floor, each overlay stops halfway across the space
+between them:
+
+- `--_ui-hit-block-start`, `--_ui-hit-block-end`, `--_ui-hit-inline-start`,
+  `--_ui-hit-inline-end` set one side's reach past the padding edge. A component sets
+  them for its own cells: `0px` on a side shared with a sibling cell.
+- `--_ui-hit-room-block-start`, `--_ui-hit-room-block-end`,
+  `--_ui-hit-room-inline-start`, `--_ui-hit-room-inline-end` are the room a container
+  gives a control on one side, measured from the border edge. They inherit, so a
+  container sets them on the control's host. A component that adds the room to its
+  own border defines `--_ui-hit-border`, the border width as the screen paints it.
+- `RowGapShare` (base.js) measures a column whose gaps grow with the space it has,
+  and writes the room for each row into a constructed sheet. A row with a fixed
+  token gap sets the room from the token instead.
+
+An overlay that reaches past a band edge needs a clip that does not scroll:
+`overflow: clip` with `overflow-clip-margin: var(--ui-hit-min)`. A band that must
+scroll when it is squeezed puts that clip on its host, and becomes a scroller only
+when its content is taller than its box: `<live-foot>` measures its band at
+`block-size: max-content` and sets the `scrolls` class.
 *Leaf only* — the overlay sits above the element's own content, so an element with
 interactive children uses `.hit-pad`.
 

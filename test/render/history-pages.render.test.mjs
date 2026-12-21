@@ -27,6 +27,10 @@ const SHOT_A = '/tools/rea-fixtures/api__v1__shots__5fc3f631-6b18-471b-9800-00d5
 const SHOT_B = '/tools/rea-fixtures/api__v1__shots__d5139a1f-c4ee-47e2-bb80-0cbf3e39b6a3.json';
 const SHOT_LIST = '/tools/rea-fixtures/api__v1__shots~limit=20~offset=0~order=desc.json';
 
+const designBox = async (page, selector) => {
+    const [box, scale] = [await page.box(selector), await page.fitScale()];
+    return Object.fromEntries(Object.entries(box).map(([key, value]) => [key, value / scale]));
+};
 const near = (got, want, what, tol = 0.6) => assert.ok(
     Math.abs(got - want) <= tol,
     `${what}: ${got} is not within ${tol} of ${want}`,
@@ -241,9 +245,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await page.mount(screenStage(), MODULES);
             await page.settle(6);
 
-            const region = await page.box('history-screen >>> #page');
-            const flow = await page.box('history-flow-page');
-            const data = await page.box('history-data-page');
+            const region = await designBox(page, 'history-screen >>> #page');
+            const flow = await designBox(page, 'history-flow-page');
+            const data = await designBox(page, 'history-data-page');
 
             const pad = await page.computed('history-screen >>> #page',
                 ['padding-left', 'padding-right', 'padding-top', 'padding-bottom']);
@@ -779,6 +783,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await page.settle(6);
 
             const measured = await page.evalFn(() => {
+                const scale = window.__screenFit?.scale() ?? 1;
                 const root = document.documentElement;
                 const pg = document.querySelector('history-data-page');
                 const cs = getComputedStyle(pg);
@@ -789,13 +794,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const floor = parseFloat(getComputedStyle(list).minBlockSize);
                 const summaries = tracks.slice(0, -1).reduce((a, b) => a + b, 0);
                 return {
-                    have: +pg.getBoundingClientRect().height.toFixed(2),
+                    have: +(pg.getBoundingClientRect().height / scale).toFixed(2),
                     stacked: cs.gridTemplateColumns.trim().split(/\s+/).length === 1,
                     tracks: tracks.map((t) => +t.toFixed(2)),
                     need: +(summaries + (tracks.length - 1) * gap + floor).toFixed(2),
-                    listBox: +list.getBoundingClientRect().height.toFixed(2),
+                    listBox: +(list.getBoundingClientRect().height / scale).toFixed(2),
                     listOverflow: frame.scrollHeight - frame.clientHeight,
-                    docScroll: +(root.scrollHeight - root.clientHeight).toFixed(2),
+                    listClient: frame.clientHeight,
+                    docScroll: +((root.scrollHeight - root.clientHeight) / scale).toFixed(2),
                     docScrollHeight: root.scrollHeight,
                     bodyScrollHeight: document.body.scrollHeight,
                     regionClips: getComputedStyle(
@@ -828,8 +834,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(measured.docScroll, 0, 'with room to spare nothing scrolls');
             }
 
-            assert.ok(measured.listOverflow > 1000,
-                `the shot list really is holding rows out of sight (${measured.listOverflow}px)`);
+            assert.ok(measured.listOverflow > measured.listClient,
+                `the shot list really is holding rows out of sight (${measured.listOverflow}px `
+                + `hidden, ${measured.listClient}px shown)`);
             assert.equal(measured.docScrollHeight, measured.bodyScrollHeight,
                 'and nothing reaches the viewport past body: everything that scrolls is in flow');
         });

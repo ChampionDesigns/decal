@@ -40,6 +40,11 @@ const near = (got, want, what, tol = 0.51) => assert.ok(
 const tracks = (value) => String(value).trim().split(/\s+/);
 const px = (value) => parseFloat(value);
 
+const designBox = async (page, selector) => {
+    const [box, scale] = await Promise.all([page.box(selector), page.fitScale()]);
+    return Object.fromEntries(Object.entries(box).map(([key, value]) => [key, value / scale]));
+};
+
 const authored = async (page) => JSON.parse(await page.eval(
     "import('/src/screens/settings-master-detail.js').then((m) => JSON.stringify("
     + '{ collapse: m.MASTER_DETAIL_COLLAPSE_PX }))',
@@ -48,7 +53,8 @@ const authored = async (page) => JSON.parse(await page.eval(
 /** Every row's rect in a column, in DOM order. */
 const rowRects = (page, selector) => page.evalFn((s) => window.__h.qAll(s).map(function (el) {
     var r = el.getBoundingClientRect();
-    return { y: r.y, height: r.height, x: r.x, width: r.width };
+    var k = window.__screenFit.scale();
+    return { y: r.y / k, height: r.height / k, x: r.x / k, width: r.width / k };
 }), selector);
 
 /** Every row's visible text, in DOM order — the rendered name, not the model's. */
@@ -135,7 +141,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const band = px(await page.resolveToken('--ui-band-h', 'block-size'));
             near(px(rows[0]), band, 'row 1 is --ui-band-h, not a number');
 
-            const screen = await page.box(S);
+            const screen = await designBox(page, S);
             const seam = px(await page.resolveToken('--ui-seam', 'block-size'));
             near(px(rows[1]), screen.height - band - seam, 'row 2 is everything left over');
 
@@ -152,9 +158,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
         }));
 
         test('the band and the body fill their rows, in order', () => mounted(async (page) => {
-            const screen = await page.box(S);
-            const header = await page.box(HEADER);
-            const body = await page.box(BODY);
+            const screen = await designBox(page, S);
+            const header = await designBox(page, HEADER);
+            const body = await designBox(page, BODY);
             const seam = px(await page.resolveToken('--ui-seam', 'block-size'));
 
             near(header.y, screen.y, 'the band starts at the top of the screen');
@@ -245,10 +251,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 /* the rule's arithmetic, the right way round: the seam comes OUT of the grid,
                  * so the tracks plus the gaps are the whole width and no pane measures
                  * 599 because something ate a pixel. */
-                const grid = await page.box(GRID);
-                const nav = await page.box(NAV);
-                const subnav = await page.box(SUBNAV);
-                const leaf = await page.box(LEAF_PANE);
+                const grid = await designBox(page, GRID);
+                const nav = await designBox(page, NAV);
+                const subnav = await designBox(page, SUBNAV);
+                const leaf = await designBox(page, LEAF_PANE);
                 near(nav.width + seam + subnav.width + seam + leaf.width, grid.width,
                     'the tracks and the two gaps fill the grid exactly');
             }));
@@ -282,7 +288,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(await page.prop(pane, 'background-color'), fascia,
                     `${pane} paints over the ground — seams.js trap 1`);
             }
-            const rows = await page.box(NAV_ROWS_BOX);
+            const rows = await designBox(page, NAV_ROWS_BOX);
             const rects = await rowRects(page, NAV_ROWS);
             const content = (rects[rects.length - 1].y + rects[rects.length - 1].height) - rects[0].y;
             const seam = parseFloat(await page.resolveToken('--ui-seam', 'column-gap'));
@@ -300,15 +306,15 @@ for (const geometry of GATE_A_GEOMETRIES) {
             () => mounted(async (page) => {
                 assert.equal(await page.prop(BODY, 'container-type'), 'inline-size',
                     'spec §2.1 Rule 1 — the component reads its own container');
-                const body = await page.box(BODY);
-                const grid = await page.box(GRID);
+                const body = await designBox(page, BODY);
+                const grid = await designBox(page, GRID);
                 near(grid.width, body.width, 'the queried box IS this component\'s box');
             }));
 
         test('the branch that fires here is the one the geometry asks for',
             () => mounted(async (page) => {
                 const { collapse } = await authored(page);
-                const body = await page.box(BODY);
+                const body = await designBox(page, BODY);
                 const columns = tracks(await page.prop(GRID, 'grid-template-columns'));
                 if (body.width >= collapse) {
                     assert.equal(columns.length, 3,
@@ -352,30 +358,30 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 /* Default: the leaves. The nav column has no box at all. */
                 assert.equal(await page.count(`${NAV_ROWS}`) > 0, true, 'the rows are rendered');
-                const navBox = await page.box(NAV);
+                const navBox = await designBox(page, NAV);
                 assert.equal(navBox.width, 0, 'but the nav column has no box in the leaves level');
-                const subnavBox = await page.box(SUBNAV);
+                const subnavBox = await designBox(page, SUBNAV);
                 assert.ok(subnavBox.width > 0, 'and the sub-nav column has column 1');
 
-                const searchBox = await page.box(SEARCH);
+                const searchBox = await designBox(page, SEARCH);
                 assert.ok(searchBox.width > 0,
                     'the field is the grid\'s own item now, so hiding a column cannot hide it');
 
                 await page.click(CRUMB_UP);
                 await page.settle(3);
 
-                const searchAfter = await page.box(SEARCH);
+                const searchAfter = await designBox(page, SEARCH);
                 near(searchAfter.width, searchBox.width,
                     'and it is the same field at the same size at both levels');
-                const navAfter = await page.box(NAV);
-                const subnavAfter = await page.box(SUBNAV);
+                const navAfter = await designBox(page, NAV);
+                const subnavAfter = await designBox(page, SUBNAV);
                 assert.ok(navAfter.width > 0, 'pressing the crumb reveals the categories');
                 assert.equal(subnavAfter.width, 0, 'and the leaves give the column back');
                 near(navAfter.x, subnavBox.x, 'in the same column, at the same edge');
 
-                const leaf = await page.box(LEAF_PANE);
-                const search = await page.box(SEARCH);
-                const crumb = await page.box(CRUMB_BOX);
+                const leaf = await designBox(page, LEAF_PANE);
+                const search = await designBox(page, SEARCH);
+                const crumb = await designBox(page, CRUMB_BOX);
                 assert.ok(leaf.y < crumb.y, 'the pane starts above the crumb, not level with it');
                 near(leaf.y, search.y - px(await page.resolveToken('--ui-space-3', 'block-size')),
                     'the leaf pane starts where the search row does, allowing the field\'s own margin');
@@ -384,14 +390,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('the collapse is inert in the wide branch — nav-level selects nothing',
             () => mounted(async (page) => {
                 await widen(page);
-                const before = await page.box(NAV);
+                const before = await designBox(page, NAV);
                 await page.evalFn((s, v) => {
                     window.__h.need(s).setAttribute('nav-level', v);
                 }, BODY, 'categories');
                 await page.settle(3);
-                const after = await page.box(NAV);
+                const after = await designBox(page, NAV);
                 near(after.width, before.width, 'three columns are three columns');
-                assert.ok(after.width > 0 && (await page.box(SUBNAV)).width > 0,
+                assert.ok(after.width > 0 && (await designBox(page, SUBNAV)).width > 0,
                     'both nav columns are on screen whatever the level says');
             }));
 
@@ -502,7 +508,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('the leaf fills the pane between its two insets, whichever leaf it is',
             () => mounted(async (page) => {
-                const pane = await page.box(LEAF_PANE);
+                const pane = await designBox(page, LEAF_PANE);
                 const padStart = px(await page.prop(LEAF_PANE, 'padding-left'));
                 const padEnd = px(await page.prop(LEAF_PANE, 'padding-right'));
                 assert.ok(padStart < padEnd,
@@ -516,7 +522,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     }, S, leafId);
                     await page.settle(3);
 
-                    const leaf = await page.box(LEAF);
+                    const leaf = await designBox(page, LEAF);
                     widths.push(leaf.width);
                     near(leaf.width, expected, `${leafId}: the pane minus its two insets`);
 

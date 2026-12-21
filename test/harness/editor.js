@@ -239,11 +239,12 @@ export async function assertTokenMovesBox(page, {
     assert.ok(Number.isFinite(start),
         `token-moves-box: ${token} does not resolve to a length (got ${start})`);
 
-    const before = (await page.box(selector))[dimension];
+    const scale = await page.fitScale();
+    const before = (await page.box(selector))[dimension] / scale;
     try {
         await page.setToken(token, `${start + by}px`);
         await page.settle(3);
-        const after = (await page.box(selector))[dimension];
+        const after = (await page.box(selector))[dimension] / scale;
         assert.ok(
             Math.abs((after - before) - by) <= 0.51,
             `token-moves-box: ${token} moved by ${by}px and ${selector} moved by `

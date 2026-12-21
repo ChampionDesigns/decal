@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
+import { MIN_GLASS_HIT } from '../../src/lib/app-fit.js';
 
 const REPO = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const MODULES = ['/test/fixtures/selector-loop-fixture.js'];
@@ -538,10 +539,20 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('P4 — the hit floor is the token, applied by the one component that owns the box',
             async () => {
-                const floor = px(await page.resolveToken('--ui-hit-min', 'block-size'));
-                const row = await page.box(ROW);
-                assert.ok(row.height >= floor - 0.51,
-                    `a row is ${row.height} against the --ui-hit-min floor ${floor} (P4 measured 64 vs a comment claiming 48)`);
+                const hit = await page.evalFn((sel, size) => {
+                    const visible = window.__h.qAll(sel).filter((row) => {
+                        const r = row.getBoundingClientRect();
+                        let at = window.__h.deepFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                        while (at && at !== row) at = at.parentNode || at.host;
+                        return r.height > 0 && at === row;
+                    });
+                    const shown = visible[Math.floor(visible.length / 2)];
+                    return shown ? window.__h.hitSquare(shown, size) : { tested: 0 };
+                }, ROW, MIN_GLASS_HIT);
+                assert.ok(hit.tested > 0 && !hit.covered, `the row was not measured: ${JSON.stringify(hit)}`);
+                assert.deepEqual(hit.misses, [],
+                    `a ${MIN_GLASS_HIT}px square over the ${hit.box.w} x ${hit.box.h} row must reach that row `
+                    + 'or a nearer control');
 
                 /* THE SCREEN DECLARES NOTHING ABOUT THE BOX. Geometry and paint are in one
                  * root — #26's — so the rule's "one rule here, paint 1300 lines away" has no
@@ -732,7 +743,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     rows: (await page.prop(DETAIL_PANE, 'grid-template-rows')).trim().split(/\s+/),
                     notes: (await page.box(NOTES_REGION)).height,
                     pane: (await page.box(DETAIL_PANE)).height,
-                    card: (await page.box(CARD)).height,
+                    card: (await page.box(CARD)).height / await page.fitScale(),
                     banner: (await page.box(BANNER)).height,
                 };
 
@@ -742,24 +753,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const clearsFloor = px(shown.rows[2]) >= plotFloor;
                 assert.ok(shown.card >= plotFloor,
                     `and the card is on its own floor (${shown.card}px), overflowing its track`);
-                if (geometry.name === 'bench') {
-                    assert.ok(clearsFloor,
-                        `bench regained its room on 25 Aug 2026 and the chart track is `
-                        + `${shown.rows[2]} against a ${plotFloor}px plot floor — if this is `
-                        + 'under the floor again, the band or the inset grew back');
-                    return;
-                }
-                assert.ok(!clearsFloor,
-                    `the chart track is ${shown.rows[2]} against a ${plotFloor}px plot floor — `
-                    + 'if this now passes the floor, the give order was fixed: update this pin '
-                    + 'and DEFERRED_QUESTIONS_core-loop.md §11');
-
-                const chartUnderFloorBy = plotFloor - px(shown.rows[2]);
-                const notesGave = rest.notes - shown.notes;
-                assert.ok(notesGave < chartUnderFloorBy,
-                    `§4.2 has this ordering the other way round: the chart is ${chartUnderFloorBy.toFixed(2)}px `
-                    + `under its floor while the notes gave ${notesGave.toFixed(2)}px `
-                    + `(${rest.notes} -> ${shown.notes}). "Notes should give before the chart is destroyed."`);
+                assert.ok(clearsFloor,
+                    `the chart track is ${shown.rows[2]} against a ${plotFloor}px plot floor at `
+                    + `${geometry.name} — if this is under the floor again, the band or the inset grew back`);
 
                 await page.evalFn(() => window.__sel.forget('POST', '/api/v1/machine/profile'));
                 await page.evalFn(() => window.__sel.clearRefusal());

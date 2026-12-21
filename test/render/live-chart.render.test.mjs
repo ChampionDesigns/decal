@@ -376,9 +376,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(opened.hash, hashBefore, 'and it is an overlay, not a route');
 
             const check = await page.evalFn((s) => window.__h.need(s).plotCoordinateCheck(), CARD);
-            near(check.scaleX, 1, 'the two coordinate spaces uPlot\'s cursor mixes agree here', 0.01);
-            near(check.scaleY, 1, 'in both axes', 0.01);
-            assert.equal(check.pixelRatio, dsf);
+            const scale = await page.fitScale();
+            near(check.scaleX, 1 / scale, 'the two coordinate spaces uPlot\'s cursor mixes agree here', 0.01);
+            near(check.scaleY, 1 / scale, 'in both axes', 0.01);
+            assert.equal(check.pixelRatio, dsf * scale);
         }));
 
         test('chart-C1: the y ceiling is COMPONENT STATE and grows with the shot', () => mounted(async (page) => {
@@ -530,10 +531,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const labelL = parseFloat(await page.resolveValue('var(--ui-chart-label-l)', 'inline-size'));
                 const labelR = parseFloat(await page.resolveValue('var(--ui-chart-label-r)', 'inline-size'));
                 const host = await page.box(`${CARD} >>> .plot`);
+                const scale = await page.fitScale();
                 /* The data area's own edges, and then the axis numbers' outer edges, which
                  * are what the content column is aligned to. */
-                const areaLeft = host.left + gutterL - labelL;
-                const areaRight = host.right - gutterR + labelR;
+                const areaLeft = host.left + (gutterL - labelL) * scale;
+                const areaRight = host.right - (gutterR - labelR) * scale;
 
                 await page.evalFn(async () => {
                     const screen = window.__h.q('live-screen');
@@ -582,7 +584,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
             near(settled.plot, first.plot, 'the plot did not have to be resized after its first paint', 1.5);
             near(settled.height, first.height, 'in either axis', 1.5);
-            near(settled.plot, settled.host, 'and it is the size of its own host', 1.5);
+            near(settled.plot, settled.host / await page.fitScale(), 'and it is the size of its own host', 1.5);
 
             const legendRow = await page.box(`${CARD} >>> .legend`);
             assert.ok(legendRow.height > 1,
@@ -618,29 +620,31 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     canvasAttr: canvas.width,
                     plot: card.plotHandle.raw.width,
                     ratio: card.pixelRatio,
+                    scale: window.__screenFit?.scale() ?? 1,
                 };
             })()`);
             await page.setGeometry(geometry);
 
             assert.ok(after.canvasCss < before.width - 20,
                 `the chart really followed the window: ${before.width} -> ${after.canvasCss}`);
-            near(after.plot, after.host, 'the plot followed its own host, not a window listener', 1.5);
+            near(after.plot, after.host / after.scale, 'the plot followed its own host, not a window listener', 1.5);
             near(after.canvasCss, after.host, 'and so did the canvas\'s CSS box', 1.5);
             near(after.canvasAttr, after.host * dsf, 'with the backing store at css × the ratio', 3);
 
             const floor = Number.parseFloat(await page.tokenValue('--ui-chart-min-h'));
-            assert.ok(after.hostHeight >= floor - 1,
+            assert.ok(after.hostHeight / after.scale >= floor - 1,
                 `and the plot never goes below its own floor (${floor}), got ${after.hostHeight}`);
         }));
 
         test('chart-C12: ONE pixelRatio, and a real dpr change moves the card and uPlot together', () => mounted(async (page) => {
             await feed(page);
             const next = dsf === 1 ? 2 : 1;
+            const scale = await page.fitScale();
             const before = await page.evalFn(() => ({
                 ratio: window.__live.card.pixelRatio,
                 build: window.__live.card.buildCount,
             }));
-            assert.equal(before.ratio, dsf, 'the card starts at the page\'s ratio');
+            assert.equal(before.ratio, dsf * scale, 'the card starts at the page\'s ratio');
 
             await page.setGeometry({ ...geometry, deviceScaleFactor: next });
             const after = await page.eval(`(async () => {
@@ -658,7 +662,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         host: host.width,
                     };
                 };
-                const drawn = (got) => got.platform === ${next} && got.ratio === ${next}
+                const drawn = (got) => got.platform === ${next} && got.ratio === ${next} * ${scale}
                     && got.vendor === ${next} && Math.abs(got.attr - got.host * ${next}) <= 3;
                 const deadline = performance.now() + 5000;
                 await frame(); await frame();
@@ -672,7 +676,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await page.setGeometry(geometry);
 
             assert.equal(after.platform, next, 'the page really changed ratio');
-            assert.equal(after.ratio, next, 'the card adopted it from uPlot\'s own dppxchange event');
+            assert.equal(after.ratio, next * scale, 'the card adopted it from uPlot\'s own dppxchange event');
             assert.equal(after.vendor, next, 'and uPlot is on the same number — they cannot be a frame apart');
             near(after.attr, after.host * next, 'the backing store follows', 3);
         }));
@@ -1015,9 +1019,10 @@ describe('the live road: the WS mock drives the screen, and an absent channel is
                     const over = card.plotHandle.raw.over;
                     const canvasRect = canvas.getBoundingClientRect();
                     const overRect = over.getBoundingClientRect();
-                    const ratio = canvas.width / canvasRect.width;
+                    const scale = window.__screenFit?.scale() ?? 1;
+                    const ratio = canvas.width / (canvasRect.width / scale);
                     const at = (t) => Math.round(
-                        (overRect.left - canvasRect.left + card.plotHandle.raw.valToPos(t, 'x')) * ratio);
+                        ((overRect.left - canvasRect.left) / scale + card.plotHandle.raw.valToPos(t, 'x')) * ratio);
                     const ctx = canvas.getContext('2d');
                     const count = (x0, x1) => {
                         const left = Math.max(0, Math.min(x0, x1));

@@ -179,8 +179,6 @@ function assertLinesClear(got, what) {
     assert.ok(samples > 0, `${what}: the preview draws a curve`);
 }
 
-const BENCH_FIT = 0.6675;
-
 const fitTo = (page, scale) => page.evalFn(async (k) => {
     document.documentElement.style.setProperty('--ui-app-scale', String(k));
     window.dispatchEvent(new CustomEvent('ui-app-fit'));
@@ -218,8 +216,8 @@ const drawnText = (page, cardExpr) => page.eval(`(async () => {
 })()`);
 
 function assertStepNamesAtTokenSize(got, what) {
-    assert.ok(Math.abs(got.canvasRatio - got.vendor) < 0.01,
-        `${what}: the canvas backing is at the platform ratio (${got.canvasRatio})`);
+    assert.ok(Math.abs(got.canvasRatio - got.stateRatio) < 0.01,
+        `${what}: the canvas backing is at the plot's own ratio ${got.stateRatio} (${got.canvasRatio})`);
     assert.ok(got.steps.length > 0, `${what}: the plot draws step names`);
     for (const step of got.steps) {
         assert.notEqual(step.px, null, `${what}: "${step.text}" was drawn where its layout says`);
@@ -272,7 +270,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.mount('<div id="stage" style="inline-size: 560px; block-size: 100dvh"></div>',
                     ['/test/fixtures/selector-loop-fixture.js']);
                 await page.evalFn((port) => window.__sel.mount({ port }), mock.port);
-                await fitTo(page, BENCH_FIT);
+                await page.setStyle('#stage', { 'inline-size': '560px' });
+                await page.settle(4);
                 const title = 'A-Flow / default-light';
                 assert.ok(await page.evalFn((t) => window.__sel.selectByTitle(t), title), `${title} is listed`);
                 await page.settle(8);
@@ -360,10 +359,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assertStepLabels(got, 'Live');
                 assert.ok(got.steps.some((box) => box?.text === 'dynamic bloom'),
                     'Live: the step with room keeps its whole name');
-                if (geometry.name === 'bench') {
-                    assert.equal(got.steps[0]?.text, '1',
-                        `Live: the first step has no room for its name and shows its number, got ${JSON.stringify(got.steps.map((b) => b?.text ?? null))}`);
-                }
+                assert.equal(got.steps[0]?.text, 'preinfusion',
+                    `Live: the first step has room for its name in the fitted app, got ${JSON.stringify(got.steps.map((b) => b?.text ?? null))}`);
                 assert.deepEqual(page.pageErrors, []);
             } finally {
                 await page.close();
@@ -469,7 +466,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     ['/test/fixtures/selector-loop-fixture.js']);
                 await page.evalFn((port) => window.__sel.mount({ port }), mock.port);
                 assert.ok(await page.evalFn((t) => window.__sel.selectByTitle(t), 'Default'), 'Default is listed');
-                await fitTo(page, BENCH_FIT);
+                await fitTo(page, await page.fitScale());
                 await page.settle(8);
                 const got = await drawnText(page,
                     "document.querySelector('selector-screen').shadowRoot.getElementById('preview')");
@@ -486,7 +483,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             try {
                 await mountEditing(page);
                 await selectPanel(page, 'review');
-                await fitTo(page, BENCH_FIT);
+                await fitTo(page, await page.fitScale());
                 await page.settle(6);
                 const got = await drawnText(page,
                     "window.__h.q('editor-preview').renderRoot.querySelector('ui-chart-card')");

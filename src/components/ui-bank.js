@@ -4,7 +4,7 @@
 
 import { css, html, nothing } from 'lit';
 
-import { UiElement, selectionSurface } from 'src/components/base.js';
+import { UiElement, hitArea, selectionSurface } from 'src/components/base.js';
 import { bindPressHold } from 'src/lib/press-hold.js';
 
 const MODES = {
@@ -58,6 +58,7 @@ export class UiBank extends UiElement {
     };
 
     static styles = [
+        hitArea,
         css`
             :host {
                 --_ui-item-inset: var(--ui-space-4);
@@ -79,7 +80,8 @@ export class UiBank extends UiElement {
 
                 min-block-size: var(--_ui-bank-row);
 
-                overflow: hidden;
+                overflow: clip;
+                overflow-clip-margin: var(--ui-hit-min);
                 --_ui-focus-offset: var(--ui-focus-offset-inset);
             }
 
@@ -99,6 +101,11 @@ export class UiBank extends UiElement {
 
             .item {
                 position: relative;
+                --_ui-hit-border: var(--ui-border-w);
+                --_ui-hit-inline-start: 0px;
+                --_ui-hit-inline-end: 0px;
+                --_ui-hit-block-start: calc(var(--_ui-hit-border) + var(--_ui-hit-room-block-start));
+                --_ui-hit-block-end: calc(var(--_ui-hit-border) + var(--_ui-hit-room-block-end));
 
                 min-inline-size: var(--_ui-bank-item-min, 0);
 
@@ -126,6 +133,25 @@ export class UiBank extends UiElement {
                 font-weight: var(--ui-weight-regular);
 
                 cursor: pointer;
+            }
+
+            @supports (width: round(down, 1px, 1px)) {
+                .item {
+                    --_ui-hit-border: calc(max(1px, round(down, var(--ui-border-w) * var(--ui-app-scale, 1), 1px))
+                        / var(--ui-app-scale, 1));
+                }
+            }
+
+            .item:first-of-type {
+                --_ui-hit-inline-start: calc(var(--_ui-hit-border) + var(--_ui-hit-room-inline-start));
+                border-start-start-radius: calc(var(--ui-radius) - var(--ui-border-w));
+                border-end-start-radius: calc(var(--ui-radius) - var(--ui-border-w));
+            }
+
+            .item:last-of-type {
+                --_ui-hit-inline-end: calc(var(--_ui-hit-border) + var(--_ui-hit-room-inline-end));
+                border-start-end-radius: calc(var(--ui-radius) - var(--ui-border-w));
+                border-end-end-radius: calc(var(--ui-radius) - var(--ui-border-w));
             }
 
             /* No selected-state rule here — the shared selection surface paints it, so every
@@ -289,7 +315,7 @@ export class UiBank extends UiElement {
                 <button
                     id="item-${index}"
                     part="item"
-                    class="item"
+                    class="item hit-overlay"
                     type="button"
                     role=${mode.item ?? nothing}
                     aria-controls=${item.controls ?? nothing}

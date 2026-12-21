@@ -63,6 +63,11 @@ const nav = domEnv ? navigator : null;
 
 let pxRatio;
 
+// LOCAL PATCH: per-plot pixel ratio
+function globalPxRatio() {
+	return pxRatio;
+}
+
 //export const canHover = domEnv && !win.matchMedia('(hover: none)').matches;
 
 let query;
@@ -1640,7 +1645,7 @@ function seriesPointsShow(self, si) {
 
 	let s = self.series[si];
 //	const dia = ptDia(s.width, pxRatio);
-	let maxPts = dim / (s.points.space * pxRatio);
+	let maxPts = dim / (s.points.space * self.pxRatio);
 	return idxs[1] - idxs[0] <= maxPts;
 }
 
@@ -2074,9 +2079,9 @@ function points(opts) {
 				arc = arcV;
 			}
 
-			const width = roundDec(points.width * pxRatio, 3);
+			const width = roundDec(points.width * u.pxRatio, 3);
 
-			let rad = (points.size - points.width) / 2 * pxRatio;
+			let rad = (points.size - points.width) / 2 * u.pxRatio;
 			let dia = roundDec(rad * 2, 3);
 
 			let fill = new Path2D();
@@ -2377,7 +2382,7 @@ function stepped(opts) {
 			//	console.log('gaps', JSON.stringify(gaps));
 
 				// expand/contract clips for ascenders/descenders
-				let halfStroke = (series.width * pxRatio) / 2;
+				let halfStroke = (series.width * u.pxRatio) / 2;
 				let startsOffset = (ascDesc || align ==  1) ?  halfStroke : -halfStroke;
 				let endsOffset   = (ascDesc || align == -1) ? -halfStroke :  halfStroke;
 
@@ -2458,9 +2463,9 @@ function bars(opts) {
 			let pxRound = series.pxRound;
 			let _align = align;
 
-			let extraGap = _extraGap * pxRatio;
-			let maxWidth = _maxWidth * pxRatio;
-			let minWidth = _minWidth * pxRatio;
+			let extraGap = _extraGap * u.pxRatio;
+			let maxWidth = _maxWidth * u.pxRatio;
+			let minWidth = _minWidth * u.pxRatio;
 
 			let valRadius, baseRadius;
 
@@ -2488,7 +2493,7 @@ function bars(opts) {
 			// barWid is to center of stroke
 			let xShift, barWid, fullGap, colWid = xDim;
 
-			let strokeWidth = pxRound(series.width * pxRatio);
+			let strokeWidth = pxRound(series.width * u.pxRatio);
 
 			let multiPath = false;
 
@@ -2889,16 +2894,16 @@ function findIncr(minVal, maxVal, incrs, dim, minSpace) {
 	return [0, 0];
 }
 
-function pxRatioFont(font) {
+function pxRatioFont(font, ratio, exact) {
 	let fontSize, fontSizeCss;
-	font = font.replace(/(\d+)px/, (m, p1) => (fontSize = round((fontSizeCss = +p1) * pxRatio)) + 'px');
+	font = font.replace(/(\d+)px/, (m, p1) => (fontSize = exact ? roundDec((fontSizeCss = +p1) * ratio, 1) : round((fontSizeCss = +p1) * ratio)) + 'px');
 	return [font, fontSize, fontSizeCss];
 }
 
-function syncFontSize(axis) {
+function syncFontSize(axis, ratio) {
 	if (axis.show) {
 		[axis.font, axis.labelFont].forEach(f => {
-			let size = roundDec(f[2] * pxRatio, 1);
+			let size = roundDec(f[2] * ratio, 1);
 			f[0] = f[0].replace(/[0-9.]+px/, size + 'px');
 			f[1] = size;
 		});
@@ -2909,6 +2914,11 @@ function uPlot(opts, data, then) {
 	const self = {
 		mode: ifNull(opts.mode, 1),
 	};
+
+	// LOCAL PATCH: per-plot pixel ratio
+	const ownPxRatio = opts.pxRatio > 0 ? opts.pxRatio : null;
+	let pxRatio = ownPxRatio ?? globalPxRatio();
+	self.pxRatio = pxRatio;
 
 	const mode = self.mode;
 
@@ -3776,8 +3786,8 @@ function uPlot(opts, data, then) {
 
 			axis.filter = fnOrSelf(axis.filter || (          sc.distr >= 3 && sc.log == 10 ? log10AxisValsFilt : sc.distr == 3 && sc.log == 2 ? log2AxisValsFilt : retArg1));
 
-			axis.font      = pxRatioFont(axis.font);
-			axis.labelFont = pxRatioFont(axis.labelFont);
+			axis.font      = pxRatioFont(axis.font, pxRatio, ownPxRatio != null);
+			axis.labelFont = pxRatioFont(axis.labelFont, pxRatio, ownPxRatio != null);
 
 			axis._size   = axis.size(self, null, i, 0);
 
@@ -5966,7 +5976,9 @@ function uPlot(opts, data, then) {
 	}
 
 	function syncPxRatio() {
-		axes.forEach(syncFontSize);
+		if (ownPxRatio == null)
+			pxRatio = self.pxRatio = globalPxRatio();
+		axes.forEach(axis => syncFontSize(axis, pxRatio));
 		_setSize(self.width, self.height, true);
 	}
 
