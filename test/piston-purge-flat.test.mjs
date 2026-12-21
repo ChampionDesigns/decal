@@ -351,3 +351,93 @@ describe('Stop on both forms', () => {
         assert.match(writes(transport)[0].path, /\/machine\/pistonPurge$/);
     });
 });
+
+describe('a first status read that fails', () => {
+    const thenAnswer = (code, body) => {
+        let count = 0;
+        return () => {
+            count += 1;
+            return count === 1 ? failed(code) : ok(body);
+        };
+    };
+
+    function closingSockets() {
+        const opened = [];
+        let closed = 0;
+        return {
+            opened,
+            closed: () => closed,
+            channel(spec) {
+                opened.push(spec);
+                return { subscribe() { return () => { closed += 1; }; } };
+            },
+        };
+    }
+
+    for (const code of [500, 503, 504]) {
+        test(`a ${code} first, then a flat body: the next snapshot change reads again and shows the need`, async () => {
+            const transport = routedTransport({ GET: thenAnswer(code, flat()), PUT: ok(null) });
+            const sockets = closingSockets();
+            const machine = snapshotFeed();
+            const store = createPistonPurgeStore({ transport, sockets, machine, later: fakeLater().later });
+            store.attach();
+            await store.load();
+            assert.equal(store.get().supported, null);
+            machine.push(frame(MACHINE_STATE.IDLE, S.READY, { pumpPurgeRequired: null }));
+            await tick();
+            machine.push(frame(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED, { pumpPurgeRequired: true }));
+            await tick();
+            await tick();
+            assert.equal(reads(transport).length >= 2, true);
+            assert.equal(store.get().supported, true);
+            assert.equal(store.get().needed, true);
+            assert.equal(isPistonPurgeNeeded(store.get(), MACHINE_STATE.IDLE), true);
+            assert.equal(sockets.closed(), sockets.opened.length);
+        });
+    }
+
+    test('a failed first read on the nested form also reads again, and its socket stays open', async () => {
+        const transport = routedTransport({ GET: thenAnswer(503, NESTED) });
+        const sockets = closingSockets();
+        const machine = snapshotFeed();
+        const store = createPistonPurgeStore({ transport, sockets, machine, later: fakeLater().later });
+        store.attach();
+        await store.load();
+        assert.equal(sockets.opened.length, 1);
+        machine.push(frame(MACHINE_STATE.IDLE, S.READY));
+        await tick();
+        await tick();
+        assert.equal(reads(transport).length, 2);
+        assert.equal(store.get().supported, true);
+        assert.equal(sockets.closed(), 0);
+    });
+
+    test('a snapshot before the first read ends starts no second read', async () => {
+        let release;
+        const gate = new Promise((done) => { release = done; });
+        const transport = routedTransport({ GET: async () => { await gate; return ok(flat()); } });
+        const machine = snapshotFeed();
+        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        store.attach();
+        const loading = store.load();
+        machine.push(frame(MACHINE_STATE.IDLE, S.READY, { pumpPurgeRequired: true }));
+        await tick();
+        assert.equal(reads(transport).length, 1);
+        release();
+        await loading;
+        assert.equal(reads(transport).length, 1);
+        assert.equal(store.get().needed, true);
+    });
+
+    test('a 404 first read stays unsupported, and snapshot changes read nothing more', async () => {
+        const transport = routedTransport({ GET: failed(404) });
+        const machine = snapshotFeed();
+        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        store.attach();
+        await store.load();
+        machine.push(frame(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED, { pumpPurgeRequired: true }));
+        await tick();
+        assert.equal(reads(transport).length, 1);
+        assert.equal(store.get().supported, false);
+    });
+});

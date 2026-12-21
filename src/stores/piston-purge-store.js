@@ -84,6 +84,7 @@ export function createPistonPurgeStore({
     let epoch = 0;
     let form = null;
     let flagged = null;
+    let unread = false;
     let refreshing = false;
     let refreshAgain = false;
     let reading = null;
@@ -134,6 +135,8 @@ export function createPistonPurgeStore({
         if (!body || typeof body !== 'object') return;
         const flat = !Object.hasOwn(body, 'supported') && Object.hasOwn(body, 'required');
         form = flat ? FORM.FLAT : FORM.NESTED;
+        unread = false;
+        if (flat) closeSocket();
         flagged = flat && reading ? reading.required : null;
         const supported = flat || body.supported === true;
         const status = flat ? flatPurgeStatus(body) : (supported ? statusOf(body) : null);
@@ -181,8 +184,8 @@ export function createPistonPurgeStore({
         const prior = reading;
         reading = next;
         if (next) lastSubstate = next.substate;
-        if (form === FORM.FLAT) {
-            flagged = next ? next.required : null;
+        if (form === FORM.FLAT || (form === null && unread)) {
+            if (form === FORM.FLAT) flagged = next ? next.required : null;
             if (next && (!prior || prior.state !== next.state || prior.required !== next.required
                 || (next.substate !== prior.substate && isPurgeNeeded(null, next.substate)))) {
                 void refresh();
@@ -245,6 +248,7 @@ export function createPistonPurgeStore({
             result = await callRoute(transport, 'getMachinePistonPurge');
         } catch (error) {
             if (log && log.warn) log.warn(`piston purge read threw: ${error && error.message}`);
+            if (mine === epoch && form === null) unread = true;
             return false;
         }
         if (mine !== epoch) return false;
@@ -254,6 +258,8 @@ export function createPistonPurgeStore({
         }
         if (result.status === 404 && store.get().supported === null) {
             patch({ supported: false, status: null });
+        } else if (form === null) {
+            unread = true;
         }
         return false;
     }
@@ -326,6 +332,7 @@ export function createPistonPurgeStore({
             lastSubstate = null;
             form = null;
             flagged = null;
+            unread = false;
             refreshAgain = false;
             endStop();
             before = null;
