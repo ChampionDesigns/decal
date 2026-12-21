@@ -424,6 +424,12 @@ export class UiScreensaver extends UiElement {
         this.requestUpdate();
     }
 
+    endHold(dimAgain) {
+        this.wakeError = '';
+        if (dimAgain === true && isMachineAsleep(this.machineState)) this.#dimPending = true;
+        this.requestUpdate();
+    }
+
     #scheduleGrace() {
         this.#clearGrace();
         this.#graceTimer = setTimeout(() => {

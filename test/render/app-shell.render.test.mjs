@@ -190,6 +190,107 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.deepEqual(seen.panel, [0], 'there is no brightness to go back to');
             }));
 
+        test('when the install ends on a sleeping machine, the Black saver dims the panel again',
+            () => booted(async (page) => {
+                const seen = await page.evalFn(async (args) => {
+                    window.__shell.answer('GET', args.path, args.running);
+                    const asleep = await window.__shell.asleepWithSaver('black', 70);
+                    const during = await window.__shell.pressSaver();
+                    const lifted = asleep.panel.slice();
+                    const before = window.__shell.calls().length;
+                    window.__shell.answer('GET', args.path, args.ended);
+                    await new Promise((r) => setTimeout(r, 2300));
+                    const saver = document.querySelector('app-root').shadowRoot.querySelector('#screensaver');
+                    await saver.updateComplete;
+                    const writes = window.__shell.calls().slice(before).filter((c) => c.method !== 'GET');
+                    return {
+                        during, lifted, panel: asleep.panel, writes: writes.map((c) => `${c.method} ${c.path}`),
+                        active: saver.active, line: saver.wakeError,
+                    };
+                }, {
+                    path: FIRMWARE,
+                    running: installCatalog('erasing'),
+                    ended: installCatalog('idle'),
+                });
+
+                assert.deepEqual(seen.during.writes, []);
+                assert.deepEqual(seen.lifted, [0, 70], 'the premise: the press lit the panel for the line');
+                assert.equal(seen.line, '', 'the install line goes when the app reports no install');
+                assert.equal(seen.active, true, 'the blank stays up on the sleeping machine');
+                assert.deepEqual(seen.writes, [], 'no state goes to the machine');
+                assert.deepEqual(seen.panel, [0, 70, 0], 'one more dim, the same as the first');
+            }));
+
+        test('when the machine wakes before the install ends, the Black saver does not dim again',
+            () => booted(async (page) => {
+                const seen = await page.evalFn(async (args) => {
+                    window.__shell.answer('GET', args.path, args.running);
+                    const asleep = await window.__shell.asleepWithSaver('black', 70);
+                    const during = await window.__shell.pressSaver();
+                    window.__shell.pushMachineFrame('idle');
+                    await new Promise((r) => setTimeout(r, 120));
+                    window.__shell.answer('GET', args.path, args.ended);
+                    await new Promise((r) => setTimeout(r, 2300));
+                    const saver = document.querySelector('app-root').shadowRoot.querySelector('#screensaver');
+                    await saver.updateComplete;
+                    return { during, panel: asleep.panel, active: saver.active, line: saver.wakeError };
+                }, {
+                    path: FIRMWARE,
+                    running: installCatalog('erasing'),
+                    ended: installCatalog('idle'),
+                });
+
+                assert.deepEqual(seen.during.writes, []);
+                assert.equal(seen.active, false, 'the blank goes when the machine wakes');
+                assert.equal(seen.line, '');
+                assert.deepEqual(seen.panel, [0, 70], 'the wake keeps the panel lit, and no dim follows');
+            }));
+
+        test('a shell taken down after a lift sends no dim',
+            () => booted(async (page) => {
+                const seen = await page.evalFn(async (args) => {
+                    window.__shell.answer('GET', args.path, args.running);
+                    const asleep = await window.__shell.asleepWithSaver('black', 70);
+                    await window.__shell.pressSaver();
+                    const lifted = asleep.panel.slice();
+                    document.querySelector('app-root').remove();
+                    await new Promise((r) => setTimeout(r, 200));
+                    return { lifted, panel: asleep.panel };
+                }, {
+                    path: FIRMWARE,
+                    running: installCatalog('erasing'),
+                });
+
+                assert.deepEqual(seen.lifted, [0, 70], 'the premise: the press lit the panel for the line');
+                assert.deepEqual(seen.panel, [0, 70], 'a shell that is gone picks no brightness');
+            }));
+
+        for (const saver of ['clock', 'image']) {
+            test(`when the install ends, the ${saver} saver sends no dim`,
+                () => booted(async (page) => {
+                    const seen = await page.evalFn(async (args) => {
+                        window.__shell.answer('GET', args.path, args.running);
+                        const asleep = await window.__shell.asleepWithSaver(args.saver, 70);
+                        const during = await window.__shell.pressSaver();
+                        window.__shell.answer('GET', args.path, args.ended);
+                        await new Promise((r) => setTimeout(r, 2300));
+                        const host = document.querySelector('app-root').shadowRoot.querySelector('#screensaver');
+                        await host.updateComplete;
+                        return { during, panel: asleep.panel, active: host.active, line: host.wakeError };
+                    }, {
+                        path: FIRMWARE,
+                        saver,
+                        running: installCatalog('erasing'),
+                        ended: installCatalog('idle'),
+                    });
+
+                    assert.equal(seen.during.line, 'A firmware install is running.');
+                    assert.equal(seen.line, '', 'the install line goes when the app reports no install');
+                    assert.equal(seen.active, true);
+                    assert.deepEqual(seen.panel, [], 'the panel stays lit, so there is no brightness call');
+                }));
+        }
+
         test('after the install ends, a press sends Idle and the next sleep dims as before',
             () => booted(async (page) => {
                 const seen = await page.evalFn(async (args) => {
@@ -212,7 +313,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 assert.deepEqual(seen.during.writes, []);
                 assert.deepEqual(seen.after.writes, ['PUT /api/v1/machine/state/idle']);
-                assert.deepEqual(seen.first, [0, 70, 0], 'one lift during the install, then the next dim');
+                assert.deepEqual(seen.first, [0, 70, 0, 0],
+                    'one lift during the install, the dim when it ends, then the next dim');
                 assert.deepEqual(seen.second, [0], 'the next sleep dims the panel as before');
             }));
 
