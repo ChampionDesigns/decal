@@ -42,6 +42,11 @@ const EIGHT = [1, 2.5, 4, 5.5, 7, 8.5, 10, 11.5].map((pressure, i) => ({ pressur
 const MACHINE_POINTS = FIRMWARE_DEFAULT_BLOCK.pump_curve.map(({ pressure, flow }) => ({ pressure, flow }));
 const MACHINE_PAIRS = MACHINE_POINTS.map((p) => [p.pressure, p.flow]);
 const MACHINE_DEFAULT_LINE = 'Not set: the machine uses its own settings, shown here.';
+const FROM_MACHINE = 'Defaults: from the machine.';
+const BUILT_IN = 'Defaults: built-in values.';
+const PREVIEW_SHOT = 'Preview: the settings of the loaded shot.';
+const PREVIEW_PROFILE = 'Preview: the settings of this profile.';
+const READ_BLOCK = Object.freeze({ ...SPEC_EXAMPLE, pump_curve: THREE.map((p) => ({ ...p })), flow_tau: 1.2, pressure_tau: 0.4 });
 
 const assertMachineDraft = (draft) => {
     assert.equal(draft.on, true);
@@ -712,6 +717,119 @@ for (const geometry of [BENCH, FLOOR]) {
     });
 }
 
+const originLine = (page) => page.evalFn(() => __ux.droot().getElementById('shape-origin')?.textContent.trim() ?? null);
+
+const serveDefaults = (page, answer) => page.evalFn(async (body, status) => {
+    window.__defaultsReads = 0;
+    const base = window.__baseRoutes ?? window.__uxRoutes;
+    window.__baseRoutes = base;
+    window.__uxRoutes = (u, method) => {
+        if (method === 'GET' && u.pathname === '/api/v1/machine/stepShaperDefaults') {
+            window.__defaultsReads += 1;
+            return { body, status };
+        }
+        return base(u, method);
+    };
+    const { FEED } = await import('/src/stores/live-stores.js');
+    __ux.boot.live.feed(FEED.MACHINE).accept({ timestamp: new Date().toISOString(), state: { state: 'idle', substate: 'idle' }, groupTemperature: 93, steamTemperature: 150, pressure: 0, flow: 0 });
+    __ux.boot.stepShaperDefaults.connect();
+    await __ux.until('window.__defaultsReads > 0');
+    await __ux.settle();
+}, answer.body, answer.status);
+
+for (const geometry of [BENCH, FLOOR]) {
+    test(`the Step Shaper page says where its defaults come from and what the preview draws at ${geometry.width}x${geometry.height}`, async (t) => {
+        await withApp(geometry, async (page) => {
+            await page.evalFn(() => __ux.setBlock(null));
+            await t.test('with no shot loaded the line names only the source of the defaults', async () => {
+                await openFromChart(page);
+                await page.click(`${D} >>> #preview-btn`);
+                await page.settle(4);
+                assert.equal(await page.evalFn(() => __ux.droot().getElementById('preview-chart')), null);
+                assert.equal(await originLine(page), BUILT_IN);
+                await page.click(`${D} >>> #preview-btn`);
+                await closeWith(page, 'shape-cancel');
+            });
+            await loadUsableShot(page);
+            for (const language of ['en', 'de', 'fr']) {
+                await t.test(`${language}: built-in values, then the preview of the loaded shot and of this profile`, async () => {
+                    await useLanguage(page, language);
+                    await openFromChart(page);
+                    await page.settle(4);
+                    assert.equal(await page.evalFn(() => __ux.boot.stepShaperDefaults.get().source), 'builtin');
+                    assert.equal(await originLine(page), BUILT_IN);
+                    assertMachineDraft(await page.evalFn(() => structuredClone(__ux.dialog().draft)));
+                    assert.deepEqual(await headFaults(page), []);
+                    await page.click(`${D} >>> #preview-btn`);
+                    assert.equal(await page.evalFn(() => __ux.until('__ux.droot().getElementById("preview-chart")')), true);
+                    assert.equal(await originLine(page), `${BUILT_IN} ${PREVIEW_SHOT}`);
+                    assert.deepEqual(await headFaults(page), []);
+                    await page.click(`${D} >>> #curve-off`);
+                    await page.settle(4);
+                    assert.equal(await originLine(page), `${BUILT_IN} ${PREVIEW_PROFILE}`);
+                    assert.deepEqual(await headFaults(page), []);
+                    assert.deepEqual((await controlSizes(page)).filter((c) => c.w < 47.5 || c.h < 47.5), []);
+                    await page.click(`${D} >>> #preview-btn`);
+                    await closeWith(page, 'shape-cancel');
+                });
+            }
+            await useLanguage(page, 'en');
+
+            await t.test('values that the machine gave replace the built-in values on an open page', async () => {
+                await openFromChart(page);
+                await page.settle(4);
+                await serveDefaults(page, { body: { version: 2, settings: READ_BLOCK }, status: 200 });
+                assert.equal(await page.evalFn(() => __ux.until('__ux.boot.stepShaperDefaults.get().source === "machine"')), true);
+                await page.settle(4);
+                assert.equal(await originLine(page), FROM_MACHINE);
+                assert.equal(await machineLine(page), MACHINE_DEFAULT_LINE);
+                const draft = await page.evalFn(() => structuredClone(__ux.dialog().draft));
+                assert.deepEqual(draft.points, THREE);
+                assert.equal(draft.flowTau, 1.2);
+                assert.equal(draft.pressureTau, 0.4);
+                assert.deepEqual(await headFaults(page), []);
+                await closeWith(page, 'shape-cancel');
+            });
+
+            await t.test('Machine default and the curve button use the values that the machine gave', async () => {
+                await page.evalFn((value) => __ux.setBlock(value), block(EIGHT));
+                await openFromChart(page);
+                await page.settle(4);
+                assert.equal(await originLine(page), FROM_MACHINE);
+                await page.click(`${D} >>> #shape-clear`);
+                await page.settle(4);
+                assert.deepEqual(await page.evalFn(() => __ux.points()), THREE.map((p) => [p.pressure, p.flow]));
+                await closeWith(page, 'shape-cancel');
+                await page.evalFn((value) => __ux.setBlock(value), block([]));
+                await openFromChart(page);
+                await page.settle(4);
+                assert.deepEqual(await page.evalFn(() => __ux.points()), []);
+                await page.click(`${D} >>> #curve-on`);
+                await page.settle(4);
+                assert.deepEqual(await page.evalFn(() => __ux.points()), THREE.map((p) => [p.pressure, p.flow]));
+                await closeWith(page, 'shape-cancel');
+                await page.evalFn(() => __ux.setBlock(null));
+            });
+
+            await t.test('a refused answer and a 404 keep the built-in values', async () => {
+                await serveDefaults(page, { body: { error: 'stepShaperDefaults not supported' }, status: 404 });
+                await page.evalFn(() => __ux.until('__ux.boot.stepShaperDefaults.get().source === "builtin"'));
+                await openFromChart(page);
+                await page.settle(4);
+                assert.equal(await originLine(page), BUILT_IN);
+                assertMachineDraft(await page.evalFn(() => structuredClone(__ux.dialog().draft)));
+                await closeWith(page, 'shape-cancel');
+                await serveDefaults(page, { body: { version: 2, settings: { ...READ_BLOCK, flow_mode: 'sideways' } }, status: 200 });
+                await openFromChart(page);
+                await page.settle(4);
+                assert.equal(await originLine(page), BUILT_IN);
+                assertMachineDraft(await page.evalFn(() => structuredClone(__ux.dialog().draft)));
+                await closeWith(page, 'shape-cancel');
+            });
+        });
+    });
+}
+
 function reportedShotData(settings) {
     const data = chartShotData();
     const record = structuredClone(data.shots[USABLE_ID]);
@@ -1108,7 +1226,7 @@ test('the Step Shaper page and its number pad at 1280x800', async (t) => {
                 name: 'Step Shaper',
                 back: 'Back to the profile editor',
                 parts: [],
-                head: ['shape-back', 'title', 'spacer', 'preview-btn', 'shape-clear', 'shape-cancel', 'shape-apply'],
+                head: ['shape-back', 'title', 'shape-lines', 'spacer', 'preview-btn', 'shape-clear', 'shape-cancel', 'shape-apply'],
                 dialogs: ['UI-DIALOG#shape-tip:false', 'UI-DIALOG#dialog:false'],
             });
             assert.deepEqual(await editorInert(page), { band: true, body: true });
