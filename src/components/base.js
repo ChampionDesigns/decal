@@ -23,17 +23,20 @@ export const hitArea = css`
 
     /* Transparent by construction: no colour, no paint, nothing to theme. */
     :where(.hit-overlay)::before {
-        --_ui-hit-reach: max(0px, calc((var(--_ui-hit-floor, var(--ui-hit-min)) - 100%) / 2));
+        --_ui-hit-reach-block: calc((var(--_ui-hit-block,
+            max(100%, var(--_ui-hit-floor, var(--ui-hit-min)))) - 100%) / 2);
+        --_ui-hit-reach-inline: calc((var(--_ui-hit-inline,
+            max(100%, var(--_ui-hit-floor, var(--ui-hit-min)))) - 100%) / 2);
         content: "";
         position: absolute;
         inset-block-start: calc(-1 * var(--_ui-hit-block-start,
-            var(--_ui-hit-room-block-start, var(--_ui-hit-reach))));
+            var(--_ui-hit-room-block-start, var(--_ui-hit-reach-block))));
         inset-block-end: calc(-1 * var(--_ui-hit-block-end,
-            var(--_ui-hit-room-block-end, var(--_ui-hit-reach))));
+            var(--_ui-hit-room-block-end, var(--_ui-hit-reach-block))));
         inset-inline-start: calc(-1 * var(--_ui-hit-inline-start,
-            var(--_ui-hit-room-inline-start, var(--_ui-hit-reach))));
+            var(--_ui-hit-room-inline-start, var(--_ui-hit-reach-inline))));
         inset-inline-end: calc(-1 * var(--_ui-hit-inline-end,
-            var(--_ui-hit-room-inline-end, var(--_ui-hit-reach))));
+            var(--_ui-hit-room-inline-end, var(--_ui-hit-reach-inline))));
     }
 
     :where(.hit-pad) {

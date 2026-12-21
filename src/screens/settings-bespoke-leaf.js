@@ -850,6 +850,10 @@ export class SettingsBespokeLeaf extends UiElement {
             gap: var(--ui-space-3);
         }
 
+        .plugin-token-actions ui-button:last-child {
+            --_ui-hit-room-inline-end: 0px;
+        }
+
         .plugin-save-note {
             display: grid;
             gap: var(--ui-space-1);

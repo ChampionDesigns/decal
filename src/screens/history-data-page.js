@@ -118,6 +118,9 @@ export class HistoryDataPage extends UiElement {
             gap: var(--ui-space-3);
             flex: none;
         }
+        #pager .moves ui-button {
+            --_ui-hit-room-block-end: 0px;
+        }
 
         @media (max-width: 1100px) {
             :host {
