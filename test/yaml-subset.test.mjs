@@ -124,9 +124,38 @@ describe('block scalars', () => {
     });
 });
 
+describe('anchors and aliases on a value', () => {
+    test('an alias reads the block that its anchor marks', () => {
+        assert.deepEqual(parse('a: &base\n  x: 1\n  y: [2, 3]\nb: *base\n'), {
+            a: { x: 1, y: [2, 3] },
+            b: { x: 1, y: [2, 3] },
+        });
+    });
+
+    test('an anchor on a scalar or a flow value keeps the value', () => {
+        assert.deepEqual(parse('a: &n 5\nb: &f [1]\nc: *n\nd: *f\n'), { a: 5, b: [1], c: 5, d: [1] });
+    });
+
+    test('an alias in a sequence item', () => {
+        assert.deepEqual(parse('a: &x 1\nl:\n  - *x\n  - 2\n'), { a: 1, l: [1, 2] });
+    });
+
+    test('each alias is its own copy', () => {
+        const doc = parse('a: &base\n  x: 1\nb: *base\n');
+        doc.b.x = 9;
+        assert.equal(doc.a.x, 1);
+    });
+
+    test('a value that only starts with a star stays a plain string', () => {
+        assert.deepEqual(parse('a: "*/*"\nb: */*\n'), { a: '*/*', b: '*/*' });
+    });
+});
+
 describe('refusals — the subset says no rather than guessing', () => {
     const refused = [
-        ['anchors', 'base: &defaults\n  a: 1\n'],
+        ['an alias before its anchor', 'b: *base\na: &base 1\n'],
+        ['an anchor defined twice', 'a: &n 1\nb: &n 2\n'],
+        ['an anchor on a key', '&k a: 1\n'],
         ['multi-document streams', 'a: 1\n---\nb: 2\n'],
         ['merge keys', 'a:\n  <<: *defaults\n'],
         ['explicit keys', '? a\n: 1\n'],

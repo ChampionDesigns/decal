@@ -24,7 +24,7 @@ const REFUSED = [
  * @returns {*} the document, or null if it is empty
  */
 export function parseYaml(text, { file = '<yaml>' } = {}) {
-    const state = { file, lines: lex(text, file), i: 0 };
+    const state = { file, lines: lex(text, file), i: 0, anchors: new Map() };
     skipBlank(state);
     if (state.i >= state.lines.length) return null;
     const value = parseBlock(state, state.lines[state.i].indent);
@@ -79,9 +79,6 @@ export function stripComment(s) {
         }
         if (c === "'") { single = true; continue; }
         if (c === '"') { double = true; continue; }
-        if (c === '&' && (i === 0 || /\s/.test(s[i - 1])) && /[A-Za-z_]/.test(s[i + 1] || '')) {
-            throw new Error('anchors (&name) are not supported');
-        }
         if (c === '#' && (i === 0 || /\s/.test(s[i - 1]))) return s.slice(0, i).trimEnd();
     }
     return s;
@@ -124,6 +121,7 @@ function parseMapping(state, indent) {
 
         const split = splitKey(line.content);
         if (!split) throw fail(state, `expected "key: value", got ${JSON.stringify(line.content)}`);
+        if (/^[&*]/.test(String(split.key))) throw fail(state, 'anchors and aliases on a key are not supported');
         if (Object.prototype.hasOwnProperty.call(map, split.key)) {
             throw fail(state, `duplicate key ${JSON.stringify(split.key)}`);
         }
@@ -208,7 +206,23 @@ export function splitKey(content) {
     return null;
 }
 
+const ANCHOR = /^&([A-Za-z_][\w-]*)(?:\s+(.*))?$/;
+const ALIAS = /^\*([A-Za-z_][\w-]*)$/;
+
 function parseValue(state, keyLine, rest, keyIndent) {
+    const anchor = ANCHOR.exec(rest);
+    if (anchor) {
+        const [, name, after = ''] = anchor;
+        if (state.anchors.has(name)) throw fail(state, `anchor &${name} is defined twice`);
+        const value = parseValue(state, keyLine, after.trim(), keyIndent);
+        state.anchors.set(name, value);
+        return value;
+    }
+    const alias = ALIAS.exec(rest);
+    if (alias) {
+        if (!state.anchors.has(alias[1])) throw fail(state, `alias *${alias[1]} names no earlier anchor`);
+        return structuredClone(state.anchors.get(alias[1]));
+    }
     if (rest === '') {
         skipBlank(state);
         const next = state.lines[state.i];
