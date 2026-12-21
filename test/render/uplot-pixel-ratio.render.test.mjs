@@ -65,6 +65,54 @@ for (const geometry of [BENCH, FLOOR]) {
             assert.ok(got.widths.some((w) => Math.abs(w - 2 * own) < 1e-6), `the series stroke is ${got.widths.join(', ')}`);
         }));
 
+        test('points, bars and the cursor follow the plot ratio', () => browser.withPage({ geometry }, async (page) => {
+            await page.mount('', []);
+            const got = await page.eval(`(async () => {
+                const uPlot = (await import('/vendor/uPlot.esm.js')).default;
+                const arc = Path2D.prototype.arc;
+                const rect = Path2D.prototype.rect;
+                const make = (extra) => {
+                    const host = document.createElement('div');
+                    document.body.append(host);
+                    return new uPlot({
+                        width: 400, height: 200, legend: { show: false }, scales: { x: { time: false } },
+                        series: [{}, { stroke: 'red', points: { show: true, size: 10 } },
+                            { stroke: 'blue', paths: uPlot.paths.bars({ size: [0.9, 20] }) }],
+                        ...extra,
+                    }, [[0, 1, 2], [0, 1, 0], [1, 2, 1]], host);
+                };
+                const read = (plot) => {
+                    const radii = [];
+                    const bars = [];
+                    Path2D.prototype.arc = function (x, y, r, ...rest) { radii.push(r); return arc.call(this, x, y, r, ...rest); };
+                    Path2D.prototype.rect = function (x, y, w, h) { bars.push(w); return rect.call(this, x, y, w, h); };
+                    try { plot.redraw(true, true); plot.batch(() => {}); } finally {
+                        Path2D.prototype.arc = arc;
+                        Path2D.prototype.rect = rect;
+                    }
+                    return {
+                        radius: Math.max(...radii),
+                        bar: Math.min(...bars.filter((w) => w > 0)),
+                        value: plot.posToVal(plot.bbox.width / plot.pxRatio / 2, 'x'),
+                    };
+                };
+                const a = make({ pxRatio: 0.55 });
+                const b = make({});
+                await new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
+                const out = { a: read(a), b: read(b), dpr: window.devicePixelRatio };
+                a.destroy();
+                b.destroy();
+                return out;
+            })()`);
+            const ratio = 0.55 / got.dpr;
+            assert.ok(Math.abs(got.a.radius / got.b.radius - ratio) < 0.02,
+                `point radius ${got.a.radius} against ${got.b.radius}`);
+            assert.ok(Math.abs(got.a.bar / got.b.bar - ratio) < 0.05,
+                `bar width ${got.a.bar} against ${got.b.bar}`);
+            assert.ok(Math.abs(got.a.value - 1) < 0.01, `the cursor maps the middle to ${got.a.value}`);
+            assert.ok(Math.abs(got.b.value - 1) < 0.01, `the cursor maps the middle to ${got.b.value}`);
+        }));
+
         test('two plots on one page keep their own ratios', () => browser.withPage({ geometry }, async (page) => {
             await page.mount('', []);
             const got = await page.eval(`(async () => {

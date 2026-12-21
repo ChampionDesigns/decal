@@ -146,10 +146,11 @@ test('Power comparison keeps derived measurements solid and the time-coloured tr
     const widths = await page.evalFn(async () => {
         const pq = document.querySelector('history-power-page').shadowRoot.querySelector('[data-plot="trajectory"]');
 
-        pq.pixelRatio = .75;
+        const ratio = .75;
+        pq.pixelRatio = ratio;
         await pq.updateComplete;
         const ctx = pq.plotHandle.raw.ctx, stroke = ctx.stroke, widths = [];
-        ctx.stroke = function (...args) { widths.push(this.lineWidth / pq.plotHandle.raw.pxRatio); return stroke.apply(this, args); };
+        ctx.stroke = function (...args) { widths.push(this.lineWidth / ratio); return stroke.apply(this, args); };
         try { pq.drawNow(); } finally { ctx.stroke = stroke; }
         return [...new Set(widths)];
     });
