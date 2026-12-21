@@ -1362,7 +1362,6 @@ export class EditorScreen extends UiElement {
         page.previewer = chart ? (block) => chart.shapingPreview(block) : null;
         page.show({
             block: stepShaperBlockOf(this._draft) ?? null,
-            start: chart?.shotShaping ?? null,
             invoker: event?.detail?.invoker ?? event?.currentTarget ?? null,
         });
     };

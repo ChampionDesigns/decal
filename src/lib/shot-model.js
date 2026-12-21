@@ -1,3 +1,5 @@
+import { FIRMWARE_DEFAULT_BLOCK } from './step-shaper-defaults.js';
+
 export const MODEL_HZ = 120;
 
 const DT = 1 / MODEL_HZ;
@@ -19,8 +21,10 @@ const SHAPER_MAX_RS = 20;
 const SHAPER_SEED_MAX_W = 25.5;
 const SHAPER_MIRROR_STEP = 0.05;
 const LEVER_RAMP_SPEED = 2 / MODEL_HZ;
+const CURVE_INPUT_TAU = 0.05;
+const SHOWN_PRESSURE_COEFF = 0.01;
 
-export const FIRMWARE_DEFAULT_SETTINGS = Object.freeze({
+export const PLAIN_STEP_SETTINGS = Object.freeze({
     curve: null,
     fTau: 0,
     fMode: 'both',
@@ -85,15 +89,26 @@ export function makePumpCurve(points) {
         }
     }
     return (P) => {
-        if (!(P > 0)) return 20;
-        if (P >= xs[n]) return ys[n];
+        if (!(P > 0)) return MAX_FLOW;
+        if (P >= xs[n]) return clamp(ys[n], 0, MAX_FLOW);
         let k = 0;
         while (xs[k + 1] <= P) k++;
         const u = (P - xs[k]) / h[k];
         const u2 = u * u;
         const u3 = u2 * u;
-        return (2 * u3 - 3 * u2 + 1) * ys[k] + (u3 - 2 * u2 + u) * h[k] * d[k]
-            + (-2 * u3 + 3 * u2) * ys[k + 1] + (u3 - u2) * h[k] * d[k + 1];
+        return clamp((2 * u3 - 3 * u2 + 1) * ys[k] + (u3 - 2 * u2 + u) * h[k] * d[k]
+            + (-2 * u3 + 3 * u2) * ys[k + 1] + (u3 - u2) * h[k] * d[k + 1], 0, MAX_FLOW);
+    };
+}
+
+export function curveInput() {
+    const s = -Math.expm1(-DT / CURVE_INPUT_TAU);
+    let p = 0;
+    let q2 = 0;
+    return (P, Q) => {
+        p += (P - p) * s;
+        q2 += (Math.max(0, Q) ** 2 - q2) * s;
+        return Math.max(0, p - SHOWN_PRESSURE_COEFF * q2);
     };
 }
 
@@ -261,6 +276,7 @@ export function runShotModel(steps, settings, puck, options) {
     let start = 0;
     let goal = null;
     const lim = { seeded: false, f: 0, pf: null };
+    const curveAt = curveInput();
     const sh = { fEma: 0, psp: 0, w: 0, seedW: 0, p0: 0, mirror: 0 };
     const out = { t: [], P: [], Q: [], W: [], tQ: [], tP: [], k: [] };
     const frames = [];
@@ -377,8 +393,9 @@ export function runShotModel(steps, settings, puck, options) {
                 cmd = Math.min(cmd, Lr[0] + Lr[1] * (1 - rt * rt * rt * rt));
             }
         }
+        const shown = curveAt(P, Qp);
         if (curve) {
-            const cv = curve(P);
+            const cv = curve(shown);
             if (cv < cmd) cmd = cv;
         }
         lim.pf = lim.pf === null ? P : lim.pf + (P - lim.pf) * LIMIT_LAG;
@@ -448,8 +465,8 @@ function modeOr(value, fallback) {
 }
 
 export function settingsFromStepShaper(block) {
-    const d = FIRMWARE_DEFAULT_SETTINGS;
-    if (!block || typeof block !== 'object' || Array.isArray(block)) return { ...d };
+    const d = PLAIN_STEP_SETTINGS;
+    if (!block || typeof block !== 'object' || Array.isArray(block)) return { ...FIRMWARE_DEFAULT_SETTINGS };
     const points = Array.isArray(block.pump_curve) ? block.pump_curve : [];
     const curve = points
         .filter((pt) => pt && Number.isFinite(pt.pressure) && Number.isFinite(pt.flow))
@@ -468,7 +485,7 @@ export function settingsFromStepShaper(block) {
 }
 
 function rampTimes(block, fTau, pTau) {
-    const d = FIRMWARE_DEFAULT_SETTINGS;
+    const d = PLAIN_STEP_SETTINGS;
     const v1 = block.version === 1 || (block.ramp_factor !== undefined && block.ramp_factor !== null);
     const v2 = block.version === 2 || V2_ONLY_KEYS.some((key) => block[key] !== undefined && block[key] !== null);
     if (v2 || !v1) {
@@ -484,6 +501,13 @@ function rampTimes(block, fTau, pTau) {
 function rampFromFactor(factor, tau) {
     return factor * tau;
 }
+
+const firmwareSettings = settingsFromStepShaper(FIRMWARE_DEFAULT_BLOCK);
+
+export const FIRMWARE_DEFAULT_SETTINGS = Object.freeze({
+    ...firmwareSettings,
+    curve: Object.freeze(firmwareSettings.curve.map((pair) => Object.freeze(pair))),
+});
 
 const MODELLED_PUMPS = Object.freeze(['flow', 'pressure', 'power', 'lever']);
 const MODELLED_EXITS = Object.freeze(['pressure', 'flow', 'power']);
