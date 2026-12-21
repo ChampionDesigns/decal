@@ -184,7 +184,7 @@ export async function seatProfile(page, {
             profileEditor: editor,
             capabilities: {
                 machineLimits: () => adapters.r2MachineLimits(payload.capabilities),
-                de1Emulation: () => machine.de1Emulation(),
+                machineClass: () => machine.machineClass(),
                 subscribe: (listener) => machine.subscribe(listener),
             },
             logger: null,

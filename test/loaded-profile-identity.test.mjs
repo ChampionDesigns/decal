@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
     createProfileLibraryStore,
+    holdsActiveRecipe,
     LOADED_SOURCE,
     LOADED_UNRESOLVED,
 } from '../src/stores/profile-library-store.js';
@@ -262,5 +263,86 @@ describe('the id this skin armed is a memory, not an identity', () => {
         assert.equal(state.loaded.confirmed, false);
         assert.deepEqual(store.activeDraft().profile.steps, elsewhere.steps,
             'and Edit opens what the machine is actually running');
+    });
+});
+
+describe('a Step Shaper block is one value, whatever key the app keeps it under', () => {
+    const BLOCK = Object.freeze({ version: 2, pump_curve: [], flow_tau: 0.5 });
+    const OTHER_BLOCK = Object.freeze({ version: 2, pump_curve: [], flow_tau: 1 });
+    const fakeWorkflow = () => ({ applied: [], async apply(patch, opts) { this.applied.push({ patch, opts }); } });
+
+    const shaped = (id, key, block = BLOCK) => recordOf(id, {
+        ...LIBRARY_DEFAULT, title: 'Shaped', target_weight: 36, [key]: block,
+    }, { metadata: { targetDoseWeight: 18, targetYield: 42, grinderSetting: '4' } });
+
+    const keptUnder = (key, body) => {
+        const kept = structuredClone(body);
+        delete kept[key === 'step_shaper' ? 'native_shaping' : 'step_shaper'];
+        return kept;
+    };
+
+    for (const storedKey of ['step_shaper', 'native_shaping']) {
+        for (const keptKey of ['step_shaper', 'native_shaping']) {
+            test(`a record under ${storedKey} holds the recipe an app serves under only ${keptKey}`, () => {
+                const record = shaped('shaped', storedKey);
+                const served = keptUnder(keptKey, workflowApplyBody(record).profile);
+                assert.equal(served.target_weight, 42);
+                assert.deepEqual(Object.keys(served).filter((k) => k === 'step_shaper' || k === 'native_shaping'),
+                    [keptKey]);
+                assert.equal(holdsActiveRecipe(record, served), true);
+            });
+        }
+    }
+
+    test('a record whose block differs does not hold the recipe', () => {
+        const record = shaped('shaped', 'step_shaper');
+        for (const keptKey of ['step_shaper', 'native_shaping']) {
+            const served = keptUnder(keptKey, workflowApplyBody(record).profile);
+            served[keptKey] = OTHER_BLOCK;
+            assert.equal(holdsActiveRecipe(record, served), false);
+        }
+    });
+
+    test('a block on one side only does not hold the recipe', () => {
+        const record = shaped('shaped', 'step_shaper');
+        const served = workflowApplyBody(record).profile;
+        delete served.step_shaper;
+        delete served.native_shaping;
+        assert.equal(holdsActiveRecipe(record, served), false);
+    });
+
+    test('the title match resolves a shaped profile with a remembered drink weight', async () => {
+        for (const keptKey of ['step_shaper', 'native_shaping']) {
+            const record = shaped('shaped', 'step_shaper');
+            const { store } = build([record], keptUnder(keptKey, workflowApplyBody(record).profile));
+            const state = await store.load();
+            assert.equal(state.loaded.id, 'shaped');
+            assert.equal(state.loaded.confirmed, true);
+        }
+    });
+
+    test('the remembered id resolves a shaped profile with a remembered drink weight', async () => {
+        for (const keptKey of ['step_shaper', 'native_shaping']) {
+            const mine = shaped('mine', 'step_shaper');
+            const sibling = recordOf('sibling', { ...LIBRARY_DEFAULT, title: 'Shaped', target_weight: 30 });
+            const served = keptUnder(keptKey, workflowApplyBody(mine).profile);
+            const storage = memoryRouter();
+            const transport = recordingTransport({
+                '/profiles': ok([mine, sibling]),
+                '/workflow': ok(workflowServing(served)),
+                'POST /machine/profile': ok(null),
+            });
+            const store = createProfileLibraryStore({
+                transport, storage, arm: createProfileArmStore({ transport }), workflow: fakeWorkflow(),
+            });
+            await store.load();
+            store.select('mine');
+            await store.arm();
+
+            const state = store.get();
+            assert.equal(state.loaded.id, 'mine');
+            assert.equal(state.loaded.source, LOADED_SOURCE.REMEMBERED);
+            assert.equal(state.loaded.confirmed, true);
+        }
     });
 });

@@ -1,5 +1,6 @@
 import { runShotModel } from './shot-model.js';
 import { de1EmulationOf, shotRanAsDe1 } from './de1-emulation.js';
+import { stepShaperReportOf } from './step-shaper-key.js';
 
 export const PUCK_SPEC = Object.freeze([
     Object.freeze({ key: 'R_fill', log: true, lo: 2e-4, hi: 0.2, step: 0.3 }),
@@ -368,7 +369,7 @@ export function shotTargetWeight(record) {
 }
 
 function shapingReportInactive(record) {
-    const report = record?.workflow?.machine?.nativeShaping;
+    const report = stepShaperReportOf(record?.workflow?.machine);
     return report?.source === 'inactive' || report?.sourceCode === INACTIVE_SOURCE_CODE;
 }
 

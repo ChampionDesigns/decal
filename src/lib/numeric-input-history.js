@@ -8,6 +8,14 @@ import { celsiusToFahrenheit, fahrenheitToCelsius } from './temperature.js';
 const ROUTE = 'numpadRecents';
 export const RECENT_VALUES_SHOWN = 4;
 
+export const RENAMED_RECENT_FIELDS = Object.freeze({
+    stepShaperFlowTau: 'shapingFlowTau',
+    stepShaperPressureTau: 'shapingPressureTau',
+    stepShaperPressureFilterTau: 'shapingPressureFilterTau',
+    stepShaperPressureRampTau: 'shapingPressureRampTau',
+    stepShaperFlowRampTau: 'shapingFlowRampTau',
+});
+
 function context(field, unit) {
     if (typeof field !== 'string' || !field || field === 'value') return null;
     const temperature = unit === '°C' || unit === '°F';
@@ -88,15 +96,23 @@ export class NumericInputHistory {
         const storage = this.#storage;
         const generation = this.#generation;
         let failed = false;
+        const oldField = Object.hasOwn(RENAMED_RECENT_FIELDS, field) ? context(RENAMED_RECENT_FIELDS[field], unit) : null;
+        const watched = new Set([scope.key, oldField?.key].filter(Boolean));
         const unsubscribe = storage?.onReadFailure?.(event => {
-            if (event.key === ROUTE && event.params?.field === scope.key) failed = true;
+            if (event.key === ROUTE && watched.has(event.params?.field)) failed = true;
         });
-        entry.read = Promise.resolve().then(() => storage?.get(ROUTE, {
-            params: { field: scope.key }, fallback: [],
-        })).then(raw => {
+        const read = key => storage?.get(ROUTE, { params: { field: key }, fallback: [] });
+        let moved = false;
+        entry.read = Promise.resolve().then(() => read(scope.key)).then(async raw => {
+            const own = sanitize(raw);
+            if (own.length || !oldField || failed) return own;
+            const old = sanitize(await read(oldField.key));
+            moved = old.length > 0;
+            return old;
+        }).then(stored => {
             if (failed || generation !== this.#generation) return false;
-            const unsaved = entry.pending.length > 0;
-            entry.values = entry.pending.reduce(prepend, sanitize(raw));
+            const unsaved = entry.pending.length > 0 || moved;
+            entry.values = entry.pending.reduce(prepend, stored);
             entry.pending = [];
             entry.loaded = true;
             if (unsaved && entry.queued === 0) this.#queueWrite(field, unit, entry);

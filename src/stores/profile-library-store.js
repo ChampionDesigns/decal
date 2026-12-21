@@ -8,7 +8,8 @@ import {
     profileCreateBody, profileUpdateBody, readProfileFile, workflowApplyBody,
 } from '../data/rea-profile.js';
 import { r1LoadedProfileId, R1_SOURCE } from '../data/adapters-r.js';
-import { DE1_EMULATION_KEY, de1EmulationOf } from '../lib/de1-emulation.js';
+import { withoutDe1Emulation } from '../lib/de1-emulation.js';
+import { sameProfileBody } from '../lib/step-shaper-key.js';
 import { profileFileFormat, profileFromTcl } from '../lib/tcl-profile.js';
 import {
     readProfileListing,
@@ -179,18 +180,6 @@ function listableLoadedId(listable, loaded) {
 
 const isBody = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-function sameBody(a, b) {
-    if (Object.is(a, b)) return true;
-    if (Array.isArray(a) || Array.isArray(b)) {
-        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-        return a.every((item, i) => sameBody(item, b[i]));
-    }
-    if (!isBody(a) || !isBody(b)) return false;
-    const keys = Object.keys(a);
-    if (keys.length !== Object.keys(b).length) return false;
-    return keys.every((key) => Object.hasOwn(b, key) && sameBody(a[key], b[key]));
-}
-
 function activeRecipeOf(report) {
     const profile = isBody(report) && isBody(report.profile) ? report.profile : null;
     return profile ? structuredClone(profile) : null;
@@ -198,17 +187,9 @@ function activeRecipeOf(report) {
 
 export function holdsActiveRecipe(record, active) {
     if (!active || !isBody(record)) return false;
-    if (sameBody(active, record.profile ?? null)) return true;
+    if (sameProfileBody(active, record.profile ?? null)) return true;
     const armed = workflowApplyBody(record);
-    return Boolean(armed) && sameBody(withoutEmulationOff(active), withoutEmulationOff(armed.profile));
-}
-
-function withoutEmulationOff(profile) {
-    if (!isBody(profile) || de1EmulationOf(profile)) return profile;
-    if (!Object.hasOwn(profile, DE1_EMULATION_KEY)) return profile;
-    const rest = { ...profile };
-    delete rest[DE1_EMULATION_KEY];
-    return rest;
+    return Boolean(armed) && sameProfileBody(withoutDe1Emulation(active), withoutDe1Emulation(armed.profile));
 }
 
 function recordWithId(records, id) {

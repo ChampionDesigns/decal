@@ -40,27 +40,25 @@ const VERSION_FIELD_WORDS = Object.freeze({
     target_weight: 'target weight',
     target_volume_count_start: 'volume count start',
     tank_temperature: 'tank temperature',
-    [DE1_EMULATION_KEY]: 'DE1 emulation',
-    [NATIVE_SHAPING_KEY]: 'Native shaping',
+    [STEP_SHAPER_KEY]: 'Step Shaper',
 });
-import { EDITOR_LOAD_STATUS, SAVE_STATUS, VISIBILITY_WRITE } from 'src/stores/profile-editor-store.js';
-import { recordToEdit } from 'src/lib/app-intents.js';
 import {
-    DE1_EMULATION_KEY, de1EmulationBlockOf, de1EmulationOf, de1EmulationSupported,
-    nativeShapingShown, withDe1Emulation,
-} from 'src/lib/de1-emulation.js';
+    EDITOR_LOAD_STATUS, SAVE_STATUS, UNTITLED_REFUSAL, VISIBILITY_WRITE,
+} from 'src/stores/profile-editor-store.js';
+import { recordToEdit } from 'src/lib/app-intents.js';
+import { isBengleMachine } from 'src/lib/bengle-machine.js';
 import { shownProfileName } from 'src/lib/profile-name.js';
 import { discardLine } from 'src/lib/editor-wording.js';
 import { CAPABILITY } from 'src/stores/capabilities-store.js';
 import { historyIcon, penIcon } from 'src/lib/icons.js';
-import { NATIVE_SHAPING_KEY } from 'src/lib/shot-model.js';
-import { checkNativeShaping } from 'src/lib/native-shaping-rules.js';
+import { STEP_SHAPER_KEY, stepShaperBlockOf, withStepShaperBlock } from 'src/lib/step-shaper-key.js';
+import { checkStepShaper } from 'src/lib/step-shaper-rules.js';
 
 import 'src/screens/editor-body.js';
 import 'src/screens/editor-settings-panel.js';
 import 'src/screens/editor-review-panel.js';
 import 'src/screens/editor-chart-panel.js';
-import 'src/screens/editor-shaping-page.js';
+import 'src/screens/editor-step-shaper-page.js';
 
 import 'src/screens/step-matrix.js';
 import 'src/screens/editor-preview.js';
@@ -439,7 +437,6 @@ export class EditorScreen extends UiElement {
 
     /** The draft as it was sent, so a later edit to it can be seen. */
     #submitted = null;
-    #sentDe1Emulation = null;
 
     /** The last save status announced, so one outcome is announced exactly once. */
     #announced = SAVE_STATUS.IDLE;
@@ -670,7 +667,7 @@ export class EditorScreen extends UiElement {
         const identity = this._draft !== null;
         const steps = this._draft && Array.isArray(this._draft.steps) ? this._draft.steps : null;
         const unseated = this.#unseated;
-        const shownName = identity ? shownProfileName(this._draft, this.boot?.capabilities, t('Untitled')) : '';
+        const shownName = identity ? shownProfileName(this._draft, t('Untitled')) : '';
 
         return html`
             <ui-page-header
@@ -775,7 +772,7 @@ export class EditorScreen extends UiElement {
                     .baseline=${this._state?.baseline ?? null}
                     .source=${this._opened}
                     ?active=${this.tab === CHART_TAB && !unseated}
-                    ?shaping=${nativeShapingShown(this._draft, this.boot?.capabilities)}
+                    ?shaping=${isBengleMachine(this.boot?.capabilities)}
                     ?dirty=${this.#count > 0}
                     ?saving=${this.#saving}
                     @chart-shot-load=${this.#onChartShotLoad}
@@ -798,10 +795,10 @@ export class EditorScreen extends UiElement {
                 </editor-review-panel>
             </editor-body>
 
-            <editor-shaping-page
-                id="shaping-page"
+            <editor-step-shaper-page
+                id="step-shaper-page"
                 @shaping-apply=${this.#onShapingApply}
-            ></editor-shaping-page>
+            ></editor-step-shaper-page>
 
             ${unseated ? html`
                 <div id="recovery">
@@ -993,14 +990,12 @@ export class EditorScreen extends UiElement {
             if (status !== SAVE_STATUS.SAVING && status !== SAVE_STATUS.IDLE) {
                 this.#pending = null;
                 this.#submitted = null;
-                const sentDe1Emulation = this.#sentDe1Emulation;
-                this.#sentDe1Emulation = null;
                 if (status === SAVE_STATUS.SAVED && editedSinceSubmitting) {
                     this.#sayNewerEditsKept();
                 } else {
                     this.#announce(state);
                 }
-                if (status === SAVE_STATUS.SAVED) this.#sayWhatWasNotStored(state, sentDe1Emulation);
+                if (status === SAVE_STATUS.SAVED) this.#sayWhatWasNotStored(state);
 
                 if (status === SAVE_STATUS.SAVED && editedSinceSubmitting) {
                     this.#closeOnSaved = false;
@@ -1111,6 +1106,7 @@ export class EditorScreen extends UiElement {
                 caption=${opts.caption ? t(opts.caption) : ''}
             >${control}</ui-settings-row>`;
 
+        const unnamed = typeof draft.title !== 'string' || draft.title.trim() === '';
         const text = (key, label) => row(
             { id: key, heading: label },
             html`
@@ -1119,6 +1115,7 @@ export class EditorScreen extends UiElement {
                     data-profile-key=${key}
                     label=${t(label)}
                     hide-label
+                    ?invalid=${key === 'title' && unnamed}
                     .value=${draft[key] ?? ''}
                     @change=${this.#onTextField}
                 ></ui-text-field>`,
@@ -1247,8 +1244,7 @@ export class EditorScreen extends UiElement {
                     'The machine takes this from the profile each time it loads.',
                     this.#onTankTemperature,
                 )}
-                ${this.#de1EmulationRow()}
-                ${this.#nativeShapingRow()}
+                ${this.#stepShaperRow()}
 
                 <p class="group ui-microcap">${t('The limiters')}</p>
                 ${tolerance(
@@ -1316,40 +1312,15 @@ export class EditorScreen extends UiElement {
             </ui-settings-row>`;
     }
 
-    #de1EmulationRow() {
-        if (!de1EmulationSupported(this.boot?.capabilities)) return nothing;
-        const t = this.#i18n.t;
+    #stepShaperRow() {
         const draft = this._draft;
-        const blocked = de1EmulationBlockOf(draft?.steps) !== null;
-        return html`
-            <ui-settings-row
-                data-row="de1-emulation"
-                heading=${t('DE1 emulation')}
-                caption=${blocked
-                    ? t('Not available: this profile has a power, lever or hold step.')
-                    : t('Makes this profile behave like a 240 V Decent DE1: the pump flow falls as the pressure rises, and pressure steps rise slowly. Off uses the Bengle\'s own control.')}
-            >
-                <ui-switch
-                    id="field-de1-emulation"
-                    data-profile-key=${DE1_EMULATION_KEY}
-                    data-blocked=${blocked ? 'true' : 'false'}
-                    .checked=${de1EmulationOf(draft)}
-                    ?disabled=${blocked}
-                    @change=${this.#onDe1EmulationSwitch}
-                ></ui-switch>
-            </ui-settings-row>`;
-    }
-
-    #nativeShapingRow() {
-        const draft = this._draft;
-        if (!draft || !nativeShapingShown(draft, this.boot?.capabilities)) return nothing;
+        if (!draft || !isBengleMachine(this.boot?.capabilities)) return nothing;
         const t = this.#i18n.t;
         return html`
             <ui-settings-row
-                data-row="native-shaping"
-                heading=${t('Native shaping')}
-                caption=${this.#nativeShapingSummary(draft[NATIVE_SHAPING_KEY])}
-                note=${t('Bengle only; hidden in DE1 emulation.')}
+                data-row="step-shaper"
+                heading=${t('Step Shaper')}
+                caption=${this.#stepShaperSummary(stepShaperBlockOf(draft))}
             >
                 <ui-button
                     id="shaping-edit-settings"
@@ -1358,13 +1329,13 @@ export class EditorScreen extends UiElement {
             </ui-settings-row>`;
     }
 
-    #nativeShapingSummary(block) {
+    #stepShaperSummary(block) {
         const t = this.#i18n.t;
-        const result = block && typeof block === 'object' ? checkNativeShaping(block) : null;
+        const result = block && typeof block === 'object' ? checkStepShaper(block) : null;
         if (!result?.ok) return t('Not set: the machine uses its own settings.');
         const b = result.block;
         const n = b.pump_curve.length;
-        const curve = n === 0 ? t('Pump curve off') : t('Pump curve on, {n} points', { n });
+        const curve = n === 0 ? t('Pump Curve off') : t('Pump Curve on, {n} points', { n });
         const tau = (v, m) => (v > 0
             ? t('{tau} s, {mode}', { tau: v.toFixed(2), mode: t(SHAPING_MODE_WORDS[m] ?? SHAPING_MODE_WORDS.both) })
             : t('{tau} s', { tau: v.toFixed(2) }));
@@ -1380,7 +1351,7 @@ export class EditorScreen extends UiElement {
 
     #onShapingOpen = (event) => {
         event?.stopPropagation?.();
-        const page = this.renderRoot.getElementById('shaping-page');
+        const page = this.renderRoot.getElementById('step-shaper-page');
         const chart = this.renderRoot.getElementById('chart-panel');
         if (!page || !this._draft) return;
         if (this.#saving) {
@@ -1390,7 +1361,7 @@ export class EditorScreen extends UiElement {
         page.shot = chart?.shotPoints ?? null;
         page.previewer = chart ? (block) => chart.shapingPreview(block) : null;
         page.show({
-            block: this._draft[NATIVE_SHAPING_KEY] ?? null,
+            block: stepShaperBlockOf(this._draft) ?? null,
             start: chart?.shotShaping ?? null,
             invoker: event?.detail?.invoker ?? event?.currentTarget ?? null,
         });
@@ -1400,16 +1371,7 @@ export class EditorScreen extends UiElement {
         event.stopPropagation();
         if (!this._draft) return;
         const block = event.detail?.block ?? null;
-        const next = { ...this._draft };
-        if (block === null) delete next[NATIVE_SHAPING_KEY];
-        else next[NATIVE_SHAPING_KEY] = block;
-        this._draft = next;
-    };
-
-    #onDe1EmulationSwitch = (event) => {
-        event.stopPropagation();
-        if (!this._draft || de1EmulationBlockOf(this._draft.steps) !== null) return;
-        this._draft = withDe1Emulation(this._draft, event.detail?.checked === true);
+        this._draft = withStepShaperBlock(this._draft, block);
     };
 
     get #libraryFace() {
@@ -1563,7 +1525,7 @@ export class EditorScreen extends UiElement {
         }
         return others.map((record) => {
             const when = shotClock(record.updatedAt ?? record.createdAt);
-            const title = shownProfileName(record.profile, this.boot?.capabilities, t('Untitled'));
+            const title = shownProfileName(record.profile, t('Untitled'));
             const stamp = when.ok ? `${title} · ${when.dateSummary} ${when.time}` : title;
             const changed = this.#versionChangeLine(record, state?.records ?? []);
 
@@ -1718,8 +1680,6 @@ export class EditorScreen extends UiElement {
         if (!body) return this.#nothingToSave(plan);
         this.#pending = plan.operation;
         this.#submitted = plan.operation === SAVE_OPERATION.NEW_VERSION ? body : null;
-        this.#sentDe1Emulation = typeof body?.[DE1_EMULATION_KEY] === 'boolean'
-            ? body[DE1_EMULATION_KEY] : null;
         Promise.resolve(this.#store[plan.operation](body))
             .catch((error) => this.#saveThrew(error));
 
@@ -1748,7 +1708,6 @@ export class EditorScreen extends UiElement {
     #saveThrew(error) {
         this.#pending = null;
         this.#submitted = null;
-        this.#sentDe1Emulation = null;
         this.#closeOnSaved = false;
         this.#log('error', `editor: the save threw — ${error?.message ?? error}`);
         this.#store?.clearSave?.();
@@ -1761,15 +1720,11 @@ export class EditorScreen extends UiElement {
         );
     }
 
-    #sayWhatWasNotStored(state, sentDe1Emulation) {
+    #sayWhatWasNotStored(state) {
         const t = this.#i18n.t;
         if (state?.savedHidden === true) {
             this.#toast(t('The saved version is still hidden, so favourites stay on the version you opened.'),
                 'warn');
-        }
-        const served = state?.record?.profile ?? null;
-        if (sentDe1Emulation !== null && served && de1EmulationOf(served) !== sentDe1Emulation) {
-            this.#toast(t('This Decaid Lab did not store DE1 emulation.'), 'warn');
         }
     }
 
@@ -1803,8 +1758,25 @@ export class EditorScreen extends UiElement {
 
         if (state.save === SAVE_STATUS.REFUSED) {
             const refusal = state.refusal ?? {};
+            if (refusal.kind === UNTITLED_REFUSAL.kind) {
+                toast.show(t('A profile needs a name.'), { tone: 'warn' });
+                return;
+            }
             const message = [refusal.error, refusal.message].filter(Boolean).join(' — ');
             toast.show(message || t('The server refused the save.'), { tone: 'danger' });
+            return;
+        }
+        if (state.save === SAVE_STATUS.MATCHED) {
+            const matched = state.match?.title ?? '';
+            let message;
+            if (!matched) {
+                message = t('Not saved. These settings match another profile.');
+            } else if (state.match.visible) {
+                message = t('Not saved. These settings match {name}.', { name: matched });
+            } else {
+                message = t('Not saved. These settings match the hidden profile {name}.', { name: matched });
+            }
+            toast.show(message, { tone: 'warn' });
             return;
         }
         if (state.save === SAVE_STATUS.FAILED) {

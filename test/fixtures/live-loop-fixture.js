@@ -291,7 +291,7 @@ globalThis.__loop = {
             stopButtons: screen.shadowRoot.querySelectorAll('ui-stop-button').length,
             machineStateProperty: screen.machineState,
         };
-        boot.live.refreshStaleness(Date.now());
+        boot.live.refreshStaleness(performance.now());
         const after = boot.live.status();
         return {
             waitedMs: waited.waitedMs,

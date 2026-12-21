@@ -27,62 +27,40 @@ const rowsOf = async (page) => {
     return Object.fromEntries(rows.map((row) => [row.id, row.text]));
 };
 
-describe('the library list shows the DE1 emulation prefix', () => {
-    test('a profile that runs as a DE1 is prefixed; a blocked one and a plain one are not',
+describe('the library list shows no DE1 prefix on a profile', () => {
+    test('a profile with the old key true is not prefixed on a Bengle',
         () => staged({ machineClass: 'bengle' }, async (page) => {
             const rows = await rowsOf(page);
-            assert.ok(rows['profile:name0000'].startsWith(PREFIXED), JSON.stringify(rows));
+            assert.ok(rows['profile:name0000'].startsWith('Alpha bloom'), JSON.stringify(rows));
             assert.ok(rows['profile:name0001'].startsWith('Beta power'), JSON.stringify(rows));
             assert.ok(rows['profile:name0002'].startsWith('Gamma classic'), JSON.stringify(rows));
-            assert.equal(Object.values(rows).filter((text) => text.includes('B-DE1')).length, 1);
+            assert.equal(Object.values(rows).some((text) => text.includes('B-DE1')), false);
         }));
 
-    test('the detail title of the chosen profile carries the prefix',
+    test('the detail title of the chosen profile is the plain title',
         () => staged({ machineClass: 'bengle' }, async (page) => {
             await page.evalFn(() => window.__names.show('selector'));
             assert.equal(await page.evalFn(() => window.__names.select('profile:name0000')), true);
             await page.settle(6);
-            assert.equal(await page.evalFn(() => window.__names.detailTitle()), PREFIXED);
+            assert.equal(await page.evalFn(() => window.__names.detailTitle()), 'Alpha bloom');
         }));
 
-    test('without machine support no row is prefixed',
-        () => staged({ machineClass: null }, async (page) => {
-            const rows = await rowsOf(page);
-            assert.ok(rows['profile:name0000'].startsWith('Alpha bloom'), JSON.stringify(rows));
-            assert.equal(Object.values(rows).some((text) => text.includes('B-DE1')), false);
-        }));
-});
-
-describe('the library list follows a capability answer that arrives after it is drawn', () => {
-    const rowsNow = async (page) => Object.fromEntries(
-        (await page.evalFn(() => window.__names.selectorRows())).map((row) => [row.id, row.text]),
-    );
-
-    test('a late Bengle answer adds the prefix, and a forget takes it away',
+    test('a late Bengle answer adds no prefix',
         () => staged({ machineClass: 'bengle', late: true }, async (page) => {
-            const before = await rowsOf(page);
-            assert.ok(before['profile:name0000'].startsWith('Alpha bloom'), JSON.stringify(before));
+            await rowsOf(page);
             assert.equal(await page.evalFn(() => window.__names.answerCapabilities()), 'bengle');
             await page.settle(6);
-            const after = await rowsNow(page);
-            assert.ok(after['profile:name0000'].startsWith(PREFIXED), JSON.stringify(after));
-            assert.equal(await page.evalFn(() => window.__names.forgetMachine()), null);
-            await page.settle(6);
-            const gone = await rowsNow(page);
-            assert.ok(gone['profile:name0000'].startsWith('Alpha bloom'), JSON.stringify(gone));
+            const after = Object.fromEntries(
+                (await page.evalFn(() => window.__names.selectorRows())).map((row) => [row.id, row.text]),
+            );
+            assert.ok(after['profile:name0000'].startsWith('Alpha bloom'), JSON.stringify(after));
+            assert.equal(Object.values(after).some((text) => text.includes('B-DE1')), false);
         }));
 });
 
-describe('the home screen shows the DE1 emulation prefix', () => {
-    test('the loaded profile name is prefixed when it runs as a DE1',
+describe('the home screen shows no DE1 prefix on the loaded profile', () => {
+    test('the loaded profile with the old key true has its plain name on a Bengle',
         () => staged({ machineClass: 'bengle' }, async (page) => {
-            await page.evalFn(() => window.__names.show('live'));
-            await page.settle(6);
-            assert.equal(await page.evalFn(() => window.__names.liveName()), PREFIXED);
-        }));
-
-    test('the loaded profile name is plain without machine support',
-        () => staged({ machineClass: 'de1' }, async (page) => {
             await page.evalFn(() => window.__names.show('live'));
             await page.settle(6);
             assert.equal(await page.evalFn(() => window.__names.liveName()), 'Alpha bloom');

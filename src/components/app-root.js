@@ -32,6 +32,9 @@ import { MACHINE_STATE } from 'src/data/machine-state.js';
 import { REQUEST_STATUS } from 'src/stores/machine-state-store.js';
 import { valueOf } from 'src/stores/feed-store.js';
 import { deriveSleepButtonAction } from 'src/lib/screensaver-policy.js';
+import { readInstallRuns, INSTALL_POLL_MS, INSTALL_READ_MISSES } from 'src/lib/firmware-install.js';
+
+const INSTALL_LINE_KEY = 'A firmware install is running.';
 
 function realStorage(win, logger) {
     let local;
@@ -165,6 +168,18 @@ export class AppRoot extends UiElement {
 
     #returnFocus = null;
 
+    #installRuns = false;
+
+    #installTimer = null;
+
+    #installWatch = null;
+
+    #installMisses = 0;
+
+    #installLineShown = false;
+
+    #unwatchSleep = null;
+
     constructor() {
         super();
         this.phase = BOOT_PHASE.IDLE;
@@ -257,6 +272,9 @@ export class AppRoot extends UiElement {
         this.#unwatchSaver?.();
         this.#unwatchSaver = null;
         this.#attachedSaver = null;
+        this.#unwatchSleep?.();
+        this.#unwatchSleep = null;
+        this.#stopInstallWatch();
         this.#screen?.remove();
         this.#screen = null;
         if (this.#ownsBoot) {
@@ -311,6 +329,11 @@ export class AppRoot extends UiElement {
     #onWake = async () => {
         const store = this.boot?.machineState;
         if (!store) return;
+        if (this.#installRuns) {
+            this.#holdForInstall();
+            return;
+        }
+        this.#installLineShown = false;
         const state = await store.request(MACHINE_STATE.IDLE);
         const saver = this.renderRoot?.querySelector?.('#screensaver');
         if (!saver) return;
@@ -324,6 +347,52 @@ export class AppRoot extends UiElement {
         this.boot?.live?.setBrightness?.(brightness);
     };
 
+    #holdForInstall() {
+        const saver = this.renderRoot?.querySelector?.('#screensaver');
+        if (!saver) return;
+        saver.holdWithLine(this.#i18n.t(INSTALL_LINE_KEY));
+        this.#installLineShown = true;
+    }
+
+    #onMachineFrame(state) {
+        if (valueOf(state)?.state === MACHINE_STATE.SLEEPING) this.#startInstallWatch();
+        else this.#stopInstallWatch();
+    }
+
+    #startInstallWatch() {
+        if (this.#installWatch !== null) return;
+        const watch = {};
+        this.#installWatch = watch;
+        const read = async () => {
+            this.#installTimer = null;
+            const answer = await readInstallRuns(this.boot?.transport);
+            if (this.#installWatch !== watch) return;
+            this.#installMisses = answer === null ? this.#installMisses + 1 : 0;
+            if (answer !== null) this.#installRuns = answer;
+            else if (this.#installMisses >= INSTALL_READ_MISSES) this.#installRuns = false;
+            if (!this.#installRuns) this.#clearInstallLine();
+            this.#installTimer = setTimeout(read,
+                this.#installRuns ? INSTALL_POLL_MS.running : INSTALL_POLL_MS.quiet);
+        };
+        void read();
+    }
+
+    #stopInstallWatch() {
+        this.#installWatch = null;
+        this.#installRuns = false;
+        this.#installMisses = 0;
+        if (this.#installTimer !== null) clearTimeout(this.#installTimer);
+        this.#installTimer = null;
+        this.#clearInstallLine();
+    }
+
+    #clearInstallLine() {
+        if (!this.#installLineShown) return;
+        this.#installLineShown = false;
+        const saver = this.renderRoot?.querySelector?.('#screensaver');
+        if (saver) saver.wakeError = '';
+    }
+
     #attachSaver() {
         if (!this.boot || !this.boot.live) return;
         const saver = this.renderRoot?.querySelector?.('#screensaver');
@@ -336,6 +405,9 @@ export class AppRoot extends UiElement {
             display: this.boot.live.feed(FEED.DISPLAY),
             settings: this.boot.settings ?? null,
         });
+        this.#unwatchSleep?.();
+        this.#unwatchSleep = this.boot.live.feed(FEED.MACHINE)
+            .subscribe((state) => this.#onMachineFrame(state));
     }
 
     #onBootState(state) {

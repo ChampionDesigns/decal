@@ -7,8 +7,8 @@ import 'src/components/ui-dialog.js';
 import 'src/components/ui-slider.js';
 import 'src/components/ui-stepper.js';
 import 'src/components/ui-progress-track.js';
-import { runShotModel, settingsFromNativeShaping, stepsFromProfile, NATIVE_SHAPING_KEY } from 'src/lib/shot-model.js';
-import { de1EmulationOf } from 'src/lib/de1-emulation.js';
+import { runShotModel, settingsFromStepShaper, stepsFromProfile } from 'src/lib/shot-model.js';
+import { stepShaperBlockOf } from 'src/lib/step-shaper-key.js';
 import { DASH_PATTERNS, SERIES_LINE_CAP } from 'src/lib/chart-axis.js';
 import { parsePx } from 'src/lib/chart-tokens.js';
 import {
@@ -198,15 +198,6 @@ class EditorChartPanel extends UiElement {
         #shot-profile-t {
             flex: 1 1 16rem;
             min-inline-size: 0;
-        }
-
-        #de1-notice {
-            padding: var(--ui-space-2) var(--ui-space-4);
-            border: var(--ui-border-w) solid var(--ui-status-attention);
-            border-radius: var(--ui-radius);
-            background-color: color-mix(in srgb, var(--ui-status-attention) 10%, transparent);
-            color: var(--ui-text);
-            font-size: var(--ui-text-note);
         }
 
         #fit-warn {
@@ -1339,7 +1330,7 @@ class EditorChartPanel extends UiElement {
         const key = [fit, profile, this._grind, stopW, this._loaded];
         const memo = this.#memo;
         if (memo.key && memo.key.every((v, i) => v === key[i])) return memo.value;
-        const run = runShotModel(steps, this.#settingsOf(profile?.[NATIVE_SHAPING_KEY]), fit.best.puck, {
+        const run = runShotModel(steps, this.#settingsOf(stepShaperBlockOf(profile)), fit.best.puck, {
             grind: grindFactor(this._grind), stopW, tMax: MODEL_T_MAX,
         });
         const value = { run, steps, G: centredRate(run.out.t, run.out.W), stopW };
@@ -1348,8 +1339,8 @@ class EditorChartPanel extends UiElement {
     }
 
     #settingsOf(block) {
-        if (block && typeof block === 'object' && !Array.isArray(block)) return settingsFromNativeShaping(block);
-        return this._loaded?.plan?.settings ?? settingsFromNativeShaping(null);
+        if (block && typeof block === 'object' && !Array.isArray(block)) return settingsFromStepShaper(block);
+        return this._loaded?.plan?.settings ?? settingsFromStepShaper(null);
     }
 
     shapingPreview(block) {
@@ -1961,8 +1952,6 @@ class EditorChartPanel extends UiElement {
 
         return html`
             <div class="notes">
-                ${ok && de1EmulationOf(this.profile) ? html`<p
-                    id="de1-notice" role="status">${t('DE1 emulation is on. The machine then ignores the native shaping, and this model does not cover DE1 emulation. Turn DE1 emulation off in Settings to use this chart.')}</p>` : nothing}
                 ${ok && fit && isPoorFit(rms) ? html`<p id="fit-warn" role="status">${t('Model fit is poor for this shot: {rms} bar rms', { rms: rms.toFixed(2) })}</p>` : nothing}
                 ${this.shotProfileDiffers ? html`<div id="shot-profile">
                     <p id="shot-profile-t" class="ui-caption">${t('This shot ran {title}. The open profile does not change.', {
@@ -2047,7 +2036,7 @@ class EditorChartPanel extends UiElement {
                 </div>
 
                 ${shaping ? html`<button type="button" class="btn" id="shaping-entry" aria-haspopup="dialog"
-                    @click=${this.#onShapingOpen}>${t('Native shaping')}</button>` : nothing}
+                    @click=${this.#onShapingOpen}>${t('Step Shaper')}</button>` : nothing}
 
                 <div id="keys">
                     <button type="button" id="keys-btn" aria-haspopup="dialog"

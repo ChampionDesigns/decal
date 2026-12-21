@@ -386,14 +386,14 @@ const api = {
 
     /** Push a raw `/ws/v1/devices` frame through the REAL reader, as a feed would. */
     pushDevices(rawFrame, status = FEED_STATUS.LIVE) {
-        this.lastPushAt = Date.now();
+        this.lastPushAt = performance.now();
         feeds[FEED.CONNECTION].set({ status, value: readDevicesFrame(rawFrame), receivedAt: PUSHED_AT });
         return true;
     },
 
     /** Push a feed state directly — for the three "no readable frame" pictures. */
     pushDevicesState(state) {
-        this.lastPushAt = Date.now();
+        this.lastPushAt = performance.now();
         feeds[FEED.CONNECTION].set(state);
         return true;
     },

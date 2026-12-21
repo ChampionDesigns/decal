@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
-    FLOW_ZERO_SNAP, MODEL_HZ, PRESSURE_GOAL_FLOOR, rampStart, runShotModel, settingsFromNativeShaping, shapedGoal, switchTick,
+    FLOW_ZERO_SNAP, MODEL_HZ, PRESSURE_GOAL_FLOOR, rampStart, runShotModel, settingsFromStepShaper, shapedGoal, switchTick,
 } from '../src/lib/shot-model.js';
 
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
-const VEC = readJson('./fixtures/native-shaping-vectors.json');
+const VEC = readJson('./fixtures/step-shaper-vectors.json');
 const REF = readJson('./fixtures/shot-model-reference.json');
 const DT = 1 / MODEL_HZ;
 const TOL = 1e-6;
@@ -304,7 +304,7 @@ describe('the pressure goal floor', () => {
 
 describe('the ramp times of a block', () => {
     test('the ramp time keys are read on the wire step', () => {
-        const set = settingsFromNativeShaping({
+        const set = settingsFromStepShaper({
             flow_tau: 0.5, pressure_tau: 0.5, pressure_ramp_tau: 1.009, flow_ramp_tau: 0.211, pressure_filter_tau: 0.29,
         });
         assert.equal(set.pRamp, 1.0);
@@ -313,44 +313,44 @@ describe('the ramp times of a block', () => {
     });
 
     test('a block with only a ramp factor gives the ramp factor times each tau', () => {
-        const set = settingsFromNativeShaping({ flow_tau: 1.2, pressure_tau: 0.4, ramp_factor: 2 });
+        const set = settingsFromStepShaper({ flow_tau: 1.2, pressure_tau: 0.4, ramp_factor: 2 });
         assert.equal(set.pRamp, 0.8);
         assert.equal(set.fRamp, 2.4);
         assert.equal(set.pFilt, 0);
     });
 
     test('a ramp from a ramp factor has no upper limit', () => {
-        const set = settingsFromNativeShaping({ flow_tau: 5, pressure_tau: 2, ramp_factor: 4 });
+        const set = settingsFromStepShaper({ flow_tau: 5, pressure_tau: 2, ramp_factor: 4 });
         assert.equal(set.pRamp, 8);
         assert.equal(set.fRamp, 20);
     });
 
     test('a ramp time key wins over a ramp factor', () => {
-        const set = settingsFromNativeShaping({ flow_tau: 1.2, pressure_tau: 0.4, ramp_factor: 2, pressure_ramp_tau: 0.3 });
+        const set = settingsFromStepShaper({ flow_tau: 1.2, pressure_tau: 0.4, ramp_factor: 2, pressure_ramp_tau: 0.3 });
         assert.equal(set.pRamp, 0.3);
         assert.equal(set.fRamp, 0);
     });
 
     test('no version, no ramp key and no ramp factor read as version 2 with ramp times of 0', () => {
-        const set = settingsFromNativeShaping({ flow_tau: 1.2, pressure_tau: 0.4 });
+        const set = settingsFromStepShaper({ flow_tau: 1.2, pressure_tau: 0.4 });
         assert.equal(set.pRamp, 0);
         assert.equal(set.fRamp, 0);
     });
 
     test('version 1 with no ramp factor gives a ramp factor of 1', () => {
-        const set = settingsFromNativeShaping({ version: 1, flow_tau: 1.2, pressure_tau: 0.4 });
+        const set = settingsFromStepShaper({ version: 1, flow_tau: 1.2, pressure_tau: 0.4 });
         assert.equal(set.pRamp, 0.4);
         assert.equal(set.fRamp, 1.2);
     });
 
     test('a ramp factor with no version is mapped', () => {
-        const set = settingsFromNativeShaping({ flow_tau: 1.2, pressure_tau: 0.4, ramp_factor: 2 });
+        const set = settingsFromStepShaper({ flow_tau: 1.2, pressure_tau: 0.4, ramp_factor: 2 });
         assert.equal(set.pRamp, 0.8);
         assert.equal(set.fRamp, 2.4);
     });
 
     test('a block with no tau gives the pure ramp', () => {
-        const set = settingsFromNativeShaping({ ramp_factor: 2 });
+        const set = settingsFromStepShaper({ ramp_factor: 2 });
         assert.equal(set.pRamp, 0);
         assert.equal(set.fRamp, 0);
     });

@@ -91,16 +91,19 @@ test('brew temperature puts the first step at the value and moves every other st
     assert.notEqual(WORKFLOW.profile.steps[0].temperature, 91, 'the source document was mutated');
 });
 
-test('a brew temperature write sends DE1 emulation false when the profile has no key', () => {
+test('a brew temperature write sends no DE1 emulation key when the profile has none', () => {
     const profile = { ...WORKFLOW.profile };
     delete profile.de1_emulation;
     const patch = patchFor({ ...WORKFLOW, profile }, 'brewTemp', 91);
-    assert.equal(patch.profile.de1_emulation, false);
+    assert.equal(Object.hasOwn(patch.profile, 'de1_emulation'), false);
 });
 
-test('a brew temperature write keeps DE1 emulation true when the profile has it', () => {
-    const patch = patchFor({ ...WORKFLOW, profile: { ...WORKFLOW.profile, de1_emulation: true } }, 'brewTemp', 91);
-    assert.equal(patch.profile.de1_emulation, true);
+test('a brew temperature write drops the old DE1 emulation key, true or false', () => {
+    for (const value of [true, false]) {
+        const patch = patchFor({ ...WORKFLOW, profile: { ...WORKFLOW.profile, de1_emulation: value } }, 'brewTemp', 91);
+        assert.equal(Object.hasOwn(patch.profile, 'de1_emulation'), false, String(value));
+        assert.equal(patch.profile.steps[0].temperature, 91);
+    }
 });
 
 test('a key this module does not own, or a value that is not a number, writes nothing', () => {

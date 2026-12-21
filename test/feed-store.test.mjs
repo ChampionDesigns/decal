@@ -6,6 +6,7 @@ import {
     createFeedStore, FEED_STATUS, DEFAULT_STALE_AFTER_MS,
     isLive, isStale, isBlank, valueOf,
 } from '../src/stores/feed-store.js';
+import { steppedClocks } from './harness/stepped-clocks.js';
 
 function fakeSource() {
     const frames = new Set();
@@ -88,6 +89,21 @@ describe('a frame arrives', () => {
 });
 
 describe('staleness is classified, never guessed, and nothing ticks by itself', () => {
+    test('a wall clock that steps back does not hold a silent feed live', () => {
+        const clocks = steppedClocks();
+        try {
+            const feed = createFeedStore({ label: 'machineSnapshot', read: identity, staleAfterMs: 2000 });
+            feed.accept({ n: 1 });
+            clocks.advance(2500);
+            clocks.stepWall(-3000);
+            feed.refreshStaleness();
+            assert.equal(feed.get().status, FEED_STATUS.STALE);
+            assert.equal(feed.ageMs(), 2500);
+        } finally {
+            clocks.restore();
+        }
+    });
+
     test('inside the budget it is live; past it, stale — but only when someone asks', () => {
         const clock = fakeClock();
         const feed = createFeedStore({ label: 'machineSnapshot', read: identity, clock: clock.now, staleAfterMs: 2000 });

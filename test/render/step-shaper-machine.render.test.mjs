@@ -42,7 +42,7 @@ const controls = (page) => page.evalFn(async () => {
     const screen = __ux.screen().shadowRoot;
     return {
         machine: __ux.boot.capabilities.machineClass(),
-        row: Boolean(screen.querySelector('[data-row="native-shaping"]')),
+        row: Boolean(screen.querySelector('[data-row="step-shaper"]')),
         edit: Boolean(screen.getElementById('shaping-edit-settings')),
         entry: Boolean(__ux.chart().shadowRoot.getElementById('shaping-entry')),
         emulation: Boolean(screen.querySelector('[data-row="de1-emulation"]')),
@@ -54,11 +54,11 @@ for (const [why, machineClass, shown] of [
     ['a DE1 hides', 'de1', false],
     ['a machine that is not known yet hides', null, false],
 ]) {
-    test(`${why} the native shaping row and the Chart button, the same as the DE1 emulation row`, async () => {
+    test(`${why} the Step Shaper row and the Chart button, and no machine draws a DE1 emulation row`, async () => {
         await withApp(machineClass, async (page) => {
             const seen = await controls(page);
             assert.deepEqual(seen, {
-                machine: machineClass, row: shown, edit: shown, entry: shown, emulation: shown,
+                machine: machineClass, row: shown, edit: shown, entry: shown, emulation: false,
             });
         });
     });
@@ -84,7 +84,7 @@ test('on a DE1 a profile with a block saves another edit with the block unchange
     await withApp('de1', async (page) => {
         await page.evalFn(async (block) => {
             const record = structuredClone(__ux.loaded);
-            record.profile = { ...record.profile, native_shaping: block };
+            record.profile = { ...record.profile, step_shaper: block };
             __ux.boot.profileEditor.open(record);
             await __ux.settle();
             const s = __ux.screen();
@@ -106,8 +106,10 @@ test('on a DE1 a profile with a block saves another edit with the block unchange
         const sent = await page.evalFn(() => structuredClone(__ux.calls.filter((c) => c.method !== 'GET')));
         const post = sent.find((c) => c.method === 'POST' && c.path === '/api/v1/profiles');
         assert.ok(post, sent.map((c) => `${c.method} ${c.path}`).join(','));
+        assert.deepEqual(post.body.profile.step_shaper, BLOCK);
         assert.deepEqual(post.body.profile.native_shaping, BLOCK);
         const armed = sent.find((c) => c.method === 'PUT' && c.path === '/api/v1/workflow');
+        assert.deepEqual(armed.body.profile.step_shaper, BLOCK);
         assert.deepEqual(armed.body.profile.native_shaping, BLOCK);
     });
 });

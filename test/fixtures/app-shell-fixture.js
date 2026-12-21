@@ -71,10 +71,20 @@ function fixtureKey(pathWithQuery) {
 
 const calls = [];
 
+const answers = new Map();
+
 async function mockFetch(url, options = {}) {
     const target = new URL(url);
     const pathWithQuery = `${target.pathname}${target.search}`;
-    calls.push({ path: pathWithQuery, method: options.method ?? 'GET' });
+    const method = options.method ?? 'GET';
+    calls.push({ path: pathWithQuery, method });
+
+    const scripted = answers.get(`${method} ${target.pathname}`);
+    if (scripted) {
+        return new Response(JSON.stringify(scripted.body), {
+            status: scripted.status, headers: { 'content-type': 'application/json' },
+        });
+    }
 
     const response = await fetch(`${location.origin}/tools/rea-fixtures/${fixtureKey(pathWithQuery)}`, {
         method: 'GET',
@@ -369,6 +379,48 @@ globalThis.__shell = {
 
     /** Every REST call the shell made, in order. */
     calls() { return calls.slice(); },
+
+    answer(method, path, body, status = 200) {
+        answers.set(`${method} ${path}`, { body, status });
+    },
+
+    unanswer(method, path) {
+        answers.delete(`${method} ${path}`);
+    },
+
+    async asleepWithSaver(type, brightness = 100) {
+        const saver = root.shadowRoot.querySelector('#screensaver');
+        const panel = [];
+        const live = boot.live;
+        const real = live.setBrightness.bind(live);
+        live.setBrightness = (value) => { panel.push(value); return real(value); };
+        this.pushDisplayFrame({ ...DISPLAY_FRAME, brightness, requestedBrightness: brightness });
+        await boot.settings.set('screensaverType', type);
+        await new Promise((r) => setTimeout(r, 80));
+        this.pushMachineFrame('sleeping');
+        await saver.updateComplete;
+        await new Promise((r) => setTimeout(r, 60));
+        await saver.updateComplete;
+        return { panel, active: saver.active };
+    },
+
+    async pressSaver() {
+        const saver = root.shadowRoot.querySelector('#screensaver');
+        const before = calls.length;
+        const settled = () => calls.slice(before).some((c) => c.method !== 'GET') || saver.wakeError !== '';
+        saver.shadowRoot.getElementById('blank').click();
+        const deadline = Date.now() + 3000;
+        while (!settled() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 10));
+        await new Promise((r) => setTimeout(r, 40));
+        await saver.updateComplete;
+        const made = calls.slice(before);
+        return {
+            writes: made.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`),
+            active: saver.active,
+            line: saver.wakeError,
+            drawn: saver.shadowRoot.getElementById('wake-error')?.textContent?.trim() ?? null,
+        };
+    },
 
     /**
      * Wait for the boot to have SETTLED — `ready` or `error`. The screen module is

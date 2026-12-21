@@ -2,8 +2,10 @@
  * DE1 sensor calibration over GET and PUT /machine/calibration/<target>.
  */
 
+import { monotonicNow } from '../lib/monotonic.js';
 import { callRoute } from '../data/rea-routes.js';
 import { createStore } from './store.js';
+import { READING_FRESHNESS, freshnessOf } from '../lib/feed-freshness.js';
 import {
     SENSOR_TARGETS, SAMPLE_WINDOW_MS, averageReadings, correctionBody, readCalibrationValue,
     readingOf, resetBody, sameCalibration, sensorTarget,
@@ -46,7 +48,7 @@ export function createSensorCalibrationStore({
     transport,
     machineClass = () => null,
     logger = NOOP_LOGGER,
-    now = () => Date.now(),
+    now = monotonicNow,
 } = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createSensorCalibrationStore: a transport must be injected (see createReaTransport)');
@@ -60,6 +62,7 @@ export function createSensorCalibrationStore({
     let loading = null;
     let sending = false;
     const seen = new WeakSet();
+    const unwatchers = new Set();
 
     const publish = (patch) => store.set({ ...store.get(), ...patch, version: store.get().version + 1 });
     const supported = () => machineClass() === 'de1';
@@ -245,7 +248,26 @@ export function createSensorCalibrationStore({
         },
 
         lapse() {
-            return dropSamples();
+            dropSamples();
+            const targets = store.get().targets;
+            if (Object.values(targets).every((entry) => entry.captured === null)) return store.get();
+            return publish({
+                targets: Object.freeze(Object.fromEntries(Object.entries(targets)
+                    .map(([id, entry]) => [id, Object.freeze({ ...entry, captured: null })]))),
+            });
+        },
+
+        watch(feed) {
+            if (!feed || typeof feed.subscribe !== 'function') return () => {};
+            const off = feed.subscribe((state) => {
+                if (freshnessOf(state) !== READING_FRESHNESS.FRESH) api.lapse();
+            });
+            const unwatch = () => {
+                if (!unwatchers.delete(unwatch)) return;
+                if (typeof off === 'function') off();
+            };
+            unwatchers.add(unwatch);
+            return unwatch;
         },
 
         clearResult() {
@@ -263,6 +285,7 @@ export function createSensorCalibrationStore({
         stop() {
             epoch += 1;
             samples = [];
+            for (const unwatch of [...unwatchers]) unwatch();
             store.destroy();
         },
     };

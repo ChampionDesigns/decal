@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 import { createLiveStores, FEED, sensorSource, sourceSelectorHooks } from '../src/stores/live-stores.js';
 import { FEED_STATUS } from '../src/stores/feed-store.js';
+import { steppedClocks } from './harness/stepped-clocks.js';
 import { createShotSourceSelector, SOURCE } from '../src/stores/shot-source-selector.js';
 import { WS_CHANNELS } from '../src/data/rea-ws-channels.js';
 import { SENSOR_KIND } from '../src/data/rea-sensors.js';
@@ -358,6 +359,22 @@ describe('B6: the real source selector, decided at the first sample and held', (
 });
 
 describe('staleness and status are driven, not timed', () => {
+    test('a wall clock that steps back does not hold a silent machine feed live', () => {
+        const clocks = steppedClocks();
+        try {
+            const sockets = fakeSockets();
+            const live = createLiveStores({ sockets }).attachAll();
+            sockets.chan('machineSnapshot').emit(machineFrame(0));
+            clocks.advance(5000);
+            clocks.stepWall(-3000);
+            live.refreshStaleness();
+            assert.equal(live.feed(FEED.MACHINE).get().status, FEED_STATUS.STALE);
+            assert.equal(live.status()[FEED.MACHINE].ageMs, 5000);
+        } finally {
+            clocks.restore();
+        }
+    });
+
     test('refreshStaleness re-classifies every feed at an injected instant', () => {
         const sockets = fakeSockets();
         let now = 1000;

@@ -78,8 +78,8 @@ export class UiScreensaver extends UiElement {
         /** The press target's accessible name. Overrides the translated default. */
         label: { type: String },
 
-        /** One dimmed line at the foot of the blank, when a wake did not reach the
-         *  machine. `app-root.js` writes it; this component asks the machine nothing. */
+        /** One dimmed line at the foot of the blank about the last wake.
+         *  `app-root.js` writes it; this component asks the machine nothing. */
         wakeError: { attribute: 'wake-error', type: String },
 
         graceMs: { type: Number, attribute: 'grace-ms' },
@@ -415,6 +415,13 @@ export class UiScreensaver extends UiElement {
             state: decision.command,
             requestedAt: this.#wakeRequestedAt,
         });
+    }
+
+    holdWithLine(line) {
+        this.#clearGrace();
+        this.#wakeRequestedAt = 0;
+        this.wakeError = typeof line === 'string' ? line : '';
+        this.requestUpdate();
     }
 
     #scheduleGrace() {

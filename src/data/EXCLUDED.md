@@ -10,7 +10,7 @@ reviewer sees what was written, not what was left out — so the omissions are w
 here with a reason and a citation each.
 
 Everything below was checked against ReaPrime **as written** at
-`1be297a406da7355a037ade7d5a29cc737e17c44`
+`10ef92b35c95ad5e88aa54927f3442ab771f7414`
 (the pinned ReaPrime checkout, read-only). Old-skin line numbers are from that module and
 go soft the moment anything moves — **re-anchor by symbol**.
 
@@ -62,10 +62,10 @@ route's own contract row.
 
 | Not read | Why | Citation |
 |---|---|---|
-| `workflow.machine.de1Emulation` on a shot record and on `GET /api/v1/workflow` (`rest_v1.yml:8312`) | Decal reads the top-level `de1Emulation` of a shot record. The record derives that key from this one, so the two always agree. | `shot_record.dart:53`, `:77`, `:92`; `workflow.dart:204` |
-| `source`, `sourceCode`, `refusal`, `refusalCode`, `latchCount`, `settingsRounded` and `acceptsBlockV2` of `workflow.machine.nativeShaping` on a shot record (`rest_v1.yml:7396`) | Decal reads only `settings` of the report, to run the model with the native shaping that the shot ran with. No Decal screen shows where the settings came from, why the machine refused a block, or whether the machine image accepts block version 2. | `workflow.dart:205`; `native_shaping.dart` `NativeShapingReport` |
+| `workflow.machine.de1Emulation` and the top-level `de1Emulation` on a shot record and on `GET /api/v1/workflow` (`rest_v1.yml:9824`, `:10054`) | Only an old shot carries them: the app sends no DE1 emulation switch, so a new shot never has the key. Decal reads neither. | `shot_record.dart:53`, `:77`, `:92`; `workflow.dart:204` |
+| `source`, `sourceCode`, `refusal`, `refusalCode`, `latchCount`, `settingsRounded` and `acceptsBlockV2` of `workflow.machine.stepShaper` on a shot record (`rest_v1.yml:9833`), and of `workflow.machine.nativeShaping` on an old shot record | Decal reads only `settings` of the report, to run the model with the Step Shaper settings that the shot ran with. No Decal screen shows where the settings came from, why the machine refused a block, or whether the machine image accepts block version 2. | `workflow.dart:205`; `step_shaper.dart` `StepShaperReport` |
 | `profileHash` at the top of `GET /api/v1/workflow`, of the `PUT` answer, and of `workflow` on a shot record (`rest_v1.yml` `WorkflowRequest`) | The host's content hash of the profile in the same object, read-only. Decal resolves the loaded profile through its own identity rule and does not compare hashes. `PUT /api/v1/workflow` ignores the field, and Decal does not send it. | `workflow.dart:111`; `profile_hash.dart` `calculateProfileHash` |
-| `lever_spring` and `lever_give` in a Lever step | A second spelling that the parser accepts when `leverSpring` or `leverGive` is absent. `rest_v1.yml` does not document it. Decal writes the camelCase keys only. | `profile.dart:672-681` |
+| `lever_spring` and `lever_give` in a Lever step | A second spelling that the parser accepts when `leverSpring` or `leverGive` is absent. `rest_v1.yml` does not document it. Decal writes the camelCase keys only. | `profile.dart:652-661` |
 
 ## Duplicates — one of each, by construction
 

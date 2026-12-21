@@ -2,7 +2,7 @@
  * The Live rail's values, read off the workflow, and the partial payload that writes one back.
  */
 
-import { de1EmulationOf, withDe1Emulation } from './de1-emulation.js';
+import { withoutDe1Emulation } from './de1-emulation.js';
 import { limitsFor } from './machine-limits.js';
 
 /** A number, or undefined. Anything else the document holds is not a target. */
@@ -83,10 +83,10 @@ export function patchFor(workflow, key, value) {
         if (!steps || steps.length === 0) return null;
         const temperatures = shiftedTemperatures(steps, value);
         return {
-            profile: withDe1Emulation({
+            profile: withoutDe1Emulation({
                 ...workflow.profile,
                 steps: steps.map((step, index) => ({ ...step, temperature: temperatures[index] })),
-            }, de1EmulationOf(workflow.profile)),
+            }),
         };
     }
 

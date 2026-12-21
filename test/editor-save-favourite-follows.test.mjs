@@ -73,6 +73,20 @@ function profileServer(records, { failVisibility = [] } = {}) {
             found.visibility = JSON.parse(options.body).visibility;
             return json(found);
         }
+        const lineage = target.pathname.match(/^\/api\/v1\/profiles\/(.+)\/lineage$/);
+        if (lineage && method === 'GET') {
+            const start = held.get(decodeURIComponent(lineage[1]));
+            if (!start) return json({ error: 'Profile not found' }, 404);
+            const line = [start];
+            for (let up = held.get(start.parentId); up; up = held.get(up.parentId)) line.unshift(up);
+            const down = (id) => {
+                for (const child of held.values()) {
+                    if (child.parentId === id) { line.push(child); down(child.id); }
+                }
+            };
+            down(start.id);
+            return json(line);
+        }
         if (target.pathname === '/api/v1/profiles' && method === 'POST') {
             const body = JSON.parse(options.body);
             const existing = [...held.values()]
@@ -304,7 +318,7 @@ describe('the favourite follows only to a visible record', () => {
     });
 });
 
-const native = { ...recipe('Native', 4), de1_emulation: false };
+const native = recipe('Native', 4);
 const NATIVE = record('native-n', { profile: native, createdAt: '2026-11-20T10:00:00.000Z' });
 const EMULATED = record('emulated-e', {
     profile: { ...native, de1_emulation: true },
@@ -313,12 +327,12 @@ const EMULATED = record('emulated-e', {
 });
 
 describe('one record holds at most one favourite slot', () => {
-    test('emulation off on a favourited copy of a favourited profile clears the copy\'s slot', async () => {
+    test('a save that drops the old DE1 emulation key from a favourited copy clears the copy\'s slot', async () => {
         const run = await saveFromEditor({
             records: [NATIVE, EMULATED],
             slots: { 0: 'native-n', 1: 'emulated-e' },
             openId: 'emulated-e',
-            savedProfile: { ...native, de1_emulation: false },
+            savedProfile: { ...native, de1_emulation: true },
         });
         assert.equal(run.savedId, 'native-n', 'the content matched the native record');
         assert.equal(run.fetchImpl.held.get('emulated-e').visibility, 'hidden');

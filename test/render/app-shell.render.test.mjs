@@ -100,6 +100,120 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(wake.drawn, wake.said, 'the shell set a property the blank does not draw');
         }));
 
+        const FIRMWARE = '/api/v1/machine/firmware';
+        const installCatalog = (state) => ({
+            artifacts: [], machine: null, recommendedArtifactId: null, updateAvailable: null,
+            operation: { state },
+        });
+
+        test('a press on the blank while the app installs firmware sends no machine write',
+            () => booted(async (page) => {
+                const seen = await page.evalFn(async (args) => {
+                    window.__shell.answer('GET', args.path, args.catalog);
+                    const asleep = await window.__shell.asleepWithSaver(args.saver);
+                    const read = window.__shell.calls().some((c) => c.path === args.path);
+                    const press = await window.__shell.pressSaver();
+                    return { asleep: asleep.active, read, panel: asleep.panel, press };
+                }, {
+                    path: FIRMWARE,
+                    saver: 'clock',
+                    catalog: installCatalog('uploading'),
+                });
+
+                assert.equal(seen.asleep, true, 'the premise: the blank is up on a sleeping machine');
+                assert.equal(seen.read, true, 'a sleeping machine makes the shell ask about an install');
+                assert.deepEqual(seen.press.writes, [],
+                    'a state write from the app during an install ends the install');
+                assert.equal(seen.press.line, 'A firmware install is running.');
+                assert.equal(seen.press.drawn, seen.press.line, 'the line is drawn, not only set');
+                assert.equal(seen.press.active, true, 'the blank stays up with its line');
+                assert.deepEqual(seen.panel, [], 'the shell picks no brightness of its own');
+            }));
+
+        test('a press while no install runs sends Idle, as before', () => booted(async (page) => {
+            const seen = await page.evalFn(async (args) => {
+                window.__shell.answer('GET', args.path, args.catalog);
+                const asleep = await window.__shell.asleepWithSaver(args.saver);
+                const press = await window.__shell.pressSaver();
+                return { panel: asleep.panel, press };
+            }, {
+                path: FIRMWARE,
+                saver: 'black',
+                catalog: installCatalog('idle'),
+            });
+
+            assert.deepEqual(seen.press.writes, ['PUT /api/v1/machine/state/idle']);
+            assert.deepEqual(seen.panel, [0], 'the app restores the panel when the machine wakes');
+        }));
+
+        test('an app that reports no install state still gets Idle', () => booted(async (page) => {
+            const seen = await page.evalFn(async (args) => {
+                window.__shell.answer('GET', args.path, { artifacts: [], machine: null });
+                await window.__shell.asleepWithSaver(args.saver);
+                const first = await window.__shell.pressSaver();
+                window.__shell.unanswer('GET', args.path);
+                await new Promise((r) => setTimeout(r, 3300));
+                const second = await window.__shell.pressSaver();
+                return { first, second };
+            }, {
+                path: FIRMWARE,
+                saver: 'black',
+            });
+
+            assert.deepEqual(seen.first.writes, ['PUT /api/v1/machine/state/idle'],
+                'a catalog with no operation field is no install');
+            assert.deepEqual(seen.second.writes, ['PUT /api/v1/machine/state/idle'],
+                'a firmware read that fails is no install');
+        }));
+
+        test('when the install ends, the next press sends Idle again', () => booted(async (page) => {
+            const seen = await page.evalFn(async (args) => {
+                window.__shell.answer('GET', args.path, args.running);
+                await window.__shell.asleepWithSaver(args.saver);
+                const during = await window.__shell.pressSaver();
+                window.__shell.answer('GET', args.path, args.ended);
+                await new Promise((r) => setTimeout(r, 2300));
+                const saver = document.querySelector('app-root').shadowRoot.querySelector('#screensaver');
+                await saver.updateComplete;
+                const cleared = { active: saver.active, line: saver.wakeError };
+                const after = await window.__shell.pressSaver();
+                return { during, cleared, after };
+            }, {
+                path: FIRMWARE,
+                saver: 'black',
+                running: installCatalog('erasing'),
+                ended: installCatalog('idle'),
+            });
+
+            assert.deepEqual(seen.during.writes, []);
+            assert.equal(seen.during.active, true, 'the premise: the blank is still up to press');
+            assert.equal(seen.cleared.active, true);
+            assert.equal(seen.cleared.line, '', 'the install line goes when the app reports no install');
+            assert.deepEqual(seen.after.writes, ['PUT /api/v1/machine/state/idle']);
+        }));
+
+        test('one failed firmware read during an install still sends no machine write',
+            () => booted(async (page) => {
+                const seen = await page.evalFn(async (args) => {
+                    window.__shell.answer('GET', args.path, args.running);
+                    await window.__shell.asleepWithSaver(args.saver);
+                    window.__shell.answer('GET', args.path, { error: 'busy' }, 503);
+                    await new Promise((r) => setTimeout(r, 2300));
+                    const failed = window.__shell.calls().filter((c) => c.path === args.path).length;
+                    const press = await window.__shell.pressSaver();
+                    return { failed, press };
+                }, {
+                    path: FIRMWARE,
+                    saver: 'clock',
+                    running: installCatalog('uploading'),
+                });
+
+                assert.ok(seen.failed >= 2, 'the premise: a read after the first one failed');
+                assert.deepEqual(seen.press.writes, [],
+                    'a slow or busy app is not an answer that the install ended');
+                assert.equal(seen.press.line, 'A firmware install is running.');
+            }));
+
         test('the DIM reaches the panel — the shell listens for it now', () => booted(async (page) => {
             const sent = await page.evalFn(async () => {
                 const root = document.querySelector('app-root');

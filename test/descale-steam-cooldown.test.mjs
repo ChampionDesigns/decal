@@ -6,6 +6,7 @@ import {
     STEAM_COOLDOWN_TIMEOUT_MS,
     createSteamCooldown,
 } from '../src/lib/descale-steam-cooldown.js';
+import { steppedClocks } from './harness/stepped-clocks.js';
 
 function heaterAt(on, { offFails = false } = {}) {
     const calls = [];
@@ -29,7 +30,7 @@ function heaterAt(on, { offFails = false } = {}) {
     };
 }
 
-function clock() {
+function clock(clocks = null) {
     let time = 1000;
     const timers = new Set();
     return {
@@ -42,6 +43,7 @@ function clock() {
         clearTimer(timer) { timers.delete(timer); },
         async advance(ms) {
             time += ms;
+            clocks?.advance(ms);
             for (const timer of [...timers]) {
                 if (timer.at <= time) {
                     timers.delete(timer);
@@ -56,16 +58,16 @@ function clock() {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function harness({ on = true, celsius = 90, offFails = false } = {}) {
+function harness({ on = true, celsius = 90, offFails = false, clocks = null } = {}) {
     const heater = heaterAt(on, { offFails });
-    const time = clock();
+    const time = clock(clocks);
     const state = { celsius };
     const changes = [];
     const cooldown = createSteamCooldown({
         heater,
         reading: () => state.celsius,
         onChange: () => changes.push(cooldown.phase),
-        now: time.now,
+        ...(clocks ? null : { now: time.now }),
         setTimer: time.setTimer,
         clearTimer: time.clearTimer,
     });
@@ -140,6 +142,24 @@ describe('the steam heater cools down before descaling', () => {
         assert.equal(h.onWrites(), 1);
         assert.equal(h.heater.on, true);
         assert.equal(h.time.pending(), 0);
+    });
+
+    test('a wall clock that steps back does not stretch the 20 minute wait', async () => {
+        const clocks = steppedClocks();
+        try {
+            const h = harness({ celsius: 90, clocks });
+            const outcome = h.cooldown.start();
+            await flush();
+            await h.time.advance(STEAM_COOLDOWN_TIMEOUT_MS - 1000);
+            assert.equal(h.cooldown.phase, COOLDOWN.COOLING);
+            clocks.stepWall(-3000);
+            await h.time.advance(2000);
+            assert.equal(h.cooldown.phase, COOLDOWN.TIMEOUT);
+            assert.equal(await outcome, COOLDOWN.TIMEOUT);
+            assert.equal(h.onWrites(), 1);
+        } finally {
+            clocks.restore();
+        }
     });
 
     test('20 minutes with no reading ends the wait the same way', async () => {

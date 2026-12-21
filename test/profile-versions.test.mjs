@@ -307,7 +307,7 @@ describe('restoring an older version — the idempotent branch, and the trap in 
             [`PUT ${VISIBILITY('profile:old')}`]: ok(seatedRecord({ visibility: 'hidden' })),
         });
         const store = createProfileEditorStore({ transport });
-        store.open(seatedRecord());
+        store.open(seatedRecord({ parentId: 'profile:older' }));
         await store.saveAsNewVersion(profileAt(88));
 
         assert.deepEqual(visibilityWrites(transport), [
@@ -325,7 +325,7 @@ describe('restoring an older version — the idempotent branch, and the trap in 
                 [`PUT ${VISIBILITY('profile:old')}`]: ok(seatedRecord({ visibility: 'hidden' })),
             });
             const store = createProfileEditorStore({ transport });
-            store.open(seatedRecord());
+            store.open(seatedRecord({ parentId: 'profile:older' }));
             await store.saveAsNewVersion(profileAt(88));
             assert.equal(store.get().record.id, 'profile:older');
             assert.equal(store.get().record.visibility, 'visible',
@@ -341,7 +341,7 @@ describe('restoring an older version — the idempotent branch, and the trap in 
                 [`PUT ${VISIBILITY('profile:old')}`]: ok(seatedRecord({ visibility: 'hidden' })),
             });
             const store = createProfileEditorStore({ transport });
-            store.open(seatedRecord());
+            store.open(seatedRecord({ parentId: 'profile:older' }));
             await store.saveAsNewVersion(profileAt(88));
 
             assert.deepEqual(visibilityWrites(transport),
@@ -359,7 +359,7 @@ describe('restoring an older version — the idempotent branch, and the trap in 
                 [`PUT ${VISIBILITY('profile:old')}`]: ok(seatedRecord({ visibility: 'hidden' })),
             });
             const store = createProfileEditorStore({ transport });
-            store.open(seatedRecord());
+            store.open(seatedRecord({ parentId: 'profile:older' }));
             await store.saveAsNewVersion(profileAt(88));
             assert.equal(store.version().kept, VERSION_KEPT.RESTORED,
                 'before this existed the case fell through to NOT_LINKED and told the '

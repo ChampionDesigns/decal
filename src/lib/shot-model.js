@@ -20,8 +20,6 @@ const SHAPER_SEED_MAX_W = 25.5;
 const SHAPER_MIRROR_STEP = 0.05;
 const LEVER_RAMP_SPEED = 2 / MODEL_HZ;
 
-export const NATIVE_SHAPING_KEY = 'native_shaping';
-
 export const FIRMWARE_DEFAULT_SETTINGS = Object.freeze({
     curve: null,
     fTau: 0,
@@ -449,7 +447,7 @@ function modeOr(value, fallback) {
     return SHAPING_MODES.includes(value) ? value : fallback;
 }
 
-export function settingsFromNativeShaping(block) {
+export function settingsFromStepShaper(block) {
     const d = FIRMWARE_DEFAULT_SETTINGS;
     if (!block || typeof block !== 'object' || Array.isArray(block)) return { ...d };
     const points = Array.isArray(block.pump_curve) ? block.pump_curve : [];

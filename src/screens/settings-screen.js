@@ -288,8 +288,14 @@ export class SettingsScreen extends UiElement {
     get #machineClass() {
         return this.boot?.capabilities?.machineClass?.() ?? this.bespoke?.machineClass?.() ?? null;
     }
+    get #pistonPurge() {
+        return this.bespoke?.pistonPurge ?? this.boot?.pistonPurge ?? null;
+    }
     #capability = (name) => {
-        return this.boot?.capabilities?.capability?.(name) ?? this.bespoke?.capability?.(name) ?? 'unknown';
+        const answer = this.boot?.capabilities?.capability?.(name) ?? this.bespoke?.capability?.(name) ?? 'unknown';
+        if (name === 'pistonPurge' && answer === 'unknown'
+            && this.#pistonPurge?.get?.()?.supported === true) return 'present';
+        return answer;
     };
     #watchNavigation() {
         const source = this.bespoke ?? this.boot?.capabilities;
@@ -301,6 +307,8 @@ export class SettingsScreen extends UiElement {
         const capabilities = this.boot?.capabilities;
         const stop = capabilities?.subscribe?.(repaint) ?? this.bespoke?.watchAllowed?.(repaint);
         if (typeof stop === 'function') this.#unwatchNavigation.push(stop);
+        const stopPurge = this.#pistonPurge?.subscribe?.(repaint);
+        if (typeof stopPurge === 'function') this.#unwatchNavigation.push(stopPurge);
     }
 
     get #machineFeed() {

@@ -672,39 +672,20 @@ test('the Chart tab at 1280x800', async (t) => {
             assert.equal(await page.evalFn(() => Boolean(__ux.chart().shadowRoot.getElementById('de1-notice'))), false);
         });
 
-        await t.test('DE1 emulation on the edited profile shows the notice over the model run of a native shot', async () => {
+        await t.test('the old DE1 emulation key on the edited profile shows no notice over the model run of a native shot', async () => {
             await loadRow(page, USABLE_ID);
             await page.evalFn(() => __ux.waitFit());
             const has = await page.evalFn(async () => {
-                __ux.boot.capabilities.de1Emulation = () => true;
-                __ux.screen().requestUpdate();
+                const sc = __ux.screen();
+                sc._draft = { ...sc._draft, de1_emulation: true };
                 await __ux.settle();
-                return Boolean(__ux.screen().shadowRoot.getElementById('field-de1-emulation'));
+                return Boolean(sc.shadowRoot.getElementById('field-de1-emulation'));
             });
-            assert.equal(has, true, 'the DE1 emulation switch is offered on this machine');
-            await page.evalFn(async () => {
-                const sw = __ux.screen().shadowRoot.getElementById('field-de1-emulation');
-                sw.dispatchEvent(new CustomEvent('change', { detail: { checked: true }, bubbles: true, composed: true }));
-                await __ux.settle();
-            });
+            assert.equal(has, false, 'no DE1 emulation switch is drawn');
             const s = await state(page);
             assert.equal(s.noModel, null, 'no refusal over the chart');
             assert.equal(s.reason, null);
-            assert.equal(await page.evalFn(() => Boolean(__ux.chart().shadowRoot.getElementById('de1-notice'))), true);
-            const tint = await page.evalFn(() => {
-                const c = __ux.chart().shadowRoot;
-                const n = c.getElementById('de1-notice');
-                const probe = document.createElement('i');
-                c.append(probe);
-                probe.style.color = 'var(--ui-status-attention)';
-                const attention = getComputedStyle(probe).color;
-                probe.style.color = 'color-mix(in srgb, var(--ui-status-attention) 10%, transparent)';
-                const fill = getComputedStyle(probe).color;
-                probe.remove();
-                return { border: getComputedStyle(n).borderTopColor, attention, background: getComputedStyle(n).backgroundColor, fill };
-            });
-            assert.equal(tint.border, tint.attention);
-            assert.equal(tint.background, tint.fill);
+            assert.equal(await page.evalFn(() => Boolean(__ux.chart().shadowRoot.getElementById('de1-notice'))), false);
             assert.deepEqual(s.legendDisabled, [false, false, false, false, false, false]);
             const runs = await paths(page);
             for (const series of ['P', 'Q', 'G', 'tP', 'tQ']) {
@@ -721,7 +702,7 @@ test('the Chart tab at 1280x800', async (t) => {
             assert.equal(s.pencil, true);
             assert.equal(s.shotLine, null);
             assert.equal(s.titleLabel, null);
-            assert.equal(s.title, `B-DE1 · ${s.draftTitle}`);
+            assert.equal(s.title, s.draftTitle);
             await page.click(`${E} >>> #editor-title`);
             assert.equal(await page.evalFn(() => __ux.until('__ux.screen().shadowRoot.getElementById("rename-dialog").open')), true);
             await page.click(`${E} >>> #rename-cancel`);
@@ -768,7 +749,7 @@ for (const geometry of [TABLET, FLOOR]) {
                 assert.deepEqual(seen.scroll, [0, 0]);
             });
 
-            await t.test('the strip is one row: Grind on one line, Native shaping, Peak pressure and Step targets', async () => {
+            await t.test('the strip is one row: Grind on one line, Step Shaper, Peak pressure and Step targets', async () => {
                 const seen = await page.evalFn(() => {
                     const c = __ux.chart().shadowRoot;
                     const box = (el) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, w: b.width, h: b.height }; };

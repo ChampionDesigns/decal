@@ -93,6 +93,7 @@ function bundleFor(boot) {
         ? createSensorCalibrationStore({ transport, logger, machineClass })
         : null;
     boot?.onMachineForget?.(() => { calibration?.forget(); sensorCalibration?.forget(); });
+    if (typeof boot.live?.feed === 'function') sensorCalibration?.watch(boot.live.feed(FEED.MACHINE));
     const firmware = transport ? createFirmwareStore({ transport, logger }) : null;
     const appInfo = transport ? createAppInfoStore({ transport, logger }) : null;
     const app = boot.appSettings ?? (transport ? createAppSettingsStore({ transport, logger }) : null);

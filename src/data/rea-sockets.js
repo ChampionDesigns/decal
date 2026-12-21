@@ -2,6 +2,7 @@
  * The socket layer: one reconnecting channel per feed, opened by key and handed to a store as a subscription.
  */
 
+import { monotonicNow } from '../lib/monotonic.js';
 import { createFanout } from './rea-fanout.js';
 import { WS_MESSAGE, classifyMessage, channelForPath } from './rea-ws-channels.js';
 import ReconnectingWebSocket from '../../vendor/reconnecting-websocket.js';
@@ -24,7 +25,7 @@ export const WS_SIGNAL = Object.freeze({
     TRANSPORT_ERROR: 'transportError',
 });
 
-export function reconnectingSocketFactory({ now = Date.now, random = Math.random, ...options } = {}) {
+export function reconnectingSocketFactory({ now = monotonicNow, random = Math.random, ...options } = {}) {
     return (url) => {
         const policy = RECONNECT_POLICY[reconnectClassFor(url)];
         const socket = new ReconnectingWebSocket(url, [], {

@@ -75,6 +75,24 @@ describe('the Use this shot\'s profile button shows only when the shot ran anoth
     });
 });
 
+describe('a Step Shaper block counts once in the shot and open recipe match', () => {
+    const BLOCK = { version: 2, pump_curve: [], flow_tau: 0.5 };
+    const steps = [{ name: 'a', pressure: 9 }];
+    const draft = (block) => ({ title: 'Mine', steps, step_shaper: block, native_shaping: block });
+
+    test('a shot under one key and a draft under both keys with the same block hide it', () => {
+        assert.equal(shotDiffersFromOpen({ title: 'Mine', steps, step_shaper: BLOCK }, draft(BLOCK)), false);
+        assert.equal(shotDiffersFromOpen({ title: 'Mine', steps, native_shaping: BLOCK }, draft(BLOCK)), false);
+    });
+
+    test('a shot with another block shows it', () => {
+        const other = { ...BLOCK, flow_tau: 1 };
+        assert.equal(shotDiffersFromOpen({ title: 'Mine', steps, step_shaper: other }, draft(BLOCK)), true);
+        assert.equal(shotDiffersFromOpen({ title: 'Mine', steps, native_shaping: other }, draft(BLOCK)), true);
+        assert.equal(shotDiffersFromOpen({ title: 'Mine', steps }, draft(BLOCK)), true);
+    });
+});
+
 describe('the newest shot is the newest instant', () => {
     test('createdAt decides when the zone-less timestamps disagree with it', () => {
         const before = { ...shot('before', 'P', '2026-10-04T02:30:00.000000'), createdAt: '2026-10-03T15:30:00.000Z' };

@@ -2,6 +2,8 @@
  * The TTL cache primitive — and the register of the only two instances allowed to exist.
  */
 
+import { monotonicNow } from '../lib/monotonic.js';
+
 export function freezeDeep(value, seen = new Set()) {
     if (value === null || typeof value !== 'object' || seen.has(value)) return value;
     seen.add(value);
@@ -12,7 +14,7 @@ export function freezeDeep(value, seen = new Set()) {
     return Object.freeze(value);
 }
 
-export function createTtlCache({ name, ttlMs, payoff, now = Date.now } = {}) {
+export function createTtlCache({ name, ttlMs, payoff, now = monotonicNow } = {}) {
     if (!name) throw new Error('createTtlCache: name is required');
     if (!Number.isFinite(ttlMs) || ttlMs <= 0) throw new Error(`createTtlCache(${name}): ttlMs must be a positive number`);
     if (typeof payoff !== 'string' || payoff.trim().length < 10) {

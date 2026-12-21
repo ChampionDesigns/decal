@@ -1,9 +1,9 @@
 // GENERATED FILE — DO NOT EDIT.
 //
 //   generator: scripts/generate-rea-routes.js
-//   sources:   assets/api/rest_v1.yml (sha256 7179fb88ce66cffe)
-//              assets/api/websocket_v1.yml (sha256 0f2c8795eb35e896)
-//   commit:    1be297a406da7355a037ade7d5a29cc737e17c44
+//   sources:   assets/api/rest_v1.yml (sha256 830f8068c042092b)
+//              assets/api/websocket_v1.yml (sha256 2b6f631fcf70b60d)
+//   commit:    10ef92b35c95ad5e88aa54927f3442ab771f7414
 //
 // Regenerate with `node scripts/generate-rea-routes.js`; `--check` fails on a stale
 // artifact and test/rea-routes-freshness.test.mjs runs that check in CI.
@@ -14,7 +14,7 @@
 // the injected transport, and only for the calls the stores and connectors make.
 //
 // 3 ROWS DO NOT MATCH THE SPEC, DELIBERATELY. Where `rest_v1.yml` and the Dart handler
-// disagree at 1be297a4, the handler wins: see REA_ROUTE_EXCEPTIONS below, and the
+// disagree at 10ef92b3, the handler wins: see REA_ROUTE_EXCEPTIONS below, and the
 // commented exception config in the generator. Each is an upstream ask; each deletes itself
 // (the generator hard-fails) the moment the source document is fixed.
 //
@@ -397,7 +397,7 @@ export const REST_ROUTES = deepFreeze([
         pathParams: ["newState"],
         query: [],
         body: null,
-        statuses: ["200", "400", "409", "503"],
+        statuses: ["200", "400", "409", "500", "503", "504"],
         successStatus: "200",
         successMedia: null,
         successSchema: null,
@@ -434,6 +434,7 @@ export const REST_ROUTES = deepFreeze([
                     "target_volume_count_start",
                     "tank_temperature",
                     "de1_emulation",
+                    "step_shaper",
                     "native_shaping",
                 ],
                 requiredKeys: ["title", "steps", "target_volume_count_start", "tank_temperature"],
@@ -446,7 +447,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 541,
+        specLine: 588,
         exception: null,
     },
     {
@@ -483,7 +484,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 585,
+        specLine: 632,
         exception: null,
     },
     {
@@ -508,7 +509,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 605,
+        specLine: 652,
         exception: null,
     },
     {
@@ -533,7 +534,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 622,
+        specLine: 669,
         exception: null,
     },
     {
@@ -557,7 +558,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 622,
+        specLine: 669,
         exception: null,
     },
     {
@@ -582,7 +583,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 672,
+        specLine: 725,
         exception: null,
     },
     {
@@ -610,7 +611,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 672,
+        specLine: 725,
         exception: null,
     },
     {
@@ -635,7 +636,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 724,
+        specLine: 777,
         exception: null,
     },
     {
@@ -663,7 +664,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 724,
+        specLine: 777,
         exception: null,
     },
     {
@@ -687,7 +688,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 772,
+        specLine: 825,
         exception: null,
     },
     {
@@ -715,7 +716,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 772,
+        specLine: 825,
         exception: null,
     },
     {
@@ -742,7 +743,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 847,
+        specLine: 900,
         exception: null,
     },
     {
@@ -762,7 +763,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 905,
+        specLine: 958,
         exception: null,
     },
     {
@@ -786,7 +787,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 928,
+        specLine: 981,
         exception: null,
     },
     {
@@ -814,7 +815,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 954,
+        specLine: 1007,
         exception: null,
     },
     {
@@ -839,7 +840,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 984,
+        specLine: 1037,
         exception: null,
     },
     {
@@ -873,7 +874,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 984,
+        specLine: 1037,
         exception: null,
     },
     {
@@ -907,7 +908,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1053,
+        specLine: 1106,
         exception: null,
     },
     {
@@ -945,7 +946,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 1053,
+        specLine: 1106,
         exception: null,
     },
     {
@@ -976,7 +977,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1095,
+        specLine: 1148,
         exception: null,
     },
     {
@@ -1011,7 +1012,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 1095,
+        specLine: 1148,
         exception: null,
     },
     {
@@ -1031,7 +1032,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 1138,
+        specLine: 1191,
         exception: null,
     },
     {
@@ -1055,7 +1056,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1161,
+        specLine: 1214,
         exception: null,
     },
     {
@@ -1083,7 +1084,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 1161,
+        specLine: 1214,
         exception: null,
     },
     {
@@ -1115,7 +1116,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1207,
+        specLine: 1260,
         exception: null,
     },
     {
@@ -1144,7 +1145,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 1207,
+        specLine: 1260,
         exception: null,
     },
     {
@@ -1168,7 +1169,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1286,
+        specLine: 1339,
         exception: null,
     },
     {
@@ -1196,7 +1197,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 1286,
+        specLine: 1339,
         exception: null,
     },
     {
@@ -1220,7 +1221,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1332,
+        specLine: 1385,
         exception: null,
     },
     {
@@ -1248,7 +1249,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 1332,
+        specLine: 1385,
         exception: null,
     },
     {
@@ -1273,7 +1274,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1332,
+        specLine: 1385,
         exception: null,
     },
     {
@@ -1305,7 +1306,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 1412,
+        specLine: 1465,
         exception: null,
     },
     {
@@ -1357,7 +1358,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1462,
+        specLine: 1515,
         exception: null,
     },
     {
@@ -1391,7 +1392,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1543,
+        specLine: 1596,
         exception: null,
     },
     {
@@ -1416,7 +1417,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1617,
+        specLine: 1670,
         exception: null,
     },
     {
@@ -1450,7 +1451,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1661,
+        specLine: 1714,
         exception: null,
     },
     {
@@ -1475,7 +1476,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1744,
+        specLine: 1797,
         exception: null,
     },
     {
@@ -1500,7 +1501,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1809,
+        specLine: 1862,
         exception: null,
     },
     {
@@ -1529,7 +1530,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1809,
+        specLine: 1862,
         exception: null,
     },
     {
@@ -1553,7 +1554,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 1977,
+        specLine: 2030,
         exception: null,
     },
     {
@@ -1573,7 +1574,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 1992,
+        specLine: 2045,
         exception: null,
     },
     {
@@ -1593,7 +1594,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 2036,
+        specLine: 2089,
         exception: null,
     },
     {
@@ -1613,7 +1614,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 2079,
+        specLine: 2132,
         exception: null,
     },
     {
@@ -1633,7 +1634,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 2096,
+        specLine: 2149,
         exception: null,
     },
     {
@@ -1653,7 +1654,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 2113,
+        specLine: 2166,
         exception: null,
     },
     {
@@ -1678,7 +1679,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2131,
+        specLine: 2184,
         exception: null,
     },
     {
@@ -1703,7 +1704,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2146,
+        specLine: 2199,
         exception: null,
     },
     {
@@ -1723,7 +1724,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 2160,
+        specLine: 2213,
         exception: null,
     },
     {
@@ -1743,7 +1744,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 2176,
+        specLine: 2229,
         exception: null,
     },
     {
@@ -1772,7 +1773,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 2192,
+        specLine: 2245,
         exception: null,
     },
     {
@@ -1801,7 +1802,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 2220,
+        specLine: 2273,
         exception: null,
     },
     {
@@ -1828,7 +1829,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2249,
+        specLine: 2302,
         exception: null,
     },
     {
@@ -1853,7 +1854,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2275,
+        specLine: 2328,
         exception: null,
     },
     {
@@ -1883,7 +1884,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2298,
+        specLine: 2351,
         exception: null,
     },
     {
@@ -1932,7 +1933,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2340,
+        specLine: 2393,
         exception: null,
     },
     {
@@ -1984,7 +1985,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 2340,
+        specLine: 2393,
         exception: null,
     },
     {
@@ -2018,7 +2019,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2412,
+        specLine: 2465,
         exception: null,
     },
     {
@@ -2069,7 +2070,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2412,
+        specLine: 2465,
         exception: null,
     },
     {
@@ -2121,7 +2122,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: true,
         etagHeader: true,
-        specLine: 2635,
+        specLine: 2687,
         exception: "shots-orderBy-not-read",
     },
     {
@@ -2144,7 +2145,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2786,
+        specLine: 2838,
         exception: null,
     },
     {
@@ -2179,7 +2180,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2802,
+        specLine: 2854,
         exception: null,
     },
     {
@@ -2215,7 +2216,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2817,
+        specLine: 2869,
         exception: null,
     },
     {
@@ -2259,7 +2260,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2817,
+        specLine: 2869,
         exception: null,
     },
     {
@@ -2282,7 +2283,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2817,
+        specLine: 2869,
         exception: null,
     },
     {
@@ -2309,7 +2310,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 2989,
+        specLine: 3041,
         exception: null,
     },
     {
@@ -2332,7 +2333,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3003,
+        specLine: 3055,
         exception: null,
     },
     {
@@ -2356,7 +2357,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3017,
+        specLine: 3069,
         exception: null,
     },
     {
@@ -2380,7 +2381,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3029,
+        specLine: 3081,
         exception: null,
     },
     {
@@ -2407,7 +2408,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 3029,
+        specLine: 3081,
         exception: null,
     },
     {
@@ -2427,7 +2428,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 3029,
+        specLine: 3081,
         exception: null,
     },
     {
@@ -2475,7 +2476,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: true,
         etagHeader: true,
-        specLine: 3096,
+        specLine: 3148,
         exception: null,
     },
     {
@@ -2540,7 +2541,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3096,
+        specLine: 3148,
         exception: null,
     },
     {
@@ -2583,7 +2584,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3234,
+        specLine: 3286,
         exception: null,
     },
     {
@@ -2648,7 +2649,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3234,
+        specLine: 3286,
         exception: null,
     },
     {
@@ -2671,7 +2672,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3234,
+        specLine: 3286,
         exception: null,
     },
     {
@@ -2723,7 +2724,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: true,
         etagHeader: true,
-        specLine: 3368,
+        specLine: 3420,
         exception: null,
     },
     {
@@ -2793,7 +2794,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3368,
+        specLine: 3420,
         exception: null,
     },
     {
@@ -2845,7 +2846,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: true,
         etagHeader: true,
-        specLine: 3511,
+        specLine: 3563,
         exception: null,
     },
     {
@@ -2892,7 +2893,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3545,
+        specLine: 3597,
         exception: null,
     },
     {
@@ -2964,7 +2965,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3545,
+        specLine: 3597,
         exception: null,
     },
     {
@@ -2987,7 +2988,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3545,
+        specLine: 3597,
         exception: null,
     },
     {
@@ -3034,7 +3035,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: true,
         etagHeader: true,
-        specLine: 3695,
+        specLine: 3747,
         exception: null,
     },
     {
@@ -3097,7 +3098,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3695,
+        specLine: 3747,
         exception: null,
     },
     {
@@ -3139,7 +3140,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3822,
+        specLine: 3874,
         exception: null,
     },
     {
@@ -3202,7 +3203,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3822,
+        specLine: 3874,
         exception: null,
     },
     {
@@ -3225,7 +3226,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 3822,
+        specLine: 3874,
         exception: null,
     },
     {
@@ -3252,7 +3253,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: true,
         etagHeader: true,
-        specLine: 3952,
+        specLine: 4004,
         exception: null,
     },
     {
@@ -3272,7 +3273,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4022,
+        specLine: 4074,
         exception: null,
     },
     {
@@ -3296,7 +3297,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4022,
+        specLine: 4074,
         exception: null,
     },
     {
@@ -3316,7 +3317,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4022,
+        specLine: 4074,
         exception: null,
     },
     {
@@ -3358,7 +3359,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4198,
+        specLine: 4250,
         exception: null,
     },
     {
@@ -3378,7 +3379,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4213,
+        specLine: 4265,
         exception: null,
     },
     {
@@ -3402,7 +3403,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4213,
+        specLine: 4265,
         exception: null,
     },
     {
@@ -3425,7 +3426,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4290,
+        specLine: 4342,
         exception: null,
     },
     {
@@ -3448,7 +3449,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4342,
+        specLine: 4394,
         exception: null,
     },
     {
@@ -3479,7 +3480,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4394,
+        specLine: 4446,
         exception: null,
     },
     {
@@ -3502,7 +3503,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4513,
+        specLine: 4565,
         exception: null,
     },
     {
@@ -3522,7 +3523,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 4565,
+        specLine: 4617,
         exception: "plugins-passthrough-any-method",
         anyMethod: true,
     },
@@ -3543,7 +3544,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 4565,
+        specLine: 4617,
         exception: "plugins-passthrough-any-method",
         anyMethod: true,
     },
@@ -3571,7 +3572,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 4607,
+        specLine: 4659,
         exception: null,
     },
     {
@@ -3603,7 +3604,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4661,
+        specLine: 4713,
         exception: null,
     },
     {
@@ -3635,7 +3636,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4745,
+        specLine: 4797,
         exception: null,
     },
     {
@@ -3658,7 +3659,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4824,
+        specLine: 4876,
         exception: null,
     },
     {
@@ -3682,7 +3683,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4897,
+        specLine: 4949,
         exception: null,
     },
     {
@@ -3739,7 +3740,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: true,
         etagHeader: true,
-        specLine: 4985,
+        specLine: 5037,
         exception: null,
     },
     {
@@ -3792,7 +3793,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 4985,
+        specLine: 5037,
         exception: null,
     },
     {
@@ -3837,7 +3838,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5086,
+        specLine: 5138,
         exception: null,
     },
     {
@@ -3889,7 +3890,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5086,
+        specLine: 5138,
         exception: null,
     },
     {
@@ -3912,7 +3913,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5086,
+        specLine: 5138,
         exception: null,
     },
     {
@@ -3965,7 +3966,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5189,
+        specLine: 5243,
         exception: null,
     },
     {
@@ -4013,7 +4014,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5228,
+        specLine: 5282,
         exception: null,
     },
     {
@@ -4036,7 +4037,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5254,
+        specLine: 5308,
         exception: null,
     },
     {
@@ -4091,7 +4092,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5287,
+        specLine: 5341,
         exception: null,
     },
     {
@@ -4142,7 +4143,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5328,
+        specLine: 5382,
         exception: null,
     },
     {
@@ -4187,7 +4188,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5365,
+        specLine: 5419,
         exception: null,
     },
     {
@@ -4215,7 +4216,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5389,
+        specLine: 5443,
         exception: null,
     },
     {
@@ -4243,7 +4244,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5413,
+        specLine: 5467,
         exception: null,
     },
     {
@@ -4268,7 +4269,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5439,
+        specLine: 5493,
         exception: null,
     },
     {
@@ -4291,7 +4292,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5439,
+        specLine: 5493,
         exception: null,
     },
     {
@@ -4316,7 +4317,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5525,
+        specLine: 5579,
         exception: null,
     },
     {
@@ -4347,7 +4348,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5525,
+        specLine: 5579,
         exception: null,
     },
     {
@@ -4378,7 +4379,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5606,
+        specLine: 5660,
         exception: null,
     },
     {
@@ -4409,7 +4410,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5678,
+        specLine: 5732,
         exception: null,
     },
     {
@@ -4440,7 +4441,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5749,
+        specLine: 5803,
         exception: null,
     },
     {
@@ -4463,7 +4464,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5814,
+        specLine: 5868,
         exception: null,
     },
     {
@@ -4486,7 +4487,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5890,
+        specLine: 5944,
         exception: null,
     },
     {
@@ -4509,7 +4510,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5916,
+        specLine: 5970,
         exception: null,
     },
     {
@@ -4532,7 +4533,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 5970,
+        specLine: 6024,
         exception: null,
     },
     {
@@ -4552,7 +4553,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 6013,
+        specLine: 6067,
         exception: null,
     },
     {
@@ -4575,7 +4576,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6068,
+        specLine: 6122,
         exception: null,
     },
     {
@@ -4598,7 +4599,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6095,
+        specLine: 6149,
         exception: null,
     },
     {
@@ -4628,7 +4629,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6095,
+        specLine: 6149,
         exception: null,
     },
     {
@@ -4656,7 +4657,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6202,
+        specLine: 6256,
         exception: null,
     },
     {
@@ -4688,7 +4689,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6202,
+        specLine: 6256,
         exception: null,
     },
     {
@@ -4720,7 +4721,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6294,
+        specLine: 6348,
         exception: null,
     },
     {
@@ -4743,7 +4744,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6294,
+        specLine: 6348,
         exception: null,
     },
     {
@@ -4774,7 +4775,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6426,
+        specLine: 6480,
         exception: null,
     },
     {
@@ -4813,7 +4814,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6439,
+        specLine: 6493,
         exception: null,
     },
     {
@@ -4844,7 +4845,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6472,
+        specLine: 6526,
         exception: null,
     },
     {
@@ -4875,7 +4876,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6472,
+        specLine: 6526,
         exception: null,
     },
     {
@@ -4895,7 +4896,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 6497,
+        specLine: 6551,
         exception: null,
     },
     {
@@ -4939,7 +4940,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6544,
+        specLine: 6598,
         exception: null,
     },
     {
@@ -4972,7 +4973,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6697,
+        specLine: 6751,
         exception: null,
     },
     {
@@ -5005,7 +5006,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6697,
+        specLine: 6751,
         exception: null,
     },
     {
@@ -5038,7 +5039,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6759,
+        specLine: 6813,
         exception: null,
     },
     {
@@ -5071,7 +5072,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6783,
+        specLine: 6837,
         exception: null,
     },
     {
@@ -5115,7 +5116,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6937,
+        specLine: 6991,
         exception: null,
     },
     {
@@ -5140,7 +5141,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 6984,
+        specLine: 7038,
         exception: null,
     },
     {
@@ -5174,7 +5175,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 7000,
+        specLine: 7054,
         exception: null,
     },
     {
@@ -5203,7 +5204,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 7018,
+        specLine: 7072,
         exception: null,
     },
     {
@@ -5237,7 +5238,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 7053,
+        specLine: 7107,
         exception: null,
     },
     {
@@ -5262,7 +5263,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 7083,
+        specLine: 7137,
         exception: null,
     },
     {
@@ -5296,7 +5297,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 7083,
+        specLine: 7137,
         exception: null,
     },
     {
@@ -5319,7 +5320,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 7123,
+        specLine: 7177,
         exception: null,
     },
     {
@@ -5342,7 +5343,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 7165,
+        specLine: 7219,
         exception: null,
     },
     {
@@ -5365,7 +5366,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 7206,
+        specLine: 7260,
         exception: null,
     },
     {
@@ -5388,7 +5389,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 7248,
+        specLine: 7302,
         exception: null,
     },
     {
@@ -5411,7 +5412,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 7286,
+        specLine: 7340,
         exception: null,
     },
     {
@@ -5445,7 +5446,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 7316,
+        specLine: 7370,
         exception: null,
     },
     {
@@ -5469,7 +5470,7 @@ export const REST_ROUTES = deepFreeze([
         json: true,
         conditional: false,
         etagHeader: false,
-        specLine: 7392,
+        specLine: 7446,
         exception: null,
     },
     {
@@ -5492,7 +5493,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 7420,
+        specLine: 7474,
         exception: "account-proxy-query-passthrough",
     },
     {
@@ -5516,7 +5517,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 7420,
+        specLine: 7474,
         exception: null,
     },
     {
@@ -5540,7 +5541,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 7420,
+        specLine: 7474,
         exception: null,
     },
     {
@@ -5568,7 +5569,7 @@ export const REST_ROUTES = deepFreeze([
         json: false,
         conditional: false,
         etagHeader: false,
-        specLine: 7571,
+        specLine: 7625,
         exception: null,
     },
 ]);
@@ -5668,7 +5669,7 @@ export const SOCKET_CHANNELS = deepFreeze([
         bidirectional: false,
         receives: ["ShotStateEvent"],
         sends: [],
-        specLine: 153,
+        specLine: 176,
     },
     {
         id: "SensorSnapshot",
@@ -5678,7 +5679,7 @@ export const SOCKET_CHANNELS = deepFreeze([
         bidirectional: false,
         receives: ["SensorSnapshot"],
         sends: [],
-        specLine: 169,
+        specLine: 192,
     },
     {
         id: "Plugins",
@@ -5688,7 +5689,7 @@ export const SOCKET_CHANNELS = deepFreeze([
         bidirectional: false,
         receives: ["PluginMessage"],
         sends: [],
-        specLine: 183,
+        specLine: 206,
     },
     {
         id: "Logs",
@@ -5698,7 +5699,7 @@ export const SOCKET_CHANNELS = deepFreeze([
         bidirectional: false,
         receives: ["LogMessage"],
         sends: [],
-        specLine: 200,
+        specLine: 223,
     },
     {
         id: "WebviewLogs",
@@ -5708,7 +5709,7 @@ export const SOCKET_CHANNELS = deepFreeze([
         bidirectional: false,
         receives: ["LogMessage"],
         sends: [],
-        specLine: 206,
+        specLine: 229,
     },
     {
         id: "Devices",
@@ -5718,7 +5719,7 @@ export const SOCKET_CHANNELS = deepFreeze([
         bidirectional: true,
         receives: ["DevicesState", "DeviceConnectResult"],
         sends: ["DevicesCommand"],
-        specLine: 212,
+        specLine: 235,
     },
     {
         id: "Display",
@@ -5728,7 +5729,7 @@ export const SOCKET_CHANNELS = deepFreeze([
         bidirectional: true,
         receives: ["DisplayState"],
         sends: ["DisplayCommand"],
-        specLine: 233,
+        specLine: 256,
     },
     {
         id: "Update",
@@ -5738,7 +5739,7 @@ export const SOCKET_CHANNELS = deepFreeze([
         bidirectional: true,
         receives: ["UpdateState", "UpdateRejection"],
         sends: ["UpdateCommand"],
-        specLine: 247,
+        specLine: 270,
     },
     {
         id: "AppEvents",
@@ -5748,7 +5749,7 @@ export const SOCKET_CHANNELS = deepFreeze([
         bidirectional: false,
         receives: ["AppEvent"],
         sends: [],
-        specLine: 277,
+        specLine: 300,
     },
 ]);
 
@@ -5791,9 +5792,9 @@ export const REA_ROUTE_EXCEPTIONS = deepFreeze([
 
 /** Provenance, asserted by the freshness test rather than trusted. */
 export const REA_ROUTES_SOURCE = deepFreeze({
-    commit: '1be297a406da7355a037ade7d5a29cc737e17c44',
-    rest: { file: 'assets/api/rest_v1.yml', sha256: '7179fb88ce66cffe7c98ae558012c1d0f2848ab8a281984a649694371dd689db' },
-    websocket: { file: 'assets/api/websocket_v1.yml', sha256: '0f2c8795eb35e896a6eabb6737cbe41f805120b917c2e0dcce1530f2cf7a6b69' },
+    commit: '10ef92b35c95ad5e88aa54927f3442ab771f7414',
+    rest: { file: 'assets/api/rest_v1.yml', sha256: '830f8068c042092b3a2c9b980e177a95d29e040f68d97ccb9ddbe4fc9ffc3f10' },
+    websocket: { file: 'assets/api/websocket_v1.yml', sha256: '2b6f631fcf70b60dffdf6d85a4da00d43b34916ec2fc6bcf8d402cd2cb20d60b' },
     counts: { routes: 176, paths: 129, conditional: 7, channels: 17, exceptions: 3 },
 });
 

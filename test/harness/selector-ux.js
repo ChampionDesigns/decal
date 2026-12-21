@@ -47,8 +47,8 @@ export async function mountSelectorApp(page) {
                 if (method === 'GET') return json(records);
                 if (control.holdProfile) await new Promise(resolve => control.release = resolve);
                 if (control.failProfile) return json({ error: 'Profile service unavailable' }, 503);
-                const added = { id: 'profile:imported', profile: body.profile ?? body,
-                    visibility: 'visible', isDefault: false, metadata: {} };
+                const added = { id: 'profile:imported', parentId: body.parentId ?? null,
+                    profile: body.profile ?? body, visibility: 'visible', isDefault: false, metadata: {} };
                 records.push(added); return json(added, 201);
             }
             if (u.pathname === '/api/v1/workflow') {

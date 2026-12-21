@@ -1,3 +1,4 @@
+import { monotonicNow } from '../lib/monotonic.js';
 import { channelForPath } from './rea-ws-channels.js';
 
 export const RECONNECT_CLASS = Object.freeze({
@@ -42,7 +43,7 @@ export function reconnectDelay(policy, failures, random = Math.random) {
     return Math.round(full * (1 - (policy.jitterPercent / 100) * draw));
 }
 
-export function attachReconnectPolicy(socket, policy, { now = Date.now, random = Math.random } = {}) {
+export function attachReconnectPolicy(socket, policy, { now = monotonicNow, random = Math.random } = {}) {
     let failures = 0;
     let openedAt = null;
     socket.reconnectDecay = 1;

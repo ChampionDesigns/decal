@@ -5,6 +5,7 @@ import { WEATHER_MAX_ATTEMPTS, createWeatherStore } from '../src/stores/weather-
 import { WEATHER_STATE, weatherState } from '../src/lib/weather-model.js';
 import { WS_CHANNELS } from '../src/data/rea-ws-channels.js';
 import { WS_SIGNAL } from '../src/data/rea-sockets.js';
+import { steppedClocks } from './harness/stepped-clocks.js';
 
 const MINUTE = 60000;
 
@@ -35,7 +36,7 @@ function fakeSockets() {
     };
 }
 
-function fakeClock() {
+function fakeClock(clocks = null) {
     let at = 0;
     let seq = 0;
     const pending = new Map();
@@ -46,6 +47,7 @@ function fakeClock() {
         pending: () => pending.size,
         advance(ms) {
             at += ms;
+            clocks?.advance(ms);
             for (const [id, t] of [...pending].sort((a, b) => a[1].due - b[1].due)) {
                 if (t.due <= at) { pending.delete(id); t.fn(); }
             }
@@ -59,11 +61,11 @@ const reading = (patch = {}) => ({
     ...patch,
 });
 
-function rig() {
+function rig({ clocks = null } = {}) {
     const sockets = fakeSockets();
-    const clock = fakeClock();
+    const clock = fakeClock(clocks);
     const store = createWeatherStore({
-        sockets, now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer,
+        sockets, ...(clocks ? null : { now: clock.now }), setTimer: clock.setTimer, clearTimer: clock.clearTimer,
     });
     return { sockets, clock, store };
 }
@@ -204,6 +206,23 @@ describe('a replayed payload after a connect is not a new reading', () => {
         clock.advance(86 * MINUTE);
         assert.equal(weatherState(store.get()), WEATHER_STATE.HIDDEN, 'the two-hour rule counts from the first arrival');
         assert.equal(store.get().ageMinutes, 121);
+    });
+
+    test('a wall clock that steps back does not make a replayed reading younger', () => {
+        const clocks = steppedClocks();
+        try {
+            const { sockets, clock, store } = rig({ clocks });
+            store.attach();
+            sockets.send(reading({ ageMinutes: 10 }));
+            store.detach();
+            clock.advance(25 * MINUTE);
+            clocks.stepWall(-3000);
+            store.attach();
+            sockets.send(reading({ ageMinutes: 10 }));
+            assert.equal(store.get().ageMinutes, 35);
+        } finally {
+            clocks.restore();
+        }
     });
 
     test('a replay that states an older age than the held reading keeps the older age', () => {

@@ -329,7 +329,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     assert.equal(count.total, overlays + 3 + 5,
                         `each overlay must own one #18 and no second machinery, the screen owns `
                         + `the rename, the discard guard and the versions, the Chart panel owns five, `
-                        + `and the closed native shaping page owns none: ${count.total} `
+                        + `and the closed Step Shaper page owns none: ${count.total} `
                         + `dialogs for ${overlays} overlays + 3 + 5`);
                     assert.equal(count.open, 1, 'exactly one modal may be open at a time');
                     assert.equal(await page.exists(EDITOR.leverCard), true, 'and the open one is #18\'s');

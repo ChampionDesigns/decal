@@ -1,9 +1,9 @@
 
 
 import { newStep } from '../lib/profile-modes.js';
-import { de1EmulationOf, withDe1Emulation } from '../lib/de1-emulation.js';
-import { isRetiredShapingBlock } from '../lib/native-shaping-rules.js';
-import { NATIVE_SHAPING_KEY } from '../lib/shot-model.js';
+import { DE1_EMULATION_KEY } from '../lib/de1-emulation.js';
+import { isRetiredShapingBlock } from '../lib/step-shaper-rules.js';
+import { STEP_SHAPER_KEY, OLD_STEP_SHAPER_KEY, stepShaperBlockOf } from '../lib/step-shaper-key.js';
 
 /** `enum Visibility { visible, hidden, deleted }` (`profile_record.dart:6`). */
 export const PROFILE_VISIBILITY = Object.freeze({
@@ -63,7 +63,12 @@ export function sanitizeProfileForRea(profileData) {
 
     profile.version = profile.version || '2';
     for (const key of LEGACY_PROFILE_KEYS) delete profile[key];
-    if (isRetiredShapingBlock(profile[NATIVE_SHAPING_KEY])) delete profile[NATIVE_SHAPING_KEY];
+    delete profile[DE1_EMULATION_KEY];
+    const block = stepShaperBlockOf(profile);
+    for (const key of [STEP_SHAPER_KEY, OLD_STEP_SHAPER_KEY]) {
+        if (block === undefined || isRetiredShapingBlock(block)) delete profile[key];
+        else profile[key] = block;
+    }
 
     if (Array.isArray(profile.steps)) {
         for (const step of profile.steps) {
@@ -159,7 +164,7 @@ export function workflowApplyBody(record, held = null) {
 
     const sent = yielded > 0 ? { ...profile, target_weight: yielded } : profile;
     return {
-        profile: withDe1Emulation(sanitizeProfileForRea(sent), de1EmulationOf(profile)),
+        profile: sanitizeProfileForRea(sent),
         context: { targetDoseWeight: dose, targetYield: yielded, grinderSetting },
     };
 }

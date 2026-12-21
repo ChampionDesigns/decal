@@ -1,5 +1,6 @@
 
 
+import { monotonicNow } from '../lib/monotonic.js';
 import { createStore, UNCHANGED } from './store.js';
 
 export const FEED_STATUS = Object.freeze({
@@ -30,7 +31,7 @@ export const DEFAULT_STALE_AFTER_MS = Object.freeze({
 export function createFeedStore({
     label,
     read,
-    clock = () => Date.now(),
+    clock = monotonicNow,
     staleAfterMs = null,
     logger = null,
 } = {}) {
