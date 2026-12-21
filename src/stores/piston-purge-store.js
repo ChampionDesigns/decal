@@ -256,8 +256,9 @@ export function createPistonPurgeStore({
             takeBody(result.data);
             return true;
         }
-        if (result.status === 404 && store.get().supported === null) {
-            patch({ supported: false, status: null });
+        if (result.status === 404) {
+            unread = false;
+            if (store.get().supported === null) patch({ supported: false, status: null });
         } else if (form === null) {
             unread = true;
         }

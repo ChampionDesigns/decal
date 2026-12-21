@@ -429,6 +429,71 @@ describe('a first status read that fails', () => {
         assert.equal(store.get().needed, true);
     });
 
+    test('a second 404 after a reconnect starts no more reads', async () => {
+        const transport = routedTransport({ GET: failed(404) });
+        const machine = snapshotFeed();
+        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        store.attach();
+        await store.load();
+        await store.load();
+        machine.push(frame(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED, { pumpPurgeRequired: true }));
+        await tick();
+        assert.equal(reads(transport).length, 2);
+    });
+
+    test('a 503 and then a 404 stops the reads', async () => {
+        let count = 0;
+        const transport = routedTransport({ GET: () => { count += 1; return failed(count === 1 ? 503 : 404); } });
+        const machine = snapshotFeed();
+        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        store.attach();
+        await store.load();
+        machine.push(frame(MACHINE_STATE.IDLE, S.READY, { pumpPurgeRequired: null }));
+        await tick();
+        await tick();
+        assert.equal(reads(transport).length, 2);
+        assert.equal(store.get().supported, false);
+        machine.push(frame(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED, { pumpPurgeRequired: true }));
+        await tick();
+        assert.equal(reads(transport).length, 2);
+    });
+
+    test('a first read that throws also reads again on the next snapshot change', async () => {
+        let count = 0;
+        const transport = routedTransport({
+            GET: async () => {
+                count += 1;
+                if (count === 1) throw new Error('link down');
+                return ok(flat());
+            },
+        });
+        const machine = snapshotFeed();
+        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        store.attach();
+        await store.load();
+        machine.push(frame(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED, { pumpPurgeRequired: true }));
+        await tick();
+        await tick();
+        assert.equal(reads(transport).length, 2);
+        assert.equal(store.get().needed, true);
+    });
+
+    test('a failed read that ends after the machine changed starts no more reads', async () => {
+        let release;
+        const gate = new Promise((done) => { release = done; });
+        const transport = routedTransport({ GET: async () => { await gate; return failed(503); } });
+        const machine = snapshotFeed();
+        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        store.attach();
+        const loading = store.load();
+        store.forget();
+        release();
+        await loading;
+        machine.push(frame(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED, { pumpPurgeRequired: true }));
+        await tick();
+        assert.equal(reads(transport).length, 1);
+    });
+
     test('a 404 first read stays unsupported, and snapshot changes read nothing more', async () => {
         const transport = routedTransport({ GET: failed(404) });
         const machine = snapshotFeed();
