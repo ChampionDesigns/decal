@@ -1,7 +1,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createPistonPurgeStore } from '../src/stores/piston-purge-store.js';
+import {
+    createPistonPurgeStore, READ_RETRY_MS, READ_RETRY_EVERY_MS,
+} from '../src/stores/piston-purge-store.js';
 import { createMachineStateStore } from '../src/stores/machine-state-store.js';
 import {
     PURGE_PHASE, PURGE_STEPS, REFUSAL, flatPurgeStatus, nextStep, purgeSubstate,
@@ -504,5 +506,188 @@ describe('a first status read that fails', () => {
         await tick();
         assert.equal(reads(transport).length, 1);
         assert.equal(store.get().supported, false);
+    });
+});
+
+describe('a failed first read is read again on a timer', () => {
+    function handClock() {
+        const timers = [];
+        return {
+            later: (fn, ms) => {
+                const timer = { fn, ms, live: true };
+                timers.push(timer);
+                return () => { timer.live = false; };
+            },
+            pending: () => timers.filter((t) => t.live).map((t) => t.ms),
+            all: () => timers.map((t) => t.ms),
+            async run(ms) {
+                const timer = timers.find((t) => t.live && t.ms === ms);
+                assert.ok(timer, `a ${ms} ms timer is armed`);
+                timer.live = false;
+                await timer.fn();
+                await tick();
+                await tick();
+            },
+        };
+    }
+
+    function heldReads(answers) {
+        let count = 0;
+        let release = null;
+        const transport = routedTransport({
+            GET: async () => {
+                const answer = answers[Math.min(count, answers.length - 1)];
+                count += 1;
+                if (answer === 'hold') {
+                    return new Promise((done) => { release = done; });
+                }
+                return answer;
+            },
+        });
+        return { transport, release: (result) => release(result) };
+    }
+
+    const steady = () => frame(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED, { pumpPurgeRequired: true });
+
+    function steadyRig(answers) {
+        const { transport, release } = heldReads(answers);
+        const machine = snapshotFeed();
+        const clock = handClock();
+        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: clock.later });
+        store.attach();
+        return { store, transport, machine, clock, release };
+    }
+
+    for (const code of [504, 500]) {
+        test(`a ${code} first read with a frame during it and only equal frames after reads again at 2 s`, async () => {
+            const { store, transport, machine, clock, release } = steadyRig(['hold', ok(flat())]);
+            store.forget();
+            const loading = store.load();
+            machine.push(steady());
+            await tick();
+            release(failed(code));
+            await loading;
+            for (let i = 0; i < 20; i += 1) {
+                machine.push(steady());
+                await tick();
+            }
+            assert.equal(reads(transport).length, 1);
+            assert.equal(isPistonPurgeNeeded(store.get(), MACHINE_STATE.IDLE), false);
+            assert.deepEqual(clock.pending(), [READ_RETRY_MS[0]]);
+            assert.equal(READ_RETRY_MS[0], 2000);
+            await clock.run(2000);
+            assert.equal(reads(transport).length, 2);
+            assert.equal(store.get().supported, true);
+            assert.equal(store.get().needed, true);
+            assert.equal(isPistonPurgeNeeded(store.get(), MACHINE_STATE.IDLE), true);
+            assert.deepEqual(clock.pending(), []);
+        });
+    }
+
+    test('the retry waits 2, 4, 8 and 16 s, then every 30 s, with one timer at a time', async () => {
+        const { store, transport, clock } = steadyRig([failed(503)]);
+        await store.load();
+        assert.deepEqual([...READ_RETRY_MS, READ_RETRY_EVERY_MS], [2000, 4000, 8000, 16000, 30000]);
+        const waits = [2000, 4000, 8000, 16000, 30000, 30000, 30000];
+        for (const [i, ms] of waits.entries()) {
+            assert.deepEqual(clock.pending(), [ms]);
+            await clock.run(ms);
+            assert.equal(reads(transport).length, i + 2);
+        }
+        assert.deepEqual(clock.pending(), [30000]);
+        assert.equal(store.get().supported, null);
+    });
+
+    test('a 404 on a retry stops the timer', async () => {
+        const { store, transport, clock } = steadyRig([failed(503), failed(404)]);
+        await store.load();
+        await clock.run(2000);
+        assert.equal(reads(transport).length, 2);
+        assert.equal(store.get().supported, false);
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('a 404 first read arms no timer', async () => {
+        const { store, clock } = steadyRig([failed(404)]);
+        await store.load();
+        assert.deepEqual(clock.all(), []);
+    });
+
+    test('a good read from a snapshot change stops the timer', async () => {
+        const { store, transport, machine, clock } = steadyRig([failed(503), ok(flat())]);
+        await store.load();
+        assert.deepEqual(clock.pending(), [2000]);
+        machine.push(steady());
+        await tick();
+        await tick();
+        assert.equal(reads(transport).length, 2);
+        assert.equal(store.get().needed, true);
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('forget stops the timer', async () => {
+        const { store, transport, clock } = steadyRig([failed(503)]);
+        await store.load();
+        assert.deepEqual(clock.pending(), [2000]);
+        store.forget();
+        assert.deepEqual(clock.pending(), []);
+        assert.equal(reads(transport).length, 1);
+    });
+
+    test('a failed read that ends after forget arms no timer', async () => {
+        const { store, transport, clock, release } = steadyRig(['hold']);
+        const loading = store.load();
+        await tick();
+        store.forget();
+        release(failed(503));
+        await loading;
+        assert.deepEqual(clock.all(), []);
+        assert.equal(reads(transport).length, 1);
+    });
+
+    test('a timer from before forget reads nothing when it fires late', async () => {
+        const timers = [];
+        const transport = routedTransport({ GET: failed(503) });
+        const store = createPistonPurgeStore({
+            transport, sockets: fakeSockets(), machine: snapshotFeed(),
+            later: (fn, ms) => { timers.push({ fn, ms }); return () => {}; },
+        });
+        store.attach();
+        await store.load();
+        assert.deepEqual(timers.map((t) => t.ms), [2000]);
+        store.forget();
+        await timers[0].fn();
+        await tick();
+        assert.equal(reads(transport).length, 1);
+    });
+
+    test('detach stops the timer, and nothing is armed after it', async () => {
+        const { store, transport, machine, clock } = steadyRig([failed(503)]);
+        await store.load();
+        assert.deepEqual(clock.pending(), [2000]);
+        store.detach();
+        assert.deepEqual(clock.pending(), []);
+        machine.push(steady());
+        await tick();
+        assert.equal(reads(transport).length, 1);
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('a nested body from the purge socket stops the timer', async () => {
+        const transport = routedTransport({ GET: failed(503) });
+        let push = null;
+        const sockets = {
+            channel() {
+                return { subscribe(fn) { push = fn; return () => {}; } };
+            },
+        };
+        const clock = handClock();
+        const store = createPistonPurgeStore({ transport, sockets, machine: snapshotFeed(), later: clock.later });
+        store.attach();
+        await store.load();
+        assert.deepEqual(clock.pending(), [2000]);
+        push(NESTED);
+        assert.equal(store.get().supported, true);
+        assert.deepEqual(clock.pending(), []);
     });
 });

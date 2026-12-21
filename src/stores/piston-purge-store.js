@@ -24,6 +24,8 @@ export const PISTON_PURGE_MAX_ATTEMPTS = 3;
 export const START_WINDOW_MS = 5000;
 export const QUEUED_WINDOW_MS = 30000;
 export const RESULT_WINDOW_MS = 10000;
+export const READ_RETRY_MS = Object.freeze([2000, 4000, 8000, 16000]);
+export const READ_RETRY_EVERY_MS = 30000;
 
 const UNSUPPORTED_TYPE = 'piston_purge_unsupported';
 
@@ -85,6 +87,8 @@ export function createPistonPurgeStore({
     let form = null;
     let flagged = null;
     let unread = false;
+    let retries = 0;
+    let cancelRetry = null;
     let refreshing = false;
     let refreshAgain = false;
     let reading = null;
@@ -112,6 +116,24 @@ export function createPistonPurgeStore({
         }, ms);
     };
 
+    const endRetry = () => {
+        if (cancelRetry) cancelRetry();
+        cancelRetry = null;
+        retries = 0;
+    };
+
+    const retryLater = () => {
+        if (cancelRetry) return;
+        const ms = retries < READ_RETRY_MS.length ? READ_RETRY_MS[retries] : READ_RETRY_EVERY_MS;
+        retries += 1;
+        const mine = epoch;
+        cancelRetry = later(() => {
+            cancelRetry = null;
+            if (mine !== epoch || form !== null || !unread) return;
+            void refresh();
+        }, ms);
+    };
+
     const patch = (next) => {
         const current = store.get();
         const merged = { ...current, ...next };
@@ -136,6 +158,7 @@ export function createPistonPurgeStore({
         const flat = !Object.hasOwn(body, 'supported') && Object.hasOwn(body, 'required');
         form = flat ? FORM.FLAT : FORM.NESTED;
         unread = false;
+        endRetry();
         if (flat) closeSocket();
         flagged = flat && reading ? reading.required : null;
         const supported = flat || body.supported === true;
@@ -248,7 +271,10 @@ export function createPistonPurgeStore({
             result = await callRoute(transport, 'getMachinePistonPurge');
         } catch (error) {
             if (log && log.warn) log.warn(`piston purge read threw: ${error && error.message}`);
-            if (mine === epoch && form === null) unread = true;
+            if (mine === epoch && form === null) {
+                unread = true;
+                retryLater();
+            }
             return false;
         }
         if (mine !== epoch) return false;
@@ -258,9 +284,11 @@ export function createPistonPurgeStore({
         }
         if (result.status === 404) {
             unread = false;
+            endRetry();
             if (store.get().supported === null) patch({ supported: false, status: null });
         } else if (form === null) {
             unread = true;
+            retryLater();
         }
         return false;
     }
@@ -323,6 +351,7 @@ export function createPistonPurgeStore({
             if (typeof stopMachine === 'function') stopMachine();
             stopMachine = null;
             clearTimer();
+            endRetry();
         },
 
         forget() {
@@ -334,6 +363,7 @@ export function createPistonPurgeStore({
             form = null;
             flagged = null;
             unread = false;
+            endRetry();
             refreshAgain = false;
             endStop();
             before = null;
