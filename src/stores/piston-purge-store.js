@@ -349,6 +349,7 @@ export function createPistonPurgeStore({
             if (!stopMachine && machine && typeof machine.subscribe === 'function') {
                 stopMachine = machine.subscribe((state) => observe(readingOf(state)));
             }
+            if (form === null && unread) retryLater();
             if (store.get().supported === true) openSocket();
         },
 

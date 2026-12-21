@@ -681,6 +681,24 @@ describe('a failed first read is read again on a timer', () => {
         assert.deepEqual(clock.pending(), []);
     });
 
+    test('a failed first read before detach is read again on the timer after attach', async () => {
+        const { store, transport, machine, clock } = steadyRig([failed(503), ok(flat())]);
+        await store.load();
+        assert.deepEqual(clock.pending(), [2000]);
+        store.detach();
+        store.attach();
+        for (let i = 0; i < 5; i += 1) {
+            machine.push(heard());
+            await tick();
+        }
+        assert.equal(reads(transport).length, 1);
+        assert.deepEqual(clock.pending(), [2000]);
+        await clock.run(2000);
+        assert.equal(reads(transport).length, 2);
+        assert.equal(store.get().supported, true);
+        assert.deepEqual(clock.pending(), []);
+    });
+
     test('a failed read that ends after detach arms no timer', async () => {
         const { store, transport, clock, release } = steadyRig(['hold']);
         const loading = store.load();
