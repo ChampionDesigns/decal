@@ -24,7 +24,7 @@ const LEVER_RAMP_SPEED = 2 / MODEL_HZ;
 const CURVE_INPUT_TAU = 0.05;
 const SHOWN_PRESSURE_COEFF = 0.01;
 
-const ABSENT_KEY_SETTINGS = Object.freeze({
+export const PLAIN_STEP_SETTINGS = Object.freeze({
     curve: null,
     fTau: 0,
     fMode: 'both',
@@ -465,7 +465,7 @@ function modeOr(value, fallback) {
 }
 
 export function settingsFromStepShaper(block) {
-    const d = ABSENT_KEY_SETTINGS;
+    const d = PLAIN_STEP_SETTINGS;
     if (!block || typeof block !== 'object' || Array.isArray(block)) return { ...FIRMWARE_DEFAULT_SETTINGS };
     const points = Array.isArray(block.pump_curve) ? block.pump_curve : [];
     const curve = points
@@ -485,7 +485,7 @@ export function settingsFromStepShaper(block) {
 }
 
 function rampTimes(block, fTau, pTau) {
-    const d = ABSENT_KEY_SETTINGS;
+    const d = PLAIN_STEP_SETTINGS;
     const v1 = block.version === 1 || (block.ramp_factor !== undefined && block.ramp_factor !== null);
     const v2 = block.version === 2 || V2_ONLY_KEYS.some((key) => block[key] !== undefined && block[key] !== null);
     if (v2 || !v1) {

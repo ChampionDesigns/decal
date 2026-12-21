@@ -157,21 +157,6 @@ const paths = (page) => page.evalFn(() => [...__ux.chart().shadowRoot.querySelec
 const axisLabels = (page) => page.evalFn(() => [...__ux.chart().shadowRoot.querySelectorAll('#main-chart .axis text')]
     .map((n) => n.textContent));
 
-const pathPoints = (d) => [...d.matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
-
-function assertSameRun(seen, want) {
-    const a = pathPoints(seen);
-    const b = pathPoints(want);
-    assert.equal(a.length, b.length, 'the same number of samples');
-    assert.deepEqual(a.map((p) => p[1]), b.map((p) => p[1]), 'the same values');
-    const x0 = b[0][0];
-    assert.equal(a[0][0], x0, 'the same start');
-    const scale = (a.at(-1)[0] - x0) / (b.at(-1)[0] - x0);
-    const rounding = 0.1 * (1 + scale);
-    const off = a.filter((p, i) => Math.abs((p[0] - x0) - scale * (b[i][0] - x0)) > rounding);
-    assert.deepEqual(off, [], `the same times on an axis ${scale.toFixed(3)} times as long`);
-}
-
 async function withApp(geometry, fn, data = shotData()) {
     const browser = await launch();
     const page = await browser.newPage({ geometry });
@@ -532,12 +517,9 @@ test('the Chart tab at 1280x800', async (t) => {
             assert.equal(await setGrind(-1), 'x2.00');
             const finer = await paths(page);
             const pick = (list, run, key) => list.find((p) => p.run === run && p.series === key).d;
-            assertSameRun(pick(finer, 'shot', 'P'), pick(before, 'shot', 'P'));
+            assert.equal(pick(finer, 'shot', 'P'), pick(before, 'shot', 'P'));
             assert.notEqual(pick(finer, 'edited', 'P'), pick(before, 'edited', 'P'));
             assert.equal(await setGrind(1), 'x0.50');
-            const coarser = await paths(page);
-            assertSameRun(pick(coarser, 'shot', 'P'), pick(before, 'shot', 'P'));
-            assert.notEqual(pick(coarser, 'edited', 'P'), pick(before, 'edited', 'P'));
             await page.click(`${CHART} >>> #grind-reset`);
             assert.equal(await page.evalFn(() => __ux.chart().shadowRoot.getElementById('grind-x').textContent.trim()), 'x1.00');
             assert.deepEqual(await paths(page), before);

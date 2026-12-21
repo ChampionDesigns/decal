@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { CHART_NOT_USABLE, SHOT_SETTINGS_SOURCE, shotPlan, shotShapingBlock, shotShapingSettings } from '../src/lib/chart-shot-load.js';
-import { FIRMWARE_DEFAULT_SETTINGS, settingsFromStepShaper } from '../src/lib/shot-model.js';
+import { FIRMWARE_DEFAULT_SETTINGS, PLAIN_STEP_SETTINGS, settingsFromStepShaper } from '../src/lib/shot-model.js';
 import { parseYaml } from '../scripts/lib/yaml-subset.js';
 import { REA_ROOT } from '../scripts/lib/rea-source.js';
 import { REST_REL } from '../scripts/generate-rea-routes.js';
@@ -48,11 +48,11 @@ function withBlock(record, block) {
 
 const BASE = convertedShot(RECORDED_SHOT_IDS[2]);
 
-test('the recorded shots carry no report and no block, so they use the firmware defaults', () => {
+test('the recorded shots carry no report and no block, so they run as plain steps', () => {
     for (const id of RECORDED_SHOT_IDS) {
         const r = shotShapingSettings(convertedShot(id));
-        assert.equal(r.source, SHOT_SETTINGS_SOURCE.DEFAULT, id);
-        assert.deepEqual(r.settings, { ...FIRMWARE_DEFAULT_SETTINGS });
+        assert.equal(r.source, SHOT_SETTINGS_SOURCE.NONE, id);
+        assert.deepEqual(r.settings, { ...PLAIN_STEP_SETTINGS });
     }
 });
 
@@ -90,12 +90,12 @@ test('a report whose settings break a rule falls to the profile block', () => {
     }
 });
 
-test('a profile block that breaks a rule gives the defaults', () => {
+test('with no report a profile block that breaks a rule gives plain steps', () => {
     for (const bad of [{ ...PROFILE_BLOCK, ramp_factor: 4.02 }, { ...SPEC_BLOCK, ramp_factor: 1 }, { ...SPEC_BLOCK, flow_ramp_tau: 5.02 }]) {
         const record = withBlock(BASE, bad);
         const r = shotShapingSettings(record);
-        assert.equal(r.source, SHOT_SETTINGS_SOURCE.DEFAULT, JSON.stringify(bad));
-        assert.deepEqual(r.settings, { ...FIRMWARE_DEFAULT_SETTINGS });
+        assert.equal(r.source, SHOT_SETTINGS_SOURCE.NONE, JSON.stringify(bad));
+        assert.deepEqual(r.settings, { ...PLAIN_STEP_SETTINGS });
         assert.equal(shotShapingBlock(record), null);
     }
 });
@@ -164,12 +164,25 @@ test('the profile block is used when there is no report', () => {
     assert.equal(r.settings.pMode, 'fall');
 });
 
-test('with no report settings and no profile block the defaults are used', () => {
+test('with no report settings and no profile block the shot runs as plain steps', () => {
     const record = withReport(BASE, report(null));
     const r = shotShapingSettings(record);
-    assert.equal(r.source, SHOT_SETTINGS_SOURCE.DEFAULT);
-    assert.deepEqual(r.settings, { ...FIRMWARE_DEFAULT_SETTINGS });
-    assert.equal(shotPlan(record).settingsSource, SHOT_SETTINGS_SOURCE.DEFAULT);
+    assert.equal(r.source, SHOT_SETTINGS_SOURCE.NONE);
+    assert.deepEqual(r.settings, { ...PLAIN_STEP_SETTINGS });
+    assert.equal(shotPlan(record).settingsSource, SHOT_SETTINGS_SOURCE.NONE);
+});
+
+test('plain steps differ from the firmware defaults and match an empty block', () => {
+    assert.ok(Object.isFrozen(PLAIN_STEP_SETTINGS));
+    assert.notDeepEqual({ ...PLAIN_STEP_SETTINGS }, { ...FIRMWARE_DEFAULT_SETTINGS });
+    assert.deepEqual({ ...PLAIN_STEP_SETTINGS }, settingsFromStepShaper({}));
+});
+
+test('a recorded shot with no report and no block gets a copy of plain steps', () => {
+    const a = shotShapingSettings(BASE).settings;
+    a.fTau = 9;
+    assert.equal(PLAIN_STEP_SETTINGS.fTau, 0);
+    assert.equal(shotShapingSettings(BASE).settings.fTau, 0);
 });
 
 test('a report that is not an object is ignored', () => {
