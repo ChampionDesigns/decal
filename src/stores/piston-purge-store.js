@@ -125,13 +125,13 @@ export function createPistonPurgeStore({
     };
 
     const retryLater = () => {
-        if (cancelRetry || detached) return;
+        if (cancelRetry || detached || !reading) return;
         const ms = retries < READ_RETRY_MS.length ? READ_RETRY_MS[retries] : READ_RETRY_EVERY_MS;
         retries += 1;
         const mine = epoch;
         cancelRetry = later(() => {
             cancelRetry = null;
-            if (mine !== epoch || form !== null || !unread || detached || reads > 0) return;
+            if (mine !== epoch || form !== null || !unread || detached || reads > 0 || !reading) return;
             void refresh();
         }, ms);
     };

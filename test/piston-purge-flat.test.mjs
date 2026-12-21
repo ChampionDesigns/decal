@@ -73,6 +73,9 @@ function snapshotFeed() {
         push(raw) {
             store.set({ status: 'live', value: readMachineSnapshot(raw), receivedAt: 1 });
         },
+        stale() {
+            store.set({ ...store.get(), status: 'stale' });
+        },
     };
 }
 
@@ -549,12 +552,15 @@ describe('a failed first read is read again on a timer', () => {
 
     const steady = () => frame(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED, { pumpPurgeRequired: true });
 
-    function steadyRig(answers) {
+    const heard = () => frame(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED);
+
+    function steadyRig(answers, { silent = false } = {}) {
         const { transport, release } = heldReads(answers);
         const machine = snapshotFeed();
         const clock = handClock();
         const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: clock.later });
         store.attach();
+        if (!silent) machine.push(heard());
         return { store, transport, machine, clock, release };
     }
 
@@ -648,11 +654,13 @@ describe('a failed first read is read again on a timer', () => {
     test('a timer from before forget reads nothing when it fires late', async () => {
         const timers = [];
         const transport = routedTransport({ GET: failed(503) });
+        const machine = snapshotFeed();
         const store = createPistonPurgeStore({
-            transport, sockets: fakeSockets(), machine: snapshotFeed(),
+            transport, sockets: fakeSockets(), machine,
             later: (fn, ms) => { timers.push({ fn, ms }); return () => {}; },
         });
         store.attach();
+        machine.push(heard());
         await store.load();
         assert.deepEqual(timers.map((t) => t.ms), [2000]);
         store.forget();
@@ -721,12 +729,41 @@ describe('a failed first read is read again on a timer', () => {
             },
         };
         const clock = handClock();
-        const store = createPistonPurgeStore({ transport, sockets, machine: snapshotFeed(), later: clock.later });
+        const machine = snapshotFeed();
+        const store = createPistonPurgeStore({ transport, sockets, machine, later: clock.later });
         store.attach();
+        machine.push(heard());
         await store.load();
         assert.deepEqual(clock.pending(), [2000]);
         push(NESTED);
         assert.equal(store.get().supported, true);
         assert.deepEqual(clock.pending(), []);
+    });
+
+    test('a failed first read with no snapshot arms no timer, and the first snapshot reads again', async () => {
+        const { store, transport, machine, clock } = steadyRig([failed(500), ok(flat())], { silent: true });
+        await store.load();
+        assert.deepEqual(clock.all(), []);
+        machine.push(steady());
+        await tick();
+        await tick();
+        assert.equal(reads(transport).length, 2);
+        assert.equal(store.get().needed, true);
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('a timer that fires after the snapshot went stale reads nothing, and the next snapshot reads again', async () => {
+        const { store, transport, machine, clock } = steadyRig([failed(503), ok(flat())]);
+        await store.load();
+        assert.deepEqual(clock.pending(), [2000]);
+        machine.stale();
+        await clock.run(2000);
+        assert.equal(reads(transport).length, 1);
+        assert.deepEqual(clock.pending(), []);
+        machine.push(steady());
+        await tick();
+        await tick();
+        assert.equal(reads(transport).length, 2);
+        assert.equal(store.get().needed, true);
     });
 });
