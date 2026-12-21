@@ -189,12 +189,22 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 near(box.height, hitMin, 'the cell is --ui-hit-min tall, from #3\'s plain form');
                 await assertHitFloor(page, cell('dose', 0), { mode: 'box' });
                 const overlay = await page.computed(cell('dose', 0),
-                    ['position', 'top', 'right', 'bottom', 'left'], { pseudo: '::before' });
+                    ['content', 'position', 'top', 'right', 'bottom', 'left'], { pseudo: '::before' });
+                assert.notEqual(overlay.content, 'none', 'the cell carries a hit overlay');
                 assert.equal(overlay.position, 'absolute', 'the overlay takes no room in the layout');
                 for (const side of ['top', 'right', 'bottom', 'left']) {
                     assert.ok(parseFloat(overlay[side]) <= 0.01,
                         `the overlay ${side} inset is ${overlay[side]}: it may grow past the cell, never into it`);
                 }
+
+                await page.setStyle('#dose', {
+                    '--_ui-hit-room-block-start': '6px',
+                    '--_ui-hit-room-inline-start': '6px',
+                });
+                const grown = await page.computed(cell('dose', 0), ['top', 'left'], { pseudo: '::before' });
+                assert.ok(parseFloat(grown.top) <= -5.99 && parseFloat(grown.left) <= -5.99,
+                    `given room, the overlay grows into it: ${JSON.stringify(grown)}`);
+                near((await page.box(cell('dose', 0))).height, box.height, 'the room does not move the cell box');
             }));
 
         test('CONTAINER FLOOR: squeezed to 240px the row shrinks its cells, clips nothing and keeps the touch floor',

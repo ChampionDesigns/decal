@@ -57,10 +57,22 @@ const near = (got, want, what, tol = 0.51) => assert.ok(
 
 const INNER_RADIUS = 'calc(var(--ui-radius) - var(--ui-border-w))';
 
-async function assertStartRadius(page, selector, first, what) {
-    const got = parseFloat(await page.prop(selector, 'border-top-left-radius'));
-    const want = first ? parseFloat(await page.resolveValue(INNER_RADIUS, 'border-top-left-radius')) : 0;
-    near(got, want, `${what}: the start corner follows the cell position, not its state`);
+const CORNERS = {
+    'border-top-left-radius': 'first',
+    'border-bottom-left-radius': 'first',
+    'border-top-right-radius': 'last',
+    'border-bottom-right-radius': 'last',
+};
+
+async function assertCorners(page, selector, index, count, what) {
+    const got = await page.computed(selector, Object.keys(CORNERS));
+    const inner = parseFloat(await page.resolveValue(INNER_RADIUS, 'border-top-left-radius'));
+    assert.ok(inner > 0, 'the inner radius is a real corner');
+    for (const [corner, end] of Object.entries(CORNERS)) {
+        const atEnd = end === 'first' ? index === 0 : index === count - 1;
+        near(parseFloat(got[corner]), atEnd ? inner : 0,
+            `${what} ${corner}: the corner follows the cell position, not its state`);
+    }
 }
 
 const NON_DIAL_PROPERTIES = [
@@ -279,11 +291,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.settle(2);
 
                 const compared = [...NON_DIAL_PROPERTIES, 'font-weight']
-                    .filter((k) => k !== 'border-top-left-radius');
+                    .filter((k) => !(k in CORNERS));
                 const selected = await page.computed(cell(0), compared);
                 const resting = await page.computed(cell(1), compared);
-                await assertStartRadius(page, cell(0), true, 'the selected first cell');
-                await assertStartRadius(page, cell(1), false, 'the resting second cell');
+                const count = await page.count(`${BANK} >>> .item`);
+                await assertCorners(page, cell(0), 0, count, 'the selected first cell');
+                await assertCorners(page, cell(1), 1, count, 'the resting second cell');
                 assert.deepEqual(selected, resting,
                     'a property outside the five dials distinguishes selected from resting — that is a private "selected" look, which #36 forbids by name');
                 await page.setToken('--ui-selected-weight', null);
