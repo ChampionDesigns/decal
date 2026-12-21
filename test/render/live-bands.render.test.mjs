@@ -825,6 +825,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                             covered.push(hit.covered);
                             continue;
                         }
+                        if (!hit.tested) {
+                            bad.push(`${path} ${el.tagName.toLowerCase()}: no point of its square is on the screen`);
+                            continue;
+                        }
                         measured += 1;
                         if (hit.misses.length) {
                             bad.push(`${path} ${el.tagName.toLowerCase()} ${hit.box.w}x${hit.box.h}: `
