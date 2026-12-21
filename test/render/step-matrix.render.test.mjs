@@ -36,6 +36,24 @@ const designBox = async (page, selector) => {
     return Object.fromEntries(Object.entries(box).map(([key, value]) => [key, value / scale]));
 };
 
+const stealOnlyTheScrollbar = async (page) => {
+    const at = async (height) => {
+        await page.setStyle('#stage', { 'block-size': `${height}px` });
+        await page.settle(4);
+        const m = await page.metrics(EDITOR.matrix);
+        return { height, m, miss: m.scrollHeight - m.clientHeight - m.scrollbarBlock / 2 };
+    };
+    let a = await at(900);
+    let b = await at(1000);
+    for (let i = 0; i < 6 && Math.abs(b.miss) > b.m.scrollbarBlock / 4; i += 1) {
+        const slope = (b.miss - a.miss) / (b.height - a.height);
+        if (!Number.isFinite(slope) || slope === 0) break;
+        a = b;
+        b = await at(Math.round(b.height - b.miss / slope));
+    }
+    return b.m;
+};
+
 const matrixVar = async (page, name) => px(await page.evalFn(
     (sel, n) => getComputedStyle(window.__h.need(sel)).getPropertyValue(n).trim(),
     EDITOR.matrix, name,
@@ -255,20 +273,21 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('E1: with a horizontal scrollbar stealing height, the ACTION ROW is not clipped',
             () => mounted(async (page) => {
                 await setEditorWidth(page, '600px');
-                await page.setStyle('#stage', { 'block-size': '900px' });
-                await page.settle(4);
-                const m = await page.metrics(EDITOR.matrix);
+                const m = await stealOnlyTheScrollbar(page);
                 assert.ok(m.scrollbarBlock > 0,
                     'the trap needs a classic horizontal scrollbar to be live at all');
-                assert.ok(m.scrollHeight > m.clientHeight,
-                    'and the matrix must scroll vertically, so the last row sits under the scrollbar');
+                const over = m.scrollHeight - m.clientHeight;
+                assert.ok(over > 0 && over <= m.scrollbarBlock,
+                    'and the stolen height must be what makes the matrix scroll vertically: '
+                    + `it overflows by ${over} with a ${m.scrollbarBlock} scrollbar`);
 
                 await scrollMatrix(page, { top: 'max' });
                 const host = await page.box(EDITOR.matrix);
                 const port = host.bottom - m.scrollbarBlock * await page.fitScale();
+                const devicePixel = 1 / geometry.deviceScaleFactor;
                 for (let i = 0; i < 6; i += 1) {
                     const action = await page.box(matrixCell('actions', i));
-                    assert.ok(action.bottom <= port + 0.5,
+                    assert.ok(action.bottom <= port + Math.max(0.5, devicePixel),
                         `step ${i}: the action row (bottom ${action.bottom}) is inside the `
                         + `scrollport (${port}) — E1 is the horizontal scrollbar cutting it`);
                     assert.ok(action.height > 0, 'and it has a box at all');
