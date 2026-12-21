@@ -361,7 +361,6 @@ export function createAppBoot({
     });
     const pistonPurge = createPistonPurgeStore({
         transport,
-        sockets,
         machine: live.feed(FEED.MACHINE),
         requestIdle: async () => (await machineState.request(MACHINE_STATE.IDLE)).status === REQUEST_STATUS.SENT,
         later,

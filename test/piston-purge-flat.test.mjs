@@ -38,17 +38,6 @@ function routedTransport(answers) {
     };
 }
 
-function fakeSockets() {
-    const opened = [];
-    return {
-        opened,
-        channel(spec) {
-            opened.push(spec);
-            return { subscribe() { return () => {}; } };
-        },
-    };
-}
-
 function fakeLater() {
     const timers = [];
     return {
@@ -83,16 +72,15 @@ const tick = () => new Promise((done) => { setImmediate(done); });
 
 function rig({ get = ok(flat()), put = ok(null), post = ok({ requestSent: true }, 202) } = {}) {
     const transport = routedTransport({ GET: get, PUT: put, POST: post });
-    const sockets = fakeSockets();
     const machine = snapshotFeed();
     const clock = fakeLater();
     const machineState = createMachineStateStore({ transport });
     const store = createPistonPurgeStore({
-        transport, sockets, machine, later: clock.later,
+        transport, machine, later: clock.later,
         requestIdle: async () => (await machineState.request(MACHINE_STATE.IDLE)).status === 'sent',
     });
     store.attach();
-    return { store, transport, sockets, machine, clock };
+    return { store, transport, machine, clock };
 }
 
 const writes = (transport) => transport.calls.filter((c) => c.method !== 'GET');
@@ -173,15 +161,12 @@ describe('the short substate names', () => {
 });
 
 describe('a server with the flat status body', () => {
-    test('the page shows, and no purge socket opens', async () => {
-        const { store, transport, sockets } = rig();
+    test('the page shows', async () => {
+        const { store, transport } = rig();
         await store.load();
         assert.equal(reads(transport)[0].path.endsWith('/machine/pistonPurge'), true);
         assert.equal(store.get().supported, true);
         assert.equal(store.get().status.cause, 'transport');
-        assert.equal(sockets.opened.length, 0);
-        store.attach();
-        assert.equal(sockets.opened.length, 0);
     });
 
     test('a 404 on the status read is unsupported, and Start sends nothing', async () => {
@@ -193,13 +178,12 @@ describe('a server with the flat status body', () => {
     });
 
     test('a flat body with a code it cannot read keeps the page, with no status', async () => {
-        const { store, transport, machine, sockets } = rig({ get: ok(flat({ cause: 300 })) });
+        const { store, transport, machine } = rig({ get: ok(flat({ cause: 300 })) });
         machine.push(frame(MACHINE_STATE.IDLE, S.READY, { pumpPurgeRequired: true }));
         await store.load();
         assert.equal(store.get().supported, true);
         assert.equal(store.get().status, null);
         assert.equal(store.get().needed, true);
-        assert.equal(sockets.opened.length, 0);
         await store.start();
         assert.deepEqual(writes(transport).map((c) => c.method), ['PUT']);
     });
@@ -366,25 +350,11 @@ describe('a first status read that fails', () => {
         };
     };
 
-    function closingSockets() {
-        const opened = [];
-        let closed = 0;
-        return {
-            opened,
-            closed: () => closed,
-            channel(spec) {
-                opened.push(spec);
-                return { subscribe() { return () => { closed += 1; }; } };
-            },
-        };
-    }
-
     for (const code of [500, 503, 504]) {
         test(`a ${code} first, then a flat body: the next snapshot change reads again and shows the need`, async () => {
             const transport = routedTransport({ GET: thenAnswer(code, flat()), PUT: ok(null) });
-            const sockets = closingSockets();
             const machine = snapshotFeed();
-            const store = createPistonPurgeStore({ transport, sockets, machine, later: fakeLater().later });
+            const store = createPistonPurgeStore({ transport, machine, later: fakeLater().later });
             store.attach();
             await store.load();
             assert.equal(store.get().supported, null);
@@ -397,24 +367,20 @@ describe('a first status read that fails', () => {
             assert.equal(store.get().supported, true);
             assert.equal(store.get().needed, true);
             assert.equal(isPistonPurgeNeeded(store.get(), MACHINE_STATE.IDLE), true);
-            assert.equal(sockets.closed(), sockets.opened.length);
         });
     }
 
-    test('a failed first read on the nested form also reads again, and its socket stays open', async () => {
+    test('a failed first read on the nested form also reads again', async () => {
         const transport = routedTransport({ GET: thenAnswer(503, NESTED) });
-        const sockets = closingSockets();
         const machine = snapshotFeed();
-        const store = createPistonPurgeStore({ transport, sockets, machine, later: fakeLater().later });
+        const store = createPistonPurgeStore({ transport, machine, later: fakeLater().later });
         store.attach();
         await store.load();
-        assert.equal(sockets.opened.length, 1);
         machine.push(frame(MACHINE_STATE.IDLE, S.READY));
         await tick();
         await tick();
         assert.equal(reads(transport).length, 2);
         assert.equal(store.get().supported, true);
-        assert.equal(sockets.closed(), 0);
     });
 
     test('a snapshot before the first read ends starts no second read', async () => {
@@ -422,7 +388,7 @@ describe('a first status read that fails', () => {
         const gate = new Promise((done) => { release = done; });
         const transport = routedTransport({ GET: async () => { await gate; return ok(flat()); } });
         const machine = snapshotFeed();
-        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        const store = createPistonPurgeStore({ transport, machine, later: fakeLater().later });
         store.attach();
         const loading = store.load();
         machine.push(frame(MACHINE_STATE.IDLE, S.READY, { pumpPurgeRequired: true }));
@@ -437,7 +403,7 @@ describe('a first status read that fails', () => {
     test('a second 404 after a reconnect starts no more reads', async () => {
         const transport = routedTransport({ GET: failed(404) });
         const machine = snapshotFeed();
-        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        const store = createPistonPurgeStore({ transport, machine, later: fakeLater().later });
         store.attach();
         await store.load();
         await store.load();
@@ -450,7 +416,7 @@ describe('a first status read that fails', () => {
         let count = 0;
         const transport = routedTransport({ GET: () => { count += 1; return failed(count === 1 ? 503 : 404); } });
         const machine = snapshotFeed();
-        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        const store = createPistonPurgeStore({ transport, machine, later: fakeLater().later });
         store.attach();
         await store.load();
         machine.push(frame(MACHINE_STATE.IDLE, S.READY, { pumpPurgeRequired: null }));
@@ -473,7 +439,7 @@ describe('a first status read that fails', () => {
             },
         });
         const machine = snapshotFeed();
-        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        const store = createPistonPurgeStore({ transport, machine, later: fakeLater().later });
         store.attach();
         await store.load();
         machine.push(frame(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED, { pumpPurgeRequired: true }));
@@ -488,7 +454,7 @@ describe('a first status read that fails', () => {
         const gate = new Promise((done) => { release = done; });
         const transport = routedTransport({ GET: async () => { await gate; return failed(503); } });
         const machine = snapshotFeed();
-        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        const store = createPistonPurgeStore({ transport, machine, later: fakeLater().later });
         store.attach();
         const loading = store.load();
         store.forget();
@@ -502,7 +468,7 @@ describe('a first status read that fails', () => {
     test('a 404 first read stays unsupported, and snapshot changes read nothing more', async () => {
         const transport = routedTransport({ GET: failed(404) });
         const machine = snapshotFeed();
-        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: fakeLater().later });
+        const store = createPistonPurgeStore({ transport, machine, later: fakeLater().later });
         store.attach();
         await store.load();
         machine.push(frame(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED, { pumpPurgeRequired: true }));
@@ -558,7 +524,7 @@ describe('a failed first read is read again on a timer', () => {
         const { transport, release } = heldReads(answers);
         const machine = snapshotFeed();
         const clock = handClock();
-        const store = createPistonPurgeStore({ transport, sockets: fakeSockets(), machine, later: clock.later });
+        const store = createPistonPurgeStore({ transport, machine, later: clock.later });
         store.attach();
         if (!silent) machine.push(heard());
         return { store, transport, machine, clock, release };
@@ -656,7 +622,7 @@ describe('a failed first read is read again on a timer', () => {
         const transport = routedTransport({ GET: failed(503) });
         const machine = snapshotFeed();
         const store = createPistonPurgeStore({
-            transport, sockets: fakeSockets(), machine,
+            transport, machine,
             later: (fn, ms) => { timers.push({ fn, ms }); return () => {}; },
         });
         store.attach();
@@ -812,22 +778,12 @@ describe('a failed first read is read again on a timer', () => {
         assert.equal(store.get().supported, true);
     });
 
-    test('a nested body from the purge socket stops the timer', async () => {
-        const transport = routedTransport({ GET: failed(503) });
-        let push = null;
-        const sockets = {
-            channel() {
-                return { subscribe(fn) { push = fn; return () => {}; } };
-            },
-        };
-        const clock = handClock();
-        const machine = snapshotFeed();
-        const store = createPistonPurgeStore({ transport, sockets, machine, later: clock.later });
-        store.attach();
-        machine.push(heard());
+    test('a nested body on the timer read stops the timer', async () => {
+        const { store, transport, clock } = steadyRig([failed(503), ok(NESTED)]);
         await store.load();
         assert.deepEqual(clock.pending(), [2000]);
-        push(NESTED);
+        await clock.run(2000);
+        assert.equal(reads(transport).length, 2);
         assert.equal(store.get().supported, true);
         assert.deepEqual(clock.pending(), []);
     });

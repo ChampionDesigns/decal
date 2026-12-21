@@ -133,7 +133,25 @@ MANAGE_DENIALS = {
     "invalid": (401, "Invalid token"),
     "scope": (403, f"Token is not scoped for {MANAGE_SCOPE}"),
 }
-UNTRUSTED_ORIGIN = "Extension management is not allowed from this browser origin"
+MANAGE_REMEDIES = {
+    "missing": ('Protected mode is on (Settings > Security on the device). Send '
+                '"Authorization: Bearer <token>" with an extensions:manage token created '
+                'under Settings > Security > API tokens ("Manage plugins and skins"), or '
+                'turn protected mode off there'),
+    "invalid": ('The token is unknown or was revoked. Create a new extensions:manage token '
+                'under Settings > Security > API tokens ("Manage plugins and skins") on the '
+                'device'),
+    "scope": ('This token lacks the extensions:manage scope. Create one with "Manage '
+              'plugins and skins" under Settings > Security > API tokens on the device, '
+              'or turn protected mode off there'),
+}
+UNTRUSTED_ORIGIN = "This API does not accept requests from this browser origin"
+UNTRUSTED_ORIGIN_REMEDY = (
+    'Call the API from a page the device serves (a skin, a plugin page or the '
+    'API docs) on the address this request was sent to. A page on another '
+    'origin, such as a skin development server, must proxy the API and remove '
+    'the Origin header; see "Connect to gateway during development" in '
+    'doc/Skins.md')
 SERVER_STOP = ("POST", "/api/v1/webui/server/stop")
 
 
@@ -429,7 +447,7 @@ def manage_denial(verb: str, path: str, authorization: str | None,
     else:
         key = "invalid"
     status, error = MANAGE_DENIALS[key]
-    return status, json.dumps({"error": error}).encode()
+    return status, json.dumps({"error": error, "remedy": MANAGE_REMEDIES[key]}).encode()
 
 
 def origin_denial(verb: str, path: str, origin: str | None, protect: dict | None,
@@ -454,7 +472,7 @@ def origin_denial(verb: str, path: str, origin: str | None, protect: dict | None
         port = None
     if port == own_port:
         return None
-    return 403, json.dumps({"error": UNTRUSTED_ORIGIN}).encode()
+    return 403, json.dumps({"error": UNTRUSTED_ORIGIN, "remedy": UNTRUSTED_ORIGIN_REMEDY}).encode()
 
 
 def write_response(path: str, verb: str) -> tuple[int, bytes, str]:
@@ -754,7 +772,7 @@ if __name__ == "__main__":
               "\n                       idle | pre-shot | in-shot | post-shot"
               "\n  --ws-script FILE     the full run script (timeline, and the values no"
               "\n                       recording carries: waterLevels, shotSettings,"
-              "\n                       pistonPurge, devices.pendingAmbiguity)"
+              "\n                       devices.pendingAmbiguity)"
               "\n  --ws-sensors MODE    absent (default: unknown id -> error + close) |"
               "\n                       derived (the estimator's recorded channels)"
               "\n  --ws-scale MODE      derived (default) | absent"

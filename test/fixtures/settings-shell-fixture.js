@@ -186,7 +186,6 @@ let themeRoot = null;
  * is a different thing from a machine reporting `idle`. A frame held after its source went
  * away carries the feed's own `stale` status, as the real feed store does. */
 const machineFeedListeners = new Set();
-const pistonPurgeChannels = new Set();
 let pistonPurge = null;
 const pistonPurgeTimers = new Set();
 const machineFeedState = () => {
@@ -404,17 +403,8 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
     const feedback = createFeedbackStore({ transport });
     const scaleConnect = createScaleConnectStore({ transport });
     const machineState = createMachineStateStore({ transport });
-    pistonPurgeChannels.clear();
     pistonPurge = createPistonPurgeStore({
         transport,
-        sockets: {
-            channel: () => ({
-                subscribe(listener) {
-                    pistonPurgeChannels.add(listener);
-                    return () => pistonPurgeChannels.delete(listener);
-                },
-            }),
-        },
         machine: {
             get: () => machineFeedState(),
             subscribe: (listener) => {
@@ -2077,11 +2067,7 @@ const api = {
     async pistonPurge(body, { post = null } = {}) {
         SERVER.pistonPurge = JSON.parse(JSON.stringify(body));
         SERVER.pistonPurgePost = post;
-        if (pistonPurgeChannels.size === 0) {
-            await pistonPurge.load();
-        } else {
-            for (const listener of [...pistonPurgeChannels]) listener(JSON.parse(JSON.stringify(body)));
-        }
+        await pistonPurge.load();
         await settle();
         return { supported: pistonPurge.get().supported, phase: pistonPurge.get().phase };
     },

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The WebSocket half of the offline mock — the eleven `/ws/v1/*` channels, as data.
+"""The WebSocket half of the offline mock — the ten `/ws/v1/*` channels, as data.
 
 WHY THIS EXISTS, measured: "The biggest
 remaining hole, stated not papered over … the contract check is closed for REST and open for
@@ -62,7 +62,6 @@ TABLE_PATH = REPO / "src" / "data" / "CONTRACTS.json"
 NAMES_JS = REPO / "src" / "data" / "rea-names.js"
 FEED_READERS_JS = REPO / "src" / "stores" / "feed-readers.js"
 DEVICES_JS = REPO / "src" / "data" / "rea-devices.js"
-PISTON_PURGE_JS = REPO / "src" / "stores" / "piston-purge-store.js"
 
 #: The longest of the three recorded shots — 426 measurement frames, 28.3 s, one real
 #: espresso ending at 35.97 g. `api__v1__shots__latest.json` is the FLAT summary shape with
@@ -222,18 +221,6 @@ SPECS = {
                       "finds nothing — so the channel is silent until a run script or the "
                       "bench supplies one. mm->mL is skin-side and is not done here.",
     },
-    "pistonPurge": {
-        "path": "/ws/v1/machine/pistonPurge",
-        "source": "unsourced",
-        "required": ["supported", "status"],
-        "optional": [],
-        "forbidden": [],
-        "reader": PISTON_PURGE_JS,
-        "derivation": "De1Handler._pistonPurgeJson (de1handler.dart:867-873): supported, "
-                      "and status as PistonPurgeStatus.toJson or null. No fixture records "
-                      "a Piston Purge status, so the channel is silent until a run script "
-                      "supplies one.",
-    },
     "devices": {
         "path": "/ws/v1/devices",
         "source": "recorded+session",
@@ -312,7 +299,7 @@ UPGRADED_ROWS = [k for k in SPECS if k != "pluginEndpoint"]
 
 
 def socket_rows(table_path: pathlib.Path = TABLE_PATH) -> list[dict]:
-    """The eleven socket rows of the contract table. One table, no fallback."""
+    """The ten socket rows of the contract table. One table, no fallback."""
     table = json.loads(table_path.read_text())
     rows = table.get("sockets")
     if not rows:
@@ -456,7 +443,6 @@ class Script:
         # Values no recording carries. None means SILENT, and silent is the default.
         self.water_levels = doc.get("waterLevels")
         self.shot_settings = doc.get("shotSettings")
-        self.piston_purge = doc.get("pistonPurge")
         self.pending_ambiguity = (doc.get("devices") or {}).get("pendingAmbiguity")
         self.connected_ids = (doc.get("devices") or {}).get("connected")
         self.machine_has_autonomous_saw = bool(doc.get("machineHasAutonomousSAW", False))
@@ -551,11 +537,9 @@ class Session:
         }
         self.water_levels = script.water_levels
         self.shot_settings = script.shot_settings
-        self.piston_purge = script.piston_purge
         self.revision = {"devices": 1, "display": 1, "update": 1,
                          "waterLevels": 1 if self.water_levels else 0,
-                         "shotSettings": 1 if self.shot_settings else 0,
-                         "pistonPurge": 1 if self.piston_purge else 0}
+                         "shotSettings": 1 if self.shot_settings else 0}
         #: what the run never had a source for, reported at shutdown
         self.silent: set[str] = set()
 
@@ -959,14 +943,6 @@ class ShotSettingsChannel(_StateChannel):
         return dict(self.session.shot_settings) if self.session.shot_settings else None
 
 
-class PistonPurgeChannel(_StateChannel):
-    row_id = "pistonPurge"
-    key = "pistonPurge"
-
-    def _value(self):
-        return dict(self.session.piston_purge) if self.session.piston_purge else None
-
-
 class SensorChannel(_Playback):
     """One sensor id.
 
@@ -1009,8 +985,6 @@ def channel_for(path: str, session: Session, replay: ShotReplay, now: float) -> 
         return ShotSettingsChannel(session)
     if row == "waterLevels":
         return WaterLevelsChannel(session)
-    if row == "pistonPurge":
-        return PistonPurgeChannel(session)
     if row == "devices":
         return DevicesChannel(session)
     if row == "display":

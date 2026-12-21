@@ -50,6 +50,22 @@ describe('the enum comes from ReaPrime', () => {
     });
 });
 
+describe('the Piston Purge substates under both names', () => {
+    test('each served purge name and each older name is a substate', async () => {
+        const { MACHINE_SUBSTATES: SERVED } = await import('../src/data/machine-state.generated.js');
+        const { OLDER_PURGE_SUBSTATE } = await import('../src/data/machine-state.js');
+        const served = SERVED.filter((name) => name.startsWith('purge'));
+        assert.equal(served.length, 15);
+        for (const name of served) assert.equal(isMachineSubstate(name), true, name);
+        for (const name of Object.values(OLDER_PURGE_SUBSTATE)) {
+            assert.equal(isMachineSubstate(name), true, name);
+            assert.equal(SERVED.includes(name), false, name);
+        }
+        assert.equal(MACHINE_SUBSTATE.PURGE_FILL, 'purgeFill');
+        assert.equal(MACHINE_SUBSTATE.PISTON_PURGE_FILL, 'pistonPurgeFill');
+    });
+});
+
 describe('the names the hand copy invented', () => {
     test("'ready' is not a state in either direction", () => {
         assert.equal(isMachineState('ready'), false);
