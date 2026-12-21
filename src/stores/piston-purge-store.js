@@ -132,11 +132,11 @@ export function createPistonPurgeStore({
 
     const takeBody = (body) => {
         if (!body || typeof body !== 'object') return;
-        const flat = Object.hasOwn(body, 'supported') ? null : flatPurgeStatus(body);
+        const flat = !Object.hasOwn(body, 'supported') && Object.hasOwn(body, 'required');
         form = flat ? FORM.FLAT : FORM.NESTED;
         flagged = flat && reading ? reading.required : null;
-        const supported = flat !== null || body.supported === true;
-        const status = flat ?? (supported ? statusOf(body) : null);
+        const supported = flat || body.supported === true;
+        const status = flat ? flatPurgeStatus(body) : (supported ? statusOf(body) : null);
         patch({ supported, status });
         const current = store.get();
         const outcome = resultOf(status);

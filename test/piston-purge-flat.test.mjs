@@ -187,6 +187,18 @@ describe('a server with the flat status body', () => {
         assert.equal(writes(transport).length, 0);
     });
 
+    test('a flat body with a code it cannot read keeps the page, with no status', async () => {
+        const { store, transport, machine, sockets } = rig({ get: ok(flat({ cause: 300 })) });
+        machine.push(frame(MACHINE_STATE.IDLE, S.READY, { pumpPurgeRequired: true }));
+        await store.load();
+        assert.equal(store.get().supported, true);
+        assert.equal(store.get().status, null);
+        assert.equal(store.get().needed, true);
+        assert.equal(sockets.opened.length, 0);
+        await store.start();
+        assert.deepEqual(writes(transport).map((c) => c.method), ['PUT']);
+    });
+
     test('Start sends one state request, a null 200 is sent, and the next read shows the stage', async () => {
         let answer = flat({ required: true });
         const { store, transport, machine } = rig({ get: () => ok(answer) });
