@@ -56,7 +56,31 @@ export const OUTCOME = Object.freeze({
 export const UNKNOWN_OUTCOME = Object.freeze({ kind: OUTCOME.UNKNOWN, result: null });
 export const STOPPED_OUTCOME = Object.freeze({ kind: OUTCOME.RESULT, result: 'stopped' });
 
-export function nextStep(previous, substate) {
+const SHORT_SUBSTATES = Object.freeze({
+    purgeCheck: S.PISTON_PURGE_CHECK,
+    purgeOpen: S.PISTON_PURGE_OPEN,
+    purgeFill: S.PISTON_PURGE_FILL,
+    purgeFast: S.PISTON_PURGE_FAST,
+    purgeBottom: S.PISTON_PURGE_BOTTOM,
+    purgeRetractM1: S.PISTON_PURGE_RETRACT_M1,
+    purgeWalkM1: S.PISTON_PURGE_WALK_M1,
+    purgeSeatM1: S.PISTON_PURGE_SEAT_M1,
+    purgeRetractM2: S.PISTON_PURGE_RETRACT_M2,
+    purgeWalkM2: S.PISTON_PURGE_WALK_M2,
+    purgeSeatM2: S.PISTON_PURGE_SEAT_M2,
+    purgeRetractSlow: S.PISTON_PURGE_RETRACT_SLOW,
+    purgeFlush: S.PISTON_PURGE_FLUSH,
+    purgeDone: S.PISTON_PURGE_DONE,
+});
+
+export function purgeSubstate(substate) {
+    return typeof substate === 'string' && Object.hasOwn(SHORT_SUBSTATES, substate)
+        ? SHORT_SUBSTATES[substate]
+        : substate;
+}
+
+export function nextStep(previous, named) {
+    const substate = purgeSubstate(named);
     if (substate === S.PISTON_PURGE_DONE) return PURGE_STEPS;
     if (typeof substate !== 'string') return previous;
     const from = Math.max(0, previous);
@@ -144,4 +168,37 @@ export const CAUSE_WORDS = Object.freeze({
 
 export function causeLabel(cause) {
     return Object.hasOwn(CAUSE_WORDS, cause) ? CAUSE_WORDS[cause] : null;
+}
+
+const CAUSE_NAMES = Object.freeze(['none', 'transport', 'reserved', 'reserved', 'service', 'readError']);
+
+const STAGE_NAMES = Object.freeze([
+    null, 'check', 'open', 'fill', 'fast', 'bottom', 'retractM1', 'walkM1', 'seatM1',
+    'retractM2', 'walkM2', 'seatM2', 'retractSlow', 'flush', 'done',
+]);
+
+const RESULT_NAMES = Object.freeze([
+    'none', 'done', 'timeLimit', 'stopped', 'interrupted', 'needsSetup', 'notReady', 'oldFirmware',
+    'stepFailed', 'overPressure', 'outletBlocked', 'sensorFault', 'lowWater', 'pumpFault',
+]);
+
+const isByte = (value) => Number.isInteger(value) && value >= 0 && value <= 0xFF;
+
+const nameOf = (names, code) => (code < names.length ? names[code] : `unknown (${code})`);
+
+export function flatPurgeStatus(body) {
+    if (!body || typeof body !== 'object' || typeof body.required !== 'boolean') return null;
+    const { cause, stage, lastResult } = body;
+    if (!isByte(cause) || !isByte(stage) || !isByte(lastResult)) return null;
+    const flag = body.required ? 1 : 0;
+    return {
+        purgeRequired: body.required,
+        cause: nameOf(CAUSE_NAMES, cause),
+        causeCode: cause,
+        stage: nameOf(STAGE_NAMES, stage),
+        stageCode: stage,
+        lastResult: nameOf(RESULT_NAMES, lastResult),
+        lastResultCode: lastResult,
+        raw: (flag | (cause << 8) | (stage << 16) | (lastResult << 24)) >>> 0,
+    };
 }
