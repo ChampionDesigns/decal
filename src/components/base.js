@@ -231,6 +231,10 @@ export class RowGapShare {
         }
     }
 
+    hostConnected() {
+        if (this.#host.hasUpdated) this.hostUpdated();
+    }
+
     hostDisconnected() {
         this.#watch?.disconnect();
         this.#watch = null;
