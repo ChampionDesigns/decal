@@ -89,6 +89,8 @@ export function createPistonPurgeStore({
     let unread = false;
     let retries = 0;
     let cancelRetry = null;
+    let detached = false;
+    let reads = 0;
     let refreshing = false;
     let refreshAgain = false;
     let reading = null;
@@ -123,13 +125,13 @@ export function createPistonPurgeStore({
     };
 
     const retryLater = () => {
-        if (cancelRetry) return;
+        if (cancelRetry || detached) return;
         const ms = retries < READ_RETRY_MS.length ? READ_RETRY_MS[retries] : READ_RETRY_EVERY_MS;
         retries += 1;
         const mine = epoch;
         cancelRetry = later(() => {
             cancelRetry = null;
-            if (mine !== epoch || form !== null || !unread) return;
+            if (mine !== epoch || form !== null || !unread || detached || reads > 0) return;
             void refresh();
         }, ms);
     };
@@ -267,9 +269,11 @@ export function createPistonPurgeStore({
     async function readStatus() {
         const mine = epoch;
         let result;
+        reads += 1;
         try {
             result = await callRoute(transport, 'getMachinePistonPurge');
         } catch (error) {
+            reads -= 1;
             if (log && log.warn) log.warn(`piston purge read threw: ${error && error.message}`);
             if (mine === epoch && form === null) {
                 unread = true;
@@ -277,8 +281,9 @@ export function createPistonPurgeStore({
             }
             return false;
         }
+        reads -= 1;
         if (mine !== epoch) return false;
-        if (result.ok) {
+        if (result.ok && result.data && typeof result.data === 'object') {
             takeBody(result.data);
             return true;
         }
@@ -340,6 +345,7 @@ export function createPistonPurgeStore({
         },
 
         attach() {
+            detached = false;
             if (!stopMachine && machine && typeof machine.subscribe === 'function') {
                 stopMachine = machine.subscribe((state) => observe(readingOf(state)));
             }
@@ -347,6 +353,7 @@ export function createPistonPurgeStore({
         },
 
         detach() {
+            detached = true;
             closeSocket();
             if (typeof stopMachine === 'function') stopMachine();
             stopMachine = null;

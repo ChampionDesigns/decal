@@ -673,6 +673,45 @@ describe('a failed first read is read again on a timer', () => {
         assert.deepEqual(clock.pending(), []);
     });
 
+    test('a failed read that ends after detach arms no timer', async () => {
+        const { store, transport, clock, release } = steadyRig(['hold']);
+        const loading = store.load();
+        await tick();
+        store.detach();
+        release(failed(503));
+        await loading;
+        assert.deepEqual(clock.all(), []);
+        assert.equal(reads(transport).length, 1);
+    });
+
+    test('the timer starts no read while a load read is in flight', async () => {
+        const { store, transport, clock, release } = steadyRig([failed(503), 'hold', ok(flat())]);
+        await store.load();
+        assert.deepEqual(clock.pending(), [2000]);
+        const loading = store.load();
+        await tick();
+        assert.equal(reads(transport).length, 2);
+        await clock.run(2000);
+        assert.equal(reads(transport).length, 2);
+        release(failed(503));
+        await loading;
+        assert.deepEqual(clock.pending(), [4000]);
+        await clock.run(4000);
+        assert.equal(reads(transport).length, 3);
+        assert.equal(store.get().supported, true);
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('a first read that answers 200 with no body is read again on the timer', async () => {
+        const { store, transport, clock } = steadyRig([ok(null), ok(flat())]);
+        await store.load();
+        assert.equal(store.get().supported, null);
+        assert.deepEqual(clock.pending(), [2000]);
+        await clock.run(2000);
+        assert.equal(reads(transport).length, 2);
+        assert.equal(store.get().supported, true);
+    });
+
     test('a nested body from the purge socket stops the timer', async () => {
         const transport = routedTransport({ GET: failed(503) });
         let push = null;
