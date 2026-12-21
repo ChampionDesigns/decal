@@ -30,13 +30,65 @@ export class LiveFoot extends UiElement {
             min-block-size: 0;
         }
 
+        .band[data-natural] {
+            block-size: max-content;
+        }
+
+        .band.scrolls {
+            overflow: auto;
+        }
+
         ::slotted(*) {
             margin: 0;
         }
     `];
 
+    static properties = {
+        scrolls: { state: true },
+    };
+
+    #watch = null;
+
+    constructor() {
+        super();
+        this.scrolls = false;
+    }
+
+    connectedCallback() {
+        super.connectedCallback();
+        if (this.hasUpdated) this.#observe();
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this.#watch?.disconnect();
+        this.#watch = null;
+    }
+
+    firstUpdated() {
+        this.#observe();
+    }
+
+    #observe() {
+        this.#watch ??= new ResizeObserver(() => this.#measure());
+        this.#watch.disconnect();
+        const band = this.renderRoot.querySelector('.band');
+        this.#watch.observe(band);
+        for (const item of this.renderRoot.querySelector('slot').assignedElements()) this.#watch.observe(item);
+    }
+
+    #measure() {
+        const band = this.renderRoot.querySelector('.band');
+        if (!band) return;
+        const room = band.getBoundingClientRect().height;
+        band.toggleAttribute('data-natural', true);
+        const need = band.getBoundingClientRect().height;
+        band.toggleAttribute('data-natural', false);
+        this.scrolls = need > room + 0.5;
+    }
+
     render() {
-        return html`<div class="band" part="band"><slot></slot></div>`;
+        return html`<div class="band ${this.scrolls ? 'scrolls' : ''}" part="band"><slot @slotchange=${() => this.#observe()}></slot></div>`;
     }
 }
 

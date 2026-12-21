@@ -260,7 +260,10 @@ between them:
   token gap sets the room from the token instead.
 
 An overlay that reaches past a band edge needs a clip that does not scroll:
-`overflow: clip` with `overflow-clip-margin: var(--ui-hit-min)`.
+`overflow: clip` with `overflow-clip-margin: var(--ui-hit-min)`. A band that must
+scroll when it is squeezed puts that clip on its host, and becomes a scroller only
+when its content is taller than its box: `<live-foot>` measures its band at
+`block-size: max-content` and sets the `scrolls` class.
 *Leaf only* — the overlay sits above the element's own content, so an element with
 interactive children uses `.hit-pad`.
 
