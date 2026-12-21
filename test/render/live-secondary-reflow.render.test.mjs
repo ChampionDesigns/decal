@@ -111,6 +111,34 @@ const BAND_SCROLLED = async (ms) => {
     return { scrollTop: band.scrollTop, overflowY: getComputedStyle(band).overflowY };
 };
 
+const FOOT = (action, arg) => {
+    const all = [];
+    const walk = (root) => {
+        for (const el of root.querySelectorAll('*')) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot); }
+    };
+    walk(document);
+    const foot = all.find((el) => el.tagName === 'LIVE-FOOT');
+    const band = foot.shadowRoot.querySelector('.band');
+    const shot = foot.querySelector('.foot-shot');
+    const grid = foot.querySelector('.foot-grid');
+    if (action === 'squeeze') { foot.style.blockSize = arg; foot.style.minBlockSize = arg; }
+    if (action === 'release') { foot.style.blockSize = ''; foot.style.minBlockSize = ''; }
+    if (action === 'fit') {
+        const tight = foot.offsetHeight - (band.clientHeight - grid.offsetHeight);
+        foot.style.blockSize = `${tight}px`;
+        foot.style.minBlockSize = `${tight}px`;
+    }
+    if (action === 'grow') shot.style.minBlockSize = `${shot.offsetHeight + arg}px`;
+    if (action === 'scroll') band.scrollTop = arg;
+    return {
+        overflowY: getComputedStyle(band).overflowY,
+        scrollTop: band.scrollTop,
+        scrollHeight: band.scrollHeight,
+        clientHeight: band.clientHeight,
+        grid: grid.offsetHeight,
+    };
+};
+
 let browser;
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
@@ -207,5 +235,42 @@ for (const geometry of [FLOOR, BENCH]) {
                 assert.equal(after_.band.nodes, before_.band.nodes,
                     `the band held ${before_.band.nodes} nodes and holds ${after_.band.nodes} after the squeeze`);
             }));
+
+        test('the band is a scroller only while it is squeezed', () => live(async (page) => {
+            const rest = await page.evalFn(FOOT, 'read');
+            assert.notEqual(rest.overflowY, 'auto', 'the band scrolls at rest, so it clips the touch targets');
+            await page.evalFn(FOOT, 'squeeze', '60px');
+            await page.settle(4);
+            assert.equal((await page.evalFn(FOOT, 'read')).overflowY, 'auto', 'the squeezed band did not scroll');
+            await page.evalFn(FOOT, 'release');
+            await page.settle(4);
+            assert.notEqual((await page.evalFn(FOOT, 'read')).overflowY, 'auto',
+                'the band still scrolls after the squeeze ended');
+        }));
+
+        test('a squeezed band keeps its scroll position when it changes size', () => live(async (page) => {
+            await page.evalFn(FOOT, 'squeeze', '60px');
+            await page.settle(4);
+            const scrolled = await page.evalFn(FOOT, 'scroll', 20);
+            assert.ok(scrolled.scrollTop > 0, 'the squeezed band did not take a scroll position');
+            await page.evalFn(FOOT, 'squeeze', '66px');
+            await page.settle(4);
+            const after_ = await page.evalFn(FOOT, 'read');
+            assert.equal(after_.scrollTop, scrolled.scrollTop,
+                'the band went back to its top when it changed size');
+        }));
+
+        test('the band scrolls when nested content outgrows a band that just fit', () => live(async (page) => {
+            await page.evalFn(FOOT, 'fit');
+            await page.settle(4);
+            const fit = await page.evalFn(FOOT, 'read');
+            assert.notEqual(fit.overflowY, 'auto', 'the band scrolls before its content grew');
+            await page.evalFn(FOOT, 'grow', 40);
+            await page.settle(4);
+            const grown = await page.evalFn(FOOT, 'read');
+            assert.ok(grown.grid - fit.grid < 0.5, 'the foot grid itself grew, so this does not test nested growth');
+            assert.equal(grown.overflowY, 'auto', 'nested content outgrew the band and the band did not scroll');
+            assert.ok(grown.scrollHeight > grown.clientHeight, 'the grown content cannot be reached');
+        }));
     });
 }

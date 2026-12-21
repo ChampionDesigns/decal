@@ -48,6 +48,7 @@ export class LiveFoot extends UiElement {
     };
 
     #watch = null;
+    #seen = new WeakSet();
 
     constructor() {
         super();
@@ -72,19 +73,39 @@ export class LiveFoot extends UiElement {
     #observe() {
         this.#watch ??= new ResizeObserver(() => this.#measure());
         this.#watch.disconnect();
+        this.#seen = new WeakSet();
+        this.#watchContent();
+    }
+
+    #watchContent() {
+        const add = (el) => {
+            if (this.#seen.has(el)) return;
+            this.#seen.add(el);
+            this.#watch.observe(el);
+        };
+        const walk = (el) => {
+            add(el);
+            if (el.shadowRoot) for (const child of el.shadowRoot.querySelectorAll('*')) walk(child);
+            for (const child of el.children) walk(child);
+        };
         const band = this.renderRoot.querySelector('.band');
-        this.#watch.observe(band);
-        for (const item of this.renderRoot.querySelector('slot').assignedElements()) this.#watch.observe(item);
+        if (band) add(band);
+        for (const item of this.renderRoot.querySelector('slot')?.assignedElements() ?? []) walk(item);
     }
 
     #measure() {
+        if (!this.#watch) return;
+        this.#watchContent();
         const band = this.renderRoot.querySelector('.band');
         if (!band) return;
+        const zoom = band.currentCSSZoom || 1;
+        const kept = band.scrollTop;
         const room = band.getBoundingClientRect().height;
         band.toggleAttribute('data-natural', true);
         const need = band.getBoundingClientRect().height;
         band.toggleAttribute('data-natural', false);
-        this.scrolls = need > room + 0.5;
+        if (band.scrollTop !== kept) band.scrollTop = kept;
+        this.scrolls = (need - room) / zoom > 0.5;
     }
 
     render() {
