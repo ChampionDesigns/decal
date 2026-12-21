@@ -273,7 +273,7 @@ export function createPistonPurgeStore({
         try {
             result = await callRoute(transport, 'getMachinePistonPurge');
         } catch (error) {
-            reads -= 1;
+            if (mine === epoch) reads -= 1;
             if (log && log.warn) log.warn(`piston purge read threw: ${error && error.message}`);
             if (mine === epoch && form === null) {
                 unread = true;
@@ -281,8 +281,8 @@ export function createPistonPurgeStore({
             }
             return false;
         }
-        reads -= 1;
         if (mine !== epoch) return false;
+        reads -= 1;
         if (result.ok && result.data && typeof result.data === 'object') {
             takeBody(result.data);
             return true;
@@ -304,11 +304,13 @@ export function createPistonPurgeStore({
             return;
         }
         refreshing = true;
+        const mine = epoch;
         try {
             await readStatus();
         } finally {
-            refreshing = false;
+            if (mine === epoch) refreshing = false;
         }
+        if (mine !== epoch) return;
         if (refreshAgain) {
             refreshAgain = false;
             void refresh();
@@ -364,6 +366,8 @@ export function createPistonPurgeStore({
 
         forget() {
             epoch += 1;
+            reads = 0;
+            refreshing = false;
             closeSocket();
             clearTimer();
             reading = null;
@@ -385,6 +389,9 @@ export function createPistonPurgeStore({
             if ([PURGE_PHASE.SENDING, PURGE_PHASE.WAITING, PURGE_PHASE.QUEUED,
                 PURGE_PHASE.RUNNING, PURGE_PHASE.FINISHING].includes(current.phase)) return current;
             const mine = ++epoch;
+            reads = 0;
+            refreshing = false;
+            refreshAgain = false;
             before = reading;
             endStop();
             startRaw = current.status ? current.status.raw : null;
