@@ -148,10 +148,17 @@ class UiStepper extends UiElement {
 
         .cap,
         button.value {
-            --_ui-hit-border: calc(max(1px, round(down, var(--ui-border-w) * var(--ui-app-scale, 1), 1px))
-                / var(--ui-app-scale, 1));
+            --_ui-hit-border: var(--ui-border-w);
             --_ui-hit-block-start: calc(var(--_ui-hit-border) + var(--_ui-hit-room-block-start));
             --_ui-hit-block-end: calc(var(--_ui-hit-border) + var(--_ui-hit-room-block-end));
+        }
+
+        @supports (width: round(down, 1px, 1px)) {
+            .cap,
+            button.value {
+                --_ui-hit-border: calc(max(1px, round(down, var(--ui-border-w) * var(--ui-app-scale, 1), 1px))
+                    / var(--ui-app-scale, 1));
+            }
         }
 
         .cap {

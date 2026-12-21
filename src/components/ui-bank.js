@@ -101,8 +101,7 @@ export class UiBank extends UiElement {
 
             .item {
                 position: relative;
-                --_ui-hit-border: calc(max(1px, round(down, var(--ui-border-w) * var(--ui-app-scale, 1), 1px))
-                    / var(--ui-app-scale, 1));
+                --_ui-hit-border: var(--ui-border-w);
                 --_ui-hit-inline-start: 0px;
                 --_ui-hit-inline-end: 0px;
                 --_ui-hit-block-start: calc(var(--_ui-hit-border) + var(--_ui-hit-room-block-start));
@@ -134,6 +133,13 @@ export class UiBank extends UiElement {
                 font-weight: var(--ui-weight-regular);
 
                 cursor: pointer;
+            }
+
+            @supports (width: round(down, 1px, 1px)) {
+                .item {
+                    --_ui-hit-border: calc(max(1px, round(down, var(--ui-border-w) * var(--ui-app-scale, 1), 1px))
+                        / var(--ui-app-scale, 1));
+                }
             }
 
             .item:first-of-type {

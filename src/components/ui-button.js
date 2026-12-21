@@ -48,12 +48,18 @@ export class UiButton extends UiElement {
             cursor: pointer;
             box-shadow: none;
 
-            --_ui-hit-border: calc(max(1px, round(down, var(--ui-border-w) * var(--ui-app-scale, 1), 1px))
-                / var(--ui-app-scale, 1));
+            --_ui-hit-border: var(--ui-border-w);
             --_ui-hit-block-start: calc(var(--_ui-hit-border) + var(--_ui-hit-room-block-start));
             --_ui-hit-block-end: calc(var(--_ui-hit-border) + var(--_ui-hit-room-block-end));
             --_ui-hit-inline-start: calc(var(--_ui-hit-border) + var(--_ui-hit-room-inline-start));
             --_ui-hit-inline-end: calc(var(--_ui-hit-border) + var(--_ui-hit-room-inline-end));
+        }
+
+        @supports (width: round(down, 1px, 1px)) {
+            .btn {
+                --_ui-hit-border: calc(max(1px, round(down, var(--ui-border-w) * var(--ui-app-scale, 1), 1px))
+                    / var(--ui-app-scale, 1));
+            }
         }
 
         :host([tall]) .btn {
