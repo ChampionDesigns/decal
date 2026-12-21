@@ -1234,9 +1234,6 @@
       ]
     },
     "test/render/selector-core-loop.render.test.mjs": {
-      "a date": [
-        "25 Aug 2026:5c322f46d485"
-      ],
       "a decision id": [
         "B11:2398c9e9e9bf",
         "B11:8c5dfbafea57",
@@ -1261,13 +1258,11 @@
         "P8:0e2ecc5d4562"
       ],
       "a file not in this repo": [
-        "DEFERRED_QUESTIONS_core-loop.md:66bc036cc5ef",
         "profile-selector.json:d2681b673cc8"
       ],
       "a spec section": [
         "§4.2:4700bf58d88a",
         "§4.2:b4a4fd30ee48",
-        "§4.2:c70998f469e7",
         "§7.3:607fffc7da07",
         "§7.3:7f2efc590541",
         "§7.3:aee2c05b1ae3",
