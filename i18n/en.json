@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "cfe984bdecd48ec432715ffd05d12df8dddad3fca3951aab593455398b7b7630",
+  "sourceSha256": "f03d01a5c57706f394b65deff7aa9d0e681e712216302f4a2080b35a52ee8149",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1349,6 +1349,9 @@
     "The pump needs its one-time set-up.": "The pump needs its one-time set-up.",
     "This needs a service set-up.": "This needs a service set-up.",
     "The front switch is off.": "The front switch is off.",
+    "A switch setting inside the machine holds it in the error state.": "A switch setting inside the machine holds it in the error state.",
+    "The front button is off.": "The front button is off.",
+    "Turn the front button on.": "Turn the front button on.",
     "A pump board reported a fault.": "A pump board reported a fault.",
     "A pump board stopped answering.": "A pump board stopped answering."
   }
