@@ -388,13 +388,13 @@ globalThis.__shell = {
         answers.delete(`${method} ${path}`);
     },
 
-    async asleepWithSaver(type, brightness = 100) {
+    async asleepWithSaver(type, brightness = 100, requestedBrightness = brightness) {
         const saver = root.shadowRoot.querySelector('#screensaver');
         const panel = [];
         const live = boot.live;
         const real = live.setBrightness.bind(live);
         live.setBrightness = (value) => { panel.push(value); return real(value); };
-        this.pushDisplayFrame({ ...DISPLAY_FRAME, brightness, requestedBrightness: brightness });
+        this.pushDisplayFrame({ ...DISPLAY_FRAME, brightness, requestedBrightness });
         await boot.settings.set('screensaverType', type);
         await new Promise((r) => setTimeout(r, 80));
         this.pushMachineFrame('sleeping');
