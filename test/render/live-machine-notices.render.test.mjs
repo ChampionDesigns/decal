@@ -725,10 +725,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
     describe(`live machine error banner with the app fit @ ${geometry.name} (${geometry.width}x${geometry.height})`, () => {
         const fitted = (fn) => browser.withPage({ geometry }, async (page) => {
             await page.mount(STAGE, MODULES);
-            const fit = await fitStage(page);
-            assert.ok(fit.scale > 0);
             await page.evalFn(() => window.__live.mount());
             await page.settle(6);
+            assert.ok(await page.fitScale() > 0);
             assert.deepEqual(page.pageErrors, [], 'the screen must mount with its stores attached');
             await page.evalFn((frame) => window.__live.pushDevices(frame), READY);
             await settleHold(page);
