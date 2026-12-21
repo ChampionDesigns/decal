@@ -111,6 +111,16 @@ export class LiveConnection extends UiElement {
 
         .choices ui-button {
             display: grid;
+            --_ui-hit-room-block-start: calc(var(--ui-space-2) / 2);
+            --_ui-hit-room-block-end: calc(var(--ui-space-2) / 2);
+        }
+
+        .choices ui-button:first-of-type {
+            --_ui-hit-room-block-start: initial;
+        }
+
+        .choices ui-button:last-of-type {
+            --_ui-hit-room-block-end: initial;
         }
 
         .choice {

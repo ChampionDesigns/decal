@@ -3,7 +3,7 @@
  */
 
 import { css, html, nothing } from 'lit';
-import { UiElement } from 'src/components/base.js';
+import { UiElement, hitArea } from 'src/components/base.js';
 
 /** The four variants. Anything else falls back to `default` rather than blanking
  *  the control - the same choice base.js makes for an unrecognised focus-ring value. */
@@ -21,7 +21,7 @@ export class UiButton extends UiElement {
         label: { type: String },
     };
 
-    static styles = [css`
+    static styles = [hitArea, css`
         :host {
             container-type: normal;
             display: inline-grid;
@@ -47,6 +47,13 @@ export class UiButton extends UiElement {
             font-weight: var(--ui-weight-medium);
             cursor: pointer;
             box-shadow: none;
+
+            --_ui-hit-border: calc(max(1px, round(down, var(--ui-border-w) * var(--ui-app-scale, 1), 1px))
+                / var(--ui-app-scale, 1));
+            --_ui-hit-block-start: calc(var(--_ui-hit-border) + var(--_ui-hit-room-block-start));
+            --_ui-hit-block-end: calc(var(--_ui-hit-border) + var(--_ui-hit-room-block-end));
+            --_ui-hit-inline-start: calc(var(--_ui-hit-border) + var(--_ui-hit-room-inline-start));
+            --_ui-hit-inline-end: calc(var(--_ui-hit-border) + var(--_ui-hit-room-inline-end));
         }
 
         :host([tall]) .btn {
@@ -65,6 +72,10 @@ export class UiButton extends UiElement {
             line-height: inherit;
             letter-spacing: inherit;
             text-transform: inherit;
+        }
+
+        :host([bare]) .btn::before {
+            content: none;
         }
 
         :host([variant="primary"]) .btn {
@@ -129,7 +140,7 @@ export class UiButton extends UiElement {
     render() {
         return html`<button
             id="btn"
-            class="btn"
+            class="btn hit-overlay"
             type="button"
             ?disabled=${this.disabled}
             aria-label=${this.label ? this.label : nothing}

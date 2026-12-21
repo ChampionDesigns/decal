@@ -366,6 +366,91 @@ export const PAGE_HELPERS = String.raw`
         return true;
     }
 
+    function deepFromPoint(x, y) {
+        var node = document.elementFromPoint(x, y);
+        for (var i = 0; i < 16 && node && node.shadowRoot; i++) {
+            var next = node.shadowRoot.elementFromPoint(x, y);
+            if (!next || next === node) break;
+            node = next;
+        }
+        return node;
+    }
+
+    function composedParent(n) {
+        return n.assignedSlot || n.parentNode || n.host || null;
+    }
+
+    function composedContains(outer, node) {
+        for (var n = node; n; n = composedParent(n)) {
+            if (n === outer) return true;
+        }
+        return false;
+    }
+
+    var CONTROL = 'button, input, select, textarea, a[href], [role="button"], [role="tab"], '
+        + '[role="radio"], [role="checkbox"], [role="switch"], [role="option"], [role="treeitem"], '
+        + '[role="menuitem"], [role="slider"], [role="spinbutton"]';
+
+    function controlOf(node) {
+        for (var n = node; n; n = composedParent(n)) {
+            if (n.nodeType === 1 && n.matches(CONTROL)) return n;
+        }
+        return null;
+    }
+
+    function nameOf(node) {
+        if (!node) return 'nothing';
+        var name = node.localName || String(node.nodeName).toLowerCase();
+        if (node.id) name += '#' + node.id;
+        var host = node.getRootNode && node.getRootNode().host;
+        return host ? host.localName + ' > ' + name : name;
+    }
+
+    function boxDistance(r, x, y) {
+        var dx = Math.max(r.left - x, 0, x - r.right);
+        var dy = Math.max(r.top - y, 0, y - r.bottom);
+        return Math.hypot(dx, dy);
+    }
+
+    function hitSquare(target, size, grid) {
+        var el = typeof target === 'string' ? need(target) : target;
+        var n = grid || 7;
+        var r = el.getBoundingClientRect();
+        var cx = r.left + r.width / 2;
+        var cy = r.top + r.height / 2;
+        var report = {
+            control: nameOf(el),
+            box: { w: +r.width.toFixed(2), h: +r.height.toFixed(2) },
+            covered: null,
+            tested: 0,
+            misses: []
+        };
+        var centre = deepFromPoint(cx, cy);
+        if (!centre || !(composedContains(el, centre) || composedContains(centre, el))) {
+            var cover = controlOf(centre);
+            if (cover && !composedContains(cover, el) && boxDistance(cover.getBoundingClientRect(), cx, cy) === 0) {
+                report.covered = nameOf(cover);
+                return report;
+            }
+        }
+        var half = size / 2 - 0.5;
+        for (var i = 0; i < n; i++) {
+            for (var j = 0; j < n; j++) {
+                var x = cx - half + (2 * half * i) / (n - 1);
+                var y = cy - half + (2 * half * j) / (n - 1);
+                if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+                report.tested++;
+                var hit = deepFromPoint(x, y);
+                if (hit && composedContains(el, hit)) continue;
+                if (hit && composedContains(hit, el) && boxDistance(r, x, y) === 0) continue;
+                var owner = controlOf(hit);
+                if (owner && boxDistance(owner.getBoundingClientRect(), x, y) <= boxDistance(r, x, y) + 2) continue;
+                report.misses.push({ x: +x.toFixed(1), y: +y.toFixed(1), hit: nameOf(hit) });
+            }
+        }
+        return report;
+    }
+
     async function mount(markup, modules) {
         modules = modules || [];
         for (var i = 0; i < modules.length; i++) await import(modules[i]);
@@ -390,7 +475,8 @@ export const PAGE_HELPERS = String.raw`
         setStyle: setStyle, metrics: metrics, focusGeometry: focusGeometry,
         focus: focus, deepActiveElement: deepActiveElement, dispatch: dispatch,
         record: record, recorded: recorded, clearRecorded: clearRecorded,
-        settle: settle, mount: mount, raf: raf
+        settle: settle, mount: mount, raf: raf,
+        deepFromPoint: deepFromPoint, hitSquare: hitSquare
     };
 })();
 `;

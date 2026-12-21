@@ -23,13 +23,17 @@ export const hitArea = css`
 
     /* Transparent by construction: no colour, no paint, nothing to theme. */
     :where(.hit-overlay)::before {
+        --_ui-hit-reach: max(0px, calc((var(--_ui-hit-floor, var(--ui-hit-min)) - 100%) / 2));
         content: "";
         position: absolute;
-        inset-block-start: 50%;
-        inset-inline-start: 50%;
-        inline-size: var(--_ui-hit-inline, max(100%, var(--_ui-hit-floor, var(--ui-hit-min))));
-        block-size: var(--_ui-hit-block, max(100%, var(--_ui-hit-floor, var(--ui-hit-min))));
-        transform: translate(-50%, -50%);
+        inset-block-start: calc(-1 * var(--_ui-hit-block-start,
+            var(--_ui-hit-room-block-start, var(--_ui-hit-reach))));
+        inset-block-end: calc(-1 * var(--_ui-hit-block-end,
+            var(--_ui-hit-room-block-end, var(--_ui-hit-reach))));
+        inset-inline-start: calc(-1 * var(--_ui-hit-inline-start,
+            var(--_ui-hit-room-inline-start, var(--_ui-hit-reach))));
+        inset-inline-end: calc(-1 * var(--_ui-hit-inline-end,
+            var(--_ui-hit-room-inline-end, var(--_ui-hit-reach))));
     }
 
     :where(.hit-pad) {
@@ -194,6 +198,64 @@ export function loadStyleSheet(url, { fetch: fetchImpl = globalThis.fetch } = {}
         sheetCache.set(href, pending);
     }
     return pending;
+}
+
+/**
+ * Gives each of two stacked rows the presses on its own half of the space between
+ * them, for a column whose gaps grow with the room it has. The callback returns the
+ * columns, each a list of [row, selector] pairs from top to bottom. The rows read the
+ * result through the hit room properties of the hit overlay.
+ */
+export class RowGapShare {
+    #host;
+    #rows;
+    #sheet = new CSSStyleSheet();
+    #rule = '';
+    #watch = null;
+
+    constructor(host, rows) {
+        this.#host = host;
+        this.#rows = rows;
+        host.addController(this);
+    }
+
+    hostUpdated() {
+        const root = this.#host.renderRoot;
+        if (!root || typeof ResizeObserver !== 'function') return;
+        adoptStyleSheet(root, this.#sheet, { position: 'after' });
+        this.#watch ??= new ResizeObserver(() => this.#share());
+        this.#watch.disconnect();
+        this.#watch.observe(this.#host);
+        for (const column of this.#rows(root)) {
+            for (const [row] of column) this.#watch.observe(row);
+        }
+    }
+
+    hostDisconnected() {
+        this.#watch?.disconnect();
+        this.#watch = null;
+    }
+
+    #share() {
+        const root = this.#host.renderRoot;
+        if (!root) return;
+        let rule = '';
+        for (const column of this.#rows(root)) {
+            const rows = column.filter(([row]) => row.offsetHeight > 0);
+            for (let i = 1; i < rows.length; i++) {
+                const [above, aboveSelector] = rows[i - 1];
+                const [below, belowSelector] = rows[i];
+                const box = above.getBoundingClientRect();
+                const scale = box.height / above.offsetHeight;
+                const half = Math.max(0, (below.getBoundingClientRect().top - box.bottom) / scale / 2);
+                rule += `${aboveSelector} { --_ui-hit-room-block-end: ${half}px; }\n`;
+                rule += `${belowSelector} { --_ui-hit-room-block-start: ${half}px; }\n`;
+            }
+        }
+        if (rule === this.#rule) return;
+        this.#rule = rule;
+        this.#sheet.replaceSync(rule);
+    }
 }
 
 /**

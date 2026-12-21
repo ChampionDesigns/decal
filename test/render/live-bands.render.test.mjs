@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { launch, GATE_A_GEOMETRIES, DESKTOP } from '../harness/index.js';
 import { assertOneSelectionTreatment, assertHitFloor, assertFocusUnclipped } from '../harness/assertions.js';
 import { CLOCK_FORMAT, DEFAULT_CLOCK_FORMAT } from '../../src/lib/wall-clock.js';
+import { MIN_GLASS_HIT } from '../../src/lib/app-fit.js';
 
 const MODULE = ['/src/screens/live-screen.js'];
 const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"><live-screen></live-screen></div>';
@@ -807,10 +808,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('L22: every hit target on the bands clears the 48px floor', () => mounted(async (page) => {
             await configure(page, { targets: TARGETS, favourites: FAVOURITES, favourite: 'p1', machineState: 'espresso' });
 
-            const floor = parseFloat(await page.resolveValue('var(--ui-hit-min)', 'width'));
-            const small = await page.evalFn((min) => {
+            const got = await page.evalFn((size) => {
                 const root = window.__h.q('live-screen').shadowRoot;
                 const bad = [];
+                const covered = [];
+                let measured = 0;
                 const walk = (node, path) => {
                     for (const el of node.querySelectorAll('*')) {
                         if (el.shadowRoot) walk(el.shadowRoot, `${path} ${el.tagName.toLowerCase()}`);
@@ -818,16 +820,28 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         if (el.disabled) continue;
                         const r = el.getBoundingClientRect();
                         if (r.width === 0 && r.height === 0) continue;
-                        if (r.height < min - 0.5 || r.width < min - 0.5) {
-                            bad.push(`${path} ${el.tagName.toLowerCase()} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
+                        const hit = window.__h.hitSquare(el, size);
+                        if (hit.covered) {
+                            covered.push(hit.covered);
+                            continue;
+                        }
+                        measured += 1;
+                        if (hit.misses.length) {
+                            bad.push(`${path} ${el.tagName.toLowerCase()} ${hit.box.w}x${hit.box.h}: `
+                                + `${hit.misses.length} of ${hit.tested} points hit `
+                                + [...new Set(hit.misses.map((m) => m.hit))].join(', '));
                         }
                     }
                 };
                 walk(root, 'live-screen');
-                return bad;
-            }, floor);
-            assert.deepEqual(small, [],
-                'a 32 x 35 target on a wall panel operated with a wet hand is L22 itself');
+                return { bad, covered: [...new Set(covered)], measured };
+            }, MIN_GLASS_HIT);
+            assert.ok(got.measured > 10, `only ${got.measured} targets measured`);
+            assert.deepEqual(got.covered.filter((name) => !name.startsWith('ui-stop-button')), [],
+                'only the stop button covers a control, and only by design');
+            assert.deepEqual(got.bad, [],
+                `a ${MIN_GLASS_HIT}px square over each target reaches that target or a nearer one; `
+                + 'a 32 x 35 target on a wall panel operated with a wet hand is L22 itself');
         }));
 
         test('L23: state travels as aria, and no name is hung on a role-less box',

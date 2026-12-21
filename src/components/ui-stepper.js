@@ -4,7 +4,7 @@
 
 import { css, html, nothing, svg } from 'lit';
 
-import { UiElement, visuallyHidden } from 'src/components/base.js';
+import { UiElement, hitArea, visuallyHidden } from 'src/components/base.js';
 import { typeRoles } from 'src/components/type-roles.js';
 import { I18nController } from 'src/lib/i18n.js';
 
@@ -69,7 +69,7 @@ class UiStepper extends UiElement {
         increaseLabel: { type: String, attribute: 'increase-label' },
     };
 
-    static styles = [typeRoles, visuallyHidden, css`
+    static styles = [typeRoles, visuallyHidden, hitArea, css`
         :host {
             --_ui-cap: var(--ui-stepper-cap);
             --_ui-h: var(--ui-control-h);
@@ -146,6 +146,14 @@ class UiStepper extends UiElement {
             hyphens: auto;
         }
 
+        .cap,
+        button.value {
+            --_ui-hit-border: calc(max(1px, round(down, var(--ui-border-w) * var(--ui-app-scale, 1), 1px))
+                / var(--ui-app-scale, 1));
+            --_ui-hit-block-start: calc(var(--_ui-hit-border) + var(--_ui-hit-room-block-start));
+            --_ui-hit-block-end: calc(var(--_ui-hit-border) + var(--_ui-hit-room-block-end));
+        }
+
         .cap {
             display: inline-grid;
             place-items: center;
@@ -174,12 +182,16 @@ class UiStepper extends UiElement {
         }
 
         .cap-start {
+            --_ui-hit-inline-start: calc(var(--_ui-hit-border) + var(--_ui-hit-room-inline-start));
+            --_ui-hit-inline-end: 0px;
             border-start-start-radius: var(--ui-radius);
             border-end-start-radius: var(--ui-radius);
             box-shadow: inset calc(-1 * var(--ui-seam)) 0 0 0 var(--ui-seam-ink);
         }
 
         .cap-end {
+            --_ui-hit-inline-start: 0px;
+            --_ui-hit-inline-end: calc(var(--_ui-hit-border) + var(--_ui-hit-room-inline-end));
             border-start-end-radius: var(--ui-radius);
             border-end-end-radius: var(--ui-radius);
             box-shadow: inset var(--ui-seam) 0 0 0 var(--ui-seam-ink);
@@ -216,7 +228,8 @@ class UiStepper extends UiElement {
             /* Section 2.4 without the silence: a value too long for its cell says so
              * with an ellipsis, and the full text is still in the accessible name. */
             white-space: nowrap;
-            overflow: hidden;
+            overflow: clip;
+            overflow-clip-margin: var(--ui-hit-min);
             text-overflow: ellipsis;
         }
 
@@ -234,6 +247,8 @@ class UiStepper extends UiElement {
         }
 
         button.value {
+            --_ui-hit-inline-start: 0px;
+            --_ui-hit-inline-end: 0px;
             cursor: pointer;
             -webkit-user-select: none;
             user-select: none;
@@ -510,7 +525,7 @@ class UiStepper extends UiElement {
             >
                 <button
                     id="decrement"
-                    class="cap cap-start"
+                    class="cap cap-start hit-overlay"
                     type="button"
                     aria-label=${`${this.decreaseLabel} ${this.label}`.trim()}
                     aria-disabled=${this.#capState(DOWN)}
@@ -521,7 +536,7 @@ class UiStepper extends UiElement {
                 ${this.editable
                     ? html`<button
                             id="value"
-                            class="value ui-numeric"
+                            class="value ui-numeric hit-overlay"
                             type="button"
                             aria-haspopup="dialog"
                             aria-live="polite"
@@ -537,7 +552,7 @@ class UiStepper extends UiElement {
 
                 <button
                     id="increment"
-                    class="cap cap-end"
+                    class="cap cap-end hit-overlay"
                     type="button"
                     aria-label=${`${this.increaseLabel} ${this.label}`.trim()}
                     aria-disabled=${this.#capState(UP)}

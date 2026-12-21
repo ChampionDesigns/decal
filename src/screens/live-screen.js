@@ -4,7 +4,7 @@
 
 import { css, html, svg, nothing } from 'lit';
 
-import { UiElement } from 'src/components/base.js';
+import { RowGapShare, UiElement } from 'src/components/base.js';
 import { seams } from 'src/components/seams.js';
 import { typeRoles } from 'src/components/type-roles.js';
 import { ChartFeed } from 'src/lib/chart-feed.js';
@@ -443,6 +443,11 @@ export class LiveScreen extends UiElement {
                 2 * var(--ui-hit-min) + var(--ui-stepper-value-min) + 2 * var(--ui-border-w));
         }
 
+        live-rail > :is(ui-stepper, ui-preset-bank) {
+            --_ui-hit-room-inline-start: var(--ui-space-4);
+            --_ui-hit-room-inline-end: var(--ui-space-4);
+        }
+
         live-rail > ui-preset-bank {
             padding-inline-start: calc(var(--ui-space-4) + min(
                 var(--ui-stepper-label-w),
@@ -874,6 +879,13 @@ export class LiveScreen extends UiElement {
 
     /** The wall clock's one interval, or null while this screen is not in a document. */
     #clockTimer = null;
+
+    #railGaps = new RowGapShare(this, (root) => {
+        const rows = [...(root.querySelector('live-rail')?.children ?? [])];
+        return rows.flatMap((row, i) => (row.localName === 'ui-preset-bank' && rows[i - 1]?.localName === 'ui-stepper'
+            ? [[[rows[i - 1], `live-rail > :nth-child(${i})`], [row, `live-rail > :nth-child(${i + 1})`]]]
+            : []));
+    });
 
     connectedCallback() {
         super.connectedCallback();

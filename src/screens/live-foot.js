@@ -17,6 +17,8 @@ export class LiveFoot extends UiElement {
             padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-5);
             background-color: var(--ui-fascia);
             min-inline-size: 0;
+            overflow: clip;
+            overflow-clip-margin: var(--ui-hit-min);
         }
 
         .band {
@@ -26,7 +28,6 @@ export class LiveFoot extends UiElement {
             align-content: safe end;
             gap: var(--ui-space-2);
             min-block-size: 0;
-            overflow: auto;
         }
 
         ::slotted(*) {

@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
+import { MIN_GLASS_HIT } from '../../src/lib/app-fit.js';
 
 const REPO = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const MODULES = ['/test/fixtures/selector-loop-fixture.js'];
@@ -538,10 +539,20 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('P4 — the hit floor is the token, applied by the one component that owns the box',
             async () => {
-                const floor = px(await page.resolveToken('--ui-hit-min', 'block-size'));
-                const row = await page.box(ROW);
-                assert.ok(row.height >= floor - 0.51,
-                    `a row is ${row.height} against the --ui-hit-min floor ${floor} (P4 measured 64 vs a comment claiming 48)`);
+                const hit = await page.evalFn((sel, size) => {
+                    const visible = window.__h.qAll(sel).filter((row) => {
+                        const r = row.getBoundingClientRect();
+                        let at = window.__h.deepFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                        while (at && at !== row) at = at.parentNode || at.host;
+                        return r.height > 0 && at === row;
+                    });
+                    const shown = visible[Math.floor(visible.length / 2)];
+                    return shown ? window.__h.hitSquare(shown, size) : { tested: 0 };
+                }, ROW, MIN_GLASS_HIT);
+                assert.ok(hit.tested > 0 && !hit.covered, `the row was not measured: ${JSON.stringify(hit)}`);
+                assert.deepEqual(hit.misses, [],
+                    `a ${MIN_GLASS_HIT}px square over the ${hit.box.w} x ${hit.box.h} row must reach that row `
+                    + 'or a nearer control');
 
                 /* THE SCREEN DECLARES NOTHING ABOUT THE BOX. Geometry and paint are in one
                  * root — #26's — so the rule's "one rule here, paint 1300 lines away" has no

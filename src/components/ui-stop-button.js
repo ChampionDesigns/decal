@@ -3,7 +3,7 @@
  */
 
 import { css, html, nothing } from 'lit';
-import { UiElement } from 'src/components/base.js';
+import { UiElement, hitArea } from 'src/components/base.js';
 import { I18nController } from 'src/lib/i18n.js';
 
 /** The event a screen listens for. Exported so no caller spells it by hand. */
@@ -22,7 +22,7 @@ export class UiStopButton extends UiElement {
         label: { type: String },
     };
 
-    static styles = [css`
+    static styles = [hitArea, css`
         :host {
             display: grid;
         }
@@ -111,7 +111,7 @@ export class UiStopButton extends UiElement {
         const name = this.accessibleName;
         return html`<button
             id="stop"
-            class="stop"
+            class="stop hit-overlay"
             type="button"
             aria-label=${name ? name : nothing}
             @click=${this.#onPress}
