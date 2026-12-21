@@ -971,7 +971,8 @@
       "retires": [],
       "notes": [
         "status carries purgeRequired, cause, causeCode, stage, stageCode, lastResult, lastResultCode and raw (piston_purge.dart:104-113). Only lastResult done with purgeRequired false is a success.",
-        "stage is null when no purge runs. The app reads the status at connect, after each Idle or Busy change and every 30 s while Idle or Busy, so stage is not a progress feed: progress comes from the machine substate on the snapshot."
+        "stage is null when no purge runs. The app reads the status at connect, after each Idle or Busy change and every 30 s while Idle or Busy, so stage is not a progress feed: progress comes from the machine substate on the snapshot.",
+        "A server without this body answers a flat {required, cause, stage, lastResult} with integer codes, and 404 when the machine has no Piston Purge. The store reads a body without supported through flatPurgeStatus (src/lib/piston-purge.js), which gives the same status object, raw included; a code without a name reads as unknown (<code>), as in the nested body. Such a server has no pistonPurge socket, so the store opens none, and it reads this route again when the snapshot state or pumpPurgeRequired changes."
       ]
     },
     {
@@ -3203,7 +3204,8 @@
       "checkedCommit": "10ef92b35c95ad5e88aa54927f3442ab771f7414",
       "status": "consumed",
       "consumedBy": [
-        "src/stores/machine-state-store.js (callRoute(transport, 'putMachineStateByNewState')). The owner asked: \"please add slates black sleep screen for when it goes to sleep\" — <ui-screensaver> raises the blank on a confirmed sleep and reports the press; the shell asks for MACHINE_STATE.IDLE."
+        "src/stores/machine-state-store.js (callRoute(transport, 'putMachineStateByNewState')). The owner asked: \"please add slates black sleep screen for when it goes to sleep\" — <ui-screensaver> raises the blank on a confirmed sleep and reports the press; the shell asks for MACHINE_STATE.IDLE.",
+        "src/stores/piston-purge-store.js (callRoute(transport, 'putMachineStateByNewState')), the Piston Purge start on a server with the flat status body"
       ],
       "gates": [
         {
@@ -3220,7 +3222,8 @@
       "retires": [],
       "notes": [
         "The route has been in the generated table since with no caller at all: the app could read that the machine was asleep and had no way to wake it, which is why <ui-screensaver> (#57) was written, tested and mounted nowhere.",
-        "ONLY `idle` IS SENT TODAY. Sleeping the machine from the skin, and every other state, is a separate surface; this row is consumed by the wake alone."
+        "Two states are sent: `idle`, and `pistonPurge` as the Piston Purge start on a server with the flat status body (see getMachinePistonPurge). Sleeping the machine from the skin, and every other state, is a separate surface.",
+        "On a server with the flat Piston Purge body, pistonPurge answers 200 with a null body when the request is sent, 404 when the machine has no Piston Purge, and 409 when the machine is not idle, a start is pending or the start was cancelled. The store reads 404 as unsupported and 409 as a refusal; the machine state on the snapshot is still the only proof that the purge started."
       ]
     },
     {
@@ -3581,7 +3584,8 @@
         "`weightFlow` was deleted from this frame too. The gravimetric source is /ws/v1/scale/snapshot.",
         "Survives a machine swap — _withDe1Ws re-attaches (de1handler.dart:893-971, _handleSnapshot :1105-1120), which is why the previous skin's module does not port.",
         "state.substate grew at 8fee86dd (machine.dart:213-271): refillStopped and pumpZeroing, and the errors errorPumpZero, errorPumpNeedsCalibration, errorFrontSwitchOff, errorPumpFault and errorPumpSilent (de1.utils.dart:115-210). Firmware substate 0x11, which arrived as idle, now arrives as refillStopped (:120-121). Handle an unrecognised substate as a pass-through label, never as an error. state.state can be schedIdle — firmware state 0x15 maps to it (de1.utils.dart:15-16) — and both rest_v1.yml and websocket_v1.yml now list it; treat it as idle for anything that keys off a resting machine. The upgrade is admission-gated (admittedWebSocketHandler, de1handler.dart:217-220): 429 {error:'client_admission_limit'} or 503 {error:'global_admission_limit'} with retry-after: 1 arrive instead of a socket (admission_control.dart:216-225), and are transient.",
-        "state.state can be pistonPurge from 1be297a4 (machine.dart:210; firmware state 0x17, de1.utils.dart:64-65), with the substates pistonPurgeCheck to pistonPurgeDone decoded by the machine state from the stage + 1 (de1.utils.dart:72-73, :80-111). An Idle machine whose pump needs a Piston Purge has substate pumpPurgeNeeded (machine.dart:256). A legacy app sees airPurge instead; the app sets the feature flag on a supported Bengle, so this server shows pistonPurge."
+        "state.state can be pistonPurge from 1be297a4 (machine.dart:210; firmware state 0x17, de1.utils.dart:64-65), with the substates pistonPurgeCheck to pistonPurgeDone decoded by the machine state from the stage + 1 (de1.utils.dart:72-73, :80-111). An Idle machine whose pump needs a Piston Purge has substate pumpPurgeNeeded (machine.dart:256). A legacy app sees airPurge instead; the app sets the feature flag on a supported Bengle, so this server shows pistonPurge.",
+        "A server can add a top-level pumpPurgeRequired: true, false or null. readMachineSnapshot passes it on. On a server with the flat Piston Purge body the store reads true as needed and false as clear; null or absent is unknown, and the status read then decides. The substates of such a server are purgeCheck to purgeDone, and purgeUnknown; purgeSubstate (src/lib/piston-purge.js) reads each of the fourteen named ones as its pistonPurge name, and purgeUnknown passes through."
       ]
     },
     {
