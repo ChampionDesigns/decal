@@ -56,15 +56,11 @@ export function shotShapingBlock(record) {
 }
 
 export function shotShapingSettings(record) {
+    const block = shotShapingBlock(record);
+    if (block === null) return { source: SHOT_SETTINGS_SOURCE.DEFAULT, settings: settingsFromStepShaper(null) };
     const report = stepShaperReportOf(record?.workflow?.machine);
-    if (isBody(report) && validBlock(report.settings)) {
-        return { source: SHOT_SETTINGS_SOURCE.REPORT, settings: settingsFromStepShaper(report.settings) };
-    }
-    const block = stepShaperBlockOf(record?.workflow?.profile);
-    if (validBlock(block)) {
-        return { source: SHOT_SETTINGS_SOURCE.PROFILE, settings: settingsFromStepShaper(block) };
-    }
-    return { source: SHOT_SETTINGS_SOURCE.DEFAULT, settings: settingsFromStepShaper(null) };
+    const source = isBody(report) && report.settings === block ? SHOT_SETTINGS_SOURCE.REPORT : SHOT_SETTINGS_SOURCE.PROFILE;
+    return { source, settings: settingsFromStepShaper(block) };
 }
 
 function storedYield(record) {

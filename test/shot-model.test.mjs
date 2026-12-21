@@ -95,11 +95,11 @@ const SHOT_TIMES = [
     ['first-test-pressure-tau-2', 24.1],
     ['first-test-pressure-tau-4', 25.6],
     ['first-test-flow-tau-1.2', 29.0],
-    ['fw-defaults', 19.6],
+    ['plain-steps', 19.6],
     ['first-test-smooth-1', 32.6],
     ['first-test-smooth-1-2', 24.3],
-    ['fw-defaults-smooth-1', 29.2],
-    ['fw-defaults-smooth-1-2', 23.9],
+    ['plain-steps-smooth-1', 29.2],
+    ['plain-steps-smooth-1-2', 23.9],
     ['first-test-grind-2', 39.9],
     ['first-test-grind-0.5', 14.8],
     ['first-test-second-filter-0.5', 23.4],
@@ -154,13 +154,13 @@ test('the Step Shaper block of the first test gives the first test settings', ()
 });
 
 test('no Step Shaper block gives the firmware defaults', () => {
-    assert.deepEqual(settingsFromStepShaper(undefined), REF.settings.fwDefaults);
-    assert.deepEqual(settingsFromStepShaper(null), REF.settings.fwDefaults);
-    assert.deepEqual({ ...FIRMWARE_DEFAULT_SETTINGS }, REF.settings.fwDefaults);
+    assert.deepEqual(settingsFromStepShaper(undefined), { ...FIRMWARE_DEFAULT_SETTINGS });
+    assert.deepEqual(settingsFromStepShaper(null), { ...FIRMWARE_DEFAULT_SETTINGS });
+    assert.notDeepEqual({ ...FIRMWARE_DEFAULT_SETTINGS }, REF.settings.plainSteps);
 });
 
-test('an empty block and an empty curve run as the firmware defaults', () => {
-    assert.deepEqual(settingsFromStepShaper({}), REF.settings.fwDefaults);
+test('an empty block and an empty curve run as plain steps', () => {
+    assert.deepEqual(settingsFromStepShaper({}), REF.settings.plainSteps);
     assert.equal(settingsFromStepShaper({ ...FIRST_TEST_BLOCK, pump_curve: [] }).curve, null);
 });
 

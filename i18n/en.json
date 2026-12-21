@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "07d39d36d9692bd5287a4208b5d29c3e42e0a78287c7e9ed56cd421c62167821",
+  "sourceSha256": "cfe984bdecd48ec432715ffd05d12df8dddad3fca3951aab593455398b7b7630",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1130,6 +1130,11 @@
     "Chart: a pressure step up at 0 s and down at 2.5 s. Dashed: the step. Solid: the shaped target.": "Chart: a pressure step up at 0 s and down at 2.5 s. Dashed: the step. Solid: the shaped target.",
     "Curve off": "Curve off",
     "Curve off: only the Bengle pump line limits the flow": "Curve off: only the Bengle pump line limits the flow",
+    "Machine default": "Machine default",
+    "Not set: the machine uses its own settings, shown here.": "Not set: the machine uses its own settings, shown here.",
+    "Pressure shown on the tablet (bar)": "Pressure shown on the tablet (bar)",
+    "Pressure on this chart is the pressure shown on the tablet: the sensor pressure less 0.01 × flow². The machine reads the curve with this pressure after a 50 ms filter.": "Pressure on this chart is the pressure shown on the tablet: the sensor pressure less 0.01 × flow². The machine reads the curve with this pressure after a 50 ms filter.",
+    "Not set: the profile has no Step Shaper values, so the machine uses its own settings. This screen then shows them. A change here puts the values in the profile. Machine default takes them out again.": "Not set: the profile has no Step Shaper values, so the machine uses its own settings. This screen then shows them. A change here puts the values in the profile. Machine default takes them out again.",
     "Curve on": "Curve on",
     "Pump Curve on, {n} points": "Pump Curve on, {n} points",
     "Pump Curve off": "Pump Curve off",

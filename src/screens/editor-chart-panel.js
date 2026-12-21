@@ -12,7 +12,7 @@ import { stepShaperBlockOf } from 'src/lib/step-shaper-key.js';
 import { DASH_PATTERNS, SERIES_LINE_CAP } from 'src/lib/chart-axis.js';
 import { parsePx } from 'src/lib/chart-tokens.js';
 import {
-    CHART_NOT_USABLE, NOT_USABLE_WORDS, editorRecordForShot, shotFacts, shotPlan, shotRowFacts, shotShapingBlock,
+    CHART_NOT_USABLE, NOT_USABLE_WORDS, editorRecordForShot, shotFacts, shotPlan, shotRowFacts,
 } from 'src/lib/chart-shot-load.js';
 import { fitSpread, FIT_STARTS } from 'src/lib/puck-multistart.js';
 import { startFit } from 'src/lib/puck-fit-runner.js';
@@ -1367,11 +1367,6 @@ class EditorChartPanel extends UiElement {
             memo.settings = text;
         }
         return { saved: memo.saved, edited: memo.edited };
-    }
-
-    get shotShaping() {
-        const record = this._loaded?.record;
-        return record ? shotShapingBlock(record) : null;
     }
 
     get shotPoints() {

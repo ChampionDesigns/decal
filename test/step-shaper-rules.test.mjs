@@ -9,8 +9,7 @@ import {
     isRetiredShapingBlock,
     pointLimits,
     movePoint,
-    DEFAULT_PUMP_CURVE,
-    STEP_SHAPER_DEFAULTS,
+    STEP_SHAPER_ABSENT_VALUES,
     STEP_SHAPER_RULE as RULE,
 } from '../src/lib/step-shaper-rules.js';
 import { parseYaml } from '../scripts/lib/yaml-subset.js';
@@ -23,6 +22,8 @@ const SPEC_EXAMPLE = SPEC.components.schemas.StepShaper.example;
 function curve(...pairs) {
     return pairs.map(([pressure, flow]) => ({ pressure, flow }));
 }
+
+const FIVE_POINTS = curve([1, 20], [3, 12], [6, 6], [9, 5], [12, 4]);
 
 function check(block) {
     return checkStepShaper(block);
@@ -40,7 +41,7 @@ function refused(block, field, rule) {
 
 describe('the spec example', () => {
     test('is the default curve of the editor', () => {
-        assert.deepEqual(SPEC_EXAMPLE.pump_curve, DEFAULT_PUMP_CURVE.map((p) => ({ ...p })));
+        assert.deepEqual(SPEC_EXAMPLE.pump_curve, FIVE_POINTS.map((p) => ({ ...p })));
     });
 
     test('round-trips unchanged', () => {
@@ -54,7 +55,7 @@ describe('defaults', () => {
     test('an empty object takes every default', () => {
         const r = check({});
         assert.equal(r.ok, true);
-        assert.deepEqual(r.block, { ...STEP_SHAPER_DEFAULTS, pump_curve: [] });
+        assert.deepEqual(r.block, { ...STEP_SHAPER_ABSENT_VALUES, pump_curve: [] });
     });
 
     test('null values take the defaults', () => {
@@ -74,7 +75,7 @@ describe('defaults', () => {
     });
 
     test('the defaults are version 2 with every time constant at 0', () => {
-        assert.deepEqual({ ...STEP_SHAPER_DEFAULTS, pump_curve: [] }, {
+        assert.deepEqual({ ...STEP_SHAPER_ABSENT_VALUES, pump_curve: [] }, {
             version: 2, pump_curve: [], flow_tau: 0, flow_mode: 'both', pressure_tau: 0, pressure_mode: 'both',
             pressure_filter_tau: 0, pressure_ramp_tau: 0, flow_ramp_tau: 0,
         });
@@ -218,7 +219,7 @@ describe('the retired ramp factor', () => {
 });
 
 describe('a recorded version 1 block', () => {
-    const V1 = { version: 1, pump_curve: DEFAULT_PUMP_CURVE, flow_tau: 0.5, flow_mode: 'both',
+    const V1 = { version: 1, pump_curve: FIVE_POINTS, flow_tau: 0.5, flow_mode: 'both',
         pressure_tau: 0.5, pressure_mode: 'rise', ramp_factor: 2 };
 
     test('passes as a recorded block and is refused for a Save', () => {
@@ -293,7 +294,7 @@ describe('the point count', () => {
 });
 
 describe('moving a point', () => {
-    const five = DEFAULT_PUMP_CURVE.map((p) => ({ ...p }));
+    const five = FIVE_POINTS.map((p) => ({ ...p }));
 
     test('the limits of an inner point come from its neighbours', () => {
         assert.deepEqual(pointLimits(five, 2), { pMin: 3.5, pMax: 8.5, qMin: 5, qMax: 12 });

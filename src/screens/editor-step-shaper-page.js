@@ -10,9 +10,9 @@ import 'src/components/ui-icon-button.js';
 import 'src/components/ui-numeric-keypad.js';
 import 'src/components/ui-stepper.js';
 import {
-    DEFAULT_PUMP_CURVE, STEP_SHAPER_DEFAULTS, STEP_SHAPER_LIMITS, STEP_SHAPER_MODES,
-    checkStepShaper, movePoint,
+    STEP_SHAPER_ABSENT_VALUES, STEP_SHAPER_LIMITS, STEP_SHAPER_MODES, checkStepShaper, movePoint,
 } from 'src/lib/step-shaper-rules.js';
+import { FIRMWARE_DEFAULT_BLOCK } from 'src/lib/step-shaper-defaults.js';
 import {
     CURVE_AXES, DE1_240V_CURVE, benglePumpLine, pumpCurveLine, rampResponse, stepResponse,
 } from 'src/lib/step-shaper-curves.js';
@@ -34,12 +34,16 @@ const RAMP_Y_MAX = 9.5;
 const TIPS = Object.freeze({
     modal: {
         heading: 'Step Shaper',
-        body: ['How the Bengle shapes the targets of this profile. Bengle only. Changes here show in the preview at once; Apply sends them to the Chart tab. Save stores them with the profile.'],
+        body: [
+            'How the Bengle shapes the targets of this profile. Bengle only. Changes here show in the preview at once; Apply sends them to the Chart tab. Save stores them with the profile.',
+            'Not set: the profile has no Step Shaper values, so the machine uses its own settings. This screen then shows them. A change here puts the values in the profile. Machine default takes them out again.',
+        ],
     },
     curve: {
         heading: 'Pump Curve',
         body: [
             'Drag a point: the nearest point within about 36 px moves. With a keyboard, Tab to a point; the arrow keys move it (left and right: pressure, 0.1 bar; up and down: flow, 0.1 mL/s; Shift: 0.5 bar or 1 mL/s). This screen does not add or remove points.',
+            'Pressure on this chart is the pressure shown on the tablet: the sensor pressure less 0.01 × flow². The machine reads the curve with this pressure after a 50 ms filter.',
             'The point at 0 bar, 20 mL/s is fixed. Pressure 0.5 to 13.5 bar, each point at least 0.5 bar above the one before. Flow 0 to 20 mL/s, never rising. Curve off: no curve. Pale dots: the loaded shot, flow against pressure.',
             'Orange dashed line: the Bengle pump. 20 mL/s from 0 to 5.5 bar, then down to 0 mL/s at 13.5 bar.',
             'Dashed grey line: the most flow a DE1 gives at each pressure on 240 V mains, from the 240 V table of the DE1 pump model: about 10.7 mL/s at 0 bar, 5.6 at 6 bar, 1.8 at 12 bar. It shows how a DE1 behaves. It is not a limit of this machine.',
@@ -130,8 +134,8 @@ function isBlock(value) {
 }
 
 function draftFrom(block) {
-    const d = STEP_SHAPER_DEFAULTS;
-    const b = block && typeof block === 'object' && !Array.isArray(block) ? block : {};
+    const d = STEP_SHAPER_ABSENT_VALUES;
+    const b = isBlock(block) ? block : FIRMWARE_DEFAULT_BLOCK;
     const points = Array.isArray(b.pump_curve)
         ? b.pump_curve
             .filter((pt) => pt && finite(Number(pt.pressure)) && finite(Number(pt.flow)))
@@ -184,7 +188,6 @@ export class EditorStepShaperPage extends UiElement {
         _preview: { state: true },
         _tip: { state: true },
         _sizes: { state: true },
-        _clearable: { state: true },
     };
 
     static styles = [typeRoles, css`
@@ -233,6 +236,12 @@ export class EditorStepShaperPage extends UiElement {
         .title {
             display: flex;
             align-items: center;
+        }
+
+        #shape-source {
+            margin: 0;
+            min-inline-size: 0;
+            color: var(--ui-text-2);
         }
 
         .spacer {
@@ -611,7 +620,6 @@ export class EditorStepShaperPage extends UiElement {
     #drag = null;
     #fromNone = false;
     #touched = false;
-    #start = null;
     #returnFocusTo = null;
     #inerted = [];
     #typing = null;
@@ -626,7 +634,6 @@ export class EditorStepShaperPage extends UiElement {
         this._preview = false;
         this._tip = null;
         this._sizes = {};
-        this._clearable = false;
     }
 
     connectedCallback() {
@@ -680,13 +687,11 @@ export class EditorStepShaperPage extends UiElement {
         return checkStepShaper(blockFromDraft(this._draft));
     }
 
-    show({ block = null, start = null, invoker = null } = {}) {
+    show({ block = null, invoker = null } = {}) {
         const given = isBlock(block) ? block : null;
-        this.#start = isBlock(start) ? start : null;
         this.#fromNone = given === null;
         this.#touched = false;
-        this._clearable = given !== null;
-        this._draft = draftFrom(given ?? this.#start);
+        this._draft = draftFrom(given);
         this._selected = 0;
         if (!this.open) this.#returnFocusTo = invoker ?? deepActiveElement(this.ownerDocument);
         this.open = true;
@@ -771,7 +776,7 @@ export class EditorStepShaperPage extends UiElement {
         this.#fromNone = true;
         this.#touched = false;
         this.#drag = null;
-        this._draft = draftFrom(this.#start);
+        this._draft = draftFrom(null);
         this._selected = 0;
         this.updateComplete.then(() => this.renderRoot.getElementById('shape-cancel')?.focus({ preventScroll: true }));
     };
@@ -797,7 +802,7 @@ export class EditorStepShaperPage extends UiElement {
     #curveOn(on) {
         if (!this._draft) return;
         if (on && !this._draft.points.length) {
-            this.#set({ on: true, points: DEFAULT_PUMP_CURVE.map((pt) => ({ ...pt })) });
+            this.#set({ on: true, points: FIRMWARE_DEFAULT_BLOCK.pump_curve.map((pt) => ({ ...pt })) });
             this._selected = 0;
             return;
         }
@@ -979,7 +984,7 @@ export class EditorStepShaperPage extends UiElement {
         return svg`
             <rect x=${pad.left} y=${pad.top} width=${pw} height=${ph} fill="var(--ui-chart-well)" stroke="var(--ui-chart-axis)"></rect>
             ${grid}
-            <text class="tick" x=${pad.left + pw / 2} y=${g.h - 4} text-anchor="middle">${t('Pressure (bar)')}</text>
+            <text class="tick" x=${pad.left + pw / 2} y=${g.h - 4} text-anchor="middle">${t('Pressure shown on the tablet (bar)')}</text>
             <text class="tick" x="4" y=${Math.max(13, pad.top - 2)}>mL/s</text>
             ${dots}
             <path id="bengle-pump" d=${linePath(pump, x, y)} fill="none" stroke="var(--ui-status-busy)" stroke-width="2" stroke-dasharray="9 6"></path>
@@ -1249,11 +1254,13 @@ export class EditorStepShaperPage extends UiElement {
                     <ui-icon-button class="info" id="tip-modal-btn" label=${t('About the Step Shaper')}
                         @click=${(e) => this.#openTip('modal', e.currentTarget)}>${infoIcon()}</ui-icon-button>
                 </div>
+                ${this.#cleared ? html`<p class="ui-caption" id="shape-source"
+                    >${t('Not set: the machine uses its own settings, shown here.')}</p>` : nothing}
                 <span class="spacer"></span>
                 <button type="button" class="chip" id="preview-btn" aria-pressed=${this._preview ? 'true' : 'false'}
                     @click=${() => { this._preview = !this._preview; }}><span class="box" aria-hidden="true"></span>${t('Preview: the whole profile')}</button>
-                ${this._clearable ? html`<button type="button" class="chip" id="shape-clear"
-                    ?disabled=${this.#cleared} @click=${this.#clear}>${t('Clear')}</button>` : nothing}
+                <button type="button" class="chip" id="shape-clear"
+                    ?disabled=${this.#cleared} @click=${this.#clear}>${t('Machine default')}</button>
                 <button type="button" class="chip" id="shape-cancel" @click=${() => this.hide()}>${t('Cancel')}</button>
                 <button type="button" class="chip primary" id="shape-apply" ?disabled=${!valid} @click=${this.#apply}>${t('Apply')}</button>
             </div>
