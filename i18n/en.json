@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "0f1cb3c73319d0cc33985b536008d9ede57389a7a74d182e128c60d008a98356",
+  "sourceSha256": "07d39d36d9692bd5287a4208b5d29c3e42e0a78287c7e9ed56cd421c62167821",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1315,6 +1315,36 @@
     "A firmware install is running.": "A firmware install is running.",
     "Not saved. These settings match {name}.": "Not saved. These settings match {name}.",
     "Not saved. These settings match the hidden profile {name}.": "Not saved. These settings match the hidden profile {name}.",
-    "Not saved. These settings match another profile.": "Not saved. These settings match another profile."
+    "Not saved. These settings match another profile.": "Not saved. These settings match another profile.",
+    "Machine Error: {name} ({code})": "Machine Error: {name} ({code})",
+    "The machine did not report a known cause.": "The machine did not report a known cause.",
+    "Turn the machine off and on again to clear it.": "Turn the machine off and on again to clear it.",
+    "If it comes back, contact Decent support.": "If it comes back, contact Decent support.",
+    "Report this error to Decent support.": "Report this error to Decent support.",
+    "Machine error": "Machine error",
+    "An internal calculation failed.": "An internal calculation failed.",
+    "The machine stopped with an internal error.": "The machine stopped with an internal error.",
+    "An internal controller does not answer.": "An internal controller does not answer.",
+    "A temperature sensor is faulty.": "A temperature sensor is faulty.",
+    "The pressure sensor is faulty.": "The pressure sensor is faulty.",
+    "The water level sensor is faulty.": "The water level sensor is faulty.",
+    "A switch setting inside the machine allows only a firmware update.": "A switch setting inside the machine allows only a firmware update.",
+    "Update the firmware, or ask Decent support to change the switch setting.": "Update the firmware, or ask Decent support to change the switch setting.",
+    "An internal check failed.": "An internal check failed.",
+    "The internal storage has a fault.": "The internal storage has a fault.",
+    "The machine ran out of memory.": "The machine ran out of memory.",
+    "An internal timing check failed.": "An internal timing check failed.",
+    "The current is too high.": "The current is too high.",
+    "There is no current when a load is on.": "There is no current when a load is on.",
+    "The start-up water test found no pressure. There may be no water, or a leak.": "The start-up water test found no pressure. There may be no water, or a leak.",
+    "Check that the water tank is full, and look for leaks.": "Check that the water tank is full, and look for leaks.",
+    "The heater has no power. The mains power is off or the power board does not answer.": "The heater has no power. The mains power is off or the power board does not answer.",
+    "Check the mains power. The error clears by itself when the power is back.": "Check the mains power. The error clears by itself when the power is back.",
+    "The pump reset after a job did not complete. Drinks are refused.": "The pump reset after a job did not complete. Drinks are refused.",
+    "The pump needs its one-time set-up.": "The pump needs its one-time set-up.",
+    "This needs a service set-up.": "This needs a service set-up.",
+    "The front switch is off.": "The front switch is off.",
+    "A pump board reported a fault.": "A pump board reported a fault.",
+    "A pump board stopped answering.": "A pump board stopped answering."
   }
 }

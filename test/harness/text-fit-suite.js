@@ -293,6 +293,24 @@ export async function walkPlan(page) {
     plan.push(stateStep('live/beans', 'live-screen', { _beansUrl: 'about:blank' }, ['ui-dialog']));
     plan.push(stateStep('live/steam guard', 'ui-steam-guard', { open: true }, ['ui-steam-guard']));
     plan.push({
+        name: 'live/machine error',
+        scope: ['ui-alert-banner'],
+        enter: async (page) => {
+            await page.evalFn(() => window.__shell.pushMachineFrame('error', 'errorNoAC'));
+            const shown = await waitFor(page, () => {
+                const live = document.querySelector('app-root').shadowRoot.querySelector('live-screen');
+                const banner = live?.shadowRoot.querySelector('#machine-notice[data-code="217"]');
+                return Boolean(banner?.checkVisibility());
+            });
+            assert.ok(shown, 'the machine error banner did not show');
+            await page.settle(6);
+        },
+        leave: async (page) => {
+            await page.evalFn(() => window.__shell.pushMachineFrame('idle'));
+            await page.settle(6);
+        },
+    });
+    plan.push({
         name: 'screensaver',
         scope: ['ui-screensaver'],
         enter: async (page) => {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
     NOTICE, NOTICE_ORDER, MACHINE_NOTICE_WORDS,
     isFrontSwitchOff, isOutOfWater, isPistonPurgeNeeded, drinkLock, DRINK_LOCK_WORDS, noticeFor,
-    isDrinkRequestLocked,
+    isDrinkRequestLocked, isMachineError, machineErrorBanner,
 } from '../src/screens/live-notices.js';
 import {
     MACHINE_STATE, MACHINE_STATES, MACHINE_SUBSTATE, MACHINE_SUBSTATES,
@@ -108,7 +108,7 @@ describe('the two conditions and their words', () => {
 describe('the notice order', () => {
     test('the order table lists each notice in severity order', () => {
         assert.deepEqual(NOTICE_ORDER.map((row) => row.notice), [
-            NOTICE.CONNECTION, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.PURGE_NEEDED, NOTICE.REFUSAL,
+            NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.PURGE_NEEDED, NOTICE.REFUSAL,
             NOTICE.COMMAND, NOTICE.TARE, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
         ]);
     });
@@ -247,5 +247,116 @@ describe('the Piston Purge prompt and the drink lock', () => {
     test('each lock has its reason in words', () => {
         assert.match(DRINK_LOCK_WORDS.pistonPurgeNeeded, /Piston Purge/);
         assert.match(DRINK_LOCK_WORDS.pistonPurgeRunning, /Piston Purge/);
+    });
+});
+
+describe('the machine error banner', () => {
+    const POWER_CYCLE = [
+        'Turn the machine off and on again to clear it.',
+        'If it comes back, contact Decent support.',
+    ];
+    const REPORT = 'Report this error to Decent support.';
+    const words = (banner) => banner.lines.map((line) => line.key ?? line.text);
+
+    test('the error state shows the banner with any substate', () => {
+        for (const substate of [...ERRORS, SWITCH_OFF, MACHINE_SUBSTATE.IDLE, null, 'somethingNew']) {
+            assert.equal(isMachineError(reading(MACHINE_STATE.ERROR, substate)), true, String(substate));
+        }
+    });
+
+    test('an error substate shows the banner in any other state, apart from the front switch', () => {
+        for (const state of MACHINE_STATES) {
+            for (const substate of ERRORS) {
+                assert.equal(isMachineError(reading(state, substate)), true, `${state} ${substate}`);
+            }
+            if (state === MACHINE_STATE.ERROR) continue;
+            assert.equal(isMachineError(reading(state, SWITCH_OFF)), false, state);
+            assert.equal(isMachineError(reading(state, MACHINE_SUBSTATE.IDLE)), false, state);
+        }
+    });
+
+    test('a stale feed and no reading show no banner', () => {
+        assert.equal(isMachineError(reading(MACHINE_STATE.ERROR, MACHINE_SUBSTATE.ERROR_PUMP_FAULT, true)), false);
+        assert.equal(isMachineError(reading(MACHINE_STATE.IDLE, MACHINE_SUBSTATE.ERROR_NO_AC, true)), false);
+        assert.equal(isMachineError(reading(null, MACHINE_SUBSTATE.ERROR_NO_AC)), false);
+        assert.equal(isMachineError(null), false);
+    });
+
+    test('a power cycle error names the code, then the meaning, the two restart lines and the report line', () => {
+        const banner = machineErrorBanner(MACHINE_SUBSTATE.ERROR_PUMP_FAULT);
+        assert.deepEqual(banner.headline, {
+            key: 'Machine Error: {name} ({code})', params: { name: 'Error_PumpFault', code: 221 },
+        });
+        assert.equal(banner.code, 221);
+        assert.deepEqual(words(banner), ['A pump board reported a fault.', ...POWER_CYCLE, REPORT]);
+    });
+
+    test('an error with a first action and no restart shows the action and no restart line', () => {
+        assert.deepEqual(words(machineErrorBanner(MACHINE_SUBSTATE.ERROR_BOOT_FILL)), [
+            'The start-up water test found no pressure. There may be no water, or a leak.',
+            'Check that the water tank is full, and look for leaks.',
+            REPORT,
+        ]);
+        assert.deepEqual(words(machineErrorBanner(MACHINE_SUBSTATE.ERROR_DIP)), [
+            'A switch setting inside the machine allows only a firmware update.',
+            'Update the firmware, or ask Decent support to change the switch setting.',
+            REPORT,
+        ]);
+        assert.deepEqual(words(machineErrorBanner(MACHINE_SUBSTATE.ERROR_NO_AC)), [
+            'The heater has no power. The mains power is off or the power board does not answer.',
+            'Check the mains power. The error clears by itself when the power is back.',
+            REPORT,
+        ]);
+    });
+
+    test('an error with no sender shows its meaning and the report line only', () => {
+        assert.deepEqual(words(machineErrorBanner(MACHINE_SUBSTATE.ERROR_HI_CURRENT)),
+            ['The current is too high.', REPORT]);
+    });
+
+    test('an unknown substate shows its name as it came, and no restart line', () => {
+        const banner = machineErrorBanner('errorSomethingNew');
+        assert.deepEqual(banner.headline, { key: 'Machine Error', params: undefined });
+        assert.equal(banner.code, null);
+        assert.deepEqual(banner.lines, [
+            { id: 'substate', text: 'errorSomethingNew' },
+            { id: 'meaning', key: 'The machine did not report a known cause.' },
+            { id: 'report', key: REPORT },
+        ]);
+    });
+
+    test('the idle substate and no substate in the error state show no name', () => {
+        for (const substate of [MACHINE_SUBSTATE.IDLE, null, undefined, '']) {
+            const banner = machineErrorBanner(substate);
+            assert.deepEqual(banner.headline, { key: 'Machine Error', params: undefined });
+            assert.deepEqual(words(banner), ['The machine did not report a known cause.', REPORT], String(substate));
+        }
+    });
+
+    test('the front switch substate in the error state takes the front switch words', () => {
+        const fs = MACHINE_NOTICE_WORDS[NOTICE.FRONT_SWITCH];
+        const banner = machineErrorBanner(SWITCH_OFF);
+        assert.deepEqual(banner.headline, { key: fs.headline, params: undefined });
+        assert.deepEqual(words(banner), [fs.remedy, REPORT]);
+    });
+
+    test('the chip says Machine error with the error tone', () => {
+        const words = MACHINE_NOTICE_WORDS[NOTICE.MACHINE_ERROR];
+        assert.equal(words.status, 'Machine error');
+        assert.equal(words.chipTone, 'error');
+        assert.equal(words.bannerTone, null);
+    });
+
+    test('the banner wins over every other notice, and a connection alert wins over it', () => {
+        const rest = { refusal: true, command: { alert: true }, tare: { alert: true }, connection: 'status' };
+        assert.equal(noticeFor({ ...rest, machine: NOTICE.MACHINE_ERROR }), NOTICE.MACHINE_ERROR);
+        assert.equal(noticeFor({ connection: 'alert', machine: NOTICE.MACHINE_ERROR }), NOTICE.CONNECTION);
+    });
+
+    test('the banner follows the substate it gets', () => {
+        assert.equal(isMachineError(reading(MACHINE_STATE.ERROR, MACHINE_SUBSTATE.ERROR_PUMP_FAULT)), true);
+        assert.equal(machineErrorBanner(MACHINE_SUBSTATE.ERROR_PUMP_FAULT).code, 221);
+        assert.equal(machineErrorBanner(MACHINE_SUBSTATE.ERROR_PUMP_SILENT).code, 222);
+        assert.equal(isMachineError(reading(MACHINE_STATE.IDLE)), false);
     });
 });

@@ -1,7 +1,9 @@
 import { MACHINE_STATE, MACHINE_SUBSTATE } from '../data/machine-state.js';
+import { MACHINE_ERROR_WORDS, machineErrorFor } from '../data/machine-errors.js';
 
 export const NOTICE = Object.freeze({
     CONNECTION: 'connection',
+    MACHINE_ERROR: 'machineError',
     FRONT_SWITCH: 'frontSwitch',
     OUT_OF_WATER: 'outOfWater',
     PURGE_NEEDED: 'purgeNeeded',
@@ -11,6 +13,13 @@ export const NOTICE = Object.freeze({
 });
 
 export const MACHINE_NOTICE_WORDS = Object.freeze({
+    [NOTICE.MACHINE_ERROR]: Object.freeze({
+        headline: MACHINE_ERROR_WORDS.unknownHeadline,
+        remedy: MACHINE_ERROR_WORDS.report,
+        status: MACHINE_ERROR_WORDS.status,
+        chipTone: 'error',
+        bannerTone: null,
+    }),
     [NOTICE.FRONT_SWITCH]: Object.freeze({
         headline: 'Front switch is off',
         remedy: 'Press the switch on the front of the machine. The machine cannot heat or pour until it is on.',
@@ -51,6 +60,51 @@ export function isFrontSwitchOff(reading) {
         && reading.substate === MACHINE_SUBSTATE.ERROR_FRONT_SWITCH_OFF;
 }
 
+export function isMachineError(reading) {
+    if (!believable(reading)) return false;
+    if (reading.state === MACHINE_STATE.ERROR) return true;
+    return reading.substate !== MACHINE_SUBSTATE.ERROR_FRONT_SWITCH_OFF
+        && machineErrorFor(reading.substate) !== null;
+}
+
+export function machineErrorBanner(substate) {
+    const entry = machineErrorFor(substate);
+    const report = { id: 'report', key: MACHINE_ERROR_WORDS.report };
+    if (!entry) {
+        const named = typeof substate === 'string' && substate !== '' && substate !== MACHINE_SUBSTATE.IDLE;
+        return {
+            code: null,
+            headline: { key: MACHINE_ERROR_WORDS.unknownHeadline, params: undefined },
+            lines: [
+                ...(named ? [{ id: 'substate', text: substate }] : []),
+                { id: 'meaning', key: MACHINE_ERROR_WORDS.unknownCause },
+                report,
+            ],
+        };
+    }
+    if (entry.substate === MACHINE_SUBSTATE.ERROR_FRONT_SWITCH_OFF) {
+        const words = MACHINE_NOTICE_WORDS[NOTICE.FRONT_SWITCH];
+        return {
+            code: entry.code,
+            headline: { key: words.headline, params: undefined },
+            lines: [{ id: 'action', key: words.remedy }, report],
+        };
+    }
+    return {
+        code: entry.code,
+        headline: { key: MACHINE_ERROR_WORDS.headline, params: { name: entry.name, code: entry.code } },
+        lines: [
+            { id: 'meaning', key: entry.meaning },
+            ...(entry.action ? [{ id: 'action', key: entry.action }] : []),
+            ...(entry.powerCycle ? [
+                { id: 'power-cycle', key: MACHINE_ERROR_WORDS.powerCycle },
+                { id: 'comes-back', key: MACHINE_ERROR_WORDS.comesBack },
+            ] : []),
+            report,
+        ],
+    };
+}
+
 export function isOutOfWater(reading) {
     return believable(reading) && reading.state === MACHINE_STATE.NEEDS_WATER;
 }
@@ -79,6 +133,7 @@ const isAlert = (outcome) => Boolean(outcome) && Boolean(outcome.alert);
 
 export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'alert' }),
+    Object.freeze({ notice: NOTICE.MACHINE_ERROR, when: (s) => s.machine === NOTICE.MACHINE_ERROR }),
     Object.freeze({ notice: NOTICE.FRONT_SWITCH, when: (s) => s.machine === NOTICE.FRONT_SWITCH }),
     Object.freeze({ notice: NOTICE.OUT_OF_WATER, when: (s) => s.machine === NOTICE.OUT_OF_WATER }),
     Object.freeze({ notice: NOTICE.PURGE_NEEDED, when: (s) => s.machine === NOTICE.PURGE_NEEDED }),
