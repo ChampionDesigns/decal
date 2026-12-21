@@ -728,6 +728,80 @@ describe('a failed first read is read again on a timer', () => {
         assert.deepEqual(clock.pending(), []);
     });
 
+    test('a read of the old machine still in flight does not stop the timer for the new machine', async () => {
+        const { store, transport, machine, clock, release } = steadyRig(['hold', failed(504), ok(flat())]);
+        const old = store.load();
+        await tick();
+        store.forget();
+        machine.push(steady());
+        await tick();
+        await store.load();
+        assert.equal(reads(transport).length, 2);
+        assert.deepEqual(clock.pending(), [2000]);
+        await clock.run(2000);
+        assert.equal(reads(transport).length, 3);
+        assert.deepEqual(clock.pending(), []);
+        release(failed(504));
+        await old;
+        for (let i = 0; i < 20; i += 1) {
+            machine.push(steady());
+            await tick();
+        }
+        assert.equal(reads(transport).length, 3);
+        assert.equal(store.get().supported, true);
+        assert.equal(store.get().needed, true);
+        assert.equal(isPistonPurgeNeeded(store.get(), MACHINE_STATE.IDLE), true);
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('a refresh of the old machine still in flight does not stop the timer for the new machine', async () => {
+        const { store, transport, machine, clock, release } = steadyRig(
+            [failed(503), 'hold', failed(504), ok(flat())],
+        );
+        await store.load();
+        machine.push(steady());
+        await tick();
+        assert.equal(reads(transport).length, 2);
+        store.forget();
+        machine.push(steady());
+        await tick();
+        await store.load();
+        assert.equal(reads(transport).length, 3);
+        assert.deepEqual(clock.pending(), [2000]);
+        await clock.run(2000);
+        assert.equal(reads(transport).length, 4);
+        assert.equal(store.get().supported, true);
+        assert.equal(isPistonPurgeNeeded(store.get(), MACHINE_STATE.IDLE), true);
+        assert.deepEqual(clock.pending(), []);
+        release(failed(504));
+        await tick();
+        await tick();
+        assert.equal(reads(transport).length, 4);
+        assert.equal(isPistonPurgeNeeded(store.get(), MACHINE_STATE.IDLE), true);
+        assert.deepEqual(clock.pending(), []);
+    });
+
+    test('a read of the old machine that ends late leaves one timer and starts no read', async () => {
+        const { store, transport, machine, clock, release } = steadyRig(['hold', failed(504), failed(504)]);
+        const old = store.load();
+        await tick();
+        store.forget();
+        machine.push(steady());
+        await tick();
+        await store.load();
+        await clock.run(2000);
+        assert.equal(reads(transport).length, 3);
+        assert.deepEqual(clock.pending(), [4000]);
+        release(failed(504));
+        await old;
+        await tick();
+        assert.equal(reads(transport).length, 3);
+        assert.deepEqual(clock.pending(), [4000]);
+        await clock.run(4000);
+        assert.equal(reads(transport).length, 4);
+        assert.deepEqual(clock.pending(), [8000]);
+    });
+
     test('a first read that answers 200 with no body is read again on the timer', async () => {
         const { store, transport, clock } = steadyRig([ok(null), ok(flat())]);
         await store.load();
