@@ -48,7 +48,9 @@ export class LiveFoot extends UiElement {
     };
 
     #watch = null;
+    #changes = null;
     #seen = new WeakSet();
+    #room = 0;
 
     constructor() {
         super();
@@ -63,7 +65,9 @@ export class LiveFoot extends UiElement {
     disconnectedCallback() {
         super.disconnectedCallback();
         this.#watch?.disconnect();
+        this.#changes?.disconnect();
         this.#watch = null;
+        this.#changes = null;
     }
 
     firstUpdated() {
@@ -72,35 +76,50 @@ export class LiveFoot extends UiElement {
 
     #observe() {
         this.#watch ??= new ResizeObserver(() => this.#measure());
+        this.#changes ??= new MutationObserver((records) => this.#changed(records));
         this.#watch.disconnect();
+        this.#changes.disconnect();
         this.#seen = new WeakSet();
-        this.#watchContent();
+        const band = this.renderRoot.querySelector('.band');
+        if (band) this.#watch.observe(band);
+        for (const item of this.renderRoot.querySelector('slot')?.assignedElements() ?? []) {
+            this.#changes.observe(item, { childList: true, subtree: true });
+            this.#walk(item);
+        }
     }
 
-    #watchContent() {
-        const add = (el) => {
-            if (this.#seen.has(el)) return;
-            this.#seen.add(el);
-            this.#watch.observe(el);
-        };
-        const walk = (el) => {
-            add(el);
-            if (el.shadowRoot) for (const child of el.shadowRoot.querySelectorAll('*')) walk(child);
-            for (const child of el.children) walk(child);
-        };
-        const band = this.renderRoot.querySelector('.band');
-        if (band) add(band);
-        for (const item of this.renderRoot.querySelector('slot')?.assignedElements() ?? []) walk(item);
+    #walk(el) {
+        if (this.#seen.has(el)) return;
+        this.#seen.add(el);
+        this.#watch.observe(el);
+        if (el.shadowRoot) {
+            this.#changes.observe(el.shadowRoot, { childList: true, subtree: true });
+            for (const child of el.shadowRoot.children) this.#walk(child);
+        }
+        for (const child of el.children) this.#walk(child);
+    }
+
+    #changed(records) {
+        if (!this.#watch) return;
+        if (records.some((record) => record.removedNodes.length)) {
+            this.#observe();
+            return;
+        }
+        for (const record of records) {
+            for (const node of record.addedNodes) if (node.nodeType === 1) this.#walk(node);
+        }
+        this.#measure();
     }
 
     #measure() {
-        if (!this.#watch) return;
-        this.#watchContent();
         const band = this.renderRoot.querySelector('.band');
-        if (!band) return;
+        if (!this.#watch || !band) return;
+        const room = band.getBoundingClientRect().height;
+        const resized = Math.abs(room - this.#room) > 0.01;
+        this.#room = room;
+        if (this.scrolls && band.scrollTop > 0 && !resized) return;
         const zoom = band.currentCSSZoom || 1;
         const kept = band.scrollTop;
-        const room = band.getBoundingClientRect().height;
         band.toggleAttribute('data-natural', true);
         const need = band.getBoundingClientRect().height;
         band.toggleAttribute('data-natural', false);

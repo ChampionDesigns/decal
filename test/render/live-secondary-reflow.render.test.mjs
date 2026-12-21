@@ -130,6 +130,12 @@ const FOOT = (action, arg) => {
     }
     if (action === 'grow') shot.style.minBlockSize = `${shot.offsetHeight + arg}px`;
     if (action === 'scroll') band.scrollTop = arg;
+    if (action === 'insert') {
+        const row = document.createElement('div');
+        row.style.gridColumn = '1 / -1';
+        row.style.blockSize = `${arg}px`;
+        grid.append(row);
+    }
     return {
         overflowY: getComputedStyle(band).overflowY,
         scrollTop: band.scrollTop,
@@ -271,6 +277,18 @@ for (const geometry of [FLOOR, BENCH]) {
             assert.ok(grown.grid - fit.grid < 0.5, 'the foot grid itself grew, so this does not test nested growth');
             assert.equal(grown.overflowY, 'auto', 'nested content outgrew the band and the band did not scroll');
             assert.ok(grown.scrollHeight > grown.clientHeight, 'the grown content cannot be reached');
+        }));
+
+        test('the band scrolls when a row is added to a band that just fit', () => live(async (page) => {
+            await page.evalFn(FOOT, 'fit');
+            await page.settle(4);
+            assert.notEqual((await page.evalFn(FOOT, 'read')).overflowY, 'auto',
+                'the band scrolls before the row was added');
+            await page.evalFn(FOOT, 'insert', 40);
+            await page.settle(4);
+            const added = await page.evalFn(FOOT, 'read');
+            assert.equal(added.overflowY, 'auto', 'a row was added past the band and the band did not scroll');
+            assert.ok(added.scrollHeight > added.clientHeight, 'the added row cannot be reached');
         }));
     });
 }
