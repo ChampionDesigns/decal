@@ -12,7 +12,7 @@ const MODULES = [
 const ROOM = '--_ui-hit-room-block-start: 10px; --_ui-hit-room-block-end: 10px';
 
 const MARKUP = `
-<div style="padding: 48px; display: flex; flex-direction: column; gap: 48px; align-items: flex-start">
+<div style="--ui-app-scale: 0.6675; padding: 48px; display: flex; flex-direction: column; gap: 48px; align-items: flex-start">
     <ui-button id="button" style="${ROOM}">Save</ui-button>
     <ui-stepper id="stepper" style="${ROOM}" editable unit="mL/s" value="2.1" step="0.1"></ui-stepper>
     <ui-bank id="bank" style="${ROOM}" label="Chart" value="flow"
@@ -59,9 +59,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.mount(MARKUP, MODULES);
                 assert.deepEqual(page.pageErrors, []);
                 const gated = await reach(page);
+                const painted = 10 + 1 / 0.6675;
                 for (const side of gated) {
-                    assert.match(side.start, /^-\d+(\.\d+)?px$/, `${side.host} ${side.part} start: ${side.start}`);
-                    assert.match(side.end, /^-\d+(\.\d+)?px$/, `${side.host} ${side.part} end: ${side.end}`);
+                    assert.ok(Math.abs(parseFloat(side.start) + painted) < 0.01, `${side.host} ${side.part} start: ${side.start}`);
+                    assert.ok(Math.abs(parseFloat(side.end) + painted) < 0.01, `${side.host} ${side.part} end: ${side.end}`);
                 }
                 assert.ok(await dropSupportsRules(page) >= 3, 'the three controls must gate their rounded border');
                 await page.settle(2);

@@ -97,7 +97,7 @@ function supportsRanges(css) {
             else if (css[at] === '}') depth -= 1;
             at += 1;
         }
-        ranges.push({ from: match.index, to: at, condition: match[1] });
+        ranges.push({ from: match.index, body: match.index + match[0].length, to: at, condition: match[1] });
     }
     return ranges;
 }
@@ -106,8 +106,9 @@ function ungatedSteppedValues(css) {
     const ranges = supportsRanges(css);
     const found = [];
     for (const match of css.matchAll(STEPPED_FUNCTION)) {
-        const gated = ranges.some((r) => match.index > r.from && match.index < r.to
-            && r.condition.includes(`${match[1]}(`));
+        const inCondition = ranges.some((r) => match.index > r.from && match.index < r.body);
+        const gated = inCondition || ranges.some((r) => match.index > r.body && match.index < r.to
+            && r.condition.includes(`${match[1]}(`) && !/\bnot\b/.test(r.condition));
         if (!gated) found.push(match[1]);
     }
     return found;
@@ -134,6 +135,8 @@ describe('the shipped styles use no CSS function that a Chromium 114 WebView lac
         assert.deepEqual(ungatedSteppedValues(
             '@supports (width: mod(1px, 1px)) { .a { width: round(down, 3px, 1px); } }'), ['round']);
         assert.deepEqual(ungatedSteppedValues('.a { --b: var(--ui-round); }'), []);
+        assert.deepEqual(ungatedSteppedValues(
+            '@supports not (width: round(down, 1px, 1px)) { .a { width: round(down, 3px, 1px); } }'), ['round']);
         assert.deepEqual(cssBlocks('a.js', 'const x = round(2); const s = css`.a { width: round(1px, 1px); }`;')
             .flatMap(ungatedSteppedValues), ['round']);
     });
