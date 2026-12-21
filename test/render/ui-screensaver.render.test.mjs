@@ -469,6 +469,64 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(dims[0].detail.brightness, 0);
             }, CLOCK));
 
+        test('the end of a held line dims a sleeping Black saver again, only when asked',
+            () => mounted(async (page) => {
+                await page.evalFn(() => document.getElementById('s1').setAttribute('machine-state', 'idle'));
+                await page.settle(2);
+                await page.evalFn(() => document.getElementById('s1').setAttribute('machine-state', 'sleeping'));
+                await page.settle(2);
+                await page.recordEvents('#s1', ['ui-screensaver-dim', 'ui-screensaver-wake']);
+                await page.evalFn(() => {
+                    const el = document.getElementById('s1');
+                    el.holdWithLine('A line.');
+                    el.endHold(false);
+                });
+                await page.settle(2);
+                const kept = (await page.recordedEvents()).length;
+                await page.evalFn(() => {
+                    const el = document.getElementById('s1');
+                    el.holdWithLine('A line.');
+                    el.endHold(true);
+                });
+                await page.settle(2);
+                const seen = await page.recordedEvents();
+                assert.equal(kept, 0, 'a line that ends with no lift under it sends no dim');
+                assert.deepEqual(seen.map((e) => e.type), ['ui-screensaver-dim']);
+                assert.equal(seen[0].detail.brightness, 0, 'the same dim as the entry into sleep');
+                assert.equal(await page.prop('#s1', 'display'), 'block', 'the blank stays up');
+                assert.equal(await page.evalFn(() => document.getElementById('s1').wakeError), '');
+            }));
+
+        test('the end of a held line sends no dim once the machine is awake',
+            () => mounted(async (page) => {
+                await page.evalFn(() => document.getElementById('s1').setAttribute('machine-state', 'sleeping'));
+                await page.settle(2);
+                await page.evalFn(() => document.getElementById('s1').holdWithLine('A line.'));
+                await page.evalFn(() => document.getElementById('s1').setAttribute('machine-state', 'idle'));
+                await page.settle(2);
+                await page.recordEvents('#s1', ['ui-screensaver-dim']);
+                await page.evalFn(() => document.getElementById('s1').endHold(true));
+                await page.settle(2);
+                assert.equal((await page.recordedEvents()).length, 0, 'the wake path owns the panel now');
+            }));
+
+        test('the end of a held line sends no dim from a CLOCK saver',
+            () => mounted(async (page) => {
+                await page.evalFn(() => document.getElementById('s1').setAttribute('machine-state', 'idle'));
+                await page.settle(2);
+                await page.evalFn(() => document.getElementById('s1').setAttribute('machine-state', 'sleeping'));
+                await page.settle(2);
+                await page.recordEvents('#s1', ['ui-screensaver-dim']);
+                await page.evalFn(() => {
+                    const el = document.getElementById('s1');
+                    el.holdWithLine('A line.');
+                    el.endHold(true);
+                });
+                await page.settle(2);
+                assert.equal(await page.prop('#s1', 'display'), 'block');
+                assert.equal((await page.recordedEvents()).length, 0, 'a clock nobody can read helps nobody');
+            }, CLOCK));
+
         test('a platform with no brightness control is never asked to dim',
             () => mounted(async (page) => {
                 await page.recordEvents('#s1', ['ui-screensaver-dim']);
