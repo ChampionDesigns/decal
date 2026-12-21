@@ -45,7 +45,7 @@ function methodBody(source, signature, after = '') {
     assert.ok(from >= 0, `anchor not found: ${after}`);
     const at = source.indexOf(signature, from);
     assert.ok(at >= 0, `signature not found: ${signature}`);
-    const open = source.indexOf('{', at);
+    const open = source.indexOf('{', at + signature.length);
     let depth = 0;
     for (let i = open; i < source.length; i += 1) {
         if (source[i] === '{') depth += 1;
@@ -69,10 +69,10 @@ describe('the source is the pinned one', () => {
 });
 
 describe('MachineSnapshot', () => {
-    const body = methodBody(read('machine'), 'Map<String, dynamic> toJson()', 'class MachineSnapshot');
+    const body = methodBody(read('machine'), 'Map<String, dynamic> toJson({bool includeUnknownPumpPurgeRequired = false})', 'class MachineSnapshot');
 
-    test('the twelve unconditional keys and the three derived ones, in serialiser order', () => {
-        assert.deepEqual(mapKeys(body), [...SNAPSHOT_KEYS, ...SNAPSHOT_DERIVED_KEYS]);
+    test('the twelve unconditional keys, the three derived ones and the purge flag, in serialiser order', () => {
+        assert.deepEqual(mapKeys(body), [...SNAPSHOT_KEYS, ...SNAPSHOT_DERIVED_KEYS, 'pumpPurgeRequired']);
         assert.equal(SNAPSHOT_KEYS.length, 12);
         assert.equal(SNAPSHOT_DERIVED_KEYS.length, 3);
     });
@@ -82,6 +82,7 @@ describe('MachineSnapshot', () => {
             assert.match(body, new RegExp(`if \\(${key} != null\\)`),
                 `${key} must be emitted only when non-null`);
         }
+        assert.match(body, /if \(pumpPurgeRequired != null \|\| includeUnknownPumpPurgeRequired\)/);
         for (const key of SNAPSHOT_KEYS) {
             assert.doesNotMatch(body, new RegExp(`if \\(${key} != null\\)`),
                 `${key} is unconditional and must not be treated as gated`);
@@ -98,7 +99,7 @@ describe('MachineSnapshot', () => {
     test('fromJson reads a fixed key list with no unknown-key bag — why absence is permanent', () => {
         const from = methodBody(read('machine'), 'factory MachineSnapshot.fromJson');
         const readKeys = [...from.matchAll(/json\[["'](\w+)["']\]/g)].map((m) => m[1]);
-        assert.deepEqual([...new Set(readKeys)].sort(), [...SNAPSHOT_KEYS].sort());
+        assert.deepEqual([...new Set(readKeys)].sort(), [...SNAPSHOT_KEYS, 'pumpPurgeRequired'].sort());
         assert.doesNotMatch(from, /json\.entries|addAll|\.\.\.json/,
             'an unknown-key bag here would change the permanence rule');
     });

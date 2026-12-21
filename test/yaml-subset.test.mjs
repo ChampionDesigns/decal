@@ -124,9 +124,38 @@ describe('block scalars', () => {
     });
 });
 
+describe('anchors and aliases on a value', () => {
+    test('an alias reads the block that its anchor marks', () => {
+        assert.deepEqual(parse('a: &base\n  x: 1\n  y: [2, 3]\nb: *base\n'), {
+            a: { x: 1, y: [2, 3] },
+            b: { x: 1, y: [2, 3] },
+        });
+    });
+
+    test('an anchor on a scalar or a flow value keeps the value', () => {
+        assert.deepEqual(parse('a: &n 5\nb: &f [1]\nc: *n\nd: *f\n'), { a: 5, b: [1], c: 5, d: [1] });
+    });
+
+    test('an alias in a sequence item', () => {
+        assert.deepEqual(parse('a: &x 1\nl:\n  - *x\n  - 2\n'), { a: 1, l: [1, 2] });
+    });
+
+    test('each alias is its own copy', () => {
+        const doc = parse('a: &base\n  x: 1\nb: *base\n');
+        doc.b.x = 9;
+        assert.equal(doc.a.x, 1);
+    });
+
+    test('a value that only starts with a star stays a plain string', () => {
+        assert.deepEqual(parse('a: "*/*"\nb: */*\n'), { a: '*/*', b: '*/*' });
+    });
+});
+
 describe('refusals — the subset says no rather than guessing', () => {
     const refused = [
-        ['anchors', 'base: &defaults\n  a: 1\n'],
+        ['an alias before its anchor', 'b: *base\na: &base 1\n'],
+        ['an anchor defined twice', 'a: &n 1\nb: &n 2\n'],
+        ['an anchor on a key', '&k a: 1\n'],
         ['multi-document streams', 'a: 1\n---\nb: 2\n'],
         ['merge keys', 'a:\n  <<: *defaults\n'],
         ['explicit keys', '? a\n: 1\n'],
@@ -160,9 +189,12 @@ describe('the two real specs', () => {
         // (manifest, scale/info, scales/{id}/tare, six under grinder) and one removed
         // (machine/stopAtWeight, with its three schemas). 107 -> 109 schemas at the 2f831b54
         // re-pin: the Step Shaper block and its report. 130 -> 132 schemas at the 10ef92b3
-        // re-pin: MachineStateWriteError and MachineStateRequestSupersededError.
-        assert.equal(Object.keys(rest.paths).length, 129);
-        assert.equal(Object.keys(rest.components.schemas).length, 132);
+        // re-pin: MachineStateWriteError and MachineStateRequestSupersededError. 129 -> 132 paths
+        // and 132 -> 134 schemas at the 9aaf6072 re-pin: three paths added (machine/stepShaperDefaults,
+        // plugins/{id}/machine-control, diagnostics/plugins), four schemas added and two removed
+        // (PistonPurgeState and PistonPurgeUnsupportedError).
+        assert.equal(Object.keys(rest.paths).length, 132);
+        assert.equal(Object.keys(rest.components.schemas).length, 134);
         assert.ok(rest.components.schemas.ShotListItem);
         assert.ok(rest.components.schemas.StepShaper);
         assert.ok(rest.components.schemas.StepShaperReport);
@@ -170,10 +202,12 @@ describe('the two real specs', () => {
         assert.ok(rest.components.schemas.MachineStateRequestSupersededError);
         assert.ok(rest.components.schemas.StoreError);
         assert.ok(rest.components.schemas.DeferredImportStatus);
-        assert.ok(rest.components.schemas.PistonPurgeState);
+        assert.equal(rest.components.schemas.PistonPurgeState, undefined);
         assert.ok(rest.components.schemas.PistonPurgeStatus);
+        assert.ok(rest.components.schemas.PistonPurgeStartError);
         for (const p of ['/api/v1/manifest', '/api/v1/scale/info', '/api/v1/scales/{id}/tare', '/api/v1/grinder/info',
-            '/api/v1/machine/firmware/check', '/api/v1/data/import/{id}', '/api/v1/machine/pistonPurge']) {
+            '/api/v1/machine/firmware/check', '/api/v1/data/import/{id}', '/api/v1/machine/pistonPurge',
+            '/api/v1/machine/stepShaperDefaults']) {
             assert.ok(rest.paths[p], p);
         }
         assert.equal(rest.paths['/api/v1/machine/stopAtWeight'], undefined);
@@ -181,12 +215,12 @@ describe('the two real specs', () => {
 
     test('websocket_v1.yml parses to the expected shape', () => {
         assert.equal(ws.asyncapi, '3.1.0');
-        assert.equal(Object.keys(ws.channels).length, 17);
-        assert.equal(Object.keys(ws.operations).length, 21);
+        assert.equal(Object.keys(ws.channels).length, 16);
+        assert.equal(Object.keys(ws.operations).length, 20);
         assert.ok(ws.channels.AppEvents);
         assert.ok(ws.channels.GrinderSnapshot);
         assert.ok(ws.channels.ScaleSnapshotById);
-        assert.ok(ws.channels.PistonPurge);
+        assert.equal(ws.channels.PistonPurge, undefined);
     });
 
     test('a deep value survives the walk intact', () => {

@@ -20,3 +20,7 @@ export const FIRMWARE_DEFAULT_BLOCK = Object.freeze({
     pressure_ramp_tau: 1.7,
     flow_ramp_tau: 0.6,
 });
+
+export const DEFAULTS_SOURCE = Object.freeze({ MACHINE: 'machine', BUILTIN: 'builtin' });
+
+export const BUILTIN_DEFAULTS = Object.freeze({ block: FIRMWARE_DEFAULT_BLOCK, source: DEFAULTS_SOURCE.BUILTIN });

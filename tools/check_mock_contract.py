@@ -851,12 +851,29 @@ def check_live(ledger: dict, fixtures_dir: pathlib.Path) -> list[dict]:
 
 
 MANAGE_AUTH_SOURCE = "lib/src/services/webserver/extension_management_auth.dart"
+ADMISSION_SOURCE = "lib/src/services/webserver/browser_admission.dart"
+MANAGE_REMEDY_NAMES = {
+    "missing": "missingTokenRemedy",
+    "invalid": "invalidTokenRemedy",
+    "scope": "unscopedTokenRemedy",
+}
 WEBUI_SOURCE = "lib/src/webui_support/webui_service.dart"
 MANAGE_READS = (
     ("GET", "/api/v1/plugins"),
     ("GET", "/api/v1/webui/skins"),
     ("GET", "/api/v1/webui/skins/default"),
 )
+
+
+def _dart_const(text: str, name: str) -> str | None:
+    """The value of a Dart string constant written as adjacent single-quoted or
+    double-quoted literals, or None when the constant is absent."""
+    found = re.search(r"const\s+" + re.escape(name) + r"\s*=\s*((?:(?:'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")\s*)+);",
+                      text)
+    if not found:
+        return None
+    parts = re.findall(r"'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\"", found.group(1))
+    return "".join(single or double for single, double in parts)
 
 
 def _app_routes(text: str, name: str) -> set[tuple[str, str]]:
@@ -888,7 +905,14 @@ def check_protected(rea_root: pathlib.Path, source: bool = True) -> list[dict]:
             scope = mock_rea.MANAGE_SCOPE
             wanted = [f"'{text}'".replace(scope, "${ProxyTokenService.scopeExtensionsManage}")
                       for _, text in mock_rea.MANAGE_DENIALS.values()]
-            wanted += ["jsonEncode({'error': error})"]
+            wanted += ["jsonEncode({'error': error, 'remedy': ?remedy})",
+                       "jsonEncode({'error': error, 'remedy': remedy})"]
+            for key, name in MANAGE_REMEDY_NAMES.items():
+                if _dart_const(text, name) != mock_rea.MANAGE_REMEDIES[key]:
+                    out.append(finding("protected-app", MANAGE_AUTH_SOURCE,
+                                       f"the {key} remedy of the mock is not {name} at the pin",
+                                       "the mock's protected mode no longer says what the app "
+                                       "says; read the app and change the mock."))
             guarded = _app_routes(text, "extensionManagementRoutes")
             reads = _app_routes(text, "extensionManagementReadRoutes")
             for verb, route in mock_rea.MANAGE_ROUTES:
@@ -976,7 +1000,10 @@ def check_protected(rea_root: pathlib.Path, source: bool = True) -> list[dict]:
                         said = json.loads(body.decode() or "null")
                     except ValueError:
                         said = None
-                    if status != want or not isinstance(said, dict) or said.get("error") != error:
+                    remedy = next(mock_rea.MANAGE_REMEDIES[k] for k, v in mock_rea.MANAGE_DENIALS.items()
+                                  if v[1] == error)
+                    if (status != want or not isinstance(said, dict) or said.get("error") != error
+                            or said.get("remedy") != remedy):
                         out.append(finding("protected-app", f"{verb} {path}",
                                            f"{name} answered {status} {body[:120]!r}; the app "
                                            f"answers {want} {{\"error\": \"{error}\"}}",
@@ -1003,8 +1030,16 @@ def _check_origin_source(rea_root: pathlib.Path, auth_text: str) -> list[dict]:
     stop_body = webui_text[stop:stop + 600] if stop >= 0 else ""
     server = rea_root / "lib/src/services/webserver_service.dart"
     server_text = server.read_text() if server.exists() else ""
+    admission = rea_root / ADMISSION_SOURCE
+    admission_text = admission.read_text() if admission.exists() else ""
+    for name, said in (("crossOriginRequestError", mock_rea.UNTRUSTED_ORIGIN),
+                       ("crossOriginRequestRemedy", mock_rea.UNTRUSTED_ORIGIN_REMEDY)):
+        if _dart_const(admission_text, name) != said:
+            out.append(finding("protected-app", ADMISSION_SOURCE,
+                               f"the mock's {name} is not the app's at the pin",
+                               "the mock refuses a page origin with the app's own words; "
+                               "read the app and change the mock."))
     pieces = (
-        (MANAGE_AUTH_SOURCE, auth_text, f"'{mock_rea.UNTRUSTED_ORIGIN}'"),
         (MANAGE_AUTH_SOURCE, auth_text, "final trustedPorts = {...pagePorts(), ?listenerPort};"),
         (MANAGE_AUTH_SOURCE, auth_text, "if (origin == null) return BrowserOriginVerdict.originless;"),
         (WEBUI_SOURCE, webui_text,
@@ -1044,7 +1079,8 @@ def _check_origin_drop(call, protect: dict, authorization: str, passed: dict) ->
             said = None
         if refused:
             if (status != 403 or not isinstance(said, dict)
-                    or said.get("error") != mock_rea.UNTRUSTED_ORIGIN):
+                    or said.get("error") != mock_rea.UNTRUSTED_ORIGIN
+                    or said.get("remedy") != mock_rea.UNTRUSTED_ORIGIN_REMEDY):
                 out.append(finding("protected-app", f"{change[0]} {change[1]}",
                                    f"{name} answered {status} {body[:120]!r}; the app answers "
                                    f"403 {{\"error\": \"{mock_rea.UNTRUSTED_ORIGIN}\"}}",
@@ -1204,11 +1240,11 @@ def check_write_frames(table: dict) -> tuple[list[dict], int]:
 
 
 def check_socket_frames(table: dict, canary: str | None = None) -> tuple[list[dict], dict]:
-    """the contract check, for the eleven socket rows — CLOSED, by opening the sockets.
+    """the contract check, for the ten socket rows — CLOSED, by opening the sockets.
 
     WHAT WAVE 0b LEFT OPEN, in its own words: "the contract check is closed for REST and open
     for sockets", because `mock_rea` spoke no WebSocket and the socket rows therefore had
-    no instrument at all. This is that instrument. It starts the mock, performs eleven real
+    no instrument at all. This is that instrument. It starts the mock, performs ten real
     handshakes, reads what actually comes down each wire, and holds it to
     `ws_frames.SPECS` — which is the socket rows' `carries` column made checkable.
 
@@ -1310,9 +1346,6 @@ def check_socket_frames(table: dict, canary: str | None = None) -> tuple[list[di
         "shotSettings": {"steamSetting": 0, "targetSteamTemp": 160, "targetSteamDuration": 45,
                          "targetHotWaterTemp": 98, "targetHotWaterVolume": 240,
                          "targetHotWaterDuration": 30, "targetShotVolume": 0, "groupTemp": 92.0},
-        "pistonPurge": {"supported": True, "status": {
-            "purgeRequired": True, "cause": "transport", "causeCode": 1, "stage": None,
-            "stageCode": 0, "lastResult": "none", "lastResultCode": 0, "raw": 257}},
         "sensors": "derived",
         "canary": canary,
     })

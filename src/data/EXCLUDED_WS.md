@@ -5,7 +5,7 @@ Companion to `EXCLUDED.md` (the REST dead surface), for this layer's socket half
 every omission is written down with a reason and a citation.
 
 Everything below was checked against ReaPrime **as written** at
-`10ef92b35c95ad5e88aa54927f3442ab771f7414`
+`9aaf60726614af2a97f9127e8a02ef907e73c071`
 (the pinned ReaPrime checkout, read-only). Old-skin line numbers are from the previous
 skin's modules and go soft the moment anything moves — **re-anchor by symbol**.
 
@@ -29,12 +29,11 @@ channels is a table of things we open — so this is the only place they are nam
 | `/ws/v1/scales/<id>/snapshot` | One scale's snapshot, addressed by device id, for a second scale beside the preferred one. Decal shows one scale and reads it off `/ws/v1/scale/snapshot`. | `scale_handler.dart:96` `_handleAddressedSnapshot` |
 | `/ws/v1/app/events` | App events in one envelope: `workflow.snapshot`, `workflow.updated`, `webui.server.ready` and `webui.server.stopped`. Decal reads the workflow through `GET /api/v1/workflow` and its own writes. It learns of a skin switch when the page changes, so it needs no server event for it. | `app_events_handler.dart` `AppEventsHandler.path`; `app_events_service.dart` `AppEventNames` |
 
-Consequence worth stating once: **`assets/api/websocket_v1.yml` documents seventeen
-channels, and seventeen is eleven plus six.** `rea-ws-channels.js` carries the eleven (with
+Consequence worth stating once: **`assets/api/websocket_v1.yml` documents sixteen
+channels, and sixteen is ten plus six.** `rea-ws-channels.js` carries the ten (with
 `SensorSnapshot` and `Plugins` in their templated forms) and this section carries the
 remainder, so every socket ReaPrime publishes is either consumed or excluded on the record.
-Nothing is unaccounted for, and an eighteenth appearing upstream shows up as a channel in
-neither list.
+Nothing is unaccounted for, and a seventeenth appearing upstream shows up as a channel in neither list.
 
 ## Connectors that do not port
 

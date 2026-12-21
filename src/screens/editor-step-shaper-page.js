@@ -12,7 +12,7 @@ import 'src/components/ui-stepper.js';
 import {
     STEP_SHAPER_ABSENT_VALUES, STEP_SHAPER_LIMITS, STEP_SHAPER_MODES, checkStepShaper, movePoint,
 } from 'src/lib/step-shaper-rules.js';
-import { FIRMWARE_DEFAULT_BLOCK } from 'src/lib/step-shaper-defaults.js';
+import { DEFAULTS_SOURCE, FIRMWARE_DEFAULT_BLOCK } from 'src/lib/step-shaper-defaults.js';
 import {
     CURVE_AXES, DE1_240V_CURVE, benglePumpLine, pumpCurveLine, rampResponse, stepResponse,
 } from 'src/lib/step-shaper-curves.js';
@@ -133,9 +133,9 @@ function isBlock(value) {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function draftFrom(block) {
+function draftFrom(block, defaults) {
     const d = STEP_SHAPER_ABSENT_VALUES;
-    const b = isBlock(block) ? block : FIRMWARE_DEFAULT_BLOCK;
+    const b = isBlock(block) ? block : (isBlock(defaults) ? defaults : FIRMWARE_DEFAULT_BLOCK);
     const points = Array.isArray(b.pump_curve)
         ? b.pump_curve
             .filter((pt) => pt && finite(Number(pt.pressure)) && finite(Number(pt.flow)))
@@ -183,6 +183,8 @@ export class EditorStepShaperPage extends UiElement {
         open: { type: Boolean, reflect: true },
         shot: { attribute: false },
         previewer: { attribute: false },
+        defaults: { attribute: false },
+        defaultsSource: { attribute: false },
         _draft: { state: true },
         _selected: { state: true },
         _preview: { state: true },
@@ -238,7 +240,20 @@ export class EditorStepShaperPage extends UiElement {
             align-items: center;
         }
 
-        #shape-source {
+        #shape-lines {
+            display: flex;
+            flex: 1 1 0;
+            flex-direction: column;
+            gap: var(--ui-space-1);
+            min-inline-size: 0;
+        }
+
+        #shape-lines + .spacer {
+            display: none;
+        }
+
+        #shape-source,
+        #shape-origin {
             margin: 0;
             min-inline-size: 0;
             color: var(--ui-text-2);
@@ -629,6 +644,8 @@ export class EditorStepShaperPage extends UiElement {
         this.open = false;
         this.shot = null;
         this.previewer = null;
+        this.defaults = null;
+        this.defaultsSource = DEFAULTS_SOURCE.BUILTIN;
         this._draft = null;
         this._selected = 0;
         this._preview = false;
@@ -664,6 +681,12 @@ export class EditorStepShaperPage extends UiElement {
         this.#resize?.disconnect();
     }
 
+    willUpdate(changed) {
+        if (changed.has('defaults') && this._draft && this.#cleared) {
+            this._draft = draftFrom(null, this.defaults);
+        }
+    }
+
     updated(changed) {
         if (changed.has('open') && changed.get('open') !== undefined) {
             if (this.open) this.#applyInert();
@@ -691,7 +714,7 @@ export class EditorStepShaperPage extends UiElement {
         const given = isBlock(block) ? block : null;
         this.#fromNone = given === null;
         this.#touched = false;
-        this._draft = draftFrom(given);
+        this._draft = draftFrom(given, this.defaults);
         this._selected = 0;
         if (!this.open) this.#returnFocusTo = invoker ?? deepActiveElement(this.ownerDocument);
         this.open = true;
@@ -776,7 +799,7 @@ export class EditorStepShaperPage extends UiElement {
         this.#fromNone = true;
         this.#touched = false;
         this.#drag = null;
-        this._draft = draftFrom(null);
+        this._draft = draftFrom(null, this.defaults);
         this._selected = 0;
         this.updateComplete.then(() => this.renderRoot.getElementById('shape-cancel')?.focus({ preventScroll: true }));
     };
@@ -802,7 +825,9 @@ export class EditorStepShaperPage extends UiElement {
     #curveOn(on) {
         if (!this._draft) return;
         if (on && !this._draft.points.length) {
-            this.#set({ on: true, points: FIRMWARE_DEFAULT_BLOCK.pump_curve.map((pt) => ({ ...pt })) });
+            const curve = (isBlock(this.defaults) && Array.isArray(this.defaults.pump_curve) && this.defaults.pump_curve.length
+                ? this.defaults : FIRMWARE_DEFAULT_BLOCK).pump_curve;
+            this.#set({ on: true, points: curve.map((pt) => ({ pressure: pt.pressure, flow: pt.flow })) });
             this._selected = 0;
             return;
         }
@@ -1102,6 +1127,18 @@ export class EditorStepShaperPage extends UiElement {
         </section>`;
     }
 
+    #originLine() {
+        const t = this.#i18n.t;
+        const source = this.defaultsSource === DEFAULTS_SOURCE.MACHINE
+            ? t('Defaults: from the machine.')
+            : t('Defaults: built-in values.');
+        if (!this.#previewData()) return source;
+        const drawn = this.#cleared
+            ? t('Preview: the settings of the loaded shot.')
+            : t('Preview: the settings of this profile.');
+        return `${source} ${drawn}`;
+    }
+
     #openTip(name, invoker) {
         this._tip = name;
         this.updateComplete.then(() => this.renderRoot.getElementById('shape-tip')?.show({ invoker }));
@@ -1254,8 +1291,11 @@ export class EditorStepShaperPage extends UiElement {
                     <ui-icon-button class="info" id="tip-modal-btn" label=${t('About the Step Shaper')}
                         @click=${(e) => this.#openTip('modal', e.currentTarget)}>${infoIcon()}</ui-icon-button>
                 </div>
-                ${this.#cleared ? html`<p class="ui-caption" id="shape-source"
-                    >${t('Not set: the machine uses its own settings, shown here.')}</p>` : nothing}
+                <div id="shape-lines">
+                    ${this.#cleared ? html`<p class="ui-caption" id="shape-source"
+                        >${t('Not set: the machine uses its own settings, shown here.')}</p>` : nothing}
+                    <p class="ui-caption" id="shape-origin">${this.#originLine()}</p>
+                </div>
                 <span class="spacer"></span>
                 <button type="button" class="chip" id="preview-btn" aria-pressed=${this._preview ? 'true' : 'false'}
                     @click=${() => { this._preview = !this._preview; }}><span class="box" aria-hidden="true"></span>${t('Preview: the whole profile')}</button>

@@ -252,14 +252,8 @@ const wakeProfile = {
 
 const machineRequests = [];
 
-const purgeChannels = new Set();
 const pistonPurge = createPistonPurgeStore({
     transport,
-    sockets: {
-        channel: () => ({
-            subscribe(listener) { purgeChannels.add(listener); return () => purgeChannels.delete(listener); },
-        }),
-    },
     machine: feeds[FEED.MACHINE],
     requestIdle: async () => true,
     later: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
@@ -351,12 +345,8 @@ const api = {
     lastPushAt: null,
 
     async pushPistonPurge(frame) {
-        if (purgeChannels.size === 0) {
-            answers.set('/machine/pistonPurge', () => served(frame));
-            await pistonPurge.load();
-        } else {
-            for (const listener of purgeChannels) listener(frame);
-        }
+        answers.set('/machine/pistonPurge', () => served(frame));
+        await pistonPurge.load();
         return pistonPurge.get().supported;
     },
 

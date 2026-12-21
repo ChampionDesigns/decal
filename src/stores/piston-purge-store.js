@@ -1,5 +1,4 @@
 import { callRoute } from '../data/rea-routes.js';
-import { WS_CHANNELS } from '../data/rea-ws-channels.js';
 import { createStore } from './store.js';
 import { MACHINE_STATE } from '../data/machine-state.js';
 import { valueOf } from './feed-store.js';
@@ -20,7 +19,6 @@ import {
     refusalReason,
 } from '../lib/piston-purge.js';
 
-export const PISTON_PURGE_MAX_ATTEMPTS = 3;
 export const START_WINDOW_MS = 5000;
 export const QUEUED_WINDOW_MS = 30000;
 export const RESULT_WINDOW_MS = 10000;
@@ -66,7 +64,6 @@ function readingOf(state) {
 
 export function createPistonPurgeStore({
     transport,
-    sockets = null,
     machine = null,
     requestIdle = null,
     setTimer = (fn, ms) => setTimeout(fn, ms),
@@ -102,7 +99,6 @@ export function createPistonPurgeStore({
     let before = null;
     let startRaw = null;
     let cancelTimer = null;
-    let stopSocket = null;
     let stopMachine = null;
 
     const clearTimer = () => {
@@ -161,7 +157,6 @@ export function createPistonPurgeStore({
         form = flat ? FORM.FLAT : FORM.NESTED;
         unread = false;
         endRetry();
-        if (flat) closeSocket();
         flagged = flat && reading ? reading.required : null;
         const supported = flat || body.supported === true;
         const status = flat ? flatPurgeStatus(body) : (supported ? statusOf(body) : null);
@@ -317,32 +312,12 @@ export function createPistonPurgeStore({
         }
     }
 
-    const openSocket = () => {
-        if (form === FORM.FLAT) return;
-        if (stopSocket || !sockets || typeof sockets.channel !== 'function') return;
-        const handle = sockets.channel({
-            key: 'pistonPurge',
-            path: WS_CHANNELS.pistonPurge.path,
-            channel: WS_CHANNELS.pistonPurge,
-            maxAttempts: PISTON_PURGE_MAX_ATTEMPTS,
-        });
-        stopSocket = handle && typeof handle.subscribe === 'function'
-            ? handle.subscribe((frame) => takeBody(frame))
-            : null;
-    };
-
-    const closeSocket = () => {
-        if (typeof stopSocket === 'function') stopSocket();
-        stopSocket = null;
-    };
-
     return {
         get: store.get,
         subscribe: store.subscribe,
 
         async load() {
             await readStatus();
-            if (store.get().supported !== false) openSocket();
             return store.get();
         },
 
@@ -352,12 +327,10 @@ export function createPistonPurgeStore({
                 stopMachine = machine.subscribe((state) => observe(readingOf(state)));
             }
             if (form === null && unread) retryLater();
-            if (store.get().supported === true) openSocket();
         },
 
         detach() {
             detached = true;
-            closeSocket();
             if (typeof stopMachine === 'function') stopMachine();
             stopMachine = null;
             clearTimer();
@@ -368,7 +341,6 @@ export function createPistonPurgeStore({
             epoch += 1;
             reads = 0;
             refreshing = false;
-            closeSocket();
             clearTimer();
             reading = null;
             lastSubstate = null;
@@ -413,7 +385,6 @@ export function createPistonPurgeStore({
             if (store.get().phase !== PURGE_PHASE.SENDING) return store.get();
             if (!result.ok) {
                 if (saysUnsupported(result) || (flat && result.status === 404)) {
-                    closeSocket();
                     return patch({ supported: false, status: null, phase: PURGE_PHASE.IDLE });
                 }
                 if (flat && result.status === 409) {
