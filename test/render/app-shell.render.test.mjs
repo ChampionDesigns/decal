@@ -130,6 +130,133 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.deepEqual(seen.panel, [], 'the shell picks no brightness of its own');
             }));
 
+        test('a press on the Black saver during an install lights the panel to its brightness before the dim',
+            () => booted(async (page) => {
+                const seen = await page.evalFn(async (args) => {
+                    window.__shell.answer('GET', args.path, args.catalog);
+                    const asleep = await window.__shell.asleepWithSaver(args.saver, 70);
+                    const dimmed = asleep.panel.slice();
+                    const press = await window.__shell.pressSaver();
+                    const again = await window.__shell.pressSaver();
+                    return { asleep: asleep.active, dimmed, panel: asleep.panel, press, again };
+                }, {
+                    path: FIRMWARE,
+                    saver: 'black',
+                    catalog: installCatalog('uploading'),
+                });
+
+                assert.equal(seen.asleep, true, 'the premise: the blank is up on a sleeping machine');
+                assert.deepEqual(seen.dimmed, [0], 'the premise: the Black saver dimmed the panel');
+                assert.deepEqual(seen.press.writes, [],
+                    'a state write from the app during an install ends the install');
+                assert.equal(seen.press.line, 'A firmware install is running.');
+                assert.equal(seen.press.drawn, seen.press.line, 'the line is drawn, not only set');
+                assert.equal(seen.press.active, true, 'the blank stays up with its line');
+                assert.deepEqual(seen.again.writes, []);
+                assert.deepEqual(seen.panel, [0, 70],
+                    'one call, to the brightness the panel had before the dim, and none on the next press');
+            }));
+
+        test('the Black saver lights the panel to the brightness that was asked for, not the capped one',
+            () => booted(async (page) => {
+                const seen = await page.evalFn(async (args) => {
+                    window.__shell.answer('GET', args.path, args.catalog);
+                    const asleep = await window.__shell.asleepWithSaver('black', 40, 80);
+                    const press = await window.__shell.pressSaver();
+                    return { panel: asleep.panel, press };
+                }, {
+                    path: FIRMWARE,
+                    catalog: installCatalog('uploading'),
+                });
+
+                assert.deepEqual(seen.press.writes, []);
+                assert.deepEqual(seen.panel, [0, 80], 'the app applies its own cap again');
+            }));
+
+        test('a panel that was already dark before the dim gets no brightness call',
+            () => booted(async (page) => {
+                const seen = await page.evalFn(async (args) => {
+                    window.__shell.answer('GET', args.path, args.catalog);
+                    const asleep = await window.__shell.asleepWithSaver('black', 0);
+                    const press = await window.__shell.pressSaver();
+                    return { panel: asleep.panel, press };
+                }, {
+                    path: FIRMWARE,
+                    catalog: installCatalog('uploading'),
+                });
+
+                assert.deepEqual(seen.press.writes, []);
+                assert.equal(seen.press.line, 'A firmware install is running.');
+                assert.deepEqual(seen.panel, [0], 'there is no brightness to go back to');
+            }));
+
+        test('after the install ends, a press sends Idle and the next sleep dims as before',
+            () => booted(async (page) => {
+                const seen = await page.evalFn(async (args) => {
+                    window.__shell.answer('GET', args.path, args.running);
+                    document.querySelector('app-root').shadowRoot.querySelector('#screensaver').graceMs = 50;
+                    const first = await window.__shell.asleepWithSaver('black', 70);
+                    const during = await window.__shell.pressSaver();
+                    window.__shell.answer('GET', args.path, args.ended);
+                    await new Promise((r) => setTimeout(r, 2300));
+                    const after = await window.__shell.pressSaver();
+                    window.__shell.pushMachineFrame('idle');
+                    await new Promise((r) => setTimeout(r, 120));
+                    const second = await window.__shell.asleepWithSaver('black', 70);
+                    return { first: first.panel, during, after, second: second.panel };
+                }, {
+                    running: installCatalog('erasing'),
+                    ended: installCatalog('idle'),
+                    path: FIRMWARE,
+                });
+
+                assert.deepEqual(seen.during.writes, []);
+                assert.deepEqual(seen.after.writes, ['PUT /api/v1/machine/state/idle']);
+                assert.deepEqual(seen.first, [0, 70, 0], 'one lift during the install, then the next dim');
+                assert.deepEqual(seen.second, [0], 'the next sleep dims the panel as before');
+            }));
+
+        for (const saver of ['clock', 'image']) {
+            test(`a press on the ${saver} saver during an install picks no brightness`,
+                () => booted(async (page) => {
+                    const seen = await page.evalFn(async (args) => {
+                        window.__shell.answer('GET', args.path, args.catalog);
+                        const asleep = await window.__shell.asleepWithSaver(args.saver, 70);
+                        const press = await window.__shell.pressSaver();
+                        return { panel: asleep.panel, press };
+                    }, {
+                        path: FIRMWARE,
+                        saver,
+                        catalog: installCatalog('uploading'),
+                    });
+
+                    assert.deepEqual(seen.press.writes, []);
+                    assert.equal(seen.press.line, 'A firmware install is running.');
+                    assert.deepEqual(seen.panel, [], 'the panel is lit, so the line already shows');
+                }));
+        }
+
+        test('a dim from an earlier sleep does not light the panel on a later Clock saver',
+            () => booted(async (page) => {
+                const seen = await page.evalFn(async (args) => {
+                    window.__shell.answer('GET', args.path, args.catalog);
+                    const first = await window.__shell.asleepWithSaver('black', 70);
+                    window.__shell.pushMachineFrame('idle');
+                    await new Promise((r) => setTimeout(r, 60));
+                    const second = await window.__shell.asleepWithSaver('clock', 70);
+                    const press = await window.__shell.pressSaver();
+                    return { first: first.panel, second: second.panel, press };
+                }, {
+                    path: FIRMWARE,
+                    catalog: installCatalog('uploading'),
+                });
+
+                assert.deepEqual(seen.first, [0], 'the premise: the first sleep dimmed the panel');
+                assert.deepEqual(seen.press.writes, []);
+                assert.equal(seen.press.line, 'A firmware install is running.');
+                assert.deepEqual(seen.second, [], 'the Clock saver did not dim, so there is nothing to undo');
+            }));
+
         test('a press while no install runs sends Idle, as before', () => booted(async (page) => {
             const seen = await page.evalFn(async (args) => {
                 window.__shell.answer('GET', args.path, args.catalog);
