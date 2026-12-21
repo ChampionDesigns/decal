@@ -305,12 +305,12 @@ globalThis.__shell = {
      * stayed bound to the element from the phase before. Driving the socket is the only
      * way a test can tell the two apart.
      */
-    pushMachineFrame(state = 'sleeping') {
+    pushMachineFrame(state = 'sleeping', substate = MACHINE_FRAME.state.substate) {
         const socket = sockets.find((s) => s.url.endsWith('/ws/v1/machine/snapshot'));
         if (!socket) throw new Error('the machine snapshot socket was never dialled');
         socket.emit('open', {});
         socket.emit('message', {
-            data: JSON.stringify({ ...MACHINE_FRAME, state: { ...MACHINE_FRAME.state, state } }),
+            data: JSON.stringify({ ...MACHINE_FRAME, state: { state, substate } }),
         });
         return state;
     },
