@@ -178,6 +178,10 @@ export class AppRoot extends UiElement {
 
     #installLineShown = false;
 
+    #preDimBrightness = null;
+
+    #installLifted = false;
+
     #unwatchSleep = null;
 
     constructor() {
@@ -331,9 +335,11 @@ export class AppRoot extends UiElement {
         if (!store) return;
         if (this.#installRuns) {
             this.#holdForInstall();
+            this.#liftForInstall();
             return;
         }
         this.#installLineShown = false;
+        this.#installLifted = false;
         const state = await store.request(MACHINE_STATE.IDLE);
         const saver = this.renderRoot?.querySelector?.('#screensaver');
         if (!saver) return;
@@ -343,9 +349,24 @@ export class AppRoot extends UiElement {
     };
 
     #onSaverDim = (event) => {
+        this.#preDimBrightness = this.#panelBrightness();
         const brightness = event?.detail?.brightness;
         this.boot?.live?.setBrightness?.(brightness);
     };
+
+    #panelBrightness() {
+        const display = this.boot?.live?.feed?.(FEED.DISPLAY)?.get?.()?.value;
+        const level = display?.requestedBrightness ?? display?.brightness;
+        return Number.isFinite(level) && level > 0 ? level : null;
+    }
+
+    #liftForInstall() {
+        const preDim = this.#preDimBrightness;
+        if (preDim === null) return;
+        this.#preDimBrightness = null;
+        this.#installLifted = true;
+        this.boot?.live?.setBrightness?.(preDim);
+    }
 
     #holdForInstall() {
         const saver = this.renderRoot?.querySelector?.('#screensaver');
@@ -355,8 +376,12 @@ export class AppRoot extends UiElement {
     }
 
     #onMachineFrame(state) {
-        if (valueOf(state)?.state === MACHINE_STATE.SLEEPING) this.#startInstallWatch();
-        else this.#stopInstallWatch();
+        if (valueOf(state)?.state === MACHINE_STATE.SLEEPING) {
+            this.#startInstallWatch();
+            return;
+        }
+        this.#preDimBrightness = null;
+        this.#stopInstallWatch();
     }
 
     #startInstallWatch() {
@@ -383,14 +408,16 @@ export class AppRoot extends UiElement {
         this.#installMisses = 0;
         if (this.#installTimer !== null) clearTimeout(this.#installTimer);
         this.#installTimer = null;
+        this.#installLifted = false;
         this.#clearInstallLine();
     }
 
     #clearInstallLine() {
         if (!this.#installLineShown) return;
         this.#installLineShown = false;
-        const saver = this.renderRoot?.querySelector?.('#screensaver');
-        if (saver) saver.wakeError = '';
+        const dimAgain = this.#installLifted;
+        this.#installLifted = false;
+        this.renderRoot?.querySelector?.('#screensaver')?.endHold?.(dimAgain);
     }
 
     #attachSaver() {

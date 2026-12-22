@@ -4,10 +4,11 @@ Pinned third-party code. **Vendored means pinned, licensed, and re-derivable**:
 every file sits beside its licence, and the table below records
 exactly where each byte came from so a reader can re-derive it.
 
-**One file is a FORK and is edited on purpose**: `reconnecting-websocket.js` carries
+**Two files are FORKS and are edited on purpose**: `reconnecting-websocket.js` carries
 two local bug fixes that predate this tree (A11 — the patches are the value) and, since
 wave 0b, three mechanical changes that make it an ES module and DOM-free. Every one of
-the five is named in the file itself and again below. Nothing else here is hand-edited,
+the five is named in the file itself and again below. `uPlot.esm.js` carries one local
+patch, a pixel ratio per plot, described below. Nothing else here is hand-edited,
 and `iro.js` may never be (MPL-2.0, see the licence section).
 
 ## What is here
@@ -15,7 +16,7 @@ and `iro.js` may never be (MPL-2.0, see the licence section).
 | File | Upstream | Version | Licence | sha256 |
 |---|---|---|---|---|
 | `lit.js` | [lit](https://lit.dev) | 3.3.3 | BSD-3-Clause (`lit.LICENSE`) | `42c9acdb6a2635f53fb2b90062219e0383ea4db46f495688bdc83587db3d6c07` |
-| `uPlot.esm.js` | [uPlot](https://github.com/leeoniya/uPlot) | 1.6.32 | MIT (`uPlot.LICENSE`) | `5dd9b3281aa64b461b42d9945f6adb2649d346502b12281a9ae0d46599a80eba` |
+| `uPlot.esm.js` | [uPlot](https://github.com/leeoniya/uPlot) | 1.6.32, **+1 local patch** | MIT (`uPlot.LICENSE`) | `77a45eb3c5bdaad28fa3d1f042ff3e13cefa0806d0117fd8e894874f84c56d7e` |
 | `uPlot.min.css` | uPlot | 1.6.32 | MIT (`uPlot.LICENSE`) | `df630c6a8d6f8eeaff264b50f73ce5b114f646ffd9a0bb74f049b0a00135fa04` |
 | `iro.js` | [@jaames/iro](https://iro.js.org) | 5.5.2 | **MPL-2.0** (`iro.LICENSE`) | `772d6f275735fa4de822873e4cfcb18bf7e5a75604d08a0a3fed241bc4c04d4d` |
 | `easymde.min.js` | [easymde](https://github.com/Ionaru/easy-markdown-editor) | 2.21.0 | MIT (`easymde.LICENSE`) | `2c06bddfd0c89176db08ccf9d42e2beaa9b4f1a4ff8fb2ec0bf1bed25ce08e05` |
@@ -50,9 +51,33 @@ component that needs one adds `vendor/lit-directives.js` and one importmap line;
 nothing here has to change.
 
 **`uPlot.esm.js`** - the **ESM** build, not the global-installing `uPlot.min.js` the
-current skin loads with a bare `<script>`. Byte-identical
-to `uplot@1.6.32`'s `dist/uPlot.esm.js` on npm (verified by sha256 against the
-tarball).
+current skin loads with a bare `<script>`. It is `uplot@1.6.32`'s `dist/uPlot.esm.js`
+from npm (sha256 of the stock file
+`5dd9b3281aa64b461b42d9945f6adb2649d346502b12281a9ae0d46599a80eba`) with **one local
+patch**, marked `LOCAL PATCH: per-plot pixel ratio` in the file.
+
+Stock uPlot keeps one pixel ratio for the whole module, read from
+`window.devicePixelRatio`, and has no option to change it per plot. The app draws
+inside a CSS `zoom` (the app fit), so a canvas laid out in design px needs a backing
+store of design px times `devicePixelRatio` times the fit scale. At the stock ratio the
+backing store is larger than the painted plot by 1/scale on each axis (2132 canvas px
+for a plot that paints 1422 device px at 1281x801 @ dsf 1.5).
+
+The patch adds the option `pxRatio` to the `uPlot` constructor. A plot with the option
+uses that ratio for its canvas size, its fonts, its axes, its cursor and the module-level
+path builders (`points`, `stepped`, `bars`, the points filter); a plot without it follows
+the module ratio and its `dppxchange` updates as before. Each plot exposes its ratio as
+`plot.pxRatio`. `uPlot.pxRatio` itself does not change. A plot with its own ratio
+rounds its axis fonts to a tenth of a canvas px, as stock `syncFontSize` does, because
+the fitted ratio is not a whole number (17px at ratio 0.5 is 8.5, not 9). `src/components/uplot-plot.js`
+passes the chart card's ratio (`effectivePixelRatio`), and the card rebuilds the plot
+when the fit or the device ratio changes. `test/render/uplot-pixel-ratio.render.test.mjs`
+fails against the stock file and passes against this one.
+
+To re-derive: take the stock file and apply the diff between it and this file; every
+changed line reads `pxRatio` through `self.pxRatio`, `u.pxRatio` or a `ratio` argument.
+If uPlot ships a per-plot ratio, replace the patch with the upstream option and keep
+the test.
 
 **`uPlot.min.css`** - byte-identical to the same tarball's `dist/uPlot.min.css`.
 **It is deliberately NOT linked from `index.html`.** It must be adopted into each

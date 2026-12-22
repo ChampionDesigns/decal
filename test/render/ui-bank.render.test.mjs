@@ -89,6 +89,26 @@ const near = (got, want, what, tol = 0.51) => assert.ok(
     `${what}: expected ${want}, got ${got}`,
 );
 
+const INNER_RADIUS = 'calc(var(--ui-radius) - var(--ui-border-w))';
+
+const CORNERS = {
+    'border-top-left-radius': 'first',
+    'border-bottom-left-radius': 'first',
+    'border-top-right-radius': 'last',
+    'border-bottom-right-radius': 'last',
+};
+
+async function assertCorners(page, selector, index, count, what) {
+    const got = await page.computed(selector, Object.keys(CORNERS));
+    const inner = parseFloat(await page.resolveValue(INNER_RADIUS, 'border-top-left-radius'));
+    assert.ok(inner > 0, 'the inner radius is a real corner');
+    for (const [corner, end] of Object.entries(CORNERS)) {
+        const atEnd = end === 'first' ? index === 0 : index === count - 1;
+        near(parseFloat(got[corner]), atEnd ? inner : 0,
+            `${what} ${corner}: the corner follows the cell position, not its state`);
+    }
+}
+
 /** The dial's own shadow segment is always the LAST one (assertions.js, shadowSegments). */
 const lastSegment = (value) => shadowSegments(value).at(-1) ?? '';
 
@@ -120,7 +140,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('the bank is one hairline of --ui-line around a --ui-key ground, at --ui-radius', () => mounted(async (page) => {
             const got = await page.computed('#radio', [
                 'border-top-width', 'border-top-color', 'border-top-left-radius',
-                'background-color', 'display', 'overflow-x', 'min-height',
+                'background-color', 'display', 'overflow-x', 'overflow-y', 'overflow-clip-margin', 'min-height',
             ]);
 
             near(
@@ -132,7 +152,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(got['border-top-left-radius'], await page.resolveToken('--ui-radius', 'border-top-left-radius'));
             assert.equal(got['background-color'], await page.resolveToken('--ui-key', 'background-color'));
             assert.equal(got['min-height'], await page.resolveToken('--ui-control-h', 'min-height'));
-            assert.equal(got['overflow-x'], 'hidden');
+            assert.equal(got['overflow-x'], 'clip', 'the bank clips its cells without a scroll container');
+            assert.equal(got['overflow-y'], 'clip', 'the bank clips its cells without a scroll container');
+            assert.equal(got['overflow-clip-margin'], await page.resolveValue('var(--ui-hit-min)', 'overflow-clip-margin'),
+                'the clip leaves the hit overlays a hit floor of room past the bank edge');
             assert.equal(got.display, 'grid', 'one piece: the host IS the bank, and it is n equal columns');
         }));
 
@@ -230,8 +253,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.setToken('--ui-selected-weight', 'var(--ui-weight-regular)');
                 try {
                     for (const [bank, sel, unsel] of [['radio', 1, 0], ['tabs', 0, 1], ['tools', 0, 1]]) {
-                        const selected = await page.computed(item(bank, sel), NON_DIAL_PROPERTIES);
-                        const resting = await page.computed(item(bank, unsel), NON_DIAL_PROPERTIES);
+                        const compared = NON_DIAL_PROPERTIES.filter((k) => !(k in CORNERS));
+                        const selected = await page.computed(item(bank, sel), compared);
+                        const resting = await page.computed(item(bank, unsel), compared);
+                        const count = await page.count(`#${bank} >>> .item`);
+                        await assertCorners(page, item(bank, sel), sel, count, `${bank} selected`);
+                        await assertCorners(page, item(bank, unsel), unsel, count, `${bank} resting`);
                         const differing = Object.keys(selected).filter((k) => selected[k] !== resting[k]);
 
                         assert.deepEqual(differing.filter((k) => k !== 'border-top-color'), [],

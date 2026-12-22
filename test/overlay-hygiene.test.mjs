@@ -318,18 +318,53 @@ describe('D10: the skin is the single owner of screen blanking', () => {
             + 'by accident');
     });
 
-    test('the shell FORWARDS the dim and never picks a brightness of its own', async () => {
-        const code = (await read('src/components/app-root.js'))
-            .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-        /* `?.(` IS THE CALL SHAPE HERE — the shell reaches through two optionals, because a
-         * boot with no live stores is a state (a fixture, a gallery page) and not an error. */
+    const shellCode = async () => (await read('src/components/app-root.js'))
+        .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+
+    const checkShellBrightness = (code) => {
         const calls = [...code.matchAll(/setBrightness\??\.?\s*\(([^)]*)\)/g)].map((m) => m[1].trim());
-        assert.deepEqual(calls, ['brightness'],
-            'one call, and its argument is the value the dim event carried');
+        assert.deepEqual(calls, ['brightness', 'preDim'],
+            'two calls: the dim forwarded with the value its event carried, and the one exception, '
+            + 'which lights a Black saver during a firmware install so the install line shows');
         assert.match(code, /#onSaverDim\s*=\s*\(event\)\s*=>\s*\{[^}]*event\?\.detail\?\.brightness/,
-            'the value comes off the event and from nowhere else');
+            'the dim value comes off the event and from nowhere else');
+        assert.match(code, /#liftForInstall\(\)\s*\{[^}]*const preDim = this\.#preDimBrightness;[^}]*setBrightness\?\.\(preDim\)/,
+            'the exception sends only the brightness the panel had before the dim');
+        assert.equal((code.match(/#liftForInstall\(\)/g) ?? []).length, 2,
+            'the exception has one caller');
+        assert.match(code, /if \(this\.#installRuns\) \{\s*this\.#holdForInstall\(\);\s*this\.#liftForInstall\(\);\s*return;/,
+            'and that caller is the press during an install, which sends no state to the machine');
+        assert.equal((code.match(/this\.#preDimBrightness = (?!null;)/g) ?? []).length, 1,
+            'the pre-dim value is taken in one place');
+        assert.match(code, /#onSaverDim\s*=\s*\(event\)\s*=>\s*\{\s*this\.#preDimBrightness = this\.#panelBrightness\(\);/,
+            'and that place is the dim, before the dim reaches the panel');
+        assert.match(code, /#panelBrightness\(\)\s*\{\s*const display = this\.boot\?\.live\?\.feed\?\.\(FEED\.DISPLAY\)\?\.get\?\.\(\)\?\.value;\s*const level = display\?\.requestedBrightness \?\? display\?\.brightness;\s*return Number\.isFinite\(level\) && level > 0 \? level : null;\s*\}/,
+            'the pre-dim value is the brightness the display feed reports, and nothing else');
         assert.doesNotMatch(code, /lastBrightness/,
             'the shell reads no remembered brightness — a restore needs a value, and this is where it would come from');
+    };
+
+    test('the shell forwards the dim and picks no brightness except the pre-dim value during an install', async () => {
+        checkShellBrightness(await shellCode());
+    });
+
+    test('the brightness guard refuses any other brightness call in the shell', async () => {
+        const code = await shellCode();
+        const variants = {
+            'a call on the wake path': code.replace('this.#installLineShown = false;',
+                'this.#installLineShown = false; this.boot?.live?.setBrightness?.(preDim);'),
+            'a fixed value': code.replace('setBrightness?.(preDim)', 'setBrightness?.(100)'),
+            'a second caller of the exception': code.replace('#clearInstallLine() {',
+                '#clearInstallLine() { this.#liftForInstall();'),
+            'a pre-dim value from somewhere else': code.replace('#stopInstallWatch() {',
+                '#stopInstallWatch() { this.#preDimBrightness = 100;'),
+            'a pre-dim value the shell picks': code.replace('return Number.isFinite(level) && level > 0 ? level : null;',
+                'return 100;'),
+        };
+        for (const [name, variant] of Object.entries(variants)) {
+            assert.notEqual(variant, code, `${name}: the variant did not change the source`);
+            assert.throws(() => checkShellBrightness(variant), assert.AssertionError, name);
+        }
     });
 
     test('the display route is on the Gate D table with the handler\'s own command set', async () => {

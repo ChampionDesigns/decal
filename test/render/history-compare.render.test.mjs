@@ -227,15 +227,16 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await staged();
             await page.eval(PICK_PAIR);
             const measured = await page.evalFn(() => {
+                const scale = window.__screenFit?.scale() ?? 1;
                 const screen = document.querySelector('history-screen');
                 const bar = screen.renderRoot.getElementById('compare');
                 const strip = bar.renderRoot.getElementById('bar');
                 const cs = getComputedStyle(screen);
                 return {
                     tracks: cs.gridTemplateRows.split(' ').map(parseFloat),
-                    bar: +bar.getBoundingClientRect().height.toFixed(2),
-                    strip: +strip.getBoundingClientRect().height.toFixed(2),
-                    region: +screen.renderRoot.getElementById('page').getBoundingClientRect().height.toFixed(2),
+                    bar: +(bar.getBoundingClientRect().height / scale).toFixed(2),
+                    strip: +(strip.getBoundingClientRect().height / scale).toFixed(2),
+                    region: +(screen.renderRoot.getElementById('page').getBoundingClientRect().height / scale).toFixed(2),
                 };
             });
             near(measured.tracks[1], measured.bar, 'the auto track is exactly the bar');

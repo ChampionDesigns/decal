@@ -252,14 +252,8 @@ const wakeProfile = {
 
 const machineRequests = [];
 
-const purgeChannels = new Set();
 const pistonPurge = createPistonPurgeStore({
     transport,
-    sockets: {
-        channel: () => ({
-            subscribe(listener) { purgeChannels.add(listener); return () => purgeChannels.delete(listener); },
-        }),
-    },
     machine: feeds[FEED.MACHINE],
     requestIdle: async () => true,
     later: (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
@@ -305,6 +299,12 @@ const api = {
     /** Script one route's answer, by the path the generated table builds. */
     answer(path, value) { answers.set(path, value); },
 
+    async loadCapabilities(list) {
+        answers.set('/machine/capabilities', () => served({ capabilities: list }));
+        await capabilities.load();
+        return capabilities.machineClass();
+    },
+
     /* ---- the plugin listing, and the DYE2 handoff it gates ------------------
      *
      * `live-wiring.js` calls `load()` on mount and the store's in-flight guard makes a
@@ -345,12 +345,8 @@ const api = {
     lastPushAt: null,
 
     async pushPistonPurge(frame) {
-        if (purgeChannels.size === 0) {
-            answers.set('/machine/pistonPurge', () => served(frame));
-            await pistonPurge.load();
-        } else {
-            for (const listener of purgeChannels) listener(frame);
-        }
+        answers.set('/machine/pistonPurge', () => served(frame));
+        await pistonPurge.load();
         return pistonPurge.get().supported;
     },
 

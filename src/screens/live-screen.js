@@ -4,7 +4,7 @@
 
 import { css, html, svg, nothing } from 'lit';
 
-import { UiElement } from 'src/components/base.js';
+import { RowGapShare, UiElement } from 'src/components/base.js';
 import { seams } from 'src/components/seams.js';
 import { typeRoles } from 'src/components/type-roles.js';
 import { ChartFeed } from 'src/lib/chart-feed.js';
@@ -46,8 +46,8 @@ import { bannerRoleFor } from 'src/screens/live-connection.js';
 import { connectionSurface } from 'src/lib/connection-surface.js';
 import 'src/screens/live-refusal.js';
 import {
-    NOTICE, MACHINE_NOTICE_WORDS, DRINK_LOCK_WORDS, isFrontSwitchOff, isOutOfWater, isPistonPurgeNeeded,
-    drinkLock, noticeFor,
+    NOTICE, MACHINE_NOTICE_WORDS, DRINK_LOCK_WORDS, isFrontSwitchOff, isMachineError, isOutOfWater,
+    isPistonPurgeNeeded, machineErrorBanner, drinkLock, noticeFor,
 } from 'src/screens/live-notices.js';
 import { DEFAULT_CHANNELS } from 'src/components/ui-chart-card.js';
 import 'src/components/ui-stat-tile.js';
@@ -443,6 +443,11 @@ export class LiveScreen extends UiElement {
                 2 * var(--ui-hit-min) + var(--ui-stepper-value-min) + 2 * var(--ui-border-w));
         }
 
+        live-rail > :is(ui-stepper, ui-preset-bank) {
+            --_ui-hit-room-inline-start: var(--ui-space-4);
+            --_ui-hit-room-inline-end: var(--ui-space-4);
+        }
+
         live-rail > ui-preset-bank {
             padding-inline-start: calc(var(--ui-space-4) + min(
                 var(--ui-stepper-label-w),
@@ -541,17 +546,23 @@ export class LiveScreen extends UiElement {
             position: absolute;
             inset-inline: 0;
             inset-block-start: calc(-1 * var(--ui-space-5));
-            block-size: max(
+            --_notice-block: max(
                 calc(100% + var(--ui-space-5) + var(--ui-space-4) - var(--ui-space-3)),
                 calc(var(--ui-display-xl) + var(--ui-text-lg) + var(--ui-space-6)
                     + var(--ui-space-5) + var(--ui-space-3) + var(--ui-space-1))
             );
+            block-size: var(--_notice-block);
             overflow-y: auto;
             z-index: 1;
             display: flex;
             flex-direction: column;
             min-block-size: 0;
             pointer-events: none;
+        }
+
+        .notice-layer[data-showing="machineError"] {
+            block-size: auto;
+            min-block-size: var(--_notice-block);
         }
 
         .notice-layer > * { pointer-events: auto; }
@@ -580,6 +591,10 @@ export class LiveScreen extends UiElement {
         .remedy {
             display: block;
             min-inline-size: 0;
+        }
+
+        .error-line {
+            display: block;
         }
 
         .ghc-strip {
@@ -865,6 +880,13 @@ export class LiveScreen extends UiElement {
     /** The wall clock's one interval, or null while this screen is not in a document. */
     #clockTimer = null;
 
+    #railGaps = new RowGapShare(this, (root) => {
+        const rows = [...(root.querySelector('live-rail')?.children ?? [])];
+        return rows.flatMap((row, i) => (row.localName === 'ui-preset-bank' && rows[i - 1]?.localName === 'ui-stepper'
+            ? [[[rows[i - 1], `live-rail > :nth-child(${i})`], [row, `live-rail > :nth-child(${i + 1})`]]]
+            : []));
+    });
+
     connectedCallback() {
         super.connectedCallback();
         this.classList.add('seam-grid', 'seam-strong');
@@ -1014,6 +1036,7 @@ export class LiveScreen extends UiElement {
             substate: this.machineSubstate || null,
             stale: this.#machineStale,
         };
+        if (isMachineError(reading)) return NOTICE.MACHINE_ERROR;
         if (isFrontSwitchOff(reading)) return NOTICE.FRONT_SWITCH;
         if (isOutOfWater(reading)) return NOTICE.OUT_OF_WATER;
         if (!reading.stale && isPistonPurgeNeeded(this.pistonPurge, reading.state)) return NOTICE.PURGE_NEEDED;
@@ -1714,6 +1737,7 @@ export class LiveScreen extends UiElement {
     #renderMachineNotice(showing) {
         const notice = this.#machineNotice;
         if (!notice) return nothing;
+        if (notice === NOTICE.MACHINE_ERROR) return this.#renderMachineError(showing);
         const t = this.#i18n.t;
         const words = MACHINE_NOTICE_WORDS[notice];
         return html`<ui-alert-banner id="machine-notice"
@@ -1723,6 +1747,20 @@ export class LiveScreen extends UiElement {
             tone=${words.bannerTone ?? nothing}
             >${t(words.headline)}<span slot="remedy" class="remedy"
                 >${this.#purgeCause(notice)}<span id="machine-remedy">${t(words.remedy)}</span></span
+            ></ui-alert-banner>`;
+    }
+
+    #renderMachineError(showing) {
+        const t = this.#i18n.t;
+        const banner = machineErrorBanner(this.machineSubstate || null, this.machineClass ?? null);
+        return html`<ui-alert-banner id="machine-notice"
+            class="machine-notice ${showing === NOTICE.MACHINE_ERROR ? '' : 'hushed'}"
+            role="alert"
+            data-notice=${NOTICE.MACHINE_ERROR}
+            data-code=${banner.code ?? nothing}
+            >${t(banner.headline.key, banner.headline.params)}<span slot="remedy" class="remedy"
+                >${banner.lines.map((line) => html`<span class="error-line" data-line=${line.id}
+                    >${line.key ? t(line.key) : line.text}</span>`)}</span
             ></ui-alert-banner>`;
     }
 

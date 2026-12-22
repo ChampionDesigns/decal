@@ -62,6 +62,7 @@ export function readMachineSnapshot(payload) {
         substate,
         stateKnown: isMachineState(state),
         substateKnown: isMachineSubstate(substate),
+        pumpPurgeRequired: readValue(frame, 'pumpPurgeRequired'),
         ...readChannels(frame, SNAPSHOT_NUMERIC_KEYS),
         // Rule 2: written -> valid, omitted -> gated. No threshold appears here.
         ...readChannels(frame, SNAPSHOT_DERIVED_KEYS),

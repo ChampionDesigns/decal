@@ -13,7 +13,7 @@ WebSocket connections are supported."* — and the only WebSocket code in the tr
 So nothing could push a frame at the stores, and the 15 Hz render loop had no live feed to
 be proved against.
 
-`tools/ws_frames.py` closes it: the eleven socket rows of `src/data/CONTRACTS.json`, served
+`tools/ws_frames.py` closes it: the ten socket rows of `src/data/CONTRACTS.json`, served
 over a real handshake. **This file is the derivation table** — the answer to "where did
 that number come from" for every frame the instrument can send.
 `tools/check_mock_contract.py check_socket_frames` holds the served frames to it by opening
@@ -36,7 +36,7 @@ four honesty classes, and the class is the first column of every row below:
 A silent channel is the point, not a gap: a plausible frame standing where an absence
 belongs is the defect this whole instrument exists to kill.
 
-## The eleven rows
+## The ten rows
 
 | row | path | class | where the values come from |
 |---|---|---|---|
@@ -45,7 +45,6 @@ belongs is the defect this whole instrument exists to kill.
 | `shotState` | `/ws/v1/machine/shotState` | session + recorded ids | the mock's own sequencer state; ids, substates and the stop reason are the recording's |
 | `shotSettings` | `/ws/v1/machine/shotSettings` | **unsourced** | nothing records `De1ShotSettings`. Silent. |
 | `waterLevels` | `/ws/v1/machine/waterLevels` | **unsourced** | no fixture in the set carries a water level. Silent. |
-| `pistonPurge` | `/ws/v1/machine/pistonPurge` | **unsourced** | no fixture in the set carries a Piston Purge status. Silent. |
 | `devices` | `/ws/v1/devices` | recorded + session | `devices[]` is `GET /api/v1/devices` verbatim; `scanning`/`connectionStatus` are session |
 | `display` | `/ws/v1/display` | session | `DisplayState` is genuinely this server's own |
 | `update` | `/ws/v1/update` | recorded + session | `currentVersion` from the recorded `GET /api/v1/info`; the rest is session |
@@ -279,7 +278,6 @@ the build on the box's load.
                {"phase": "post-shot", "seconds": 2}],
   "waterLevels": {"currentLevel": 62.5, "refillLevel": 5.0},
   "shotSettings": {"steamSetting": 0, "targetSteamTemp": 160, "…": "…"},
-  "pistonPurge": {"supported": true, "status": {"purgeRequired": true, "…": "…"}},
   "devices": {"pendingAmbiguity": "machinePicker", "connected": []},
   "sensors": "derived",
   "scale": "derived",
@@ -291,9 +289,7 @@ Everything a script can set is a **rate, a phase order, or a value no recording 
 Nothing in a script can change a recorded number: it chooses which recorded frames play and
 when, never what they say. `waterLevels` is in **millimetres** (`{currentLevel, refillLevel}`
 — mm→mL is skin-side and the 68-entry tank table has no ReaPrime counterpart) and
-`shotSettings` must be the eight `De1ShotSettings` keys. `pistonPurge` is the body of
-`GET /api/v1/machine/pistonPurge`: `supported`, and `status` as the eight
-`PistonPurgeStatus` keys or null.
+`shotSettings` must be the eight `De1ShotSettings` keys.
 
 `shotSettings` is deliberately **not** derived from the recorded workflow's `steamSettings`:
 `Workflow.steamSettings` and `De1ShotSettings` are different models, and mapping one onto

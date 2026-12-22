@@ -74,14 +74,15 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const bank = picker.shadowRoot.getElementById('field');
             const labels = [...bank.shadowRoot.querySelectorAll('.label')];
             const digits = [...picker.shadowRoot.querySelectorAll('.digits')];
+            const scale = window.__screenFit.scale();
             return digits.map((span, index) => {
                 const label = labels[index];
-                const box = label.getBoundingClientRect();
+                const room = label.getBoundingClientRect().width / scale;
                 return {
                     text: span.textContent.trim(),
-                    needs: span.getBoundingClientRect().width,
-                    room: box.width,
-                    clipped: label.scrollWidth > Math.ceil(box.width),
+                    needs: span.getBoundingClientRect().width / scale,
+                    room,
+                    clipped: label.scrollWidth > Math.ceil(room),
                 };
             });
         }, pickerId);

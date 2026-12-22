@@ -8,6 +8,7 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
+import { MIN_GLASS_HIT } from '../../src/lib/app-fit.js';
 
 const MODULE = ['/src/screens/live-screen.js'];
 const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"><live-screen></live-screen></div>';
@@ -57,7 +58,12 @@ const READ_BLOCK = `(() => {
     return { w: +r.width.toFixed(1), h: +r.height.toFixed(1),
              top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1) };
   };
-  const inRate = (id) => (rate ? box(rate.shadowRoot.getElementById(id)) : null);
+  const inRate = (id) => {
+    const el = rate ? rate.shadowRoot.getElementById(id) : null;
+    if (!el) return null;
+    const hit = window.__h.hitSquare(el, ${MIN_GLASS_HIT});
+    return { ...box(el), misses: hit.misses, tested: hit.tested, covered: hit.covered };
+  };
   return {
     children: [...controls.children].map((el) => el.tagName.toLowerCase()),
     controls: box(controls),
@@ -127,7 +133,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         `the corner holds ${JSON.stringify(got.children)}`);
 
                     if (corner) {
-                        assert.equal(Math.round(got.weather.w), 245,
+                        assert.equal(Math.round(got.weather.w / await page.fitScale()), 245,
                             'the corner is the sideways block at its own stated width');
                         assert.equal(got.tempDrawn, weather === FRESH,
                             'a located reading draws its temperature; the prompt draws the ask');
@@ -139,8 +145,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     for (const [key, el] of [['score', got.score], ['notes', got.notes], ['handoff', got.handoff]]) {
                         assert.ok(el && el.w > 0 && el.h > 0,
                             `${key} has no box: ${JSON.stringify(el)}`);
-                        assert.ok(el.h >= 44,
-                            `${key} is under the hit floor at ${el.h}px: ${JSON.stringify(el)}`);
+                        assert.ok(el.tested > 0 && !el.covered,
+                            `${key} is covered or has no point to test: ${JSON.stringify(el)}`);
+                        assert.deepEqual(el.misses, [],
+                            `a ${MIN_GLASS_HIT}px square over ${key} must reach it or a nearer control: `
+                            + JSON.stringify(el));
                     }
 
                     assert.ok(got.notes.bottom <= got.band.reach + 1,

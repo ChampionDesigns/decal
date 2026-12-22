@@ -70,11 +70,12 @@ const MENU_STATE = (sel, i) => {
     const cell = bank.shadowRoot.querySelector('ui-bank').shadowRoot.querySelectorAll('.item')[i];
     const box = surface ? surface.getBoundingClientRect() : null;
     const arrow = surface ? parseFloat(surface.style.getPropertyValue('--_ui-menu-arrow')) : null;
+    const scale = surface && surface.offsetWidth > 0 ? box.width / surface.offsetWidth : 1;
     return {
         open: menu.open,
         focusInMenu: Boolean(active && menu.shadowRoot.contains(active)),
         focusOnCell: active === cell,
-        arrowX: box && Number.isFinite(arrow) ? box.left + arrow : null,
+        arrowX: box && Number.isFinite(arrow) ? box.left + arrow * scale : null,
     };
 };
 

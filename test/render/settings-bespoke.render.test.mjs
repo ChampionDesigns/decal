@@ -31,14 +31,19 @@ const near = (got, want, what, tol = 0.51) => assert.ok(
     `${what}: expected ${want}, got ${got}`,
 );
 
+const snapped = (width, scale) => Math.max(1, Math.floor(width * scale + 1e-6)) / scale;
+
+const layoutUnits = (length, scale) => Math.floor(length * scale * 64 + 1e-6) / 64;
+
 /** The two leaf halves and the pane, as boxes. One round trip. */
 const paneReport = (page) => page.evalFn(() => {
     const root = document.querySelector('settings-screen').shadowRoot;
     const pane = root.getElementById('leaf-pane');
+    const scale = window.__screenFit.scale();
     const box = (el) => {
         if (!el) return null;
         const r = el.getBoundingClientRect();
-        return { x: r.x, width: r.width, height: r.height, top: r.top };
+        return { x: r.x / scale, width: r.width / scale, height: r.height / scale, top: r.top / scale };
     };
     const bespoke = root.getElementById('bespoke');
     const paneStyle = getComputedStyle(pane);
@@ -49,14 +54,6 @@ const paneReport = (page) => page.evalFn(() => {
         paneContent: pane.clientWidth
             - parseFloat(paneStyle.paddingInlineStart) - parseFloat(paneStyle.paddingInlineEnd),
 
-        measureWide: (() => {
-            const probe = document.createElement('div');
-            probe.style.cssText = 'position:absolute;visibility:hidden;inline-size:var(--ui-measure-wide)';
-            pane.shadowRoot.append(probe);
-            const width = probe.getBoundingClientRect().width;
-            probe.remove();
-            return width;
-        })(),
         primitive: box(root.getElementById('leaf')),
         bespoke: box(bespoke),
         bespokeTags: bespoke
@@ -200,8 +197,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     near(report.bespoke.x, report.measure.x, `${leafId} left edge vs the leaf box`);
                     assert.equal(report.paneScrollsInline, false, `${leafId} makes the pane scroll sideways`);
 
-                    const expected = Math.min(report.paneContent, report.measureWide);
-                    near(report.measure.width, expected, `${leafId} vs min(100%, --ui-measure-wide)`, 1.01);
+                    const expected = report.paneContent;
+                    near(report.measure.width, expected, `${leafId} vs the pane's content box`, 1.01);
                     seen.push({ leafId, width: Math.round(report.measure.width), expected: Math.round(expected) });
                 }
 
@@ -221,9 +218,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await show('display', 'display-skin');
                 const other = await paneReport(page);
 
-                near(wizard.bespoke.width, Math.min(wizard.paneContent, wizard.measureWide),
+                near(wizard.bespoke.width, wizard.paneContent,
                     'the wizard is the pane\'s formula, evaluated');
-                near(other.bespoke.width, Math.min(other.paneContent, other.measureWide),
+                near(other.bespoke.width, other.paneContent,
                     'and so is the leaf beside it');
                 near(other.bespoke.width - wizard.bespoke.width, other.paneContent - wizard.paneContent,
                     'the only difference between the two is the scrollbar');
@@ -591,11 +588,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     };
                     return { stop: look('cal-primary'), restart: look('cal-restart') };
                 });
+                const scale = await page.fitScale();
                 assert.match(looks.stop.label, /stop/i, 'the machine is zeroing, so the one button is Stop');
                 for (const [name, got] of Object.entries(looks)) {
                     assert.notEqual(got.variant, 'ghost', `${name} is a button, not a line of text`);
                     assert.ok(got.edge > 0 && got.seen, `${name} has a visible edge: ${JSON.stringify(got)}`);
-                    assert.ok(got.height >= 64, `${name} keeps the 64 px target: ${got.height}`);
+                    assert.ok(got.height >= layoutUnits(64, scale), `${name} keeps the 64 px target: ${got.height / scale}`);
                 }
                 await drive(IDLE);
             });
@@ -1391,16 +1389,18 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const bank = () => page.evalFn(() => {
                 const el = window.__settings.bespokeEl().shadowRoot.getElementById('theme-bank');
                 if (!el) return null;
+                const scale = window.__screenFit.scale();
                 const rect = el.getBoundingClientRect();
                 return {
+                    scale,
                     value: el.value,
                     role: el.getAttribute('role'),
                     label: el.getAttribute('aria-label'),
-                    width: rect.width,
-                    height: rect.height,
+                    width: rect.width / scale,
+                    height: rect.height / scale,
                     items: [...el.shadowRoot.querySelectorAll('.item')].map((item) => ({
                         label: item.textContent.trim(),
-                        width: item.getBoundingClientRect().width,
+                        width: item.getBoundingClientRect().width / scale,
                         checked: item.getAttribute('aria-checked'),
                     })),
                 };
@@ -1412,7 +1412,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.ok(got, 'the theme bank is not on the Skin leaf');
                 assert.deepEqual(got.items.map((item) => item.label), ['Dark', 'Light']);
                 assert.equal(got.role, 'radiogroup', 'the same aria spelling Slate used');
-                assert.equal(got.height, 64, 'the bank floor is --ui-control-h');
+                near(got.height, 64 - 2 * 1 + 2 * snapped(1, got.scale), 'the bank floor is --ui-control-h', 0.03);
                 /* cmp-sm-2's fix, on the leaf that landed after it: n equal cells with a
                  * real box, not two hairlines. */
                 assert.ok(got.width > 100, `the bank measured ${got.width}px`);
@@ -2220,13 +2220,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await window.__settings.selectLeaf(l);
                 await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
                 const screen = document.querySelector('settings-screen').shadowRoot;
+                const scale = window.__screenFit.scale();
                 const bespoke = screen.getElementById('bespoke').getBoundingClientRect();
                 const leaf = screen.getElementById('leaf').shadowRoot;
                 const rows = [...leaf.querySelectorAll('ui-settings-row')];
                 const above = rows.length > 0
                     ? rows[rows.length - 1].getBoundingClientRect()
                     : leaf.getElementById('leaf-desc').getBoundingClientRect();
-                return { rows: rows.length, seam: Math.round(bespoke.top - above.bottom) };
+                return { rows: rows.length, seam: Math.round((bespoke.top - above.bottom) / scale) };
             }, categoryId, leafId);
 
             test('the seam is the same 18px the rows use, with rows above it and without', async () => {
@@ -5138,7 +5139,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.settle();
                 const got = await firmware();
                 assert.equal(got.noteBeforeActions, true, 'the caution still sits after the controls');
-                assert.equal(got.noteBorder, '3px', 'Slate’s 3px danger rule down the leading edge');
+                near(parseFloat(got.noteBorder), snapped(3, await page.fitScale()),
+                    'Slate’s 3px danger rule down the leading edge', 0.001);
                 assert.notEqual(got.noteBackground, 'rgba(0, 0, 0, 0)', 'the tint is what makes it not a caption');
 
                 assert.match(got.note, /up to an hour/);

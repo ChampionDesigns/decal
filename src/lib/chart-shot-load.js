@@ -2,7 +2,7 @@ import {
     flowSamplesFromRecord, samplesFromRecord, SHOT_NOT_USABLE, shotFromRecord, shotRanDe1Emulation, shotRanOnDe1Machine,
     shotTargetWeight,
 } from './puck-fit.js';
-import { settingsFromStepShaper, stepsFromProfile } from './shot-model.js';
+import { PLAIN_STEP_SETTINGS, settingsFromStepShaper, stepsFromProfile } from './shot-model.js';
 import { stepShaperBlockOf, stepShaperReportOf } from './step-shaper-key.js';
 import { checkStepShaper, checkRecordedShaping } from './step-shaper-rules.js';
 import { shotClock } from './shot-summary.js';
@@ -28,7 +28,7 @@ export const NOT_USABLE_WORDS = Object.freeze({
 export const SHOT_SETTINGS_SOURCE = Object.freeze({
     REPORT: 'report',
     PROFILE: 'profile',
-    DEFAULT: 'default',
+    NONE: 'none',
 });
 
 const isBody = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -56,15 +56,11 @@ export function shotShapingBlock(record) {
 }
 
 export function shotShapingSettings(record) {
+    const block = shotShapingBlock(record);
+    if (block === null) return { source: SHOT_SETTINGS_SOURCE.NONE, settings: { ...PLAIN_STEP_SETTINGS } };
     const report = stepShaperReportOf(record?.workflow?.machine);
-    if (isBody(report) && validBlock(report.settings)) {
-        return { source: SHOT_SETTINGS_SOURCE.REPORT, settings: settingsFromStepShaper(report.settings) };
-    }
-    const block = stepShaperBlockOf(record?.workflow?.profile);
-    if (validBlock(block)) {
-        return { source: SHOT_SETTINGS_SOURCE.PROFILE, settings: settingsFromStepShaper(block) };
-    }
-    return { source: SHOT_SETTINGS_SOURCE.DEFAULT, settings: settingsFromStepShaper(null) };
+    const source = isBody(report) && report.settings === block ? SHOT_SETTINGS_SOURCE.REPORT : SHOT_SETTINGS_SOURCE.PROFILE;
+    return { source, settings: settingsFromStepShaper(block) };
 }
 
 function storedYield(record) {

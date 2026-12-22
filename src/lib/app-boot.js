@@ -8,6 +8,7 @@ import { REA_ERROR, ReaError, reaFailure } from '../data/rea-errors.js';
 import { createReaRoutes } from '../data/rea-routes.js';
 import { createReaSockets } from '../data/rea-sockets.js';
 import { createPistonPurgeStore } from '../stores/piston-purge-store.js';
+import { createStepShaperDefaultsStore } from '../stores/step-shaper-defaults-store.js';
 import { MACHINE_STATE } from '../data/machine-state.js';
 import { createDevicesLink } from '../data/rea-devices.js';
 import { createSensorDiscovery } from '../data/rea-sensors.js';
@@ -361,10 +362,14 @@ export function createAppBoot({
     });
     const pistonPurge = createPistonPurgeStore({
         transport,
-        sockets,
         machine: live.feed(FEED.MACHINE),
         requestIdle: async () => (await machineState.request(MACHINE_STATE.IDLE)).status === REQUEST_STATUS.SENT,
         later,
+        logger,
+    });
+    const stepShaperDefaults = createStepShaperDefaultsStore({
+        transport,
+        machine: live.feed(FEED.MACHINE),
         logger,
     });
     const cupWarmer = createCupWarmerStore({
@@ -652,6 +657,7 @@ export function createAppBoot({
         workflow.forget();
         cupWarmer.invalidate();
         pistonPurge.forget();
+        stepShaperDefaults.forget();
         wakeProfile.forget();
         live.invalidateSensors();
         for (const forget of machineForgetters) {
@@ -666,6 +672,7 @@ export function createAppBoot({
         askMachineInfo();
         askCupWarmer();
         askPistonPurge();
+        stepShaperDefaults.connect();
     }
 
     /* The same machine, over a link that dropped and came back. Nothing was forgotten, so
@@ -675,6 +682,7 @@ export function createAppBoot({
         refreshWorkflow();
         askMachineInfo();
         askPistonPurge();
+        stepShaperDefaults.recover();
         if (capabilities.state.status !== 'ready') {
             newCapabilityRound();
             askCapabilities(CAPABILITY_RETRIES);
@@ -733,6 +741,7 @@ export function createAppBoot({
         capabilities,
         weather,
         pistonPurge,
+        stepShaperDefaults,
         machineInfo,
         workflow,
         arm,
@@ -909,6 +918,7 @@ export function createAppBoot({
              * the store, and a subscription outliving its store is S10 with a new name. */
             unwatchEditorSave();
             profileEditor.stop();
+            stepShaperDefaults.destroy();
             live.destroy();
             savedShot.destroy();
             shotProfile.destroy();

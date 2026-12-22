@@ -6,6 +6,7 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
+import { MIN_GLASS_HIT } from '../../src/lib/app-fit.js';
 
 const MODULES = ['/test/fixtures/settings-shell-fixture.js'];
 const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>';
@@ -23,6 +24,8 @@ const near = (got, want, what, tol = 0.51) => assert.ok(
     Math.abs(got - want) <= tol,
     `${what}: expected ${want}, got ${got}`,
 );
+
+const snapped = (width, scale) => Math.max(1, Math.floor(width * scale + 1e-6)) / scale;
 
 /** Every row's box and its parts, in DOM order — one round trip per leaf. */
 const rowReport = (page) => page.evalFn(() => {
@@ -86,7 +89,7 @@ const switchWalk = (page) => page.evalFn(async () => {
     return out;
 });
 
-const bankWalk = (page) => page.evalFn(async () => {
+const bankWalk = (page) => page.evalFn(async (size) => {
     const api = window.__settings;
     const nav = await import('/src/lib/settings-nav.js');
     const registry = await import('/src/lib/settings-leaves.js');
@@ -122,9 +125,19 @@ const bankWalk = (page) => page.evalFn(async () => {
                 width += node.getBoundingClientRect().width;
             }
         }
+        return width / scale;
+    };
+
+    const contentWidth = (bank) => {
+        const off = document.createElement('style');
+        off.textContent = '.hit-overlay::before { content: none; }';
+        bank.shadowRoot.append(off);
+        const width = bank.scrollWidth;
+        off.remove();
         return width;
     };
 
+    const scale = window.__screenFit.scale();
     const out = [];
     for (const leafId of leaves) {
         const category = nav.categoryOf(leafId);
@@ -139,12 +152,15 @@ const bankWalk = (page) => page.evalFn(async () => {
             out.push({
                 leaf: leafId,
                 row: row ? row.dataset.row : null,
-                rowBox: row ? { x: row.getBoundingClientRect().x, right: row.getBoundingClientRect().right } : null,
+                rowBox: row
+                    ? { x: row.getBoundingClientRect().x / scale, right: row.getBoundingClientRect().right / scale }
+                    : null,
+                scale,
                 display: style.display,
                 border: parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth),
-                width: rect.width,
-                height: rect.height,
-                scrollWidth: bank.scrollWidth,
+                width: rect.width / scale,
+                height: rect.height / scale,
+                scrollWidth: contentWidth(bank),
                 clientWidth: bank.clientWidth,
                 items: [...bank.shadowRoot.querySelectorAll('.item')].map((item) => {
                     const r = item.getBoundingClientRect();
@@ -154,19 +170,20 @@ const bankWalk = (page) => page.evalFn(async () => {
                     const hit = deepFromPoint(cx, cy);
                     return {
                         label: item.textContent.trim(),
-                        width: r.width,
+                        width: r.width / scale,
                         height: r.height,
                         padding: parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight),
                         text: textWidth(item),
                         hit: hit ? (item === hit || item.contains(hit)) : false,
                         hitName: hit ? (hit.localName + (hit.id ? '#' + hit.id : '')) : null,
+                        square: window.__h.hitSquare(item, size),
                     };
                 }),
             });
         }
     }
     return out;
-});
+}, MIN_GLASS_HIT);
 
 /** The tab order through the populated pane — M9, exercised rather than read. */
 const focusWalk = (page, steps) => page.evalFn((n) => {
@@ -409,13 +426,16 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         near(item.width, cell, `${bank.row}: "${item.label}" is not the same width as its siblings`, 1.01);
                         assert.ok(item.text <= item.width - item.padding + 1.01,
                             `${bank.row}: "${item.label}" wants ${item.text}px and has ${item.width - item.padding}px — it is ellipsised at the bank's own size`);
-                        assert.ok(item.height >= 48,
-                            `${bank.row}: "${item.label}" is ${item.height}px tall, under the touch floor`);
+                        assert.ok(item.square.tested > 0 && !item.square.covered,
+                            `${bank.row}: the cell "${item.label}" is covered or has no point to test`);
+                        assert.deepEqual(item.square.misses, [],
+                            `${bank.row}: a ${MIN_GLASS_HIT}px square over the ${item.square.box.w} x `
+                            + `${item.square.box.h} cell "${item.label}" must reach that cell or a nearer control`);
                     }
                     near(bank.width, bank.items.length * cell + bank.border,
                         `${bank.row}: the bank is not n cells wide`, 1.01);
                     assert.ok(bank.scrollWidth <= bank.clientWidth + 1,
-                        `${bank.row}: the items overflow the bank's own overflow: hidden box`);
+                        `${bank.row}: the items overflow the bank's own clipped box`);
                 }
             });
 
@@ -434,7 +454,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const [bank] = (await bankWalk(page)).filter((b) => b.row === 'machine-steam-stop');
                 assert.ok(bank, 'the steam-stop row must carry a bank');
 
-                near(bank.height, 64, 'the bank floor is --ui-control-h');
+                near(bank.height, 64 - 2 * 1 + 2 * snapped(1, bank.scale), 'the bank floor is --ui-control-h', 0.03);
                 assert.ok(Math.abs(bank.width - 348) <= 6,
                     `the steam-stop bank measured ${bank.width}, Slate's is 348`);
                 assert.ok(bank.rowBox && bank.width < bank.rowBox.right - bank.rowBox.x,
@@ -673,7 +693,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     return {
                         options: [...el.shadowRoot.querySelectorAll('option')]
                             .map((option) => `${option.value}=${option.textContent}`),
-                        width: el.getBoundingClientRect().width,
+                        width: el.getBoundingClientRect().width / window.__screenFit.scale(),
                     };
                 });
                 assert.deepEqual(select.options, ['0=Normal', '1=Two Tap Stop']);
@@ -927,6 +947,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const title = leaf.shadowRoot.getElementById('leaf-heading');
                 const rows = [...leaf.shadowRoot.querySelectorAll('ui-settings-row')];
                 const heading = rows[0]?.shadowRoot?.getElementById('heading') ?? null;
+                const scale = window.__screenFit.scale();
                 return {
                     eyebrow: eyebrow ? eyebrow.textContent.trim() : null,
                     eyebrowCase: eyebrow ? getComputedStyle(eyebrow).textTransform : null,
@@ -937,10 +958,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     titleSize: parseFloat(getComputedStyle(title).fontSize),
                     rowHeadingSize: heading ? parseFloat(getComputedStyle(heading).fontSize) : null,
                     gapToTitle: eyebrow && title
-                        ? title.getBoundingClientRect().top - eyebrow.getBoundingClientRect().bottom
+                        ? (title.getBoundingClientRect().top - eyebrow.getBoundingClientRect().bottom) / scale
                         : null,
                     gapToFirstRow: title && rows[0]
-                        ? rows[0].getBoundingClientRect().top - title.getBoundingClientRect().bottom
+                        ? (rows[0].getBoundingClientRect().top - title.getBoundingClientRect().bottom) / scale
                         : null,
                 };
             });

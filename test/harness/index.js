@@ -88,6 +88,10 @@ export class Page {
         return tags;
     }
 
+    async fitScale() {
+        return this.evalFn(() => window.__screenFit?.scale() ?? 1);
+    }
+
     async settle(passes = 4) {
         return this.evalFn((p) => window.__h.settle(p), passes);
     }

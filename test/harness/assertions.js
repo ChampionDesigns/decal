@@ -298,6 +298,19 @@ export async function assertScrollFloor(page, {
     return m;
 }
 
+function fittedValue(page, value, property) {
+    return page.evalFn((v, p) => {
+        const probe = document.createElement('div');
+        probe.style.position = 'absolute';
+        probe.style.visibility = 'hidden';
+        probe.style.setProperty(p, v);
+        (window.__screenFit?.current()?.host ?? document.body).append(probe);
+        const out = getComputedStyle(probe).getPropertyValue(p);
+        probe.remove();
+        return out;
+    }, value, property);
+}
+
 export async function assertFocusUnclipped(page, selector, { tolerance = 0.5 } = {}) {
     await page.focusVisible(selector);
     const g = await page.focusGeometry(selector);
@@ -308,10 +321,10 @@ export async function assertFocusUnclipped(page, selector, { tolerance = 0.5 } =
         '  Anchor: ' + g.anchor,
     );
 
-    const expectWidth = await page.resolveValue('var(--ui-focus-w)', 'outline-width');
+    const expectWidth = await fittedValue(page, 'var(--ui-focus-w)', 'outline-width');
     const expectColour = await page.resolveValue('var(--ui-steel)', 'outline-color');
-    const offsetOutset = await page.resolveValue('var(--ui-focus-offset)', 'outline-offset');
-    const offsetInset = await page.resolveValue('var(--ui-focus-offset-inset)', 'outline-offset');
+    const offsetOutset = await fittedValue(page, 'var(--ui-focus-offset)', 'outline-offset');
+    const offsetInset = await fittedValue(page, 'var(--ui-focus-offset-inset)', 'outline-offset');
 
     assert.notEqual(
         g.outlineStyle, 'none',

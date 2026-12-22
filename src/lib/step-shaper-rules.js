@@ -12,7 +12,7 @@ export const STEP_SHAPER_LIMITS = Object.freeze({
     tau: Object.freeze({ min: 0, max: 5, step: 0.02 }),
 });
 
-export const STEP_SHAPER_DEFAULTS = Object.freeze({
+export const STEP_SHAPER_ABSENT_VALUES = Object.freeze({
     version: 2,
     pump_curve: Object.freeze([]),
     flow_tau: 0,
@@ -29,14 +29,6 @@ export const RETIRED_SHAPING_KEY = 'ramp_factor';
 const RECORDED_V1 = Object.freeze({ version: 1, ramp: Object.freeze({ min: 0, max: 4 }) });
 
 const V2_TIME_KEYS = Object.freeze(['pressure_filter_tau', 'pressure_ramp_tau', 'flow_ramp_tau']);
-
-export const DEFAULT_PUMP_CURVE = Object.freeze([
-    Object.freeze({ pressure: 1, flow: 20 }),
-    Object.freeze({ pressure: 3, flow: 12 }),
-    Object.freeze({ pressure: 6, flow: 6 }),
-    Object.freeze({ pressure: 9, flow: 5 }),
-    Object.freeze({ pressure: 12, flow: 4 }),
-]);
 
 export const STEP_SHAPER_RULE = Object.freeze({
     TYPE: 'type',
@@ -123,7 +115,7 @@ function common(input, errors) {
         });
     }
     const T = WIRE_STEPS_PER_UNIT.tau;
-    const D = STEP_SHAPER_DEFAULTS;
+    const D = STEP_SHAPER_ABSENT_VALUES;
     const tau = (key) => units(input[key], key, T, L.tau, errors, D[key]);
     const flowTau = tau('flow_tau');
     const flowMode = mode(input.flow_mode, 'flow_mode', errors);

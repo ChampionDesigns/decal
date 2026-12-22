@@ -6,7 +6,7 @@ import {
     BENGLE_PUMP_END, DE1_240V_CURVE, benglePumpLine, pumpCurveLine, rampResponse, stepResponse,
 } from '../src/lib/step-shaper-curves.js';
 import { FLOW_ZERO_SNAP, MODEL_HZ, pumpCeiling, switchTick } from '../src/lib/shot-model.js';
-import { DEFAULT_PUMP_CURVE } from '../src/lib/step-shaper-rules.js';
+import { FIRMWARE_DEFAULT_BLOCK } from '../src/lib/step-shaper-defaults.js';
 
 const VEC = JSON.parse(readFileSync(new URL('./fixtures/step-shaper-vectors.json', import.meta.url), 'utf8'));
 
@@ -63,9 +63,9 @@ describe('the DE1 240 V curve', () => {
 
 describe('the pump curve line', () => {
     test('starts at the fixed point and passes each curve point', () => {
-        const line = pumpCurveLine(DEFAULT_PUMP_CURVE);
+        const line = pumpCurveLine(FIRMWARE_DEFAULT_BLOCK.pump_curve);
         assert.deepEqual(line[0], [0, 20]);
-        for (const pt of DEFAULT_PUMP_CURVE) {
+        for (const pt of FIRMWARE_DEFAULT_BLOCK.pump_curve) {
             assert.ok(Math.abs(along(line, pt.pressure) - pt.flow) < 1e-6, `${pt.pressure} bar`);
         }
     });

@@ -4,7 +4,7 @@
 
 import { css, html, nothing } from 'lit';
 
-import { UiElement } from 'src/components/base.js';
+import { RowGapShare, UiElement } from 'src/components/base.js';
 import 'src/components/ui-stat-tile.js';
 import 'src/components/ui-slider.js';
 import 'src/components/ui-button.js';
@@ -162,6 +162,9 @@ export class UiRatingControl extends UiElement {
     }
 
     #hostLabel = null;
+
+    #rowGaps = new RowGapShare(this, (root) => [[...root.children].filter((row) => row.classList.contains('row'))
+        .map((row) => [row, `#${row.id}`])]);
 
     /** Is there a shot to rate at all? */
     get ratable() {

@@ -15,6 +15,7 @@ import {
     editingProfile, matrixStep, editorCalls, editorStoreState,
 } from '../harness/editor.js';
 import { assertHitFloor } from '../harness/assertions.js';
+import { computeFit } from '../../src/lib/app-fit.js';
 
 const authored = async (page) => JSON.parse(await page.eval(
     'Promise.all(['
@@ -54,6 +55,16 @@ const CSSOM_WALK = `(function (hostSel) {
     walk(own.cssRules);
     return JSON.stringify({ selectors: selectors, containers: containers, media: media });
 })`;
+
+const designBox = async (page, selector) => {
+    const [box, scale] = await Promise.all([page.box(selector), page.fitScale()]);
+    return Object.fromEntries(Object.entries(box).map(([key, value]) => [key, value / scale]));
+};
+
+const onLayoutGrid = async (page, width) => {
+    const scale = await page.fitScale();
+    return (Math.ceil(width * scale * 64) + 0.5) / 64 / scale;
+};
 
 const sheetOf = (page, host) => page.eval(`${CSSOM_WALK}(${JSON.stringify(host)})`)
     .then((raw) => JSON.parse(raw));
@@ -101,13 +112,13 @@ async function assertReadsOwnBox(page, { panel, grid, branchFor, widths, label }
     let discriminated = null;
 
     for (const w of widths) {
-        await page.setStyle(panel, { 'inline-size': `${w}px` });
+        await page.setStyle(panel, { 'inline-size': `${await onLayoutGrid(page, w)}px` });
         await page.settle(3);
 
-        const host = await page.box(panel);
+        const host = await designBox(page, panel);
         near(host.width, w, `${label}: the panel's own box is the ${w}px we set on it`);
 
-        const ancestor = await page.box(EDITOR.screen);
+        const ancestor = await designBox(page, EDITOR.screen);
         const n = tracks(await page.prop(grid, 'grid-template-columns')).length;
         assert.equal(n, branchFor(w),
             `${label}: a ${w}px PANEL reads as ${branchFor(w)}-up `
@@ -149,7 +160,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const band = px(await page.resolveToken('--ui-band-h', 'block-size'));
             near(px(rows[0]), band, 'row 1 is --ui-band-h, not a number');
 
-            const screen = await page.box(EDITOR.screen);
+            const screen = await designBox(page, EDITOR.screen);
             const seam = px(await page.resolveToken('--ui-seam', 'block-size'));
             near(px(rows[1]), screen.height - band - seam, 'row 2 is everything left over');
 
@@ -166,9 +177,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
         }));
 
         test('the band and the body fill their rows, in order', () => mounted(async (page) => {
-            const screen = await page.box(EDITOR.screen);
-            const band = await page.box(EDITOR.band);
-            const body = await page.box(EDITOR.body);
+            const screen = await designBox(page, EDITOR.screen);
+            const band = await designBox(page, EDITOR.band);
+            const body = await designBox(page, EDITOR.body);
             const seam = px(await page.resolveToken('--ui-seam', 'block-size'));
 
             near(band.y, screen.y, 'the band starts at the top of the screen');
@@ -179,24 +190,25 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('E9: the root grows with the canvas, and takes its height from its parent',
             () => mounted(async (page) => {
-                const seam = px(await page.resolveToken('--ui-seam', 'block-size'));
                 const seen = [];
-                for (const height of [600, 801, 1200, 1400]) {
-                    await page.setGeometry({ ...geometry, height });
+                for (const canvas of [600, 801, 1200, 1400]) {
+                    await page.setGeometry({ ...geometry, height: canvas });
                     await page.settle(4);
 
-                    const screen = await page.box(EDITOR.screen);
-                    const band = await page.box(EDITOR.band);
-                    const body = await page.box(EDITOR.body);
+                    const seam = px(await page.resolveToken('--ui-seam', 'block-size'));
+                    const height = computeFit({ width: geometry.width, height: canvas }).designHeight;
+                    const screen = await designBox(page, EDITOR.screen);
+                    const band = await designBox(page, EDITOR.band);
+                    const body = await designBox(page, EDITOR.body);
 
                     near(screen.height, height,
-                        `E9: a ${height}px canvas must give a ${height}px root — Slate's stayed put`);
+                        `E9: a ${canvas}px canvas must give a ${height}px root — Slate's stayed put`);
                     near(body.height, screen.height - band.height - seam,
-                        `E9: at ${height} the body is everything the band left, not a fixed track`);
+                        `E9: at ${canvas} the body is everything the band left, not a fixed track`);
                     seen.push({ height, band: band.height, body: body.height });
                 }
 
-                const moved = seen.slice(1).filter((row, i) => row.band === seen[i].band);
+                const moved = seen.slice(1).filter((row, i) => Math.abs(row.band - seen[i].band) < 0.05);
                 assert.ok(moved.length >= 2,
                     'E9: fewer than two comparable canvases — widen the sweep');
                 for (const row of moved) {
@@ -214,8 +226,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 for (const value of ['900px', '540px']) {
                     await page.setStyle('#stage', { 'block-size': value });
                     await page.settle(3);
-                    const stage = await page.box('#stage');
-                    const screen = await page.box(EDITOR.screen);
+                    const stage = await designBox(page, '#stage');
+                    const screen = await designBox(page, EDITOR.screen);
                     near(stage.height, px(value), `the stage took the ${value} we set on it`);
                     near(screen.height, stage.height,
                         `E9: the root is ${screen.height} inside a ${stage.height} parent — `
@@ -230,8 +242,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const columns = tracks(await page.prop(EDITOR.bandGrid, 'grid-template-columns'));
                 assert.equal(columns.length, 3, '#31 in layout="flanks" — three tracks');
 
-                const centre = await page.box(EDITOR.bandCentre);
-                const bar = await page.box(EDITOR.tabs);
+                const centre = await designBox(page, EDITOR.bandCentre);
+                const bar = await designBox(page, EDITOR.tabs);
                 near(centre.width, bar.width, 'the centre track is the tablist\'s own width');
                 assert.notEqual(Math.round(centre.width), 430,
                     'and never Slate\'s 430px literal ');
@@ -304,8 +316,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('the slotted matrix IS the grid item, so its own floor binds',
             () => mounted(async (page) => {
-                const steps = await page.box(EDITOR.steps);
-                const matrix = await page.box('#matrix');
+                const steps = await designBox(page, EDITOR.steps);
+                const matrix = await designBox(page, '#matrix');
                 near(matrix.x, steps.x, 'the mounted element sits in the cell');
                 near(matrix.y, steps.y, 'at its origin');
                 assert.ok(matrix.height >= 2400 - 0.5,
@@ -449,7 +461,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     [settings1up, 2, '< is exclusive, so the threshold belongs to 2-up'],
                     [settings1up - 1, 1, 'and one below it is 1-up'],
                 ]) {
-                    await setEditorWidth(page, `${w}px`);
+                    await setEditorWidth(page, `${await onLayoutGrid(page, w)}px`);
                     assert.equal(
                         tracks(await page.prop(EDITOR.settingsGrid, 'grid-template-columns')).length,
                         n, `${w}px: ${why}`,
@@ -475,7 +487,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const { settings1up, trackMin, colInset } = await authored(page);
                 await selectPanel(page, 'settings');
                 await page.evalFn((s) => window.__h.qAll(s).forEach((el) => el.remove()), '.row');
-                await setEditorWidth(page, `${settings1up}px`);
+                await setEditorWidth(page, `${await onLayoutGrid(page, settings1up)}px`);
 
                 const used = tracks(await page.prop(EDITOR.settingsGrid, 'grid-template-columns'));
                 /* The tracks are equal, so both are sized by the column that pays for
@@ -493,7 +505,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     selector: EDITOR.settingsGrid,
                     squeezeSelector: '#stage',
                     squeeze: { 'block-size': '260px' },
-                    minBlockSize: floor,
+                    minBlockSize: `${px(floor) * await page.fitScale()}px`,
                 });
             }));
 
@@ -503,7 +515,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.setStyle('#stage', { 'block-size': '160px' });
                 await page.settle(3);
                 const floor = px(await page.resolveToken('--ui-editor-field-min-h', 'block-size'));
-                near((await page.box(EDITOR.settingsGrid)).height, floor,
+                near((await designBox(page, EDITOR.settingsGrid)).height, floor,
                     'squeezed, the region sits exactly on its floor');
                 await assertTokenMovesBox(page, {
                     token: '--ui-editor-field-min-h',
@@ -524,10 +536,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
             });
             assert.equal(flips.length, 1, `one collapse, not ${flips.length} flips`);
 
-            await setEditorWidth(page, `${review}px`);
+            await setEditorWidth(page, `${await onLayoutGrid(page, review)}px`);
             assert.equal(tracks(await page.prop(EDITOR.reviewGrid, 'grid-template-columns')).length,
                 2, '< is exclusive, so the threshold belongs to the two-column branch');
-            await setEditorWidth(page, `${review - 1}px`);
+            await setEditorWidth(page, `${await onLayoutGrid(page, review - 1)}px`);
             assert.equal(tracks(await page.prop(EDITOR.reviewGrid, 'grid-template-columns')).length,
                 1, 'and one below it is 1-up');
             assert.equal(await page.count(EDITOR.reviewColumns), 2,
@@ -570,7 +582,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     selector: EDITOR.reviewColumns,
                     squeezeSelector: '#stage',
                     squeeze: { 'block-size': '220px' },
-                    minBlockSize: floor,
+                    minBlockSize: `${px(floor) * await page.fitScale()}px`,
                 });
             }));
 
@@ -580,7 +592,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.setStyle('#stage', { 'block-size': '150px' });
                 await page.settle(3);
                 const floor = px(await page.resolveToken('--ui-editor-review-min-h', 'block-size'));
-                near((await page.box(EDITOR.reviewColumns)).height, floor,
+                near((await designBox(page, EDITOR.reviewColumns)).height, floor,
                     'squeezed, a column sits exactly on its floor');
                 await assertTokenMovesBox(page, {
                     token: '--ui-editor-review-min-h',
@@ -678,8 +690,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             () => mounted(async (page) => {
                 await seatProfile(page, { profile: editingProfile() });
 
-                const band = await page.box(EDITOR.band);
-                const identity = await page.box(EDITOR.identity);
+                const band = await designBox(page, EDITOR.band);
+                const identity = await designBox(page, EDITOR.identity);
                 const token = px(await page.resolveToken('--ui-band-h', 'block-size'));
 
                 assert.ok(identity.height <= band.height + 0.5,
@@ -688,7 +700,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'the band is still exactly --ui-band-h — the identity did not grow it');
 
                 await assertHitFloor(page, EDITOR.pencil, { mode: 'box' });
-                const title = await page.box(EDITOR.profileTitle);
+                const title = await designBox(page, EDITOR.profileTitle);
                 const floor = px(await page.resolveToken('--ui-hit-min', 'block-size'));
                 assert.ok(title.height >= floor - 0.5,
                     `the title button is ${title.height}px against a ${floor}px floor`);

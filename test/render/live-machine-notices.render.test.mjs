@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 
 import { launch, BENCH, GATE_A_GEOMETRIES } from '../harness/index.js';
 import { WebSocketClient } from '../harness/ws.js';
-import { fitStage } from './app-fit-stage.mjs';
 
 const REPO = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 
@@ -444,6 +443,22 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(none.lock, null);
             }));
 
+        test('a machine error wins over the prompt, and the prompt shows again when the error ends', () =>
+            mounted(async (page) => {
+                await purge(page, PURGE_NEEDED);
+                assert.equal(await page.evalFn((s) => window.__live.pushRestingMachine(s),
+                    { state: 'error', substate: 'errorPumpFault' }), true);
+                await page.settle(4);
+                const error = await purgePicture(page);
+                assert.equal(error.notice, 'machineError');
+                assert.equal(error.chip, 'Machine error');
+                assert.equal(await page.evalFn((s) => window.__live.pushRestingMachine(s), RESTING), true);
+                await page.settle(4);
+                const prompt = await purgePicture(page);
+                assert.equal(prompt.notice, 'purgeNeeded');
+                assert.equal(prompt.chip, 'Piston Purge needed');
+            }));
+
         test('an unsupported Bengle shows no prompt and no lock', () =>
             mounted(async (page) => {
                 const none = await purge(page, PURGE_UNSUPPORTED);
@@ -473,10 +488,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
 describe(`live notices with the app fit @ ${BENCH.name} (${BENCH.width}x${BENCH.height})`, () => {
     const fitted = (fn) => browser.withPage({ geometry: BENCH }, async (page) => {
         await page.mount(STAGE, MODULES);
-        const fit = await fitStage(page);
-        assert.ok(fit.scale < 1, `the bench fit draws the design smaller: ${fit.scale}`);
         await page.evalFn(() => window.__live.mount());
         await page.settle(6);
+        const scale = await page.fitScale();
+        assert.ok(scale < 1, `the bench fit draws the design smaller: ${scale}`);
         assert.deepEqual(page.pageErrors, [], 'the screen must mount with its stores attached');
         await page.evalFn((frame) => window.__live.pushDevices(frame), READY);
         await settleHold(page);
@@ -518,3 +533,342 @@ describe(`live notices with the app fit @ ${BENCH.name} (${BENCH.width}x${BENCH.
                 `the layer scrolls: ${shown.scrollHeight} > ${shown.clientHeight}`);
         }));
 });
+
+const ERROR_OF = (substate, state = 'error') => ({ state, substate });
+const REPORT = 'Report this error to Decent support.';
+const RESTART = 'Turn the machine off and on again to clear it.';
+const COMES_BACK = 'If it comes back, contact Decent support.';
+
+const errorPicture = (page) => page.evalFn(() => {
+    const root = window.__h.q('live-screen').shadowRoot;
+    const banner = root.querySelector('#machine-notice');
+    const chip = root.querySelector('ui-status-chip');
+    const layer = root.querySelector('.notice-layer');
+    const lines = banner ? [...banner.querySelectorAll('.error-line')] : [];
+    const tops = lines.map((line) => line.getBoundingClientRect().top);
+    return {
+        showing: layer ? layer.getAttribute('data-showing') : null,
+        notice: banner ? banner.getAttribute('data-notice') : null,
+        code: banner ? banner.getAttribute('data-code') : null,
+        visible: banner ? banner.getBoundingClientRect().height > 0 : false,
+        role: banner ? banner.getAttribute('role') : null,
+        tone: banner ? banner.getAttribute('tone') : null,
+        actions: banner ? banner.querySelectorAll('[slot="actions"]').length : 0,
+        headline: banner ? [...banner.childNodes].filter((n) => n.nodeType === 3)
+            .map((n) => n.textContent).join('').trim() : null,
+        ids: lines.map((line) => line.getAttribute('data-line')),
+        lines: lines.map((line) => line.textContent.trim()),
+        ownRows: tops.every((top, i) => i === 0 || top > tops[i - 1]),
+        remedy: root.querySelector('#machine-remedy')?.textContent.trim() ?? null,
+        chip: chip ? chip.textContent.trim() : null,
+        chipTone: chip ? chip.getAttribute('tone') : null,
+    };
+});
+
+for (const geometry of GATE_A_GEOMETRIES) {
+    describe(`live machine error banner @ ${geometry.name} (${geometry.width}x${geometry.height})`, () => {
+        const mounted = (fn) => browser.withPage({ geometry }, async (page) => {
+            await page.mount(STAGE, MODULES);
+            await page.evalFn(() => window.__live.mount());
+            await page.settle(6);
+            assert.deepEqual(page.pageErrors, [], 'the screen must mount with its stores attached');
+            await page.evalFn((frame) => window.__live.pushDevices(frame), READY);
+            await settleHold(page);
+            return fn(page);
+        });
+
+        const machine = async (page, state) => {
+            assert.equal(await page.evalFn((s) => window.__live.pushRestingMachine(s), state), true,
+                'the fixture has no recorded frame to build the machine from');
+            await page.settle(4);
+            return errorPicture(page);
+        };
+
+        test('a pump fault names its code and meaning, offers a restart, and asks for a report', () =>
+            mounted(async (page) => {
+                const shot = await machine(page, ERROR_OF('errorPumpFault'));
+                assert.equal(shot.showing, 'machineError');
+                assert.equal(shot.notice, 'machineError');
+                assert.equal(shot.code, '221');
+                assert.equal(shot.visible, true);
+                assert.equal(shot.role, 'alert');
+                assert.equal(shot.tone, null);
+                assert.equal(shot.actions, 0, 'the banner has no dismiss and no action');
+                assert.equal(shot.headline, 'Machine Error: Error_PumpFault (221)');
+                assert.deepEqual(shot.ids, ['meaning', 'power-cycle', 'comes-back', 'report']);
+                assert.deepEqual(shot.lines, ['A pump board reported a fault.', RESTART, COMES_BACK, REPORT]);
+                assert.equal(shot.ownRows, true, 'each line sits on its own row');
+                assert.equal(shot.chip, 'Machine error');
+                assert.equal(shot.chipTone, 'error');
+
+                const cleared = await machine(page, RESTING);
+                assert.equal(cleared.showing, null);
+                assert.equal(cleared.notice, null);
+                assert.equal(cleared.chip, 'Machine idle');
+                assert.equal(cleared.chipTone, 'ok');
+            }));
+
+        test('a boot fill error shows its first action and no restart line', () =>
+            mounted(async (page) => {
+                const shot = await machine(page, ERROR_OF('errorBootFill'));
+                assert.equal(shot.headline, 'Machine Error: Error_BootFill (216)');
+                assert.deepEqual(shot.lines, [
+                    'The start-up water test found no pressure. There may be no water, or a leak.',
+                    'Check that the water tank is full, and look for leaks.',
+                    REPORT,
+                ]);
+                assert.ok(!shot.lines.includes(RESTART));
+            }));
+
+        test('the switch setting error shows its first action and no restart line', () =>
+            mounted(async (page) => {
+                const shot = await machine(page, ERROR_OF('errorDip'));
+                assert.equal(shot.headline, 'Machine Error: Error_DIP (207)');
+                assert.deepEqual(shot.ids, ['meaning', 'action', 'report']);
+                assert.equal(shot.lines[1], 'Update the firmware, or ask Decent support to change the switch setting.');
+            }));
+
+        test('no mains power in the idle state shows the banner with its first action', () =>
+            mounted(async (page) => {
+                const shot = await machine(page, ERROR_OF('errorNoAC', 'idle'));
+                assert.equal(shot.showing, 'machineError');
+                assert.equal(shot.headline, 'Machine Error: Error_NoAC (217)');
+                assert.deepEqual(shot.lines, [
+                    'The heater has no power. The mains power is off or the power board does not answer.',
+                    'Check the mains power. The error clears by itself when the power is back.',
+                    REPORT,
+                ]);
+                assert.equal(shot.chip, 'Machine error');
+            }));
+
+        test('the front switch in the idle state keeps its own notice', () =>
+            mounted(async (page) => {
+                const shot = await machine(page, FRONT_SWITCH);
+                assert.equal(shot.showing, 'frontSwitch');
+                assert.equal(shot.notice, 'frontSwitch');
+                assert.deepEqual(shot.lines, []);
+                assert.equal(shot.chip, 'Front switch off');
+            }));
+
+        test('the front switch in the error state shows the front switch words, with no restart line', () =>
+            mounted(async (page) => {
+                const shot = await machine(page, ERROR_OF('errorFrontSwitchOff'));
+                assert.equal(shot.notice, 'machineError');
+                assert.equal(shot.headline, 'Front switch is off');
+                assert.deepEqual(shot.lines, [
+                    'Press the switch on the front of the machine. The machine cannot heat or pour until it is on.',
+                    REPORT,
+                ]);
+            }));
+
+        test('an unknown substate shows its name as it came, and no restart line', () =>
+            mounted(async (page) => {
+                const shot = await machine(page, ERROR_OF('errorSomethingNew'));
+                assert.equal(shot.notice, 'machineError');
+                assert.equal(shot.code, null);
+                assert.equal(shot.headline, 'Machine Error');
+                assert.deepEqual(shot.ids, ['substate', 'meaning', 'report']);
+                assert.deepEqual(shot.lines, ['errorSomethingNew', 'The machine did not report a known cause.', REPORT]);
+                assert.equal(shot.chip, 'Machine error');
+            }));
+
+        test('the idle substate in the error state shows the unknown cause', () =>
+            mounted(async (page) => {
+                const shot = await machine(page, ERROR_OF('idle'));
+                assert.equal(shot.headline, 'Machine Error');
+                assert.deepEqual(shot.lines, ['The machine did not report a known cause.', REPORT]);
+                assert.equal(shot.chip, 'Machine error');
+                assert.equal(shot.chipTone, 'error');
+            }));
+
+        test('the banner wins over out of water, and out of water shows again when the error ends', () =>
+            mounted(async (page) => {
+                const both = await machine(page, ERROR_OF('errorNoAC', 'needsWater'));
+                assert.equal(both.showing, 'machineError');
+                assert.equal(both.chip, 'Machine error');
+                const dry = await machine(page, OUT_OF_WATER);
+                assert.equal(dry.showing, 'outOfWater');
+                assert.equal(dry.notice, 'outOfWater');
+                assert.deepEqual(dry.lines, []);
+            }));
+
+        test('a new substate in the error state shows the new code', () =>
+            mounted(async (page) => {
+                assert.equal((await machine(page, ERROR_OF('errorPumpFault'))).code, '221');
+                const next = await machine(page, ERROR_OF('errorPumpSilent'));
+                assert.equal(next.code, '222');
+                assert.equal(next.headline, 'Machine Error: Error_PumpSilent (222)');
+            }));
+
+        test('a connection alert hides the banner, and a stale feed shows none', () =>
+            mounted(async (page) => {
+                await machine(page, ERROR_OF('errorPumpFault'));
+                await page.evalFn((frame) => window.__live.pushDevices(frame, 'unavailable'), READY);
+                await settleHold(page);
+                await page.settle(4);
+                const hidden = await errorPicture(page);
+                assert.equal(hidden.showing, 'connection');
+                assert.equal(hidden.visible, false);
+                await page.evalFn((frame) => window.__live.pushDevices(frame), READY);
+                await settleHold(page);
+                await page.evalFn(() => window.__live.setMachineFeedStatus('stale'));
+                await page.settle(4);
+                const stale = await errorPicture(page);
+                assert.equal(stale.notice, null);
+                assert.equal(stale.chip, 'No reading');
+            }));
+
+        const machineClass = async (page, list) => {
+            const answer = await page.evalFn((entries) => window.__live.loadCapabilities(entries), list);
+            await page.settle(4);
+            return answer;
+        };
+
+        test('on a DE1, no mains power shows the front button words, with no report and no restart line', () =>
+            mounted(async (page) => {
+                assert.equal(await machineClass(page, []), 'de1');
+                const shot = await machine(page, ERROR_OF('errorNoAC'));
+                assert.equal(shot.showing, 'machineError');
+                assert.equal(shot.notice, 'machineError');
+                assert.equal(shot.code, '217');
+                assert.equal(shot.visible, true);
+                assert.equal(shot.headline, 'Machine Error: Error_NoAC (217)');
+                assert.deepEqual(shot.ids, ['meaning', 'action']);
+                assert.deepEqual(shot.lines, ['The front button is off.', 'Turn the front button on.']);
+                assert.equal(shot.ownRows, true, 'each line sits on its own row');
+                assert.equal(shot.chip, 'Machine error');
+            }));
+
+        test('on a DE1, the switch setting error holds the machine in the error state', () =>
+            mounted(async (page) => {
+                assert.equal(await machineClass(page, []), 'de1');
+                const shot = await machine(page, ERROR_OF('errorDip'));
+                assert.equal(shot.headline, 'Machine Error: Error_DIP (207)');
+                assert.deepEqual(shot.ids, ['meaning', 'action', 'report']);
+                assert.deepEqual(shot.lines, [
+                    'A switch setting inside the machine holds it in the error state.',
+                    'Update the firmware, or ask Decent support to change the switch setting.',
+                    REPORT,
+                ]);
+            }));
+
+        test('on a DE1, a pump fault keeps its restart and report lines', () =>
+            mounted(async (page) => {
+                assert.equal(await machineClass(page, []), 'de1');
+                const shot = await machine(page, ERROR_OF('errorPumpFault'));
+                assert.deepEqual(shot.lines, ['A pump board reported a fault.', RESTART, COMES_BACK, REPORT]);
+            }));
+
+        test('on a Bengle, the two errors keep the Bengle words', () =>
+            mounted(async (page) => {
+                assert.equal(await machineClass(page, ['cupWarmer']), 'bengle');
+                const noAc = await machine(page, ERROR_OF('errorNoAC'));
+                assert.deepEqual(noAc.lines, [
+                    'The heater has no power. The mains power is off or the power board does not answer.',
+                    'Check the mains power. The error clears by itself when the power is back.',
+                    REPORT,
+                ]);
+                const dip = await machine(page, ERROR_OF('errorDip'));
+                assert.equal(dip.lines[0], 'A switch setting inside the machine allows only a firmware update.');
+            }));
+
+        test('with no capability answer, the machine is not known and the Bengle words show', () =>
+            mounted(async (page) => {
+                assert.equal(await page.evalFn(() => window.__live.boot.capabilities.machineClass()), null);
+                const shot = await machine(page, ERROR_OF('errorNoAC'));
+                assert.equal(shot.lines[0],
+                    'The heater has no power. The mains power is off or the power board does not answer.');
+                assert.equal(shot.lines.at(-1), REPORT);
+            }));
+
+        test('the banner changes to the DE1 words when the capability answer arrives', () =>
+            mounted(async (page) => {
+                const before = await machine(page, ERROR_OF('errorNoAC'));
+                assert.equal(before.lines.at(-1), REPORT);
+                assert.equal(await machineClass(page, []), 'de1');
+                const after = await errorPicture(page);
+                assert.deepEqual(after.lines, ['The front button is off.', 'Turn the front button on.']);
+            }));
+    });
+}
+
+for (const geometry of GATE_A_GEOMETRIES) {
+    describe(`live machine error banner with the app fit @ ${geometry.name} (${geometry.width}x${geometry.height})`, () => {
+        const fitted = (fn) => browser.withPage({ geometry }, async (page) => {
+            await page.mount(STAGE, MODULES);
+            await page.evalFn(() => window.__live.mount());
+            await page.settle(6);
+            assert.ok(await page.fitScale() > 0);
+            assert.deepEqual(page.pageErrors, [], 'the screen must mount with its stores attached');
+            await page.evalFn((frame) => window.__live.pushDevices(frame), READY);
+            await settleHold(page);
+            return fn(page);
+        });
+
+        const machine = async (page, state) => {
+            assert.equal(await page.evalFn((s) => window.__live.pushRestingMachine(s), state), true,
+                'the fixture has no recorded frame to build the machine from');
+            await page.settle(4);
+            return errorPicture(page);
+        };
+
+        const useLanguage = async (page, language) => {
+            assert.ok(await page.evalFn(async (code) => {
+                const { translations } = await import('/src/lib/i18n.js');
+                const { strings } = await (await fetch(`/i18n/${code}.json`)).json();
+                translations.set(code, strings);
+                return translations.language === code;
+            }, language), `the ${language} strings were not installed`);
+        };
+
+        const assertFits = async (page) => {
+            const fit = await page.evalFn(() => {
+                const root = window.__h.q('live-screen').shadowRoot;
+                const layer = root.querySelector('.notice-layer');
+                const banner = root.querySelector('#machine-notice');
+                const face = banner.shadowRoot.querySelector('.banner').getBoundingClientRect();
+                const lines = [...banner.querySelectorAll('.error-line')]
+                    .map((line) => line.getBoundingClientRect());
+                const card = root.querySelector('#live-chart').getBoundingClientRect();
+                return {
+                    scrollHeight: layer.scrollHeight,
+                    clientHeight: layer.clientHeight,
+                    inside: lines.every((r) => r.bottom <= face.bottom + 0.5 && r.right <= face.right + 0.5),
+                    faceBottom: face.bottom,
+                    cardBottom: card.bottom,
+                };
+            });
+            assert.ok(fit.clientHeight > 0);
+            assert.ok(fit.scrollHeight <= fit.clientHeight,
+                `the layer scrolls: ${fit.scrollHeight} > ${fit.clientHeight}`);
+            assert.equal(fit.inside, true, 'a line runs out of the banner');
+            assert.ok(fit.faceBottom <= fit.cardBottom,
+                `the banner runs out of the chart card: ${fit.faceBottom} > ${fit.cardBottom}`);
+        };
+
+        for (const language of ['en', 'de', 'fr']) {
+            for (const substate of ['errorBootFill', 'errorNoAC', 'errorPumpNeedsCalibration', 'errorPumpFault']) {
+                test(`the ${substate} banner fits its layer with no scroll (${language})`, () =>
+                    fitted(async (page) => {
+                        await useLanguage(page, language);
+                        const shot = await machine(page, ERROR_OF(substate));
+                        assert.equal(shot.notice, 'machineError');
+                        await assertFits(page);
+                    }));
+            }
+        }
+
+        for (const language of ['en', 'de', 'fr']) {
+            for (const substate of ['errorNoAC', 'errorDip']) {
+                test(`the ${substate} banner on a DE1 fits its layer with no scroll (${language})`, () =>
+                    fitted(async (page) => {
+                        await useLanguage(page, language);
+                        assert.equal(await page.evalFn(() => window.__live.loadCapabilities([])), 'de1');
+                        const shot = await machine(page, ERROR_OF(substate));
+                        assert.equal(shot.notice, 'machineError');
+                        await assertFits(page);
+                    }));
+            }
+        }
+    });
+}

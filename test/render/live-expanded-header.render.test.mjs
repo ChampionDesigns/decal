@@ -183,7 +183,8 @@ for (const geometry of [BENCH, FLOOR]) {
                     const head = overlay.shadowRoot.getElementById('head');
                     const style = getComputedStyle(head);
                     const inner = head.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-                    const tallest = Math.max(...[...head.children].map((c) => c.getBoundingClientRect().height));
+                    const scale = window.__screenFit?.scale() ?? 1;
+                    const tallest = Math.max(...[...head.children].map((c) => c.getBoundingClientRect().height)) / scale;
                     return {
                         inner,
                         tallest,

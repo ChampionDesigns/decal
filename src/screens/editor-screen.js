@@ -53,6 +53,7 @@ import { CAPABILITY } from 'src/stores/capabilities-store.js';
 import { historyIcon, penIcon } from 'src/lib/icons.js';
 import { STEP_SHAPER_KEY, stepShaperBlockOf, withStepShaperBlock } from 'src/lib/step-shaper-key.js';
 import { checkStepShaper } from 'src/lib/step-shaper-rules.js';
+import { BUILTIN_DEFAULTS as NO_SHAPING_DEFAULTS } from 'src/lib/step-shaper-defaults.js';
 
 import 'src/screens/editor-body.js';
 import 'src/screens/editor-settings-panel.js';
@@ -419,6 +420,7 @@ export class EditorScreen extends UiElement {
     /** The subscription to it. One in, one out. */
     #unwatch = null;
     #capabilitiesWatch = null;
+    #defaultsWatch = null;
 
     /** THE ONE RANGES DOOR, built from the shell's capability answer. */
     #ranges = null;
@@ -478,6 +480,8 @@ export class EditorScreen extends UiElement {
         this.#unwatch = null;
         this.#capabilitiesWatch?.();
         this.#capabilitiesWatch = null;
+        this.#defaultsWatch?.();
+        this.#defaultsWatch = null;
         this.#libraryWatch?.();
         this.#libraryWatch = null;
         this.#store = null;
@@ -502,6 +506,8 @@ export class EditorScreen extends UiElement {
         this.#unwatch = this.#store.subscribe((state) => this.#onStoreState(state));
         this.#capabilitiesWatch?.();
         this.#capabilitiesWatch = this.boot.capabilities?.subscribe?.(() => this.requestUpdate()) ?? null;
+        this.#defaultsWatch?.();
+        this.#defaultsWatch = this.boot.stepShaperDefaults?.subscribe?.(() => this.requestUpdate()) ?? null;
         this.#onStoreState(this.#store.get());
         this.#seatLoaded();
     }
@@ -797,6 +803,8 @@ export class EditorScreen extends UiElement {
 
             <editor-step-shaper-page
                 id="step-shaper-page"
+                .defaults=${this.#shapingDefaults.block}
+                .defaultsSource=${this.#shapingDefaults.source}
                 @shaping-apply=${this.#onShapingApply}
             ></editor-step-shaper-page>
 
@@ -1312,6 +1320,10 @@ export class EditorScreen extends UiElement {
             </ui-settings-row>`;
     }
 
+    get #shapingDefaults() {
+        return this.boot?.stepShaperDefaults?.get?.() ?? NO_SHAPING_DEFAULTS;
+    }
+
     #stepShaperRow() {
         const draft = this._draft;
         if (!draft || !isBengleMachine(this.boot?.capabilities)) return nothing;
@@ -1358,11 +1370,11 @@ export class EditorScreen extends UiElement {
             this.#toast(this.#i18n.t('Still saving. One moment.'), 'warn');
             return;
         }
+        this.boot?.stepShaperDefaults?.ensure?.();
         page.shot = chart?.shotPoints ?? null;
         page.previewer = chart ? (block) => chart.shapingPreview(block) : null;
         page.show({
             block: stepShaperBlockOf(this._draft) ?? null,
-            start: chart?.shotShaping ?? null,
             invoker: event?.detail?.invoker ?? event?.currentTarget ?? null,
         });
     };

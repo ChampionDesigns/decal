@@ -2,10 +2,9 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-    createPistonPurgeStore, START_WINDOW_MS, QUEUED_WINDOW_MS, RESULT_WINDOW_MS, PISTON_PURGE_MAX_ATTEMPTS,
+    createPistonPurgeStore, START_WINDOW_MS, QUEUED_WINDOW_MS, RESULT_WINDOW_MS,
 } from '../src/stores/piston-purge-store.js';
 import { PURGE_PHASE, PURGE_STEPS, REFUSAL, OUTCOME } from '../src/lib/piston-purge.js';
-import { WS_CHANNELS } from '../src/data/rea-ws-channels.js';
 import { MACHINE_STATE, MACHINE_SUBSTATE as S } from '../src/data/machine-state.js';
 import { createStore } from '../src/stores/store.js';
 
@@ -82,16 +81,15 @@ function machineFeed() {
 
 function rig({ get = ok(BENGLE), post = ok({ requestSent: true }, 202), idleAnswer = async () => true } = {}) {
     const transport = routedTransport({ GET: get, POST: post });
-    const sockets = fakeSockets();
     const machine = machineFeed();
     const clock = fakeLater();
     const idle = [];
     const store = createPistonPurgeStore({
-        transport, sockets, machine, later: clock.later,
+        transport, machine, later: clock.later,
         requestIdle: async () => { idle.push(true); return idleAnswer(); },
     });
     store.attach();
-    return { store, transport, sockets, machine, clock, idle };
+    return { store, transport, machine, clock, idle };
 }
 
 const tick = () => new Promise((done) => { setImmediate(done); });
@@ -101,44 +99,38 @@ describe('support', () => {
         assert.throws(() => createPistonPurgeStore({}), /transport must be injected/);
     });
 
-    test('a supported Bengle: the status is read, and the socket opens', async () => {
-        const { store, transport, sockets } = rig();
+    test('a supported Bengle: the status is read', async () => {
+        const { store, transport } = rig();
         await store.load();
         assert.equal(transport.calls[0].method, 'GET');
         assert.match(transport.calls[0].path, /\/machine\/pistonPurge$/);
         assert.equal(store.get().supported, true);
         assert.equal(store.get().needed, true);
-        assert.equal(sockets.opened.length, 1);
-        assert.equal(sockets.opened[0].spec.channel, WS_CHANNELS.pistonPurge);
-        assert.equal(sockets.opened[0].spec.maxAttempts, PISTON_PURGE_MAX_ATTEMPTS);
     });
 
-    test('an unsupported Bengle: nothing is needed, no socket, and start sends nothing', async () => {
-        const { store, transport, sockets, machine } = rig({ get: ok(UNSUPPORTED) });
+    test('an unsupported Bengle: nothing is needed, and start sends nothing', async () => {
+        const { store, transport, machine } = rig({ get: ok(UNSUPPORTED) });
         await store.load();
         machine.show(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED);
         assert.equal(store.get().supported, false);
         assert.equal(store.get().needed, false);
-        assert.equal(sockets.opened.length, 0);
         await store.start();
         assert.equal(transport.calls.filter((c) => c.method === 'POST').length, 0);
     });
 
     test('a DE1 on an app without the route: a 404 reads as unsupported', async () => {
-        const { store, sockets } = rig({ get: { ok: false, kind: 'http', status: 404, message: 'nf' } });
+        const { store } = rig({ get: { ok: false, kind: 'http', status: 404, message: 'nf' } });
         await store.load();
         assert.equal(store.get().supported, false);
-        assert.equal(sockets.opened.length, 0);
     });
 
-    test('a 409 that says unsupported means the machine changed: unsupported, and the socket closes', async () => {
-        const { store, sockets } = rig({ post: conflict(UNSUPPORTED_BODY) });
+    test('a 409 that says unsupported means the machine changed: unsupported', async () => {
+        const { store } = rig({ post: conflict(UNSUPPORTED_BODY) });
         await store.load();
         await store.start();
         assert.equal(store.get().supported, false);
         assert.equal(store.get().needed, false);
         assert.equal(store.get().phase, PURGE_PHASE.IDLE);
-        assert.equal(sockets.opened[0].listeners.size, 0);
     });
 
     for (const [name, problem] of [
@@ -148,7 +140,8 @@ describe('support', () => {
         ['a body with another type', { error: 'x', type: 'block_no_scale' }],
     ]) {
         test(`a 409 with ${name} ends the start and keeps the purge`, async () => {
-            const { store, sockets, transport } = rig({ post: conflict(problem) });
+            let body = BENGLE;
+            const { store, transport } = rig({ get: () => ok(body), post: conflict(problem) });
             await store.load();
             const seen = [];
             store.subscribe((s) => seen.push(s.phase));
@@ -162,11 +155,11 @@ describe('support', () => {
             assert.equal(after.refusal, null);
             assert.equal(after.outcome, null);
             assert.ok(seen.includes(PURGE_PHASE.SENDING));
-            assert.equal(sockets.opened.length, 1);
-            assert.equal(sockets.opened[0].listeners.size, 1, 'the socket stays open');
-            sockets.opened[0].push({ supported: true, status: status({ purgeRequired: false, raw: 0 }) });
-            assert.equal(store.get().needed, false, 'the socket still feeds the store');
-            sockets.opened[0].push(BENGLE);
+            body = { supported: true, status: status({ purgeRequired: false, raw: 0 }) };
+            await store.load();
+            assert.equal(store.get().needed, false, 'a later read still feeds the store');
+            body = BENGLE;
+            await store.load();
             await store.start();
             assert.equal(transport.calls.filter((c) => c.method === 'POST').length, 2, 'a new start is sent');
         });
@@ -215,10 +208,13 @@ describe('support', () => {
         assert.equal(store.get().stopFailed, false);
     });
 
-    test('a socket frame updates the status and the flag', async () => {
-        const { store, sockets } = rig();
+    test('a new read updates the status and the flag', async () => {
+        let body = BENGLE;
+        const { store } = rig({ get: () => ok(body) });
         await store.load();
-        sockets.opened[0].push({ supported: true, status: status({ purgeRequired: false, raw: 0 }) });
+        assert.equal(store.get().needed, true);
+        body = { supported: true, status: status({ purgeRequired: false, raw: 0 }) };
+        await store.load();
         assert.equal(store.get().needed, false);
     });
 
@@ -230,12 +226,11 @@ describe('support', () => {
         assert.equal(store.get().needed, true);
     });
 
-    test('forget clears everything and closes the socket', async () => {
-        const { store, sockets } = rig();
+    test('forget clears everything', async () => {
+        const { store } = rig();
         await store.load();
         store.forget();
         assert.equal(store.get().supported, null);
-        assert.equal(sockets.opened[0].listeners.size, 0);
     });
 });
 
@@ -370,7 +365,8 @@ describe('progress, stop and the result', () => {
     });
 
     test('done with the flag clear is a success, read from the new status', async () => {
-        const { store, machine, sockets } = rig();
+        let body = BENGLE;
+        const { store, machine, clock } = rig({ get: () => ok(body) });
         await store.load();
         machine.show(MACHINE_STATE.IDLE);
         await store.start();
@@ -379,8 +375,12 @@ describe('progress, stop and the result', () => {
         assert.equal(store.get().phase, PURGE_PHASE.FINISHING);
         machine.show(MACHINE_STATE.IDLE);
         assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
+        await tick();
         assert.equal(store.get().outcome, null);
-        sockets.opened[0].push({ supported: true, status: status({ purgeRequired: false, lastResult: 'done', lastResultCode: 1, raw: 0x01000000 }) });
+        assert.deepEqual(clock.pending(), [RESULT_WINDOW_MS]);
+        body = { supported: true, status: status({ purgeRequired: false, lastResult: 'done', lastResultCode: 1, raw: 0x01000000 }) };
+        await clock.fire();
+        await tick();
         assert.equal(store.get().outcome.kind, OUTCOME.SUCCESS);
         assert.equal(store.get().needed, false);
     });
@@ -405,11 +405,13 @@ describe('progress, stop and the result', () => {
     });
 
     test('needsSetup as the result says call service', async () => {
-        const { store, machine, sockets } = rig();
+        let body = BENGLE;
+        const { store, machine } = rig({ get: () => ok(body) });
         await store.load();
         machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_CHECK);
+        body = { supported: true, status: status({ lastResult: 'needsSetup', lastResultCode: 5, raw: 0x05000101 }) };
         machine.show(MACHINE_STATE.IDLE);
-        sockets.opened[0].push({ supported: true, status: status({ lastResult: 'needsSetup', lastResultCode: 5, raw: 0x05000101 }) });
+        await tick();
         assert.equal(store.get().outcome.kind, OUTCOME.SERVICE);
     });
 
@@ -428,20 +430,21 @@ describe('progress, stop and the result', () => {
 describe('the edges a review found', () => {
     const failed = (code) => ({ ok: false, kind: 'http', status: code, message: 'x' });
 
-    test('a failed read other than 404 leaves support unknown, and the socket still opens', async () => {
+    test('a failed read other than 404 leaves support unknown, and the next machine reading reads again', async () => {
         for (const code of [500, 503, 504]) {
-            const { store, sockets } = rig({ get: failed(code) });
+            let answer = failed(code);
+            const { store, machine } = rig({ get: () => answer });
             await store.load();
             assert.equal(store.get().supported, null, `${code}`);
-            assert.equal(sockets.opened.length, 1, `${code}: the socket gives the answer`);
-            sockets.opened[0].push(BENGLE);
-            assert.equal(store.get().supported, true);
+            answer = ok(BENGLE);
+            machine.show(MACHINE_STATE.IDLE);
+            await tick();
+            assert.equal(store.get().supported, true, `${code}`);
             assert.equal(store.get().needed, true);
         }
         const network = rig({ get: { ok: false, kind: 'network', status: null, message: 'down' } });
         await network.store.load();
         assert.equal(network.store.get().supported, null);
-        assert.equal(network.sockets.opened.length, 1);
     });
 
     test('Stop while queued ends the purge, it is not a refusal', async () => {
@@ -501,22 +504,23 @@ describe('the edges a review found', () => {
         assert.deepEqual(clock.pending(), []);
     });
 
-    test('a frame with a purge stage is not taken as the result', async () => {
-        const { store, machine, sockets } = rig();
+    test('a read with a purge stage is not taken as the result', async () => {
+        let body = BENGLE;
+        const { store, machine } = rig({ get: () => ok(body) });
         await store.load();
         machine.show(MACHINE_STATE.IDLE);
         await store.start();
         machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_FLUSH);
+        body = { supported: true, status: status({ stage: 'pistonPurgeFlush', stageCode: 0x55, lastResult: 'stopped', lastResultCode: 3, raw: 0x03550101 }) };
         machine.show(MACHINE_STATE.IDLE);
         await tick();
-        sockets.opened[0].push({ supported: true, status: status({ stage: 'pistonPurgeFlush', stageCode: 0x55, lastResult: 'stopped', lastResultCode: 3, raw: 0x03550101 }) });
         assert.equal(store.get().outcome, null);
     });
 
     test('a stale machine feed keeps the substate that said a purge is needed', async () => {
-        const { store, machine, sockets } = rig();
+        const { store, machine } = rig({ get: ok({ supported: true, status: status({ purgeRequired: false }) }) });
         await store.load();
-        sockets.opened[0].push({ supported: true, status: status({ purgeRequired: false }) });
+        assert.equal(store.get().needed, false);
         machine.show(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED);
         assert.equal(store.get().needed, true);
         machine.stale();
@@ -524,7 +528,7 @@ describe('the edges a review found', () => {
     });
 
     test('forget drops the last machine reading, so the next machine has its own refusal reason', async () => {
-        const { store, machine, clock, sockets } = rig();
+        const { store, machine, clock } = rig();
         await store.load();
         machine.show(MACHINE_STATE.IDLE, S.ERROR_FRONT_SWITCH_OFF);
         store.forget();
@@ -533,7 +537,6 @@ describe('the edges a review found', () => {
         await clock.fire();
         assert.equal(store.get().phase, PURGE_PHASE.REFUSED);
         assert.equal(store.get().refusal, REFUSAL.UNKNOWN);
-        assert.ok(sockets.opened.length >= 1);
     });
 });
 
@@ -567,9 +570,8 @@ describe('a result the machine does not report', () => {
         assert.deepEqual(clock.pending(), []);
     });
 
-    test('a frame with no result does not end the wait for one', async () => {
-        const { store, sockets, clock } = await runToEnd(failed);
-        sockets.opened[0].push({ supported: true, status: status({ raw: 999 }) });
+    test('a read with no result does not end the wait for one', async () => {
+        const { store, clock } = await runToEnd(ok({ supported: true, status: status({ raw: 999 }) }));
         assert.equal(store.get().outcome, null);
         assert.deepEqual(clock.pending(), [RESULT_WINDOW_MS]);
     });
@@ -622,29 +624,29 @@ describe('a purge that ends with a park', () => {
         parts.machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_FLUSH);
         parts.machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
         body = { supported: true, status: parked };
-        parts.sockets.opened[0].push(body);
         parts.answer = (next) => { body = next; };
         return parts;
     }
 
     test('done read during the park, then Idle, then the read with the flag clear: a success', async () => {
-        const { store, machine, sockets, clock } = await runToPark();
+        const { store, machine, clock, answer } = await runToPark();
         assert.equal(store.get().phase, PURGE_PHASE.FINISHING);
         machine.show(MACHINE_STATE.IDLE);
         await tick();
         assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
         assert.equal(store.get().outcome, null);
         assert.deepEqual(clock.pending(), [RESULT_WINDOW_MS]);
-        sockets.opened[0].push({ supported: true, status: clear });
+        answer({ supported: true, status: clear });
+        await clock.fire();
+        await tick();
         assert.equal(store.get().outcome?.kind, OUTCOME.SUCCESS);
         assert.equal(store.get().needed, false);
         assert.deepEqual(clock.pending(), []);
     });
 
     test('the read with the flag clear before the Idle frame: a success at once', async () => {
-        const { store, machine, sockets, answer } = await runToPark();
+        const { store, machine, answer } = await runToPark();
         answer({ supported: true, status: clear });
-        sockets.opened[0].push({ supported: true, status: clear });
         machine.show(MACHINE_STATE.IDLE);
         await tick();
         assert.equal(store.get().outcome?.kind, OUTCOME.SUCCESS);
@@ -652,7 +654,7 @@ describe('a purge that ends with a park', () => {
 
     test('Idle for a moment between the purge and the park: the done read with the flag set does not settle', async () => {
         let body = BENGLE;
-        const { store, machine, sockets } = rig({ get: () => ok(body) });
+        const { store, machine, clock } = rig({ get: () => ok(body) });
         await store.load();
         machine.show(MACHINE_STATE.IDLE);
         await store.start();
@@ -660,11 +662,12 @@ describe('a purge that ends with a park', () => {
         body = { supported: true, status: parked };
         machine.show(MACHINE_STATE.IDLE);
         await tick();
-        sockets.opened[0].push(body);
         assert.equal(store.get().outcome, null);
         machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
         machine.show(MACHINE_STATE.IDLE);
-        sockets.opened[0].push({ supported: true, status: clear });
+        body = { supported: true, status: clear };
+        await clock.fire();
+        await tick();
         assert.equal(store.get().outcome?.kind, OUTCOME.SUCCESS);
     });
 
@@ -871,5 +874,41 @@ describe('the contract row for the start', () => {
         await superseded.store.start();
         assert.equal(superseded.store.get().supported, true);
         assert.equal(superseded.store.get().phase, PURGE_PHASE.IDLE);
+    });
+});
+
+describe('the nested form with no purge socket', () => {
+    test('a purge that runs to its end shows each stage and the result from the machine state and the reads', async () => {
+        const sockets = fakeSockets();
+        const machine = machineFeed();
+        const clock = fakeLater();
+        let body = BENGLE;
+        const transport = routedTransport({ GET: () => ok(body), POST: ok({ requestSent: true }, 202) });
+        const store = createPistonPurgeStore({ transport, sockets, machine, later: clock.later });
+        store.attach();
+        await store.load();
+        assert.equal(store.get().supported, true);
+        assert.equal(store.get().needed, true);
+        machine.show(MACHINE_STATE.IDLE, S.PUMP_PURGE_NEEDED);
+        await store.start();
+        assert.equal(store.get().phase, PURGE_PHASE.WAITING);
+        const steps = [];
+        for (const substate of ['pistonPurgeCheck', 'pistonPurgeFill', 'pistonPurgeSeatM2', 'pistonPurgeFlush']) {
+            machine.show(MACHINE_STATE.PISTON_PURGE, substate);
+            steps.push([store.get().phase, store.get().step]);
+        }
+        assert.deepEqual(steps, [
+            [PURGE_PHASE.RUNNING, 0], [PURGE_PHASE.RUNNING, 2], [PURGE_PHASE.RUNNING, 10], [PURGE_PHASE.RUNNING, 18],
+        ]);
+        machine.show(MACHINE_STATE.BUSY, S.PUMP_ZEROING);
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHING);
+        body = { supported: true, status: status({ purgeRequired: false, lastResult: 'done', lastResultCode: 1, raw: 0x01000000 }) };
+        machine.show(MACHINE_STATE.IDLE);
+        await tick();
+        assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
+        assert.equal(store.get().outcome?.kind, OUTCOME.SUCCESS);
+        assert.equal(store.get().needed, false);
+        assert.deepEqual(clock.pending(), []);
+        assert.equal(sockets.opened.length, 0, 'no purge socket is opened');
     });
 });

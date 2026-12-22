@@ -31,6 +31,29 @@ const fillerTrack = async (page) => tracks(await page.prop(EDITOR.matrix, 'grid-
     .at(-1);
 const usedRows = async (page) => tracks(await page.prop(EDITOR.matrix, 'grid-template-rows')).map(px);
 
+const designBox = async (page, selector) => {
+    const [box, scale] = await Promise.all([page.box(selector), page.fitScale()]);
+    return Object.fromEntries(Object.entries(box).map(([key, value]) => [key, value / scale]));
+};
+
+const stealOnlyTheScrollbar = async (page) => {
+    const at = async (height) => {
+        await page.setStyle('#stage', { 'block-size': `${height}px` });
+        await page.settle(4);
+        const m = await page.metrics(EDITOR.matrix);
+        return { height, m, miss: m.scrollHeight - m.clientHeight - m.scrollbarBlock / 2 };
+    };
+    let a = await at(900);
+    let b = await at(1000);
+    for (let i = 0; i < 6 && Math.abs(b.miss) > b.m.scrollbarBlock / 4; i += 1) {
+        const slope = (b.miss - a.miss) / (b.height - a.height);
+        if (!Number.isFinite(slope) || slope === 0) break;
+        a = b;
+        b = await at(Math.round(b.height - b.miss / slope));
+    }
+    return b.m;
+};
+
 const matrixVar = async (page, name) => px(await page.evalFn(
     (sel, n) => getComputedStyle(window.__h.need(sel)).getPropertyValue(n).trim(),
     EDITOR.matrix, name,
@@ -60,8 +83,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(rows.length, authored.rows.length,
                     'ten rows, and every one of them implicit — nothing declares a row track');
 
+                await page.setStyle('#stage', { 'block-size': '520px' });
+                await page.settle(4);
                 const m = await page.metrics(EDITOR.matrix);
-                const total = rows.reduce((a, b) => a + b, 0);
+                const total = (await usedRows(page)).reduce((a, b) => a + b, 0);
                 assert.notEqual(Math.round(total), Math.round(m.clientHeight),
                     'the row tracks must not sum to the container: that IS E1');
             }, { steps: steps(3) }));
@@ -208,7 +233,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('a short label leaves the rail at its floor, and the floor is a real minimum',
             () => mounted(async (page) => {
                 const columns = await usedColumns(page);
-                const rail = await page.box(matrixRail('pump'));
+                const rail = await designBox(page, matrixRail('pump'));
                 near(rail.width, columns[0], 'the rail cell fills its track');
                 assert.ok(columns[0] >= 160 - 0.5, 'the rail holds its floor');
                 assert.ok(columns[0] < columns[1], 'and is narrower than a step column');
@@ -234,6 +259,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('both axes scroll, visibly, and nothing clips silently',
             () => mounted(async (page) => {
                 await setEditorWidth(page, '600px');
+                await page.setStyle('#stage', { 'block-size': '900px' });
+                await page.settle(4);
                 const m = await assertNoSilentClip(page, EDITOR.matrix);
                 assert.equal(m.overflowX, 'auto');
                 assert.equal(m.overflowY, 'auto');
@@ -246,18 +273,21 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('E1: with a horizontal scrollbar stealing height, the ACTION ROW is not clipped',
             () => mounted(async (page) => {
                 await setEditorWidth(page, '600px');
-                const m = await page.metrics(EDITOR.matrix);
+                const m = await stealOnlyTheScrollbar(page);
                 assert.ok(m.scrollbarBlock > 0,
                     'the trap needs a classic horizontal scrollbar to be live at all');
-                assert.ok(m.scrollHeight > m.clientHeight,
-                    'and the stolen height must be what makes the matrix scroll vertically');
+                const over = m.scrollHeight - m.clientHeight;
+                assert.ok(over > 0 && over <= m.scrollbarBlock,
+                    'and the stolen height must be what makes the matrix scroll vertically: '
+                    + `it overflows by ${over} with a ${m.scrollbarBlock} scrollbar`);
 
                 await scrollMatrix(page, { top: 'max' });
                 const host = await page.box(EDITOR.matrix);
-                const port = host.bottom - m.scrollbarBlock;
+                const port = host.bottom - m.scrollbarBlock * await page.fitScale();
+                const devicePixel = 1 / geometry.deviceScaleFactor;
                 for (let i = 0; i < 6; i += 1) {
                     const action = await page.box(matrixCell('actions', i));
-                    assert.ok(action.bottom <= port + 0.5,
+                    assert.ok(action.bottom <= port + Math.max(0.5, devicePixel),
                         `step ${i}: the action row (bottom ${action.bottom}) is inside the `
                         + `scrollport (${port}) — E1 is the horizontal scrollbar cutting it`);
                     assert.ok(action.height > 0, 'and it has a box at all');
@@ -320,7 +350,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.setStyle('#stage', { 'block-size': '260px' });
                 await page.settle(4);
                 const floor = px(await page.resolveToken('--ui-editor-matrix-min-h', 'block-size'));
-                const box = await page.box(EDITOR.matrix);
+                const box = await designBox(page, EDITOR.matrix);
                 near(box.height, floor, 'the matrix holds its floor and overflows the cell');
 
                 await assertTokenMovesBox(page, {
@@ -333,9 +363,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('compact moves the vertical rhythm, and NOTHING else moves with it',
             () => mounted(async (page) => {
                 const read = async () => ({
-                    row: (await page.box(matrixCell('temperature', 0))).height,
-                    control: (await page.box(matrixControl('temperature', 0, 'ui-stepper'))).height,
-                    cap: await page.box(`${matrixControl('temperature', 0, 'ui-stepper')} >>> #decrement`),
+                    row: (await designBox(page, matrixCell('temperature', 0))).height,
+                    control: (await designBox(page, matrixControl('temperature', 0, 'ui-stepper'))).height,
+                    cap: await designBox(page, `${matrixControl('temperature', 0, 'ui-stepper')} >>> #decrement`),
                     padding: px(await page.prop(matrixCell('temperature', 0), 'padding-top')),
                     pad: (await page.computed(matrixCell('temperature', 0),
                         ['padding-top', 'padding-bottom'])),
@@ -913,7 +943,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
                         const node = el.shadowRoot.querySelector('.filler');
                         if (!node) return null;
                         const r = node.getBoundingClientRect();
-                        return { width: r.width, right: r.right, hostRight: el.getBoundingClientRect().right };
+                        const scale = window.__screenFit?.scale() ?? 1;
+                        return {
+                            width: r.width / scale,
+                            right: r.right / scale,
+                            hostRight: el.getBoundingClientRect().right / scale,
+                        };
                     }, EDITOR.matrix);
                     assert.ok(covered, 'the filler track must have a cell over it');
                     near(covered.width, filler, 'and the cell is the width of its track', 2);

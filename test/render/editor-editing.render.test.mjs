@@ -785,7 +785,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     await page.settle(4);
                     assert.equal((await numpadRangeReport(page)).ranged, true,
                         'measure an ARMED keypad or measure nothing');
-                    const card = await page.box(EDITOR.numpadCard);
+                    const painted = await page.box(EDITOR.numpadCard);
+                    const scale = await page.fitScale();
+                    const card = { width: painted.width / scale, height: painted.height / scale };
                     near(card.width, 820, 'the armed keypad card width');
                     assert.ok(card.height > 400,
                         `the armed card collapsed to ${card.height} — that is the unavailable panel's height`);

@@ -95,15 +95,16 @@ const SHOT_TIMES = [
     ['first-test-pressure-tau-2', 24.1],
     ['first-test-pressure-tau-4', 25.6],
     ['first-test-flow-tau-1.2', 29.0],
-    ['fw-defaults', 19.6],
+    ['plain-steps', 19.6],
     ['first-test-smooth-1', 32.6],
     ['first-test-smooth-1-2', 24.3],
-    ['fw-defaults-smooth-1', 29.2],
-    ['fw-defaults-smooth-1-2', 23.9],
+    ['plain-steps-smooth-1', 29.2],
+    ['plain-steps-smooth-1-2', 23.9],
     ['first-test-grind-2', 39.9],
     ['first-test-grind-0.5', 14.8],
     ['first-test-second-filter-0.5', 23.4],
     ['first-test-smooth-all-ramp-times', 24.1],
+    ['firmware-curve-limits-fill', 23.6],
 ];
 
 for (const [id, seconds] of SHOT_TIMES) {
@@ -119,6 +120,19 @@ test('the reference cases cover every end reason and every step exit', () => {
     assert.deepEqual([...ends].sort(), ['end', 'limit', 'stop']);
     const exits = new Set(REF.cases.flatMap((c) => c.frames.map((f) => f.exit)));
     for (const why of ['exit', 'time', 'weight', 'volume', 'stop', 'limit']) assert.ok(exits.has(why), why);
+});
+
+test('the pump curve limits the fill flow in the firmware curve case', () => {
+    const c = caseById('firmware-curve-limits-fill');
+    const withCurve = runShotModel(c.steps, c.set, REF.puck, c.opt);
+    const noCurve = runShotModel(c.steps, { ...c.set, curve: null }, REF.puck, c.opt);
+    const fillEnd = withCurve.frames[0].t1;
+    let gap = 0;
+    for (let i = 0; i < withCurve.out.t.length && withCurve.out.t[i] < fillEnd; i++) {
+        gap = Math.max(gap, noCurve.out.Q[i] - withCurve.out.Q[i]);
+    }
+    assert.ok(gap > 1, `the curve takes ${gap} mL/s off the fill flow`);
+    assert.ok(noCurve.frames[0].t1 < fillEnd - 0.1, `fill ends at ${noCurve.frames[0].t1} s with no curve and ${fillEnd} s with the curve`);
 });
 
 test('a smooth flow step leaves the puck settle state alone', () => {
@@ -154,13 +168,13 @@ test('the Step Shaper block of the first test gives the first test settings', ()
 });
 
 test('no Step Shaper block gives the firmware defaults', () => {
-    assert.deepEqual(settingsFromStepShaper(undefined), REF.settings.fwDefaults);
-    assert.deepEqual(settingsFromStepShaper(null), REF.settings.fwDefaults);
-    assert.deepEqual({ ...FIRMWARE_DEFAULT_SETTINGS }, REF.settings.fwDefaults);
+    assert.deepEqual(settingsFromStepShaper(undefined), { ...FIRMWARE_DEFAULT_SETTINGS });
+    assert.deepEqual(settingsFromStepShaper(null), { ...FIRMWARE_DEFAULT_SETTINGS });
+    assert.notDeepEqual({ ...FIRMWARE_DEFAULT_SETTINGS }, REF.settings.plainSteps);
 });
 
-test('an empty block and an empty curve run as the firmware defaults', () => {
-    assert.deepEqual(settingsFromStepShaper({}), REF.settings.fwDefaults);
+test('an empty block and an empty curve run as plain steps', () => {
+    assert.deepEqual(settingsFromStepShaper({}), REF.settings.plainSteps);
     assert.equal(settingsFromStepShaper({ ...FIRST_TEST_BLOCK, pump_curve: [] }).curve, null);
 });
 

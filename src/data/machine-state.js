@@ -5,10 +5,30 @@
 import {
     MACHINE_STATES,
     MACHINE_STATE,
-    MACHINE_SUBSTATES,
-    MACHINE_SUBSTATE,
+    MACHINE_SUBSTATES as SERVED_SUBSTATES,
+    MACHINE_SUBSTATE as SERVED_SUBSTATE,
     MACHINE_STATE_SOURCE,
 } from './machine-state.generated.js';
+
+export const OLDER_PURGE_SUBSTATE = Object.freeze({
+    PISTON_PURGE_CHECK: 'pistonPurgeCheck',
+    PISTON_PURGE_OPEN: 'pistonPurgeOpen',
+    PISTON_PURGE_FILL: 'pistonPurgeFill',
+    PISTON_PURGE_FAST: 'pistonPurgeFast',
+    PISTON_PURGE_BOTTOM: 'pistonPurgeBottom',
+    PISTON_PURGE_RETRACT_M1: 'pistonPurgeRetractM1',
+    PISTON_PURGE_WALK_M1: 'pistonPurgeWalkM1',
+    PISTON_PURGE_SEAT_M1: 'pistonPurgeSeatM1',
+    PISTON_PURGE_RETRACT_M2: 'pistonPurgeRetractM2',
+    PISTON_PURGE_WALK_M2: 'pistonPurgeWalkM2',
+    PISTON_PURGE_SEAT_M2: 'pistonPurgeSeatM2',
+    PISTON_PURGE_RETRACT_SLOW: 'pistonPurgeRetractSlow',
+    PISTON_PURGE_FLUSH: 'pistonPurgeFlush',
+    PISTON_PURGE_DONE: 'pistonPurgeDone',
+});
+
+const MACHINE_SUBSTATES = Object.freeze([...SERVED_SUBSTATES, ...Object.values(OLDER_PURGE_SUBSTATE)]);
+const MACHINE_SUBSTATE = Object.freeze({ ...SERVED_SUBSTATE, ...OLDER_PURGE_SUBSTATE });
 
 export {
     MACHINE_STATES,

@@ -267,6 +267,31 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     'the floors held but the box did not follow them');
             }));
 
+        test('the rows share a grown gap again after the control is moved in the page',
+            () => mounted(async (page) => {
+                const room = () => page.evalFn(() => {
+                    const notes = document.querySelector('#rating').shadowRoot.getElementById('notes');
+                    return parseFloat(getComputedStyle(notes).getPropertyValue('--_ui-hit-room-block-end')) || 0;
+                });
+                await page.settle(2);
+                const before_ = await room();
+                await page.evalFn(() => {
+                    const host = document.querySelector('#rating');
+                    const parent = host.parentNode;
+                    const next = host.nextSibling;
+                    host.remove();
+                    parent.insertBefore(host, next);
+                    return true;
+                });
+                await page.settle(2);
+                await page.setStyle(RATING, { 'block-size': '400px' });
+                await page.settle(4);
+                const after_ = await room();
+                await page.setStyle(RATING, { 'block-size': null });
+                assert.ok(after_ > before_ + 10,
+                    `the room under the notes stayed at ${after_}px (was ${before_}px) after the gap grew`);
+            }));
+
         test('the column gap is --ui-space-3, drilled', () => mounted(async (page) => {
             await assertTokenDrill(page, {
                 token: '--ui-space-3',

@@ -4,7 +4,7 @@
 
 import { css, html, nothing } from 'lit';
 
-import { UiElement } from 'src/components/base.js';
+import { UiElement, hitArea } from 'src/components/base.js';
 
 export class UiIconButton extends UiElement {
     static properties = {
@@ -24,6 +24,7 @@ export class UiIconButton extends UiElement {
     };
 
     static styles = [
+        hitArea,
         css`
             :host {
                 container-type: normal;
@@ -142,7 +143,7 @@ export class UiIconButton extends UiElement {
         return html`
             <button
                 id="control"
-                class="btn"
+                class="btn hit-overlay"
                 type="button"
                 ?disabled=${this.disabled}
                 aria-label=${name ?? nothing}

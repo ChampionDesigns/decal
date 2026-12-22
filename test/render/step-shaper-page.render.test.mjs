@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { launch } from '../harness/index.js';
-import { FLOOR, TABLET } from '../harness/geometry.js';
+import { BENCH, FLOOR, TABLET } from '../harness/geometry.js';
 import { CHART, PICK, USABLE_ID, chartShotData, mountChartApp } from '../harness/chart-ux.js';
+import { FIRMWARE_DEFAULT_BLOCK } from '../../src/lib/step-shaper-defaults.js';
 
 const E = 'app-root >>> editor-screen';
 const D = `${E} >>> #step-shaper-page`;
@@ -38,6 +39,31 @@ const recordedV1 = (points, over = {}) => ({
 
 const THREE = [{ pressure: 2, flow: 14 }, { pressure: 6, flow: 8 }, { pressure: 10, flow: 3 }];
 const EIGHT = [1, 2.5, 4, 5.5, 7, 8.5, 10, 11.5].map((pressure, i) => ({ pressure, flow: 19 - i * 2 }));
+const MACHINE_POINTS = FIRMWARE_DEFAULT_BLOCK.pump_curve.map(({ pressure, flow }) => ({ pressure, flow }));
+const MACHINE_PAIRS = MACHINE_POINTS.map((p) => [p.pressure, p.flow]);
+const MACHINE_DEFAULT_LINE = 'Not set: the machine uses its own settings, shown here.';
+const FROM_MACHINE = 'Defaults: from the machine.';
+const BUILT_IN = 'Defaults: built-in values.';
+const PREVIEW_SHOT = 'Preview: the settings of the loaded shot.';
+const PREVIEW_PROFILE = 'Preview: the settings of this profile.';
+const READ_BLOCK = Object.freeze({ ...SPEC_EXAMPLE, pump_curve: THREE.map((p) => ({ ...p })), flow_tau: 1.2, pressure_tau: 0.4 });
+
+const assertMachineDraft = (draft) => {
+    assert.equal(draft.on, true);
+    assert.deepEqual(draft.points, MACHINE_POINTS);
+    assert.equal(draft.flowTau, 0.7);
+    assert.equal(draft.flowMode, 'both');
+    assert.equal(draft.pressureTau, 0.9);
+    assert.equal(draft.pressureMode, 'both');
+    assert.equal(draft.pressureFilter, 0.8);
+    assert.equal(draft.pressureRamp, 1.7);
+    assert.equal(draft.flowRamp, 0.6);
+};
+
+const machineLine = (page) => page.evalFn(() => {
+    const el = __ux.droot().getElementById('shape-source');
+    return el ? el.textContent.trim() : null;
+});
 
 async function setup(page) {
     await page.evalFn(async () => {
@@ -289,15 +315,15 @@ test('the Step Shaper page at 1280x800', async (t) => {
             assert.equal(after.count, before.count);
         });
 
-        await t.test('Curve on then Curve off on a profile with no block saves a block with every default value', async () => {
+        await t.test('Curve off on a profile with no block saves a block of the machine values with no curve', async () => {
             await page.evalFn(() => __ux.setBlock(null));
             await openFromChart(page);
-            await page.click(`${D} >>> #curve-on`);
             await page.click(`${D} >>> #curve-off`);
             await closeWith(page, 'shape-apply');
             const defaults = await page.evalFn(async () => {
                 const { checkStepShaper } = await import('/src/lib/step-shaper-rules.js');
-                return checkStepShaper({}).block;
+                const { FIRMWARE_DEFAULT_BLOCK: machine } = await import('/src/lib/step-shaper-defaults.js');
+                return checkStepShaper({ ...machine, pump_curve: [] }).block;
             });
             const saved = await draftBlock(page);
             assert.deepEqual(saved, defaults);
@@ -367,14 +393,19 @@ test('the Step Shaper page at 1280x800', async (t) => {
             assert.equal(chart.de1Dash, '9 9', 'the dash pattern of the chart legend');
             assert.equal(chart.de1Width, chart.chartStroke);
             assert.equal(chart.de1Stroke, chart.muted);
-            assert.equal(chart.curveOff, 'true');
-            assert.equal(chart.points, 0);
+            assert.equal(chart.curveOff, 'false');
+            assert.equal(chart.points, MACHINE_POINTS.length);
             assert.ok(chart.pumpIndex >= 0);
+            await closeWith(page, 'shape-cancel');
         });
 
-        await t.test('Curve on with an empty curve gives the 5 default points, drawn over the Bengle pump line', async () => {
+        await t.test('Curve on with an empty curve gives the 8 machine points, drawn over the Bengle pump line', async () => {
+            await page.evalFn((b) => __ux.setBlock(b), block([]));
+            await openFromChart(page);
+            assert.equal(await page.evalFn(() => __ux.droot().getElementById('curve-off').getAttribute('aria-pressed')), 'true');
+            assert.equal(await page.evalFn(() => __ux.droot().querySelectorAll('.pt').length), 0);
             await page.click(`${D} >>> #curve-on`);
-            assert.deepEqual(await page.evalFn(() => __ux.points()), [[1, 20], [3, 12], [6, 6], [9, 5], [12, 4]]);
+            assert.deepEqual(await page.evalFn(() => __ux.points()), MACHINE_PAIRS);
             const order = await page.evalFn(() => [...__ux.droot().getElementById('curve-chart').children]
                 .map((n) => n.id || n.getAttribute('class') || n.localName));
             const pump = order.indexOf('bengle-pump');
@@ -398,18 +429,18 @@ test('the Step Shaper page at 1280x800', async (t) => {
         });
 
         await t.test('a drag moves a point and a key moves it by 0.1', async () => {
-            const c = await pointCentre(page, 3);
+            const c = await pointCentre(page, 5);
             await page.mouse('mousePressed', c.x, c.y, { clickCount: 1 });
             await page.mouse('mouseMoved', c.x + 40, c.y - 30);
             await page.mouse('mouseReleased', c.x + 40, c.y - 30, { clickCount: 1 });
             await page.settle(2);
-            const moved = await page.evalFn(() => __ux.points()[2]);
-            assert.ok(moved[0] > 6 && moved[1] > 6, `dragged to ${moved}`);
-            await focusPoint(page, 3);
-            const before = await page.evalFn(() => __ux.points()[2]);
+            const moved = await page.evalFn(() => __ux.points()[4]);
+            assert.ok(moved[0] > MACHINE_PAIRS[4][0] && moved[1] > MACHINE_PAIRS[4][1], `dragged to ${moved}`);
+            await focusPoint(page, 5);
+            const before = await page.evalFn(() => __ux.points()[4]);
             await page.press('ArrowLeft');
             await page.press('ArrowDown');
-            const after = await page.evalFn(() => __ux.points()[2]);
+            const after = await page.evalFn(() => __ux.points()[4]);
             assert.equal(Math.round((before[0] - after[0]) * 10), 1);
             assert.equal(Math.round((before[1] - after[1]) * 10), 1);
         });
@@ -448,11 +479,11 @@ test('the Step Shaper page at 1280x800', async (t) => {
             await pressTimes(page, 'ArrowUp', 5, SHIFT);
             pts = await page.evalFn(() => __ux.points());
             assert.deepEqual(pts[0], [0.5, 20]);
-            await focusPoint(page, 5);
+            await focusPoint(page, 8);
             await pressTimes(page, 'ArrowRight', 10, SHIFT);
             await pressTimes(page, 'ArrowDown', 10, SHIFT);
             pts = await page.evalFn(() => __ux.points());
-            assert.deepEqual(pts[4], [13.5, 0]);
+            assert.deepEqual(pts[7], [13.5, 0]);
             const valid = await page.evalFn(() => __ux.dialog().result.ok);
             assert.equal(valid, true);
         });
@@ -463,7 +494,7 @@ test('the Step Shaper page at 1280x800', async (t) => {
             for (const word of ['Add point', 'Remove point', 'Load first test values', 'wire bytes']) {
                 assert.equal(l.text.includes(word), false, word);
             }
-            assert.equal(await page.evalFn(() => __ux.droot().querySelectorAll('.pt').length), 5);
+            assert.equal(await page.evalFn(() => __ux.droot().querySelectorAll('.pt').length), 8);
         });
 
         await t.test('Off then On inside one page brings the points back; Off then Apply saves an empty curve', async () => {
@@ -473,7 +504,7 @@ test('the Step Shaper page at 1280x800', async (t) => {
             await page.click(`${D} >>> #curve-on`);
             assert.deepEqual(await page.evalFn(() => __ux.points()), before);
             await closeWith(page, 'shape-apply');
-            assert.equal((await draftBlock(page)).pump_curve.length, 5);
+            assert.equal((await draftBlock(page)).pump_curve.length, 8);
             await openFromChart(page);
             await page.evalFn(async () => {
                 __ux.droot().getElementById('ftau-sec').querySelector('ui-stepper')
@@ -615,6 +646,190 @@ test('the Step Shaper page at 1000x600', async () => {
     });
 });
 
+const clearState = (page) => page.evalFn(() => {
+    const el = __ux.droot().getElementById('shape-clear');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { disabled: el.disabled, text: el.textContent.trim(), w: r.width, h: r.height };
+});
+
+const headFaults = (page) => page.evalFn(() => {
+    const top = __ux.droot().querySelector('.top');
+    const frame = __ux.dialog().getBoundingClientRect();
+    const items = [...top.children]
+        .map((el) => ({ name: el.id || el.className, r: el.getBoundingClientRect(), clipped: el.scrollWidth > el.clientWidth + 1 }))
+        .filter((item) => item.r.width > 0);
+    const out = [];
+    for (const item of items) {
+        if (item.r.left < frame.left - 0.5 || item.r.right > frame.right + 0.5) out.push(`${item.name} outside`);
+        if (item.clipped) out.push(`${item.name} clipped`);
+    }
+    for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+            const a = items[i].r;
+            const b = items[j].r;
+            const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            if (w > 0.5 && h > 0.5) out.push(`${items[i].name} over ${items[j].name}`);
+        }
+    }
+    return out;
+});
+
+const useLanguage = (page, language) => page.evalFn(async (code) => {
+    const { translations } = await import('/src/lib/i18n.js');
+    const response = await fetch(`/i18n/${code}.json`);
+    translations.set(code, (await response.json()).strings);
+    document.documentElement.lang = code;
+    await __ux.settle();
+}, language);
+
+for (const geometry of [BENCH, FLOOR]) {
+    test(`the Step Shaper page with no block and with a new block at ${geometry.width}x${geometry.height}`, async (t) => {
+        await withApp(geometry, async (page) => {
+            for (const language of ['en', 'de', 'fr']) {
+                await t.test(`${language}: no block shows the machine values and the line that says so`, async () => {
+                    await useLanguage(page, language);
+                    await page.evalFn(() => __ux.setBlock(null));
+                    await openFromChart(page);
+                    await page.settle(4);
+                    assertMachineDraft(await page.evalFn(() => structuredClone(__ux.dialog().draft)));
+                    assert.equal(await page.evalFn(() => __ux.droot().getElementById('shape-source')?.checkVisibility() ?? false), true);
+                    assert.equal((await clearState(page)).disabled, true);
+                    assert.deepEqual(await headFaults(page), []);
+                    assert.deepEqual((await controlSizes(page)).filter((c) => c.w < 47.5 || c.h < 47.5), []);
+                });
+
+                await t.test(`${language}: a change makes a new block, and the line goes`, async () => {
+                    await page.click(`${D} >>> #curve-off`);
+                    await page.settle(4);
+                    assert.equal(await machineLine(page), null);
+                    assert.equal((await clearState(page)).disabled, false);
+                    assert.deepEqual(await headFaults(page), []);
+                    assert.deepEqual((await controlSizes(page)).filter((c) => c.w < 47.5 || c.h < 47.5), []);
+                    await closeWith(page, 'shape-apply');
+                    assert.deepEqual(await draftBlock(page), { ...FIRMWARE_DEFAULT_BLOCK, pump_curve: [] });
+                    await page.evalFn(() => __ux.setBlock(null));
+                });
+            }
+            await useLanguage(page, 'en');
+        });
+    });
+}
+
+const originLine = (page) => page.evalFn(() => __ux.droot().getElementById('shape-origin')?.textContent.trim() ?? null);
+
+const serveDefaults = (page, answer) => page.evalFn(async (body, status) => {
+    window.__defaultsReads = 0;
+    const base = window.__baseRoutes ?? window.__uxRoutes;
+    window.__baseRoutes = base;
+    window.__uxRoutes = (u, method) => {
+        if (method === 'GET' && u.pathname === '/api/v1/machine/stepShaperDefaults') {
+            window.__defaultsReads += 1;
+            return { body, status };
+        }
+        return base(u, method);
+    };
+    const { FEED } = await import('/src/stores/live-stores.js');
+    __ux.boot.live.feed(FEED.MACHINE).accept({ timestamp: new Date().toISOString(), state: { state: 'idle', substate: 'idle' }, groupTemperature: 93, steamTemperature: 150, pressure: 0, flow: 0 });
+    __ux.boot.stepShaperDefaults.connect();
+    await __ux.until('window.__defaultsReads > 0');
+    await __ux.settle();
+}, answer.body, answer.status);
+
+for (const geometry of [BENCH, FLOOR]) {
+    test(`the Step Shaper page says where its defaults come from and what the preview draws at ${geometry.width}x${geometry.height}`, async (t) => {
+        await withApp(geometry, async (page) => {
+            await page.evalFn(() => __ux.setBlock(null));
+            await t.test('with no shot loaded the line names only the source of the defaults', async () => {
+                await openFromChart(page);
+                await page.click(`${D} >>> #preview-btn`);
+                await page.settle(4);
+                assert.equal(await page.evalFn(() => __ux.droot().getElementById('preview-chart')), null);
+                assert.equal(await originLine(page), BUILT_IN);
+                await page.click(`${D} >>> #preview-btn`);
+                await closeWith(page, 'shape-cancel');
+            });
+            await loadUsableShot(page);
+            for (const language of ['en', 'de', 'fr']) {
+                await t.test(`${language}: built-in values, then the preview of the loaded shot and of this profile`, async () => {
+                    await useLanguage(page, language);
+                    await openFromChart(page);
+                    await page.settle(4);
+                    assert.equal(await page.evalFn(() => __ux.boot.stepShaperDefaults.get().source), 'builtin');
+                    assert.equal(await originLine(page), BUILT_IN);
+                    assertMachineDraft(await page.evalFn(() => structuredClone(__ux.dialog().draft)));
+                    assert.deepEqual(await headFaults(page), []);
+                    await page.click(`${D} >>> #preview-btn`);
+                    assert.equal(await page.evalFn(() => __ux.until('__ux.droot().getElementById("preview-chart")')), true);
+                    assert.equal(await originLine(page), `${BUILT_IN} ${PREVIEW_SHOT}`);
+                    assert.deepEqual(await headFaults(page), []);
+                    await page.click(`${D} >>> #curve-off`);
+                    await page.settle(4);
+                    assert.equal(await originLine(page), `${BUILT_IN} ${PREVIEW_PROFILE}`);
+                    assert.deepEqual(await headFaults(page), []);
+                    assert.deepEqual((await controlSizes(page)).filter((c) => c.w < 47.5 || c.h < 47.5), []);
+                    await page.click(`${D} >>> #preview-btn`);
+                    await closeWith(page, 'shape-cancel');
+                });
+            }
+            await useLanguage(page, 'en');
+
+            await t.test('values that the machine gave replace the built-in values on an open page', async () => {
+                await openFromChart(page);
+                await page.settle(4);
+                await serveDefaults(page, { body: { version: 2, settings: READ_BLOCK }, status: 200 });
+                assert.equal(await page.evalFn(() => __ux.until('__ux.boot.stepShaperDefaults.get().source === "machine"')), true);
+                await page.settle(4);
+                assert.equal(await originLine(page), FROM_MACHINE);
+                assert.equal(await machineLine(page), MACHINE_DEFAULT_LINE);
+                const draft = await page.evalFn(() => structuredClone(__ux.dialog().draft));
+                assert.deepEqual(draft.points, THREE);
+                assert.equal(draft.flowTau, 1.2);
+                assert.equal(draft.pressureTau, 0.4);
+                assert.deepEqual(await headFaults(page), []);
+                await closeWith(page, 'shape-cancel');
+            });
+
+            await t.test('Machine default and the curve button use the values that the machine gave', async () => {
+                await page.evalFn((value) => __ux.setBlock(value), block(EIGHT));
+                await openFromChart(page);
+                await page.settle(4);
+                assert.equal(await originLine(page), FROM_MACHINE);
+                await page.click(`${D} >>> #shape-clear`);
+                await page.settle(4);
+                assert.deepEqual(await page.evalFn(() => __ux.points()), THREE.map((p) => [p.pressure, p.flow]));
+                await closeWith(page, 'shape-cancel');
+                await page.evalFn((value) => __ux.setBlock(value), block([]));
+                await openFromChart(page);
+                await page.settle(4);
+                assert.deepEqual(await page.evalFn(() => __ux.points()), []);
+                await page.click(`${D} >>> #curve-on`);
+                await page.settle(4);
+                assert.deepEqual(await page.evalFn(() => __ux.points()), THREE.map((p) => [p.pressure, p.flow]));
+                await closeWith(page, 'shape-cancel');
+                await page.evalFn(() => __ux.setBlock(null));
+            });
+
+            await t.test('a refused answer and a 404 keep the built-in values', async () => {
+                await serveDefaults(page, { body: { error: 'stepShaperDefaults not supported' }, status: 404 });
+                await page.evalFn(() => __ux.until('__ux.boot.stepShaperDefaults.get().source === "builtin"'));
+                await openFromChart(page);
+                await page.settle(4);
+                assert.equal(await originLine(page), BUILT_IN);
+                assertMachineDraft(await page.evalFn(() => structuredClone(__ux.dialog().draft)));
+                await closeWith(page, 'shape-cancel');
+                await serveDefaults(page, { body: { version: 2, settings: { ...READ_BLOCK, flow_mode: 'sideways' } }, status: 200 });
+                await openFromChart(page);
+                await page.settle(4);
+                assert.equal(await originLine(page), BUILT_IN);
+                assertMachineDraft(await page.evalFn(() => structuredClone(__ux.dialog().draft)));
+                await closeWith(page, 'shape-cancel');
+            });
+        });
+    });
+}
+
 function reportedShotData(settings) {
     const data = chartShotData();
     const record = structuredClone(data.shots[USABLE_ID]);
@@ -648,27 +863,20 @@ test('with no block in the profile the Edited run uses the settings the shot ran
     }, reportedShotData(SPEC_EXAMPLE));
 });
 
-test('with no block in the profile the page opens on the settings the loaded shot ran', async () => {
+test('with no block in the profile the page opens on the machine values, not on the settings the loaded shot ran', async () => {
     const ran = recordedV1(THREE, { flow_tau: 1.25, flow_mode: 'rise', pressure_tau: 0.75, ramp_factor: 1.5 });
     await withApp(TABLET, async (page) => {
         await page.evalFn(() => __ux.setBlock(null));
         await loadUsableShot(page);
         await openFromChart(page);
-        const draft = await page.evalFn(() => structuredClone(__ux.dialog().draft));
-        assert.equal(draft.on, true);
-        assert.deepEqual(draft.points, THREE);
-        assert.equal(draft.flowTau, 1.25);
-        assert.equal(draft.flowMode, 'rise');
-        assert.equal(draft.pressureTau, 0.75);
-        assert.equal(draft.pressureFilter, 0);
-        assert.equal(draft.pressureRamp, 1.14);
-        assert.equal(draft.flowRamp, 1.9);
+        assertMachineDraft(await page.evalFn(() => structuredClone(__ux.dialog().draft)));
+        assert.equal(await machineLine(page), MACHINE_DEFAULT_LINE);
         await closeWith(page, 'shape-apply');
         assert.equal(await draftBlock(page), null, 'an untouched Apply sends no block');
         await page.evalFn(async () => { __ux.screen().tab = 'settings'; await __ux.settle(); });
         await page.click(SETTINGS_EDIT);
         assert.equal(await page.evalFn(() => __ux.until('__ux.isOpen()')), true);
-        assert.equal(await page.evalFn(() => __ux.dialog().draft.flowTau), 1.25);
+        assert.equal(await page.evalFn(() => __ux.dialog().draft.flowTau), 0.7);
         await closeWith(page, 'shape-cancel');
     }, reportedShotData(ran));
 });
@@ -681,14 +889,7 @@ const settingsCaption = (page) => page.evalFn(async () => {
     return __ux.screen().shadowRoot.querySelector('[data-row="step-shaper"]').getAttribute('caption');
 });
 
-const clearState = (page) => page.evalFn(() => {
-    const el = __ux.droot().getElementById('shape-clear');
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return { disabled: el.disabled, text: el.textContent.trim(), w: r.width, h: r.height };
-});
-
-test('Clear in the Step Shaper page', async (t) => {
+test('Machine default in the Step Shaper page', async (t) => {
     const ran = recordedV1(THREE, { flow_tau: 1.25, flow_mode: 'rise', pressure_tau: 0.75, ramp_factor: 1.5 });
     const own = block(EIGHT, { flow_tau: 2, pressure_tau: 0.5, pressure_ramp_tau: 0.5, flow_ramp_tau: 0.5 });
     await withApp(TABLET, async (page) => {
@@ -699,53 +900,51 @@ test('Clear in the Step Shaper page', async (t) => {
         const noBlock = await edited();
         assert.ok(noBlock.length > 0);
 
-        await t.test('Clear is not shown on a profile with no block', async () => {
+        await t.test('Machine default shows as disabled on a profile with no block, under the line that says so', async () => {
             await openFromChart(page);
-            assert.equal(await clearState(page), null);
+            const seen = await clearState(page);
+            assert.equal(seen.disabled, true);
+            assert.equal(seen.text, 'Machine default');
+            assert.equal(await machineLine(page), MACHINE_DEFAULT_LINE);
             await closeWith(page, 'shape-cancel');
         });
 
-        await t.test('Clear is shown on a profile with a block, at least 48 px, left of Cancel', async () => {
+        await t.test('Machine default is shown on a profile with a block, at least 48 px, left of Cancel', async () => {
             await page.evalFn((b) => __ux.setBlock(b), own);
             await openFromChart(page);
             const seen = await clearState(page);
             assert.equal(seen.disabled, false);
-            assert.equal(seen.text, 'Clear');
-            assert.ok(seen.w >= 47.5 && seen.h >= 47.5, `Clear ${seen.w}x${seen.h}`);
+            assert.equal(seen.text, 'Machine default');
+            assert.equal(await machineLine(page), null);
+            assert.ok(seen.w >= 47.5 && seen.h >= 47.5, `Machine default ${seen.w}x${seen.h}`);
             const order = await page.evalFn(() => [...__ux.droot().querySelector('.top').children]
                 .map((n) => n.id).filter(Boolean));
             assert.deepEqual(order.slice(-3), ['shape-clear', 'shape-cancel', 'shape-apply']);
             await closeWith(page, 'shape-cancel');
         });
 
-        await t.test('Clear shows the settings of the loaded shot, then shows as disabled', async () => {
+        await t.test('Machine default shows the machine values, then shows as disabled', async () => {
             await openFromChart(page);
             assert.deepEqual(await page.evalFn(() => __ux.points()), EIGHT.map((p) => [p.pressure, p.flow]));
             await page.click(`${D} >>> #shape-clear`);
             await page.settle(2);
-            const draft = await page.evalFn(() => structuredClone(__ux.dialog().draft));
-            assert.equal(draft.on, true);
-            assert.deepEqual(draft.points, THREE);
-            assert.equal(draft.flowTau, 1.25);
-            assert.equal(draft.flowMode, 'rise');
-            assert.equal(draft.pressureTau, 0.75);
-            assert.equal(draft.pressureRamp, 1.14);
-            assert.equal(draft.flowRamp, 1.9);
-            assert.equal(await page.evalFn(() => __ux.isOpen()), true, 'Clear does not close the page');
-            assert.deepEqual(await draftBlock(page), own, 'Clear does not change the draft by itself');
+            assertMachineDraft(await page.evalFn(() => structuredClone(__ux.dialog().draft)));
+            assert.equal(await machineLine(page), MACHINE_DEFAULT_LINE);
+            assert.equal(await page.evalFn(() => __ux.isOpen()), true, 'Machine default does not close the page');
+            assert.deepEqual(await draftBlock(page), own, 'Machine default does not change the draft by itself');
             assert.equal((await clearState(page)).disabled, true);
             assert.equal(await page.evalFn(() => __ux.droot().activeElement?.id ?? null), 'shape-cancel');
             await closeWith(page, 'shape-cancel');
         });
 
-        await t.test('Cancel after Clear keeps the block', async () => {
+        await t.test('Cancel after Machine default keeps the block', async () => {
             await openFromChart(page);
             await page.click(`${D} >>> #shape-clear`);
             await closeWith(page, 'shape-cancel');
             assert.deepEqual(await draftBlock(page), own);
         });
 
-        await t.test('Escape after Clear keeps the block', async () => {
+        await t.test('Escape after Machine default keeps the block', async () => {
             await openFromChart(page);
             await page.click(`${D} >>> #shape-clear`);
             await page.press('Escape');
@@ -753,7 +952,7 @@ test('Clear in the Step Shaper page', async (t) => {
             assert.deepEqual(await draftBlock(page), own);
         });
 
-        await t.test('Clear, a change, then Clear again shows the settings of the loaded shot again', async () => {
+        await t.test('Machine default, a change, then Machine default again shows the machine values again', async () => {
             await openFromChart(page);
             await page.click(`${D} >>> #shape-clear`);
             await page.click(`${D} >>> #fmode-fall`);
@@ -761,14 +960,14 @@ test('Clear in the Step Shaper page', async (t) => {
             assert.equal((await clearState(page)).disabled, false);
             await page.click(`${D} >>> #shape-clear`);
             await page.settle(2);
-            assert.equal(await page.evalFn(() => __ux.dialog().draft.flowMode), 'rise');
+            assert.equal(await page.evalFn(() => __ux.dialog().draft.flowMode), 'both');
             assert.equal((await clearState(page)).disabled, true);
             await closeWith(page, 'shape-apply');
             assert.equal(await draftBlock(page), null);
             await page.evalFn((b) => __ux.setBlock(b), own);
         });
 
-        await t.test('Clear during a point drag ends the drag', async () => {
+        await t.test('Machine default during a point drag ends the drag', async () => {
             await openFromChart(page);
             const at = await pointCentre(page, 2);
             await page.mouse('mousePressed', at.x, at.y, { clickCount: 1 });
@@ -779,13 +978,13 @@ test('Clear in the Step Shaper page', async (t) => {
             await page.mouse('mouseMoved', at.x + 60, at.y + 60);
             await page.mouse('mouseReleased', at.x + 60, at.y + 60, { clickCount: 1 });
             await page.settle(2);
-            assert.deepEqual(await page.evalFn(() => __ux.points()), THREE.map((p) => [p.pressure, p.flow]));
+            assert.deepEqual(await page.evalFn(() => __ux.points()), MACHINE_PAIRS);
             assert.equal((await clearState(page)).disabled, true);
             await closeWith(page, 'shape-cancel');
             assert.deepEqual(await draftBlock(page), own);
         });
 
-        await t.test('the preview after Clear is the run with no block', async () => {
+        await t.test('the preview after Machine default is the run with no block', async () => {
             await openFromChart(page);
             await page.evalFn(() => {
                 const d = __ux.dialog();
@@ -806,7 +1005,7 @@ test('Clear in the Step Shaper page', async (t) => {
             assert.deepEqual(seen, { last: null, same: true });
         });
 
-        await t.test('a control touched after Clear makes a block from the values shown', async () => {
+        await t.test('a control touched after Machine default makes a block from the values shown', async () => {
             await openFromChart(page);
             await page.click(`${D} >>> #shape-clear`);
             await page.evalFn(async () => {
@@ -814,20 +1013,19 @@ test('Clear in the Step Shaper page', async (t) => {
                     .dispatchEvent(new CustomEvent('change', { detail: { value: 2 }, bubbles: true, composed: true }));
                 await __ux.settle();
             });
-            assert.equal((await clearState(page)).disabled, false, 'Clear is enabled again after a change');
+            assert.equal((await clearState(page)).disabled, false, 'Machine default is enabled again after a change');
+            assert.equal(await machineLine(page), null);
             await closeWith(page, 'shape-apply');
             const shown = await page.evalFn(async (b) => {
                 const { checkStepShaper } = await import('/src/lib/step-shaper-rules.js');
                 return checkStepShaper(b).block;
-            }, block(THREE, {
-                flow_tau: 1.25, flow_mode: 'rise', pressure_tau: 2, pressure_ramp_tau: 1.14, flow_ramp_tau: 1.9,
-            }));
+            }, { ...FIRMWARE_DEFAULT_BLOCK, pressure_tau: 2 });
             assert.deepEqual(await draftBlock(page), shown);
-            assert.deepEqual(shown.pump_curve, THREE);
+            assert.deepEqual(shown.pump_curve, MACHINE_POINTS);
             await page.evalFn((b) => __ux.setBlock(b), own);
         });
 
-        await t.test('Apply after Clear removes the block: Not set, and the Edited run of no block', async () => {
+        await t.test('Apply after Machine default removes the block: Not set, and the Edited run of no block', async () => {
             await page.evalFn(async () => { __ux.screen().tab = 'chart'; await __ux.settle(); });
             await page.settle(4);
             assert.notEqual(await edited(), noBlock);
@@ -843,13 +1041,14 @@ test('Clear in the Step Shaper page', async (t) => {
             await page.settle(4);
             assert.equal(await edited(), noBlock);
             await openFromChart(page);
-            assert.equal(await clearState(page), null, 'Clear is not shown once the block is gone');
+            assert.equal((await clearState(page)).disabled, true, 'Machine default is disabled once the block is gone');
+            assert.equal(await machineLine(page), MACHINE_DEFAULT_LINE);
             await closeWith(page, 'shape-cancel');
         });
     }, reportedShotData(ran));
 });
 
-test('Save after Clear and Apply sends the profile and the workflow with no block', async () => {
+test('Save after Machine default and Apply sends the profile and the workflow with no block', async () => {
     await withApp(TABLET, async (page) => {
         await page.evalFn(async (b) => {
             const record = structuredClone(__ux.loaded);
@@ -885,17 +1084,12 @@ test('Save after Clear and Apply sends the profile and the workflow with no bloc
     });
 });
 
-test('with no block and no shot loaded the page opens on the defaults', async () => {
+test('with no block and no shot loaded the page opens on the machine values', async () => {
     await withApp(TABLET, async (page) => {
         await page.evalFn(() => __ux.setBlock(null));
         await openFromChart(page);
-        const draft = await page.evalFn(() => structuredClone(__ux.dialog().draft));
-        assert.equal(draft.on, false);
-        assert.deepEqual(draft.points, []);
-        assert.equal(draft.flowTau, 0);
-        assert.equal(draft.pressureFilter, 0);
-        assert.equal(draft.pressureRamp, 0);
-        assert.equal(draft.flowRamp, 0);
+        assertMachineDraft(await page.evalFn(() => structuredClone(__ux.dialog().draft)));
+        assert.equal(await machineLine(page), MACHINE_DEFAULT_LINE);
         await closeWith(page, 'shape-apply');
         assert.equal(await draftBlock(page), null);
     });
@@ -1032,7 +1226,7 @@ test('the Step Shaper page and its number pad at 1280x800', async (t) => {
                 name: 'Step Shaper',
                 back: 'Back to the profile editor',
                 parts: [],
-                head: ['shape-back', 'title', 'spacer', 'preview-btn', 'shape-clear', 'shape-cancel', 'shape-apply'],
+                head: ['shape-back', 'title', 'shape-lines', 'spacer', 'preview-btn', 'shape-clear', 'shape-cancel', 'shape-apply'],
                 dialogs: ['UI-DIALOG#shape-tip:false', 'UI-DIALOG#dialog:false'],
             });
             assert.deepEqual(await editorInert(page), { band: true, body: true });

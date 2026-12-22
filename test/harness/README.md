@@ -70,6 +70,21 @@ measurements were taken at. Not a harness default.
 "The old probes ran 1920×1200 at dpr 1, which is precisely how every dpr-1.5 raster
 surprise stayed invisible until the tablet."
 
+## The app fit on a screen
+
+The real page draws every screen inside `app-root`, which applies the fit of
+`src/lib/app-fit.js`: at BENCH a zoom of 0.6675 on a 1919×1200 design. The harness
+page does the same for a screen that a test mounts outside `app-root`
+(`test/harness/screen-fit.js`). When a `live-screen`, `settings-screen`,
+`editor-screen`, `history-screen` or `selector-screen` is in the document, the
+document gets the fit properties and the screen's `#stage` (or its parent, if there
+is no `#stage`) gets the zoom and the design size. When the screen goes, both go
+back to what the test wrote. A page with no screen gets no fit.
+
+Box reads (`getBoundingClientRect`, `page.box`) are painted px. Lengths in the
+stylesheets, `offsetWidth` and computed styles are design units. `page.fitScale()`
+gives the scale between them, 1 when no screen is fitted.
+
 ## The four standing assertions
 
 In `assertions.js`, each answering a recorded failure:
