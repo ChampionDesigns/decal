@@ -299,9 +299,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 return fan[0].hint;
             };
 
-            test('the fan threshold renders the decided band on a Bengle, in °C and not a percentage', async () => {
+            test('the fan threshold renders 0 to 50 on a Bengle, in °C and not a percentage', async () => {
                 const hint = await fanHint(['cupWarmer']);
-                assert.equal(hint, '40–60 °C');
+                assert.equal(hint, '0–50 °C');
                 assert.doesNotMatch(hint, /%/, 'the old page printed a percentage over a caption saying °C');
             });
 
@@ -1576,6 +1576,63 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.ok(said.count > 0, 'the staged change survives the refusal');
                 await page.evalFn(() => { window.__settings.refuseWrites(false); return true; });
                 await page.evalFn(() => { window.__settings.model().discard(); return true; });
+            });
+
+            test('the fan threshold steps down to 0 on a Bengle, and Save writes the number 0', async () => {
+                const fanRow = () => page.evalFn(() => {
+                    const leaf = document.querySelector('settings-screen').shadowRoot.getElementById('leaf');
+                    const stepper = leaf.shadowRoot
+                        .querySelector('ui-settings-row[data-row="calibration-fan-threshold"] ui-stepper');
+                    return {
+                        value: stepper.value,
+                        shown: stepper.shadowRoot.getElementById('number').textContent.trim(),
+                        off: stepper.off === true,
+                        disabled: stepper.disabled === true,
+                        atEnd: stepper.shadowRoot.getElementById('decrement').getAttribute('aria-disabled'),
+                    };
+                });
+                await page.evalFn(() => {
+                    window.__settings.refuseWrites(false);
+                    return window.__settings.capabilities(['cupWarmer']).then(() => true);
+                });
+                try {
+                    await showLeaf('calibration', 'calibration-hardware');
+                    const start = (await fanRow()).value;
+                    assert.ok(start > 0, 'the row starts above 0');
+                    await page.evalFn(async (presses) => {
+                        const screen = document.querySelector('settings-screen');
+                        for (let i = 0; i < presses; i += 1) {
+                            const leaf = screen.shadowRoot.getElementById('leaf');
+                            leaf.shadowRoot
+                                .querySelector('ui-settings-row[data-row="calibration-fan-threshold"] ui-stepper')
+                                .shadowRoot.getElementById('decrement').click();
+                            await screen.updateComplete;
+                            await leaf.updateComplete;
+                        }
+                        return true;
+                    }, start);
+                    await page.settle();
+                    assert.deepEqual(await fanRow(),
+                        { value: 0, shown: '0', off: false, disabled: false, atEnd: 'true' });
+                    assert.deepEqual(await page.evalFn(() => window.__settings.model().pendingPatch), { fan: 0 });
+
+                    const said = await press('save');
+                    assert.equal(said.refusal, null);
+                    assert.equal(said.count, 0);
+                    await showLeaf('machine', 'machine-flush');
+                    await showLeaf('calibration', 'calibration-hardware');
+                    assert.equal((await fanRow()).value, 0, 'the machine reads back the 0 it was sent');
+
+                    await page.evalFn((value) => window.__settings
+                        .change('calibration-fan-threshold', value).then(() => true), start);
+                    await press('save');
+                } finally {
+                    await page.evalFn(() => {
+                        window.__settings.model().discard();
+                        return window.__settings.capabilities(null).then(() => true);
+                    });
+                    await page.settle();
+                }
             });
         });
 

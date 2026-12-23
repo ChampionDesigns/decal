@@ -108,9 +108,11 @@ describe('the machine class is an input, never a guess', () => {
         }
     });
 
-    test('the fan threshold is the decided band on a Bengle and ReaPrime\'s on a DE1', () => {
+    test('the fan threshold runs from 0 to the ceiling ReaPrime writes, on both machines', () => {
+        assert.equal(REAPRIME_FAN_MMR_CEILING, 50,
+            "ReaPrime's declared MMR ceiling — re-read de1.models.dart before changing this");
         assert.deepEqual(
-            { min: BENGLE.fanThreshold.min, max: BENGLE.fanThreshold.max }, { min: 40, max: 60 });
+            { min: BENGLE.fanThreshold.min, max: BENGLE.fanThreshold.max }, { min: 0, max: 50 });
         assert.deepEqual(
             { min: DE1.fanThreshold.min, max: DE1.fanThreshold.max }, { min: 0, max: 50 });
         // It is a TEMPERATURE on both, not the percentage the old page printed.
@@ -118,17 +120,7 @@ describe('the machine class is an input, never a guess', () => {
         assert.equal(DE1.fanThreshold.unit, '\u00B0C');
         assert.equal(BENGLE.fanThreshold.step, 1);
         assert.equal(DE1.fanThreshold.step, 1);
-        assert.notDeepEqual(BENGLE.fanThreshold, DE1.fanThreshold);
-    });
-
-    test('the Bengle band reaches above what ReaPrime will write, and that is recorded', () => {
-        assert.equal(REAPRIME_FAN_MMR_CEILING, 50,
-            "ReaPrime's declared MMR ceiling — re-read de1.models.dart before changing this");
-        assert.ok(BENGLE.fanThreshold.max > REAPRIME_FAN_MMR_CEILING,
-            'the gap is the known defect; if it has closed, delete this test and the caveats');
-        // The DE1 row IS that ceiling rather than a second copy of the number.
         assert.equal(DE1.fanThreshold.max, REAPRIME_FAN_MMR_CEILING);
-        assert.ok(BENGLE.fanThreshold.min < REAPRIME_FAN_MMR_CEILING);
     });
 
     test('a restore leaves 50, not the 55 ReaPrime asks for', () => {
@@ -279,7 +271,7 @@ describe('what the surfaces print', () => {
         assert.equal(rangeHint(DE1, 'steamTemp'), '135–160 °C');
         assert.equal(rangeHint(BENGLE, 'hotWaterTemp', (n) => n, { unit: false }), '0–99');
         assert.equal(rangeHint(BENGLE, 'steamTemp', (n) => n, { unit: false }), '135–170');
-        assert.equal(rangeHint(BENGLE, 'fanThreshold'), '40–60 °C');
+        assert.equal(rangeHint(BENGLE, 'fanThreshold'), '0–50 °C');
         assert.equal(rangeHint(DE1, 'fanThreshold'), '0–50 °C');
     });
 
