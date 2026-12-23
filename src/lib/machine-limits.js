@@ -16,7 +16,7 @@ export const FAN_THRESHOLD_AFTER_RESET = Math.min(
 );
 
 const FAN_THRESHOLD_BY_MACHINE_CLASS = Object.freeze({
-    bengle: Object.freeze({ min: 40, max: 60, step: 1, unit: '\u00B0C' }),
+    bengle: Object.freeze({ min: 0, max: REAPRIME_FAN_MMR_CEILING, step: 1, unit: '\u00B0C' }),
     de1: Object.freeze({ min: 0, max: REAPRIME_FAN_MMR_CEILING, step: 1, unit: '\u00B0C' }),
 });
 
