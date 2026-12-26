@@ -108,8 +108,8 @@ describe('the two conditions and their words', () => {
 describe('the notice order', () => {
     test('the order table lists each notice in severity order', () => {
         assert.deepEqual(NOTICE_ORDER.map((row) => row.notice), [
-            NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.PURGE_NEEDED, NOTICE.REFUSAL,
-            NOTICE.COMMAND, NOTICE.TARE, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
+            NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.REFUSAL,
+            NOTICE.COMMAND, NOTICE.TARE, NOTICE.PURGE_NEEDED, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
         ]);
     });
 
@@ -206,6 +206,14 @@ describe('the Piston Purge prompt and the drink lock', () => {
         assert.equal(isPistonPurgeNeeded(purge(true), MACHINE_STATE.IDLE), true);
     });
 
+    test('the prompt steps aside while a drink runs, and is back at rest', () => {
+        for (const state of [MACHINE_STATE.ESPRESSO, MACHINE_STATE.STEAM, MACHINE_STATE.HOT_WATER, MACHINE_STATE.FLUSH]) {
+            assert.equal(isPistonPurgeNeeded(purge(true), state), false, state);
+        }
+        assert.equal(isPistonPurgeNeeded(purge(true), MACHINE_STATE.IDLE), true);
+        assert.equal(isPistonPurgeNeeded(purge(true), MACHINE_STATE.SCHED_IDLE), true);
+    });
+
     test('the prompt words name the purge and where to run it', () => {
         const words = MACHINE_NOTICE_WORDS[NOTICE.PURGE_NEEDED];
         assert.equal(words.headline, 'The pump needs a Piston Purge');
@@ -213,8 +221,15 @@ describe('the Piston Purge prompt and the drink lock', () => {
         assert.equal(words.chipTone, 'attention');
     });
 
-    test('the prompt sits after the water notice and before a refusal', () => {
-        assert.equal(noticeFor({ machine: NOTICE.PURGE_NEEDED, refusal: true }), NOTICE.PURGE_NEEDED);
+    test('an alert wins over the prompt, and the prompt wins over a status', () => {
+        const machine = NOTICE.PURGE_NEEDED;
+        assert.equal(noticeFor({ machine, refusal: true }), NOTICE.REFUSAL);
+        assert.equal(noticeFor({ machine, command: { alert: true } }), NOTICE.COMMAND);
+        assert.equal(noticeFor({ machine, tare: { alert: true } }), NOTICE.TARE);
+        assert.equal(noticeFor({
+            machine, connection: 'status', command: { alert: false }, tare: { alert: false },
+        }), NOTICE.PURGE_NEEDED);
+        assert.equal(noticeFor({ machine }), NOTICE.PURGE_NEEDED);
         assert.equal(noticeFor({ connection: 'alert', machine: NOTICE.PURGE_NEEDED }), NOTICE.CONNECTION);
     });
 

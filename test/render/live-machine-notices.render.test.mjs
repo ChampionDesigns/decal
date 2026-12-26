@@ -401,6 +401,44 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await eachDrinkSends(page);
             }));
 
+        test('a running shot shows the gauges, its own status and Stop, and the prompt is back at rest', () =>
+            mounted(async (page) => {
+                const gaugesInView = () => page.evalFn(() => {
+                    const root = window.__h.q('live-screen').shadowRoot;
+                    return [...root.querySelectorAll('.gauges > ui-stat-tile')].map((tile) => {
+                        const box = tile.getBoundingClientRect();
+                        const hit = root.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+                        return Boolean(hit) && (hit === tile || tile.contains(hit));
+                    });
+                });
+                const stopShows = () => page.evalFn(() => {
+                    const stop = window.__h.q('live-screen').shadowRoot.querySelector('.ghc-strip ui-stop-button');
+                    return Boolean(stop) && stop.getBoundingClientRect().height > 0;
+                });
+                const push = async (state) => {
+                    assert.equal(await page.evalFn((s) => window.__live.pushRestingMachine(s), state), true);
+                    await page.settle(4);
+                    return purgePicture(page);
+                };
+
+                assert.equal((await purge(page, PURGE_NEEDED)).notice, 'purgeNeeded');
+                assert.ok((await gaugesInView()).includes(false), 'at rest the prompt lies over the gauges');
+
+                const pouring = await push({ state: 'espresso', substate: 'pouring' });
+                assert.equal(pouring.notice, null);
+                assert.equal(pouring.chip, 'Pulling a shot');
+                const inView = await gaugesInView();
+                assert.ok(inView.length > 0);
+                assert.ok(inView.every(Boolean), 'nothing lies over a gauge during the shot');
+                assert.equal(await stopShows(), true);
+
+                const rested = await push({ state: 'idle', substate: 'idle' });
+                assert.equal(rested.notice, 'purgeNeeded');
+                assert.equal(rested.chip, 'Piston Purge needed');
+                assert.equal(rested.openVisible, true);
+                assert.equal(await stopShows(), false);
+            }));
+
         test('a running purge locks the drinks with its own reason', () =>
             mounted(async (page) => {
                 await purge(page, PURGE_NEEDED);
