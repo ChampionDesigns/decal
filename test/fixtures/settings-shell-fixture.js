@@ -1516,7 +1516,7 @@ function createFixtureTransport() {
                      * `De1Controller.applySettingsDefaults` writes, so a leaf that
                      * re-reads afterwards sees what the machine would show. */
                     SERVER.resets += 1;
-                    MACHINE_SETTINGS.fan = 55;
+                    MACHINE_SETTINGS.fan = 50;
                     MACHINE_SETTINGS.steamPurgeMode = 0;
                     MACHINE_ADVANCED.heaterIdleTemp = 95;
                     MACHINE_ADVANCED.heaterPh1Flow = 2;
