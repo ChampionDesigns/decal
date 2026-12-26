@@ -555,8 +555,8 @@ export const SETTINGS_ROWS = Object.freeze([
         source: SOURCE.MACHINE,
         field: 'fan',
         limit: 'fanThreshold',
-        heading: 'Fan turns on at',
-        caption: 'The fan runs above this temperature.',
+        heading: 'Fan threshold',
+        caption: 'The fan starts a little above this temperature. A lower number means more cooling.',
     }),
 
     Object.freeze({

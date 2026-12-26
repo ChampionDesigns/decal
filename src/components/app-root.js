@@ -521,13 +521,13 @@ export class AppRoot extends UiElement {
     }
 
     /** Navigate, unless a guard refuses. Answers whether the route change was allowed. */
-    goto(routeId, { invoker = null } = {}) {
+    goto(routeId, { invoker = null, page = null } = {}) {
         const asked = this.#leave.request({ from: this.route ?? null, to: routeId, kind: LEAVE_KIND.NAVIGATE });
         if (asked.action !== LEAVE_ACTION.LEAVE) return false;
         this.#returnFocus = invoker && this.route
             ? { route: this.route, invoker: String(invoker), pushed: true }
             : null;
-        if (globalThis.location) globalThis.location.hash = hashFor(routeId);
+        if (globalThis.location) globalThis.location.hash = page ? hashFor(routeId, page) : hashFor(routeId);
         else this.boot?.goto(routeId);
         return true;
     }
@@ -547,7 +547,7 @@ export class AppRoot extends UiElement {
             return;
         }
         if (typeof detail.route === 'string' && detail.route !== '') {
-            this.goto(detail.route, { invoker: detail.invoker ?? null });
+            this.goto(detail.route, { invoker: detail.invoker ?? null, page: detail.page ?? null });
         }
     };
 

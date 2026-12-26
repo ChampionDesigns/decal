@@ -1747,8 +1747,19 @@ export class LiveScreen extends UiElement {
             tone=${words.bannerTone ?? nothing}
             >${t(words.headline)}<span slot="remedy" class="remedy"
                 >${this.#purgeCause(notice)}<span id="machine-remedy">${t(words.remedy)}</span></span
-            ></ui-alert-banner>`;
+            >${notice === NOTICE.PURGE_NEEDED
+                ? html`<ui-button id="purge-open" slot="actions" @click=${this.#openPurgePage}
+                    >${t('Open Piston Purge')}</ui-button>`
+                : nothing}</ui-alert-banner>`;
     }
+
+    #openPurgePage = () => {
+        this.dispatchEvent(new CustomEvent('navigate', {
+            detail: { route: 'settings', page: 'maintenance-piston-purge' },
+            bubbles: true,
+            composed: true,
+        }));
+    };
 
     #renderMachineError(showing) {
         const t = this.#i18n.t;

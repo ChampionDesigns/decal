@@ -2262,7 +2262,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 const fan = table.find((row) => row.field === 'fan');
                 assert.equal(fan.now, '30', 'the fixture machine holds 30');
-                assert.equal(fan.fallback, '55', 'and the factory value is 55');
+                assert.equal(fan.fallback, '50', 'and the value the machine holds after a reset is 50');
 
                 const moving = table.filter((row) => row.now !== row.fallback);
                 assert.equal(moving.length, 5, 'five of the seven differ, so the column earns its place');
@@ -2292,7 +2292,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.settle();
 
                 const after = Object.fromEntries(await nowColumn());
-                assert.equal(after.fan, '55', 'the NOW column shows what the reset just wrote');
+                assert.equal(after.fan, '50', 'the NOW column shows what the reset just wrote');
             });
 
             test('the Page column and the confirm sentence name only pages this machine has', async () => {
@@ -3625,7 +3625,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             test('Transport Mode warns about the purge only where the machine has one', async () => {
                 await serve(BENGLE);
                 await purgeIs(NEEDED);
-                assert.match(await transportDetail(), /needs a Piston Purge before the next drink/);
+                assert.equal(await transportDetail(),
+                    'The machine is left empty of water afterwards. The pump then needs a Piston Purge.');
                 await purgeIs({ supported: false, status: null });
                 assert.doesNotMatch(await transportDetail(), /Piston Purge/);
             });

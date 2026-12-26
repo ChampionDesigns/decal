@@ -108,8 +108,8 @@ describe('the two conditions and their words', () => {
 describe('the notice order', () => {
     test('the order table lists each notice in severity order', () => {
         assert.deepEqual(NOTICE_ORDER.map((row) => row.notice), [
-            NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.PURGE_NEEDED, NOTICE.REFUSAL,
-            NOTICE.COMMAND, NOTICE.TARE, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
+            NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.REFUSAL,
+            NOTICE.COMMAND, NOTICE.TARE, NOTICE.PURGE_NEEDED, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
         ]);
     });
 
@@ -206,47 +206,62 @@ describe('the Piston Purge prompt and the drink lock', () => {
         assert.equal(isPistonPurgeNeeded(purge(true), MACHINE_STATE.IDLE), true);
     });
 
+    test('the prompt steps aside while a drink runs, and is back at rest', () => {
+        for (const state of [MACHINE_STATE.ESPRESSO, MACHINE_STATE.STEAM, MACHINE_STATE.HOT_WATER, MACHINE_STATE.FLUSH]) {
+            assert.equal(isPistonPurgeNeeded(purge(true), state), false, state);
+        }
+        assert.equal(isPistonPurgeNeeded(purge(true), MACHINE_STATE.IDLE), true);
+        assert.equal(isPistonPurgeNeeded(purge(true), MACHINE_STATE.SCHED_IDLE), true);
+    });
+
     test('the prompt words name the purge and where to run it', () => {
         const words = MACHINE_NOTICE_WORDS[NOTICE.PURGE_NEEDED];
         assert.equal(words.headline, 'The pump needs a Piston Purge');
-        assert.match(words.remedy, /Settings/);
-        assert.match(words.remedy, /Maintenance/);
+        assert.equal(words.remedy, 'Run the Piston Purge in Settings, under Maintenance.');
         assert.equal(words.chipTone, 'attention');
     });
 
-    test('the prompt sits after the water notice and before a refusal', () => {
-        assert.equal(noticeFor({ machine: NOTICE.PURGE_NEEDED, refusal: true }), NOTICE.PURGE_NEEDED);
+    test('an alert wins over the prompt, and the prompt wins over a status', () => {
+        const machine = NOTICE.PURGE_NEEDED;
+        assert.equal(noticeFor({ machine, refusal: true }), NOTICE.REFUSAL);
+        assert.equal(noticeFor({ machine, command: { alert: true } }), NOTICE.COMMAND);
+        assert.equal(noticeFor({ machine, tare: { alert: true } }), NOTICE.TARE);
+        assert.equal(noticeFor({
+            machine, connection: 'status', command: { alert: false }, tare: { alert: false },
+        }), NOTICE.PURGE_NEEDED);
+        assert.equal(noticeFor({ machine }), NOTICE.PURGE_NEEDED);
         assert.equal(noticeFor({ connection: 'alert', machine: NOTICE.PURGE_NEEDED }), NOTICE.CONNECTION);
     });
 
-    test('the drinks lock while the flag is set and while a purge runs', () => {
-        assert.equal(drinkLock(purge(true), MACHINE_STATE.IDLE), 'pistonPurgeNeeded');
+    test('the drinks lock while a purge runs, and the flag alone does not lock them', () => {
+        assert.equal(drinkLock(purge(true), MACHINE_STATE.IDLE), null);
         assert.equal(drinkLock(purge(false), MACHINE_STATE.PISTON_PURGE), 'pistonPurgeRunning');
         assert.equal(drinkLock(purge(true), MACHINE_STATE.PISTON_PURGE), 'pistonPurgeRunning');
         assert.equal(drinkLock(purge(false), MACHINE_STATE.IDLE), null);
     });
 
-    test('a drink key is locked with the drink buttons, and Stop and Sleep are not', () => {
+    test('a drink key is locked only while a purge runs, and Stop and Sleep never are', () => {
         for (const state of [MACHINE_STATE.ESPRESSO, MACHINE_STATE.HOT_WATER, MACHINE_STATE.STEAM, MACHINE_STATE.FLUSH]) {
-            assert.equal(isDrinkRequestLocked(state, purge(true), MACHINE_STATE.IDLE), true, state);
+            assert.equal(isDrinkRequestLocked(state, purge(true), MACHINE_STATE.IDLE), false, state);
             assert.equal(isDrinkRequestLocked(state, purge(false), MACHINE_STATE.IDLE), false, state);
+            assert.equal(isDrinkRequestLocked(state, purge(true), MACHINE_STATE.PISTON_PURGE), true, state);
             assert.equal(isDrinkRequestLocked(state, purge(true, false), MACHINE_STATE.IDLE), false, state);
             assert.equal(isDrinkRequestLocked(state, null, MACHINE_STATE.IDLE), false, state);
         }
-        assert.equal(isDrinkRequestLocked(MACHINE_STATE.ESPRESSO, purge(false), MACHINE_STATE.PISTON_PURGE), true);
-        assert.equal(isDrinkRequestLocked(MACHINE_STATE.IDLE, purge(true), MACHINE_STATE.IDLE), false);
-        assert.equal(isDrinkRequestLocked(MACHINE_STATE.SLEEPING, purge(true), MACHINE_STATE.IDLE), false);
+        for (const state of [MACHINE_STATE.IDLE, MACHINE_STATE.SLEEPING]) {
+            assert.equal(isDrinkRequestLocked(state, purge(true), MACHINE_STATE.IDLE), false, state);
+            assert.equal(isDrinkRequestLocked(state, purge(true), MACHINE_STATE.PISTON_PURGE), false, state);
+        }
     });
 
     test('an unsupported Bengle and a DE1 never lock the drinks', () => {
-        assert.equal(drinkLock(purge(true, false), MACHINE_STATE.IDLE), null);
+        assert.equal(drinkLock(purge(true, false), MACHINE_STATE.PISTON_PURGE), null);
         assert.equal(drinkLock(null, MACHINE_STATE.IDLE), null);
         assert.equal(drinkLock(null, MACHINE_STATE.ESPRESSO), null);
     });
 
-    test('each lock has its reason in words', () => {
-        assert.match(DRINK_LOCK_WORDS.pistonPurgeNeeded, /Piston Purge/);
-        assert.match(DRINK_LOCK_WORDS.pistonPurgeRunning, /Piston Purge/);
+    test('the one lock has its reason in words', () => {
+        assert.deepEqual({ ...DRINK_LOCK_WORDS }, { pistonPurgeRunning: 'Off while the Piston Purge runs.' });
     });
 });
 

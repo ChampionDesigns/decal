@@ -1516,7 +1516,7 @@ function createFixtureTransport() {
                      * `De1Controller.applySettingsDefaults` writes, so a leaf that
                      * re-reads afterwards sees what the machine would show. */
                     SERVER.resets += 1;
-                    MACHINE_SETTINGS.fan = 55;
+                    MACHINE_SETTINGS.fan = 50;
                     MACHINE_SETTINGS.steamPurgeMode = 0;
                     MACHINE_ADVANCED.heaterIdleTemp = 95;
                     MACHINE_ADVANCED.heaterPh1Flow = 2;
@@ -2360,6 +2360,7 @@ const api = {
      * reading. A fixture whose two numbers are always the same, or always absent, cannot
      * express the difference, so nothing could have caught it.
      */
+    machineSetting: (field) => MACHINE_SETTINGS[field],
     /** Make the next machine write fail, or let it succeed again. */
     refuseWrites(on = true) { SERVER.settingsRefuse = Boolean(on); },
     refuseStateRequests(on = true) { SERVER.stateRefuse = Boolean(on); },
