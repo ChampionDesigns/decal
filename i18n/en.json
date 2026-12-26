@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "ced9bff1d4ff605cf2368aa21d31044d1a34259806fcba0c2ddf1ae689a24524",
+  "sourceSha256": "61816ecbabacd5584ba1cbf2b09aad84d17a71738da9a9cf3b99f1fb68edb146",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1314,11 +1314,11 @@
     "Cause: Transport Mode.": "Cause: Transport Mode.",
     "Cause: service work on the pump.": "Cause: service work on the pump.",
     "Cause: the machine could not read the pump state.": "Cause: the machine could not read the pump state.",
-    "Run the Piston Purge in Settings, under Maintenance. The drink buttons stay off until it is done.": "Run the Piston Purge in Settings, under Maintenance. The drink buttons stay off until it is done.",
+    "Run the Piston Purge in Settings, under Maintenance.": "Run the Piston Purge in Settings, under Maintenance.",
+    "Open Piston Purge": "Open Piston Purge",
     "Piston Purge needed": "Piston Purge needed",
-    "Off until the Piston Purge is done.": "Off until the Piston Purge is done.",
     "Off while the Piston Purge runs.": "Off while the Piston Purge runs.",
-    "The machine is left empty of water afterwards. The pump then needs a Piston Purge before the next drink.": "The machine is left empty of water afterwards. The pump then needs a Piston Purge before the next drink.",
+    "The machine is left empty of water afterwards. The pump then needs a Piston Purge.": "The machine is left empty of water afterwards. The pump then needs a Piston Purge.",
     "The machine did not take Stop. Try again.": "The machine did not take Stop. Try again.",
     "The Piston Purge ended. The machine did not report its result.": "The Piston Purge ended. The machine did not report its result.",
     "A firmware install is running.": "A firmware install is running.",

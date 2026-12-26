@@ -3625,7 +3625,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             test('Transport Mode warns about the purge only where the machine has one', async () => {
                 await serve(BENGLE);
                 await purgeIs(NEEDED);
-                assert.match(await transportDetail(), /needs a Piston Purge before the next drink/);
+                assert.equal(await transportDetail(),
+                    'The machine is left empty of water afterwards. The pump then needs a Piston Purge.');
                 await purgeIs({ supported: false, status: null });
                 assert.doesNotMatch(await transportDetail(), /Piston Purge/);
             });

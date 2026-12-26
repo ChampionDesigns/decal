@@ -303,6 +303,7 @@ const purgePicture = (page) => page.evalFn(() => {
     const strip = root.querySelector('.ghc-strip');
     const keys = strip ? [...strip.querySelectorAll('ui-button[data-key]')] : [];
     const lock = root.querySelector('#drink-lock');
+    const open = root.querySelector('#purge-open');
     const text = (node) => (node ? node.textContent.trim() : null);
     return {
         notice: banner ? banner.getAttribute('data-notice') : null,
@@ -310,6 +311,8 @@ const purgePicture = (page) => page.evalFn(() => {
             .map((n) => n.textContent).join('').trim() : null,
         cause: text(root.querySelector('#machine-cause')),
         remedy: text(root.querySelector('#machine-remedy')),
+        open: text(open),
+        openVisible: open ? open.getBoundingClientRect().height > 0 : false,
         chip: text(root.querySelector('ui-status-chip')),
         keys: keys.length,
         disabled: keys.filter((k) => k.hasAttribute('disabled')).length,
@@ -345,30 +348,46 @@ for (const geometry of GATE_A_GEOMETRIES) {
             return purgePicture(page);
         };
 
-        test('a supported Bengle with the flag set shows the prompt and its cause, and locks the drinks', () =>
+        const eachDrinkSends = async (page) => {
+            const drinks = [['espresso', 'e'], ['hotWater', 'w'], ['steam', 's'], ['flush', 'f']];
+            const sent = [];
+            for (const [state, key] of drinks) {
+                await page.evalFn((s) => window.__h.q('live-screen').shadowRoot
+                    .querySelector(`.ghc-strip ui-button[data-state="${s}"]`).click(), state);
+                await page.settle(2);
+                sent.push(state, state);
+                assert.deepEqual(await page.evalFn((k) => window.__live.typeKey(k), key), sent,
+                    `the ${state} button and its key each send one request`);
+            }
+        };
+
+        test('a supported Bengle with the flag set shows the prompt and its cause, and leaves the drinks on', () =>
             mounted(async (page) => {
                 const shown = await purge(page, PURGE_NEEDED);
                 assert.equal(shown.notice, 'purgeNeeded');
                 assert.equal(shown.slotted, 'The pump needs a Piston Purge');
                 assert.equal(shown.cause, 'Cause: Transport Mode.');
                 assert.equal(shown.remedy,
-                    'Run the Piston Purge in Settings, under Maintenance. The drink buttons stay off until it is done.');
+                    'Run the Piston Purge in Settings, under Maintenance.');
                 assert.equal(shown.chip, 'Piston Purge needed');
                 assert.equal(shown.keys, 4);
-                assert.equal(shown.disabled, 4, 'every drink button is off while the flag is set');
-                assert.deepEqual(shown.titles, Array(4).fill('Off until the Piston Purge is done.'));
-                assert.equal(shown.lock, 'Off until the Piston Purge is done.');
-                assert.equal(shown.lockData, 'pistonPurgeNeeded');
-                assert.equal(shown.lockVisible, true);
+                assert.equal(shown.open, 'Open Piston Purge');
+                assert.equal(shown.openVisible, true);
+                assert.equal(shown.disabled, 0, 'every drink button is on while the flag is set');
+                assert.deepEqual(shown.titles, Array(4).fill(null));
+                assert.equal(shown.lock, null);
+                assert.equal(shown.lockData, null);
+                await eachDrinkSends(page);
 
                 const cleared = await purge(page, PURGE_CLEAR);
                 assert.equal(cleared.notice, null);
+                assert.equal(cleared.open, null);
                 assert.equal(cleared.disabled, 0);
                 assert.equal(cleared.lock, null);
                 assert.equal(cleared.chip, 'Machine idle');
             }));
 
-        test('the pump purge substate alone also shows the prompt', () =>
+        test('the pump purge substate alone also shows the prompt, and leaves the drinks on', () =>
             mounted(async (page) => {
                 await purge(page, PURGE_CLEAR);
                 assert.equal(await page.evalFn((s) => window.__live.pushRestingMachine(s),
@@ -376,7 +395,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await page.settle(4);
                 const shown = await purgePicture(page);
                 assert.equal(shown.notice, 'purgeNeeded');
-                assert.equal(shown.disabled, 4);
+                assert.equal(shown.openVisible, true);
+                assert.equal(shown.disabled, 0);
+                assert.equal(shown.lock, null);
+                await eachDrinkSends(page);
             }));
 
         test('a running purge locks the drinks with its own reason', () =>
@@ -389,24 +411,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(running.chip, 'Piston Purge');
                 assert.equal(running.lockData, 'pistonPurgeRunning');
                 assert.equal(running.lock, 'Off while the Piston Purge runs.');
+                assert.equal(running.lockVisible, true);
                 assert.equal(running.disabled, 4);
-            }));
-
-        test('a drink key sends nothing while the flag is set, and the reason shows', () =>
-            mounted(async (page) => {
-                await purge(page, PURGE_NEEDED);
                 for (const key of ['e', 'w', 's', 'f']) {
                     assert.deepEqual(await page.evalFn((k) => window.__live.typeKey(k), key), [], key);
                 }
-                const shown = await purgePicture(page);
-                assert.equal(shown.lock, 'Off until the Piston Purge is done.');
-                assert.equal(shown.lockVisible, true);
-
-                await purge(page, PURGE_CLEAR);
-                assert.deepEqual(await page.evalFn(() => window.__live.typeKey('e')), ['espresso']);
             }));
 
-        test('a start that a Stop superseded keeps the prompt and the lock', () =>
+        test('a start that a Stop superseded keeps the prompt, and the drinks stay on', () =>
             mounted(async (page) => {
                 await purge(page, PURGE_NEEDED);
                 assert.deepEqual(await page.evalFn((p) => window.__live.startPistonPurgeRefused(p), {
@@ -418,11 +430,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(shown.notice, 'purgeNeeded');
                 assert.equal(shown.slotted, 'The pump needs a Piston Purge');
                 assert.equal(shown.remedy,
-                    'Run the Piston Purge in Settings, under Maintenance. The drink buttons stay off until it is done.');
+                    'Run the Piston Purge in Settings, under Maintenance.');
                 assert.equal(shown.chip, 'Piston Purge needed');
-                assert.equal(shown.disabled, 4);
-                assert.equal(shown.lockData, 'pistonPurgeNeeded');
-                assert.equal(shown.lockVisible, true);
+                assert.equal(shown.disabled, 0);
+                assert.equal(shown.lockData, null);
                 assert.equal(await page.evalFn(() => {
                     const banner = window.__h.q('live-screen').shadowRoot.querySelector('#machine-notice');
                     return banner ? banner.getBoundingClientRect().height > 0 : false;
@@ -481,6 +492,52 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(none.disabled, 0);
                 assert.equal(none.lock, null);
                 assert.equal(none.chip, 'Machine idle');
+            }));
+    });
+}
+
+const appears = async (page, selector) => {
+    const deadline = Date.now() + 15000;
+    while (!await page.exists(selector)) {
+        assert.ok(Date.now() < deadline, `${selector} did not appear`);
+        await page.settle(1);
+    }
+};
+
+for (const geometry of GATE_A_GEOMETRIES) {
+    describe(`the Open Piston Purge button in the app @ ${geometry.name}`, () => {
+        test('a press opens the Piston Purge page in Settings and sends nothing to the machine', () =>
+            browser.withPage({ geometry }, async (page) => {
+                await page.mount('', ['/test/fixtures/app-shell-fixture.js', '/test/fixtures/probe-screen.js']);
+                await page.evalFn((frame) => {
+                    window.__shell.answer('GET', '/api/v1/machine/pistonPurge', frame);
+                    return window.__shell.mount().then(() => window.__shell.capabilitiesSettled());
+                }, PURGE_NEEDED);
+                await page.evalFn((frame) => { window.__shell.pushDevicesFrame(frame); return true; }, READY);
+                await page.evalFn(() => { window.__shell.pushMachineFrame('idle'); return true; });
+                const button = 'app-root >>> live-screen >>> #purge-open';
+                await appears(page, button);
+                await page.settle(6);
+                const before = await page.evalFn(() => window.__shell.calls().length);
+                await page.click(button);
+                await appears(page, 'app-root >>> settings-screen >>> settings-bespoke-leaf >>> #piston-purge');
+                await page.settle(6);
+                const opened = await page.evalFn((from) => {
+                    const screen = document.querySelector('app-root').shadowRoot.querySelector('settings-screen');
+                    return {
+                        hash: location.hash,
+                        category: screen.categoryId,
+                        leaf: screen.leafId,
+                        writes: window.__shell.calls().slice(from)
+                            .filter((call) => call.method !== 'GET' && call.path.startsWith('/api/v1/machine')),
+                    };
+                }, before);
+                assert.deepEqual(opened, {
+                    hash: '#/settings/maintenance-piston-purge',
+                    category: 'maintenance',
+                    leaf: 'maintenance-piston-purge',
+                    writes: [],
+                });
             }));
     });
 }

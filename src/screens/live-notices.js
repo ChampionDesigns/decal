@@ -36,7 +36,7 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
     }),
     [NOTICE.PURGE_NEEDED]: Object.freeze({
         headline: 'The pump needs a Piston Purge',
-        remedy: 'Run the Piston Purge in Settings, under Maintenance. The drink buttons stay off until it is done.',
+        remedy: 'Run the Piston Purge in Settings, under Maintenance.',
         status: 'Piston Purge needed',
         chipTone: 'attention',
         bannerTone: null,
@@ -44,7 +44,6 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
 });
 
 export const DRINK_LOCK_WORDS = Object.freeze({
-    pistonPurgeNeeded: 'Off until the Piston Purge is done.',
     pistonPurgeRunning: 'Off while the Piston Purge runs.',
 });
 
@@ -116,9 +115,7 @@ export function isPistonPurgeNeeded(purge, machineState = null) {
 
 export function drinkLock(purge, machineState) {
     if (!purge || purge.supported !== true) return null;
-    if (machineState === MACHINE_STATE.PISTON_PURGE) return 'pistonPurgeRunning';
-    if (purge.needed === true) return 'pistonPurgeNeeded';
-    return null;
+    return machineState === MACHINE_STATE.PISTON_PURGE ? 'pistonPurgeRunning' : null;
 }
 
 const DRINK_STATES = new Set([

@@ -3354,7 +3354,7 @@ export class SettingsBespokeLeaf extends UiElement {
             confirm: 'Purge the water from the machine?',
 
             detail: this.deps?.pistonPurge?.get?.()?.supported === true
-                ? 'The machine is left empty of water afterwards. The pump then needs a Piston Purge before the next drink.'
+                ? 'The machine is left empty of water afterwards. The pump then needs a Piston Purge.'
                 : 'The machine is left empty of water afterwards.',
             steps: [
                 'Empty the water tank and put it back.',
