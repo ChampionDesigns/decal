@@ -2360,6 +2360,7 @@ const api = {
      * reading. A fixture whose two numbers are always the same, or always absent, cannot
      * express the difference, so nothing could have caught it.
      */
+    machineSetting: (field) => MACHINE_SETTINGS[field],
     /** Make the next machine write fail, or let it succeed again. */
     refuseWrites(on = true) { SERVER.settingsRefuse = Boolean(on); },
     refuseStateRequests(on = true) { SERVER.stateRefuse = Boolean(on); },

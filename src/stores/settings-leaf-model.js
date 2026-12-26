@@ -758,7 +758,7 @@ export function createSettingsLeafModel({
             }
             const display = displayUnitFor(row);
             if (display && Number.isFinite(Number(value))) {
-                value = fromDisplayTemp(Number(value), display);
+                value = atRowPrecision(row, fromDisplayTemp(Number(value), display));
             }
             if (row.source === SOURCE.MACHINE) {
                 if (row.offOnly && value === true) {
