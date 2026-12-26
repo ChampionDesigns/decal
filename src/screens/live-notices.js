@@ -1,5 +1,6 @@
 import { MACHINE_STATE, MACHINE_SUBSTATE } from '../data/machine-state.js';
 import { MACHINE_ERROR_WORDS, machineErrorFor } from '../data/machine-errors.js';
+import { isRunning } from '../lib/live-targets.js';
 
 export const NOTICE = Object.freeze({
     CONNECTION: 'connection',
@@ -36,7 +37,7 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
     }),
     [NOTICE.PURGE_NEEDED]: Object.freeze({
         headline: 'The pump needs a Piston Purge',
-        remedy: 'Run the Piston Purge in Settings, under Maintenance. The drink buttons stay off until it is done.',
+        remedy: 'Run the Piston Purge in Settings, under Maintenance.',
         status: 'Piston Purge needed',
         chipTone: 'attention',
         bannerTone: null,
@@ -44,7 +45,6 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
 });
 
 export const DRINK_LOCK_WORDS = Object.freeze({
-    pistonPurgeNeeded: 'Off until the Piston Purge is done.',
     pistonPurgeRunning: 'Off while the Piston Purge runs.',
 });
 
@@ -111,14 +111,12 @@ export function isOutOfWater(reading) {
 
 export function isPistonPurgeNeeded(purge, machineState = null) {
     return Boolean(purge) && purge.supported === true && purge.needed === true
-        && machineState !== MACHINE_STATE.PISTON_PURGE;
+        && machineState !== MACHINE_STATE.PISTON_PURGE && !isRunning(machineState);
 }
 
 export function drinkLock(purge, machineState) {
     if (!purge || purge.supported !== true) return null;
-    if (machineState === MACHINE_STATE.PISTON_PURGE) return 'pistonPurgeRunning';
-    if (purge.needed === true) return 'pistonPurgeNeeded';
-    return null;
+    return machineState === MACHINE_STATE.PISTON_PURGE ? 'pistonPurgeRunning' : null;
 }
 
 const DRINK_STATES = new Set([
@@ -136,10 +134,10 @@ export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.MACHINE_ERROR, when: (s) => s.machine === NOTICE.MACHINE_ERROR }),
     Object.freeze({ notice: NOTICE.FRONT_SWITCH, when: (s) => s.machine === NOTICE.FRONT_SWITCH }),
     Object.freeze({ notice: NOTICE.OUT_OF_WATER, when: (s) => s.machine === NOTICE.OUT_OF_WATER }),
-    Object.freeze({ notice: NOTICE.PURGE_NEEDED, when: (s) => s.machine === NOTICE.PURGE_NEEDED }),
     Object.freeze({ notice: NOTICE.REFUSAL, when: (s) => s.refusal === true }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => isAlert(s.command) }),
     Object.freeze({ notice: NOTICE.TARE, when: (s) => isAlert(s.tare) }),
+    Object.freeze({ notice: NOTICE.PURGE_NEEDED, when: (s) => s.machine === NOTICE.PURGE_NEEDED }),
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'status' }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => Boolean(s.command) }),
     Object.freeze({ notice: NOTICE.TARE, when: (s) => Boolean(s.tare) }),

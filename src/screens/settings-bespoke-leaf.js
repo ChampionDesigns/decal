@@ -36,6 +36,7 @@ import 'src/components/ui-select.js';
 import 'src/components/ui-numeric-keypad.js';
 import 'src/components/ui-badge.js';
 
+import { FAN_THRESHOLD_AFTER_RESET } from 'src/lib/machine-limits.js';
 import { LED_BANKS, LED_STATUS, LED_REFUSAL } from 'src/stores/led-strip-store.js';
 import {
     CAL_STEP, CAL_LOAD, CAL_REFUSAL, CAL_STATUS_NONE, CAL_COMMAND, CAL_COMMAND_PHASE, isCalibrationInProgress,
@@ -264,7 +265,7 @@ const SAVER_OPERATION_REASON = Object.freeze({
 });
 
 export const RESET_FIELDS = Object.freeze([
-    Object.freeze({ field: 'fan', value: 55 }),
+    Object.freeze({ field: 'fan', value: FAN_THRESHOLD_AFTER_RESET }),
     Object.freeze({ field: 'heaterIdleTemp', value: 95 }),
     Object.freeze({ field: 'heaterPh1Flow', value: 2 }),
     Object.freeze({ field: 'heaterPh2Flow', value: 4 }),
@@ -3354,7 +3355,7 @@ export class SettingsBespokeLeaf extends UiElement {
             confirm: 'Purge the water from the machine?',
 
             detail: this.deps?.pistonPurge?.get?.()?.supported === true
-                ? 'The machine is left empty of water afterwards. The pump then needs a Piston Purge before the next drink.'
+                ? 'The machine is left empty of water afterwards. The pump then needs a Piston Purge.'
                 : 'The machine is left empty of water afterwards.',
             steps: [
                 'Empty the water tank and put it back.',

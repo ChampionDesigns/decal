@@ -1708,6 +1708,50 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.deepEqual(staged, { steamTargetTemperature: 161 });
             });
 
+            test('one + press from 32 °F and Save write the fan threshold 1', async () => {
+                const fan = () => page.evalFn(() => {
+                    const leaf = document.querySelector('settings-screen').shadowRoot.getElementById('leaf');
+                    return leaf.shadowRoot
+                        .querySelector('ui-settings-row[data-row="calibration-fan-threshold"] ui-stepper')
+                        .shadowRoot.getElementById('number').textContent.trim();
+                });
+                const change = (value) => page.evalFn((v) => window.__settings
+                    .change('calibration-fan-threshold', v).then(() => window.__settings.model().commit())
+                    .then(() => true), value);
+                const held = () => page.evalFn(() => window.__settings.model().machineValue('fan'));
+
+                await pickUnit('c');
+                await showLeaf('calibration', 'calibration-hardware');
+                const start = await held();
+                try {
+                    await change(0);
+                    await pickUnit('f');
+                    await showLeaf('calibration', 'calibration-hardware');
+                    assert.equal(await fan(), '32');
+                    await page.evalFn(() => {
+                        const leaf = document.querySelector('settings-screen').shadowRoot.getElementById('leaf');
+                        leaf.shadowRoot
+                            .querySelector('ui-settings-row[data-row="calibration-fan-threshold"] ui-stepper')
+                            .shadowRoot.getElementById('increment').click();
+                        return true;
+                    });
+                    await page.settle();
+                    assert.equal(await fan(), '34');
+                    assert.deepEqual(await page.evalFn(() => window.__settings.model().pendingPatch), { fan: 1 });
+                    await page.evalFn(() => {
+                        document.querySelector('settings-screen').shadowRoot.getElementById('band')
+                            .shadowRoot.getElementById('save').click();
+                        return true;
+                    });
+                    await page.settle();
+                    assert.equal(await page.evalFn(() => window.__settings.machineSetting('fan')), 1);
+                } finally {
+                    await pickUnit('c');
+                    await showLeaf('calibration', 'calibration-hardware');
+                    await change(start);
+                }
+            });
+
             test('the switch above it still remembers the MACHINE\'s number', async () => {
                 await pickUnit('f');
                 await showLeaf('machine', 'machine-steam');
@@ -1819,12 +1863,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                     const after = await stagedSteam();
                     assert.equal(after.staged, true, 'confirming stages the machine field');
-                    const staged = await page.evalFn(() => {
-                        const model = window.__settings.model();
-                        const view = model.rows('machine-steam').find((v) => v.id === 'machine-steam-temp');
-                        return view.value;
-                    });
-                    assert.equal(staged, 300, 'the row draws back exactly what was typed');
+                    assert.equal((await steamRow()).drawn, '300°F', 'the row draws back what was typed');
+                    assert.deepEqual(await page.evalFn(() => window.__settings.model().pendingPatch),
+                        { steamTargetTemperature: 149 }, 'and stages a whole degree that the machine can hold');
 
                     await page.evalFn(() => { window.__settings.model().discard(); return true; });
                     await page.settle();

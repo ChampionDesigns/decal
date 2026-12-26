@@ -221,3 +221,45 @@ describe('the edges of a range and the other paths that stage a number', () => {
         assert.equal(rig.model.pendingPatch.steamDuration, MACHINE_FALLBACKS.steamDuration);
     });
 });
+
+describe('with Fahrenheit shown, one press moves one whole degree Celsius', () => {
+    const pressed = async ({ leaf, id, field, from, direction }) => {
+        const rig = await opened({ leaf, served: { ...STEAM_OFF, [field]: from }, unit: 'F' });
+        const view = rig.model.allRows(leaf).find((candidate) => candidate.id === id);
+        const result = await rig.model.set(view.row, view.bounds.next(view.value, direction));
+        assert.equal(result.ok, true);
+        return rig.model.pendingPatch[field];
+    };
+    const FAN = { leaf: 'calibration-hardware', id: 'calibration-fan-threshold', field: 'fan' };
+    const TANK = { leaf: 'machine-water-tank', id: 'machine-water-tank-temp', field: 'tankTemp' };
+
+    test('one + press on the fan threshold stages the next degree from every value', async () => {
+        for (let from = 0; from <= 49; from += 1) {
+            assert.equal(await pressed({ ...FAN, from, direction: 1 }), from + 1, `from ${from}`);
+        }
+    });
+
+    test('one - press on the fan threshold stages the degree before from every value', async () => {
+        for (let from = 1; from <= 50; from += 1) {
+            assert.equal(await pressed({ ...FAN, from, direction: -1 }), from - 1, `from ${from}`);
+        }
+    });
+
+    test('the tank temperature moves by one degree in the same way', async () => {
+        assert.equal(await pressed({ ...TANK, from: 21, direction: 1 }), 22);
+        assert.equal(await pressed({ ...TANK, from: 21, direction: -1 }), 20);
+    });
+
+    test('a second press starts from the degree that the first press staged', async () => {
+        const rig = await opened({ leaf: FAN.leaf, served: { ...STEAM_OFF, fan: 0 }, unit: 'F' });
+        const press = async (direction) => {
+            const view = rig.model.allRows(FAN.leaf).find((candidate) => candidate.id === FAN.id);
+            await rig.model.set(view.row, view.bounds.next(view.value, direction));
+            return rig.model.pendingPatch.fan;
+        };
+        for (let to = 1; to <= 50; to += 1) assert.equal(await press(1), to);
+        for (let to = 49; to >= 1; to -= 1) assert.equal(await press(-1), to);
+        assert.equal(await press(-1), undefined);
+        assert.deepEqual(rig.model.pendingPatch, {});
+    });
+});

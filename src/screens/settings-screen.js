@@ -40,7 +40,7 @@ import 'src/components/ui-confirm-dialog.js';
 
 import { NAV_LEVEL } from 'src/screens/settings-master-detail.js';
 
-import { DEFAULT_ROUTE_ID as HOME_ROUTE } from 'src/lib/app-routes.js';
+import { DEFAULT_ROUTE_ID as HOME_ROUTE, ROUTES, routeIdFromHash } from 'src/lib/app-routes.js';
 import { settingsModelFor, settingsBespokeFor } from 'src/screens/settings-model.js';
 import { COMMIT_REFUSAL } from 'src/stores/settings-leaf-model.js';
 import { DENSITY_ROW, LEAF_KIND, leafKind } from 'src/lib/settings-leaves.js';
@@ -241,7 +241,17 @@ export class SettingsScreen extends UiElement {
         super.connectedCallback();
         this.classList.add('seam-grid', 'seam-strong');
         if (!this.densityRoot) this.densityRoot = this.ownerDocument?.documentElement ?? null;
+        this.#leafFromAddress();
         this.#adoptModel();
+    }
+
+    #leafFromAddress() {
+        const hash = globalThis.location?.hash;
+        if (routeIdFromHash(hash) !== ROUTES.settings.id) return;
+        const leaf = hash.split(/[/?]/)[2];
+        if (!leafFor(leaf)) return;
+        this.categoryId = categoryOf(leaf).id;
+        this.leafId = leaf;
     }
 
     disconnectedCallback() {
