@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "61816ecbabacd5584ba1cbf2b09aad84d17a71738da9a9cf3b99f1fb68edb146",
+  "sourceSha256": "a608b7cb12c7d7b4fd576420f39ebf987bc7d7df9fd7fc9d0d4ae15113ae37e6",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -234,7 +234,6 @@
     "Failed to set pre-warm": "Failed to set pre-warm",
     "Fan Activation Temperature": "Fan Activation Temperature",
     "Fan Threshold": "Fan Threshold",
-    "Fan turns on at": "Fan turns on at",
     "Favourite": "Favourite",
     "Favourite {n} — this profile": "Favourite {n} — this profile",
     "Feedback is filed as an issue on Decaid’s public issue tracker. Nobody replies here; for an answer, write to help@decentespresso.com.": "Feedback is filed as an issue on Decaid’s public issue tracker. Nobody replies here; for an answer, write to help@decentespresso.com.",
@@ -719,7 +718,7 @@
     "The conversation could not be reached. Check the machine’s internet connection and try again.": "The conversation could not be reached. Check the machine’s internet connection and try again.",
     "The descaling cycle has finished.": "The descaling cycle has finished.",
     "The fan activates when the machine's internal temperature exceeds this threshold.": "The fan activates when the machine's internal temperature exceeds this threshold.",
-    "The fan runs above this temperature. 0-100 °C.": "The fan runs above this temperature. 0-100 °C.",
+    "The fan starts a little above this temperature. A lower number means more cooling.": "The fan starts a little above this temperature. A lower number means more cooling.",
     "The images are the ones this machine already carries. Do not switch the machine off while an image is being written.": "The images are the ones this machine already carries. Do not switch the machine off while an image is being written.",
     "The library could not be changed. Try again.": "The library could not be changed. Try again.",
     "The library has not said whether this profile is listed.": "The library has not said whether this profile is listed.",

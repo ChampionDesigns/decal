@@ -191,6 +191,9 @@ describe('the registry accounts for every leaf exactly once', () => {
         // the rule's other half: "a second, live Fan implementation". One fan row, one leaf.
         const fan = SETTINGS_ROWS.filter((row) => row.limit === 'fanThreshold');
         assert.equal(fan.length, 1, 'the fan threshold has exactly one row');
+        assert.equal(fan[0].heading, 'Fan threshold');
+        assert.equal(fan[0].caption,
+            'The fan starts a little above this temperature. A lower number means more cooling.');
     });
 
     test('every declared-but-not-built row names its owner', () => {
