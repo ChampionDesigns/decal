@@ -40,6 +40,7 @@ export function createDescaleMachine({ publish }) {
     let current;
     let lastNumber;
     let failedRinses;
+    let rinseAllowed;
 
     const active = () => status.step !== 0 || status.acidFlag;
     const stage = (state) => {
@@ -77,6 +78,7 @@ export function createDescaleMachine({ publish }) {
         mode = 1;
         lastNumber = 0;
         failedRinses = 0;
+        rinseAllowed = false;
         log = { reads: 0, recordReads: 0, starts: [], commands: [], stops: 0 };
         down = false;
         show('idle');
@@ -108,9 +110,7 @@ export function createDescaleMachine({ publish }) {
             return done;
         }
         if (action === ACTION.EXTRA_RINSE) {
-            if (promptNumber === 0 && status.step === HOLD) {
-                ask(PROMPT.FRESH, { step: 6, recommendedLevel: 0, cause: 0 }, 'waterPathRinse');
-            }
+            if (promptNumber === 0 && status.step === HOLD) rinseAllowed = true;
             return done;
         }
         if (status.prompt === 0 || promptNumber !== status.promptNumber) return done;
@@ -118,7 +118,10 @@ export function createDescaleMachine({ publish }) {
             refuseNext -= 1;
             refusals += 1;
             status = { ...status, cause: 5 };
-            if (refusals === 3) ask(PROMPT.FAILED, { step: HOLD, cause: 29, recommendedLevel: 2 }, 'waterPathRinse');
+            if (refusals === 3) {
+                failedRinses = 2;
+                ask(PROMPT.FAILED, { step: HOLD, cause: 29, recommendedLevel: 2 }, 'waterPathRinse');
+            }
             return done;
         }
         switch (`${status.prompt}:${action}`) {
@@ -136,9 +139,10 @@ export function createDescaleMachine({ publish }) {
                 break;
             case `${PROMPT.FINAL}:${ACTION.CONFIRM}`: go({ step: 8, cause: 0, progress: 90 }, 'waterPathRinse'); break;
             case `${PROMPT.FAILED}:${ACTION.CONFIRM}`:
-                if (status.step === HOLD) break;
+                if (status.step === HOLD && !rinseAllowed) break;
+                rinseAllowed = false;
                 refusals = 0;
-                ask(PROMPT.FRESH, { step: 6, cause: 0, recommendedLevel: 0 }, 'waterPathRinse');
+                ask(PROMPT.FRESH, status.step === HOLD ? {} : { step: 6, cause: 0, recommendedLevel: 0 }, 'waterPathRinse');
                 break;
             case `${PROMPT.FAILED}:${ACTION.CLEAR}`: ask(PROMPT.WARNING, {}, 'waterPathRinse'); break;
             case `${PROMPT.WARNING}:${ACTION.CONFIRM}`: ask(PROMPT.FAILED, {}, 'waterPathRinse'); break;

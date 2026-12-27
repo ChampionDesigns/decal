@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "a8ec8d4eb7395729b87d0e15062a3b9e6ffb0b1c992fcdefbe3d1260e1ef6908",
+  "sourceSha256": "c9275620788c73a69b66cbad1b3b143acab296237489a4fbb7388d1dc4a979a0",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1445,6 +1445,7 @@
     "Add water to the tank. Then press again.": "Add water to the tank. Then press again.",
     "Take the tank out and put it back. Then press again.": "Take the tank out and put it back. Then press again.",
     "No more tries now. Turn the machine off and on.": "No more tries now. Turn the machine off and on.",
+    "One more rinse is allowed. Press Try again.": "One more rinse is allowed. Press Try again.",
     "Do not drink the first water.": "Do not drink the first water.",
     "End": "End",
     "Stop the descale": "Stop the descale",

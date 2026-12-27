@@ -322,7 +322,13 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await machine('set', { step: 7 }, 'needsWater');
             const rinse = await until('the rinse words', (v) => v.steps.length === 3);
             await fits('check-tank-rinse');
-            assert.deepEqual(rinse.buttons, []);
+            assert.deepEqual(rinse.buttons, ['Stop the rinse']);
+            await press('stop');
+            assert.deepEqual((await view()).ask, {
+                question: 'Stop the rinse?', detail: 'You must start the rinse again.', confirm: 'Stop', cancel: 'Continue',
+            });
+            await answerDialog('confirm');
+            await on('rinse-failed', 'rinse-stopped-tank');
         });
 
         test('the descale ends from a prompt before any acid is in', async () => {
@@ -365,6 +371,19 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await answerDialog('confirm');
             assert.deepEqual((await on('rinse-failed', 'rinse-stopped-again')).buttons,
                 ['Try again', 'Unlock without a rinse', 'Extra rinse from support']);
+            await press('extra-rinse');
+            const allowed = await until('the allowed rinse',
+                (v) => v.lines[0] === 'One more rinse is allowed. Press Try again.');
+            assert.equal(allowed.screen, 'rinse-failed');
+            await fits('rinse-allowed');
+            const { reads } = await machine('log');
+            const end = Date.now() + 4000;
+            while ((await machine('log')).reads < reads + 2 && Date.now() < end) {
+                await new Promise((done) => { setTimeout(done, 40); });
+            }
+            await press('try-again');
+            assert.equal((await on('fresh-water', 'fresh-water-allowed')).buttons[0], 'Start the rinse');
+            assert.deepEqual((await machine('log')).commands.slice(-2).map((sent) => sent.action), [7, 1]);
         });
 
         test('level 3 names the service visit', async () => {

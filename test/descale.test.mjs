@@ -129,7 +129,7 @@ const PROMPTS = [
             'Empty the jug and the drip tray.', 'Put the wand back in the jug.',
             'Fill the tank with fresh water. Put it back.',
         ],
-        after: ['The rinse starts again by itself.'], buttons: [],
+        after: ['The rinse starts again by itself.'], buttons: [['Stop the rinse', STOP]],
     }]),
 ];
 
@@ -215,6 +215,7 @@ describe('the screen for each status', () => {
         assert.deepEqual(ask({ step: 4, acidFlag: true }, 'descaling'), stop);
         assert.deepEqual(ask({ step: 4, prompt: 8, acidFlag: true }), stop);
         assert.deepEqual(ask({ step: 7, acidFlag: true }, 'waterPathRinse'), rinse);
+        assert.deepEqual(ask({ step: 7, prompt: 8, acidFlag: true }, 'needsWater'), rinse);
     });
 
     for (const [mode, heading, time] of [
@@ -255,6 +256,7 @@ describe('the screen for each status', () => {
             [{ step: 0 }, { machineState: 'idle', closing: true }],
             [{ step: 8 }, { machineState: 'waterPathRinse', waterChanged: true }],
             [{ step: 8 }, { machineState: 'idle', waterChanged: true }],
+            [{ step: 10 }, { machineState: 'waterPathRinse', waterChanged: true }],
         ]) {
             const screen = screenOf({ acidFlag: true, ...over }, more);
             assert.deepEqual(words(screen), {
@@ -416,6 +418,16 @@ describe('refusals', () => {
     test('a stop or a start that the app refuses says only that', () => {
         const got = screenOf({ step: 3, prompt: 2, promptNumber: 3 }, { refused: REFUSAL.COMMAND });
         assert.deepEqual(keys(got.alerts), ['The machine did not accept this.']);
+    });
+    test('an extra rinse that is allowed names the next button, on the failed rinse only', () => {
+        const failed = { step: 10, prompt: 6, promptNumber: 3, acidFlag: true, cause: 12, recommendedLevel: 2 };
+        const got = screenOf(failed, { rinseAllowed: true });
+        assert.deepEqual(keys(got.alerts), ['One more rinse is allowed. Press Try again.']);
+        assert.deepEqual(got.cause, screenOf(failed).cause);
+        assert.deepEqual(got.buttons, screenOf(failed).buttons);
+        assert.deepEqual(screenOf({ ...failed, prompt: 7 }, { rinseAllowed: true }).alerts, []);
+        assert.deepEqual(keys(screenOf(failed, { rinseAllowed: true, refused: REFUSAL.CONFIRM, refusedAction: 1 }).alerts),
+            [NO_MORE]);
     });
     test('a refusal takes no button away', () => {
         const over = { step: 6, prompt: 4, promptNumber: 3, acidFlag: true, cause: 5, recommendedLevel: 3 };

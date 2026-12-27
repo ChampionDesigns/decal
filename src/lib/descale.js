@@ -141,6 +141,8 @@ const REFUSED_WORDS = Object.freeze({
     NO_MORE_RINSES: 'No more tries now. Turn the machine off and on.',
 });
 
+const RINSE_ALLOWED = 'One more rinse is allowed. Press Try again.';
+
 const isRecord = (body) => Boolean(body) && typeof body === 'object' && !Array.isArray(body);
 const numberOr = (value, other) => (typeof value === 'number' && Number.isFinite(value) ? value : other);
 
@@ -167,8 +169,8 @@ export function readDescaleRecord(body) {
 
 export const isTankCheck = (status) => status.prompt === PROMPT.CHECK_TANK;
 
-export const isWaterChanged = (status, before) => status.step === STEP.FINAL
-    && (status.prompt === PROMPT.FINAL_WATER || before);
+export const isWaterChanged = (status, before) => status.step > STEP.ACID_LAST
+    && (status.prompt === PROMPT.FINAL_WATER || (before && !status.prompt));
 
 export const isDescaleOver = (status) => status.step === STEP.NONE && !status.acidFlag;
 
@@ -261,6 +263,7 @@ function tankScreen({ step, acidFlag }) {
         stage: 4,
         steps: [EMPTY_BOTH, WAND_IN, 'Fill the tank with fresh water. Put it back.'],
         after: ['The rinse starts again by itself.'],
+        buttons: [stopRinseButton()],
     });
 }
 
@@ -431,7 +434,7 @@ function pickScreen({
     if (isDescaleOver(status)) {
         return ended ? endedScreen(status, acidSeen, record) : startScreen(status, substate, record);
     }
-    const finishing = closing || status.step === STEP.DONE || (status.step === STEP.FINAL && waterChanged);
+    const finishing = closing || waterChanged || status.step === STEP.DONE;
     if (!status.prompt && finishing) return finishingScreen();
     const resting = typeof machineState === 'string' && !RUNNING_STATES.has(machineState) && !settling;
     if (status.acidFlag && !status.prompt && (resting || (status.step === STEP.NONE && !machineState && !settling))) {
@@ -478,7 +481,7 @@ function withRefusal(got, status, refused, action) {
 
 export function descaleScreen({
     status = null, machineState = null, substate = null, owned = false, settling = false, rinseAsked = false,
-    refused = null, refusedAction = null, lost = false, waterChanged = false, closing = false, ended = false,
+    refused = null, refusedAction = null, rinseAllowed = false, lost = false, waterChanged = false, closing = false, ended = false,
     acidSeen = false, record = null,
 } = {}) {
     const got = pickScreen({
@@ -486,7 +489,8 @@ export function descaleScreen({
     });
     const measured = Boolean(status) && !isDescaleOver(status)
         && got.name !== SCREEN.OPEN && got.name !== SCREEN.FINISHING;
-    const shown = refused ? withRefusal(got, status, refused, refusedAction) : got;
+    const allowed = rinseAllowed && got.name === SCREEN.RINSE_FAILED ? { ...got, alerts: [line(RINSE_ALLOWED)] } : got;
+    const shown = refused ? withRefusal(got, status, refused, refusedAction) : allowed;
     return { needs: null, last: null, ...shown, progress: measured ? status.progress : null, lost };
 }
 

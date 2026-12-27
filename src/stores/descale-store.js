@@ -25,6 +25,7 @@ const EMPTY = Object.freeze({
     closing: false,
     refused: null,
     refusedAction: null,
+    rinseAllowed: false,
     sending: false,
     lost: false,
     ended: false,
@@ -68,6 +69,9 @@ export function createDescaleStore({
     let latest = null;
     let lostSince = null;
     let closedAt = null;
+    let readsBegun = 0;
+    let blockedThrough = 0;
+    let blocked = false;
 
     const leaveEnd = () => {
         sawSession = false;
@@ -111,7 +115,10 @@ export function createDescaleStore({
         else if (current.status && current.status.step !== 0) closedAt = now();
         next.closing = closedAt !== null && now() - closedAt < CLOSES_WITHIN_MS;
         if (current.status && (current.status.promptNumber !== status.promptNumber
-            || current.status.prompt !== status.prompt || current.status.step !== status.step)) next.refused = null;
+            || current.status.prompt !== status.prompt || current.status.step !== status.step)) {
+            next.refused = null;
+            next.rinseAllowed = false;
+        }
         if (sent?.kind === COMMAND.CONFIRM && !next.settling) {
             if (status.prompt === sent.prompt && status.promptNumber === sent.number) {
                 next.refused = REFUSAL.CONFIRM;
@@ -121,8 +128,7 @@ export function createDescaleStore({
         }
         if (!over) {
             sawSession = true;
-            const fresh = current.status !== null && isDescaleOver(current.status);
-            next.acidSeen = isAcidStep(status) || (current.acidSeen && !fresh);
+            next.acidSeen = isAcidStep(status);
             recordRead = false;
             recordTries = 0;
             if (sent?.kind === COMMAND.START && !next.settling) sent = null;
@@ -134,6 +140,8 @@ export function createDescaleStore({
 
     async function read() {
         const mine = epoch;
+        readsBegun += 1;
+        const turn = readsBegun;
         const result = await ask('getMachineDescale');
         if (mine !== epoch) return;
         const status = result.ok ? readDescaleStatus(result.data) : null;
@@ -151,6 +159,7 @@ export function createDescaleStore({
         if (mine !== epoch) return;
         if (needsRecord && !recordRead && sawSession) return;
         const next = judge(status);
+        if (turn > blockedThrough) blocked = false;
         patch({ ...next, status, lost: false, ended: over && sawSession });
     }
 
@@ -232,6 +241,7 @@ export function createDescaleStore({
             latest = null;
             lostSince = null;
             closedAt = null;
+            blocked = false;
             const { machineState, substate } = store.get();
             store.set({ ...EMPTY, machineState, substate });
         },
@@ -243,6 +253,7 @@ export function createDescaleStore({
             }
             const { sending, status } = store.get();
             const stops = command.kind === COMMAND.STOP;
+            if (blocked && !stops) return store.get();
             if (sending && (!stops || latest.kind === COMMAND.STOP)) return store.get();
             const mine = epoch;
             const watched = {
@@ -250,9 +261,13 @@ export function createDescaleStore({
             };
             latest = watched;
             sent = watched;
-            patch({ sending: true, settling: true, refused: null });
+            patch({ sending: true, settling: true, refused: null, rinseAllowed: false });
             const result = await send(command);
             if (mine !== epoch) return store.get();
+            if (result.ok) {
+                blocked = true;
+                blockedThrough = readsBegun;
+            }
             const adopts = result.ok && (command.kind === COMMAND.START || command.action === ACTION.CONTINUE);
             const owned = store.get().owned || adopts;
             if (latest !== watched) return patch({ owned });
@@ -260,9 +275,13 @@ export function createDescaleStore({
                 sent = null;
                 return patch({ sending: false, settling: false, refused: REFUSAL.COMMAND });
             }
-            if (command.action === ACTION.CONTINUE) sent = null;
+            const extra = command.action === ACTION.EXTRA_RINSE;
+            if (extra || command.action === ACTION.CONTINUE) sent = null;
             else watched.at = now();
+            const { status: latestStatus } = store.get();
+            const samePrompt = latestStatus?.prompt === watched.prompt && latestStatus.promptNumber === watched.number;
             return patch({
+                rinseAllowed: extra && samePrompt,
                 sending: false, owned, settling: sent !== null, rinseAsked: command.phase === PHASE.RINSE,
             });
         },

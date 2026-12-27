@@ -1440,6 +1440,7 @@
     {"key":"Add water to the tank. Then press again.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Take the tank out and put it back. Then press again.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"No more tries now. Turn the machine off and on.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
+    {"key":"One more rinse is allowed. Press Try again.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Do not drink the first water.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"End","note":"Settings, Maintenance, Machine Descaling page: button. Keep it short."},
     {"key":"Stop the descale","note":"Settings, Maintenance, Machine Descaling page: button. Keep it short."},
