@@ -324,6 +324,7 @@ describe('the record', () => {
     test('a new descale after a last confirm out of sight does not read as Finishing', async () => {
         for (const [step, state, name] of [
             [1, 'cooldown', SCREEN.COOLING], [4, 'descaling', SCREEN.DESCALING],
+            [6, 'waterPathRinse', SCREEN.RINSING], [7, 'waterPathRinse', SCREEN.RINSING],
         ]) {
             const b = bench({ state: 'waterPathRinse' });
             const close = b.store.open();

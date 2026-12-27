@@ -173,8 +173,8 @@ export function readDescaleRecord(body) {
 
 export const isTankCheck = (status) => status.prompt === PROMPT.CHECK_TANK;
 
-export const isWaterChanged = (status, before) => status.step > STEP.ACID_LAST
-    && (status.prompt === PROMPT.FINAL_WATER || (before && !status.prompt));
+export const isWaterChanged = (status, before) => status.prompt === PROMPT.FINAL_WATER
+    || (before && !status.prompt && status.step >= STEP.FINAL);
 
 export const isDescaleOver = (status) => status.step === STEP.NONE && !status.acidFlag;
 
