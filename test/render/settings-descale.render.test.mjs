@@ -133,20 +133,21 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }, parts);
             assert.deepEqual(dialog, { sizes, inside: true, oneRow: true });
         };
-        const toCooled = async (plan = {}) => {
+        const toCooling = async (plan = {}) => {
             await machine('plan', plan);
             await on('start');
             await press('start');
             await on('plain-water');
             await press('water-in');
-            await on('cooling');
+            return on('cooling');
+        };
+        const toAcidIn = async (plan) => {
+            await toCooling(plan);
             await machine('finishStep');
-            return on('cooled');
+            return on('acid-in');
         };
         const toDescaling = async (plan) => {
-            await toCooled(plan);
-            await press('continue');
-            await on('acid-in');
+            await toAcidIn(plan);
             await press('acid-in');
             await on('descaling');
             await machine('finishStep');
@@ -182,7 +183,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const acid = await toDescaling();
             assert.equal(acid.progress, '40%');
             assert.equal(acid.fill, 0.4);
-            assert.equal(acid.stage, 'Step 5 of 8');
+            assert.equal(acid.stage, 'Step 4 of 7');
             await machine('finishStep');
             await on('fresh-water');
             assert.equal((await machine('log')).recordReads, 1, 'no record read while the descale is open');
@@ -229,7 +230,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual(await mainButtons(), ['descale-add-acid']);
             await press('add-acid');
             const again = await on('acid-in', 'acid-in-again');
-            assert.equal(again.stage, 'Step 4 of 8');
+            assert.equal(again.stage, 'Step 3 of 7');
             assert.deepEqual(again.buttons, ['Start descaling', 'Stop and rinse']);
             assert.equal(again.steps[0], 'Remove and rinse the jugs and the drip tray.');
             assert.equal(again.steps[2], 'Mix 50 g of citric acid into 1 L of cold water until clear.');
@@ -302,12 +303,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
         });
 
         test('Stop before the acid pass starts needs no rinse', async () => {
-            const cooled = await toCooled();
-            assert.equal(cooled.stage, 'Step 3 of 8');
-            assert.equal(cooled.heading, 'The cool-down is done');
-            assert.deepEqual(cooled.lines, ['If you do not continue within 30 min, the descale ends.']);
-            await press('continue');
-            const acid = await on('acid-in');
+            const acid = await toAcidIn();
+            assert.equal(acid.stage, 'Step 3 of 7');
             assert.deepEqual(acid.buttons, ['Start descaling', 'Stop the descale']);
             assert.equal(acid.steps.length, 7);
             assert.equal(acid.steps[2],
@@ -324,6 +321,62 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const ended = await on('ended', 'ended-no-acid');
             assert.equal(ended.heading, 'The descale ended');
             assert.deepEqual(ended.lines, ['The machine is ready.']);
+        });
+
+        test('Cooling down goes to the acid with no screen between them', async () => {
+            await toCooling();
+            await page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                const section = root.getElementById('descale');
+                window.__shown = [section.dataset.screen];
+                new MutationObserver(() => window.__shown.push(section.dataset.screen))
+                    .observe(section, { attributes: true, attributeFilter: ['data-screen'] });
+                return true;
+            });
+            await machine('finishStep');
+            await on('acid-in');
+            assert.deepEqual(await page.evalFn(() => window.__shown), ['cooling', 'acid-in']);
+            assert.deepEqual((await machine('log')).starts, ['cooldown', 'acid']);
+        });
+
+        test('a start of the acid that fails shows why, and Continue starts it again', async () => {
+            for (const [cause, picture, text] of [
+                [0, 'cooled-refused', 'The machine did not accept this.'], [7, 'cooled', 'The pump is not ready.'],
+            ]) {
+                await machine('reset');
+                await page.evalFn(() => window.__settings.descaleForget());
+                await toCooling();
+                await machine('failAcidStart', cause);
+                await machine('finishStep');
+                const cooled = await on('cooled', picture);
+                assert.equal(cooled.stage, 'Step 2 of 7');
+                assert.equal(cooled.heading, 'The cool-down is done');
+                assert.deepEqual(cooled.lines, [text]);
+                assert.deepEqual(cooled.buttons, ['Continue', 'End the descale']);
+                assert.deepEqual((await machine('log')).starts, ['cooldown', 'acid']);
+                await press('continue');
+                await on('acid-in');
+                assert.deepEqual((await machine('log')).starts, ['cooldown', 'acid', 'acid']);
+            }
+        });
+
+        test('a cool-down that fails shows its cause and starts no acid', async () => {
+            await toCooling();
+            await machine('failCooldown', 13);
+            const ended = await on('ended', 'ended-too-warm');
+            assert.deepEqual(ended.lines, ['The machine is still too warm. Start again.', 'No acid went into the machine.']);
+            assert.deepEqual((await machine('log')).starts, ['cooldown']);
+        });
+
+        test('a page that is closed at the end of the cool-down starts the acid when it opens', async () => {
+            await toCooling();
+            await show('maintenance-transport-mode');
+            await machine('finishStep');
+            await new Promise((done) => { setTimeout(done, 400); });
+            assert.deepEqual((await machine('log')).starts, ['cooldown']);
+            await show(LEAF);
+            await on('acid-in');
+            assert.deepEqual((await machine('log')).starts, ['cooldown', 'acid']);
         });
 
         test('three refused confirms lead to the failed rinse, and a clear needs its second confirm', async () => {
@@ -483,7 +536,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await on('start');
             await press('start');
             const got = await on('plain-water');
-            assert.equal(got.stage, 'Step 1 of 8');
+            assert.equal(got.stage, 'Step 1 of 7');
             assert.equal(got.steps.length, 5);
             const sizes = await page.evalFn(() => {
                 const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;

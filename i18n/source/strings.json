@@ -1368,7 +1368,7 @@
     {"key":"Acid comes out of the wand and the group.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"No acid went into the machine.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Go to the rinse","note":"Settings, Maintenance, Machine Descaling page: button. Keep it short."},
-    {"key":"Step {n} of 8","note":"Settings, Maintenance, Machine Descaling page: small line above the heading. {n} is the number of the step."},
+    {"key":"Step {n} of 7","note":"Settings, Maintenance, Machine Descaling page: small line above the heading. {n} is the number of the step."},
     {"key":"Off until the descale is finished.","note":"Live screen: reason under the drink buttons. Keep it short."},
     {"key":"Open Piston Purge","note":"Live screen: the button in the message that says the pump needs a Piston Purge. It opens the Piston Purge page in Settings."},
     {"key":"Piston Purge needed","note":"Live screen: status chip text. Keep it short."},
@@ -1499,7 +1499,6 @@
     {"key":"Hot water and steam come out of the wand and the group.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Rinse the machine before you use it.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"A descale is open","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
-    {"key":"If you do not continue within 30 min, the descale ends.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Update the app and the machine firmware first.","note":"Settings, Maintenance, Machine Descaling page: shown in place of the Start button when the app or the firmware is too old."}
   ]
 }

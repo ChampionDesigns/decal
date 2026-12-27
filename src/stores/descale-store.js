@@ -3,8 +3,8 @@ import { createStore } from './store.js';
 import { valueOf } from './feed-store.js';
 import { freshnessOf, READING_FRESHNESS } from '../lib/feed-freshness.js';
 import {
-    ACTION, COMMAND, PHASE, REFUSAL, descaleScreen, isDescaleOver, isAcidStep, isWaterChanged,
-    readDescaleRecord, readDescaleStatus,
+    ACTION, COMMAND, DESCALE_STATE, PHASE, REFUSAL, descaleScreen, isAcidStep, isAfterCooldown, isBeforeAcid,
+    isDescaleOver, isDescaleState, isWaterChanged, readDescaleRecord, readDescaleStatus,
 } from '../lib/descale.js';
 
 export const READ_EVERY_MS = 1000;
@@ -23,6 +23,7 @@ const EMPTY = Object.freeze({
     rinseAsked: false,
     waterChanged: false,
     closing: false,
+    cooled: false,
     refused: null,
     refusedAction: null,
     rinseAllowed: false,
@@ -72,7 +73,14 @@ export function createDescaleStore({
     let readsBegun = 0;
     let blockedThrough = 0;
     let blocked = false;
+    let restsSince = null;
+    let stopAsked = false;
+    let acidAsked = false;
 
+    const noteState = (machineState) => {
+        if (machineState === null || machineState === DESCALE_STATE.COOLDOWN) restsSince = null;
+        else restsSince ??= readsBegun;
+    };
     const leaveEnd = () => {
         sawSession = false;
         patch({ ended: false, acidSeen: false });
@@ -131,11 +139,20 @@ export function createDescaleStore({
             next.acidSeen = isAcidStep(status);
             recordRead = false;
             recordTries = 0;
-            if (sent?.kind === COMMAND.START && !next.settling) sent = null;
+            if (sent?.kind === COMMAND.START && !next.settling) {
+                if (sent.phase === PHASE.ACID && isAfterCooldown(status) && !status.cause) next.refused = REFUSAL.COMMAND;
+                sent = null;
+            }
         } else if (current.owned && (sawSession || age >= START_WINDOW_MS)) {
             next.owned = false;
         }
         return next;
+    }
+
+    function restsAfterCooldown(status, turn) {
+        if (restsSince === null || turn <= restsSince) return false;
+        if (isBeforeAcid(status)) restsSince = null;
+        return isAfterCooldown(status) && !isDescaleState(true, store.get().machineState);
     }
 
     async function read() {
@@ -160,7 +177,17 @@ export function createDescaleStore({
         if (needsRecord && !recordRead && sawSession) return;
         const next = judge(status);
         if (turn > blockedThrough) blocked = false;
-        patch({ ...next, status, lost: false, ended: over && sawSession });
+        if (over) {
+            stopAsked = false;
+            acidAsked = false;
+        }
+        const { owned, cooled } = store.get();
+        const rests = restsAfterCooldown(status, turn) && owned && pages > 0;
+        const starts = rests && !status.cause && !stopAsked && !acidAsked;
+        patch({
+            ...next, status, lost: false, ended: over && sawSession, cooled: rests && (next.settling ? cooled : !starts),
+        });
+        if (starts) void press({ kind: COMMAND.START, phase: PHASE.ACID });
     }
 
     function poll(mine) {
@@ -191,6 +218,51 @@ export function createDescaleStore({
         }
     }
 
+    async function press(command) {
+        if (command.kind === COMMAND.DONE) {
+            leaveEnd();
+            return store.get();
+        }
+        const { sending, status } = store.get();
+        const stops = command.kind === COMMAND.STOP;
+        if (blocked && !stops) return store.get();
+        if (sending && (!stops || latest.kind === COMMAND.STOP)) return store.get();
+        if (stops) stopAsked = true;
+        if (command.phase === PHASE.ACID) acidAsked = true;
+        const mine = epoch;
+        const watched = {
+            kind: command.kind, phase: command.phase ?? null, action: command.action ?? null, at: Infinity,
+            prompt: status?.prompt ?? 0, number: status?.promptNumber ?? 0,
+        };
+        latest = watched;
+        sent = watched;
+        patch({ sending: true, settling: true, refused: null, rinseAllowed: false });
+        const result = await send(command);
+        if (mine !== epoch) return store.get();
+        if (result.ok) {
+            blocked = true;
+            blockedThrough = readsBegun;
+        }
+        const adopts = result.ok && (command.kind === COMMAND.START || command.action === ACTION.CONTINUE);
+        const owned = store.get().owned || adopts;
+        if (latest !== watched) return patch({ owned });
+        if (!result.ok) {
+            sent = null;
+            const { status: at } = store.get();
+            const worked = command.phase === PHASE.ACID && Boolean(at) && !isAfterCooldown(at);
+            return patch({ sending: false, settling: false, refused: worked ? null : REFUSAL.COMMAND });
+        }
+        const extra = command.action === ACTION.EXTRA_RINSE;
+        if (extra || command.action === ACTION.CONTINUE) sent = null;
+        else watched.at = now();
+        const { status: latestStatus } = store.get();
+        const samePrompt = latestStatus?.prompt === watched.prompt && latestStatus.promptNumber === watched.number;
+        return patch({
+            rinseAllowed: extra && samePrompt,
+            sending: false, owned, settling: sent !== null, rinseAsked: command.phase === PHASE.RINSE,
+        });
+    }
+
     return {
         get: store.get,
         subscribe: store.subscribe,
@@ -201,6 +273,7 @@ export function createDescaleStore({
             const take = (state) => {
                 const next = readingOf(state);
                 const current = store.get();
+                if (next.machineState !== current.machineState) noteState(next.machineState);
                 if (next.machineState !== current.machineState || next.substate !== current.substate) patch(next);
             };
             if (typeof machine.get === 'function') take(machine.get());
@@ -242,48 +315,14 @@ export function createDescaleStore({
             lostSince = null;
             closedAt = null;
             blocked = false;
+            stopAsked = false;
+            acidAsked = false;
             const { machineState, substate } = store.get();
+            restsSince = null;
+            noteState(machineState);
             store.set({ ...EMPTY, machineState, substate });
         },
 
-        async press(command) {
-            if (command.kind === COMMAND.DONE) {
-                leaveEnd();
-                return store.get();
-            }
-            const { sending, status } = store.get();
-            const stops = command.kind === COMMAND.STOP;
-            if (blocked && !stops) return store.get();
-            if (sending && (!stops || latest.kind === COMMAND.STOP)) return store.get();
-            const mine = epoch;
-            const watched = {
-                kind: command.kind, action: command.action ?? null, at: Infinity, prompt: status?.prompt ?? 0, number: status?.promptNumber ?? 0,
-            };
-            latest = watched;
-            sent = watched;
-            patch({ sending: true, settling: true, refused: null, rinseAllowed: false });
-            const result = await send(command);
-            if (mine !== epoch) return store.get();
-            if (result.ok) {
-                blocked = true;
-                blockedThrough = readsBegun;
-            }
-            const adopts = result.ok && (command.kind === COMMAND.START || command.action === ACTION.CONTINUE);
-            const owned = store.get().owned || adopts;
-            if (latest !== watched) return patch({ owned });
-            if (!result.ok) {
-                sent = null;
-                return patch({ sending: false, settling: false, refused: REFUSAL.COMMAND });
-            }
-            const extra = command.action === ACTION.EXTRA_RINSE;
-            if (extra || command.action === ACTION.CONTINUE) sent = null;
-            else watched.at = now();
-            const { status: latestStatus } = store.get();
-            const samePrompt = latestStatus?.prompt === watched.prompt && latestStatus.promptNumber === watched.number;
-            return patch({
-                rinseAllowed: extra && samePrompt,
-                sending: false, owned, settling: sent !== null, rinseAsked: command.phase === PHASE.RINSE,
-            });
-        },
+        press,
     };
 }

@@ -164,7 +164,7 @@ export class SettingsDescalePage extends UiElement {
             <section id="descale" class="lines" data-screen=${screen.name} aria-live="polite">
                 ${screen.stage === null
                     ? nothing
-                    : html`<p id="descale-stage">${t('Step {n} of 8', { n: screen.stage })}</p>`}
+                    : html`<p id="descale-stage">${t('Step {n} of 7', { n: screen.stage })}</p>`}
                 ${screen.heading
                     ? html`<h3 id="descale-heading">${t(screen.heading.key, screen.heading.params)}</h3>`
                     : nothing}

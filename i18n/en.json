@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "27dd7eb3fc0576bb3a4b8bf885f0c7772d9001a63c0fc55867ee5277364a9f0f",
+  "sourceSha256": "4190f3b0e3758129ec9c604b3551647868e51b13eb151594e3a09f396707d607",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1373,7 +1373,7 @@
     "Acid comes out of the wand and the group.": "Acid comes out of the wand and the group.",
     "No acid went into the machine.": "No acid went into the machine.",
     "Go to the rinse": "Go to the rinse",
-    "Step {n} of 8": "Step {n} of 8",
+    "Step {n} of 7": "Step {n} of 7",
     "Off until the descale is finished.": "Off until the descale is finished.",
     "Open Piston Purge": "Open Piston Purge",
     "Piston Purge needed": "Piston Purge needed",
@@ -1504,7 +1504,6 @@
     "Hot water and steam come out of the wand and the group.": "Hot water and steam come out of the wand and the group.",
     "Rinse the machine before you use it.": "Rinse the machine before you use it.",
     "A descale is open": "A descale is open",
-    "If you do not continue within 30 min, the descale ends.": "If you do not continue within 30 min, the descale ends.",
     "Update the app and the machine firmware first.": "Update the app and the machine firmware first."
   }
 }

@@ -74,7 +74,7 @@ const PROMPT = Object.freeze({
 });
 
 const STAGE = Object.freeze({
-    PLAIN_WATER: 1, COOLING: 2, COOLED: 3, ACID_IN: 4, DESCALING: 5, FRESH_WATER: 6, RINSING: 7, FINAL_WATER: 8,
+    PLAIN_WATER: 1, COOLING: 2, ACID_IN: 3, DESCALING: 4, FRESH_WATER: 5, RINSING: 6, FINAL_WATER: 7,
 });
 
 const CAUSE = Object.freeze({ TOO_HOT: 2, NO_TANK: 4, LOW_LEVEL: 5 });
@@ -163,6 +163,10 @@ export const isTankCheck = (status) => status.prompt === PROMPT.CHECK_TANK;
 
 export const isWaterChanged = (status, before) => status.prompt === PROMPT.FINAL_WATER
     || (before && !status.prompt && status.step >= STEP.FINAL);
+
+export const isBeforeAcid = (status) => status.step < STEP.CHECK || (status.step === STEP.CHECK && status.prompt !== 0);
+
+export const isAfterCooldown = (status) => status.step === STEP.CHECK && !status.prompt && !status.acidFlag;
 
 export const isDescaleOver = (status) => status.step === STEP.NONE && !status.acidFlag;
 
@@ -454,7 +458,7 @@ function endedScreen(status, acidSeen, record) {
 }
 
 function pickScreen({
-    status, machineState, substate, owned, settling, rinseAsked, waterChanged, closing, ended, acidSeen, record,
+    status, machineState, substate, owned, settling, rinseAsked, waterChanged, closing, cooled, ended, acidSeen, record,
 }) {
     if (!status) return screen(SCREEN.WAITING, null, { before: ['The machine has not answered yet.'] });
     if (isDescaleOver(status)) {
@@ -477,11 +481,10 @@ function pickScreen({
         });
     }
     if (status.prompt) return promptScreen(status);
-    if (status.step === STEP.CHECK && typeof machineState === 'string' && machineState !== DESCALE_STATE.COOLDOWN) {
+    if (cooled && isAfterCooldown(status)) {
         return screen(SCREEN.COOLED, 'The cool-down is done', {
-            stage: STAGE.COOLED,
+            stage: STAGE.COOLING,
             cause: status.cause,
-            before: ['If you do not continue within 30 min, the descale ends.'],
             buttons: [button('continue', 'Continue', start(PHASE.ACID), BUTTON.MAIN), endButton()],
         });
     }
@@ -505,11 +508,11 @@ function withRefusal(got, status, refused, action) {
 
 export function descaleScreen({
     status = null, machineState = null, substate = null, owned = false, settling = false, rinseAsked = false,
-    refused = null, refusedAction = null, rinseAllowed = false, lost = false, waterChanged = false, closing = false, ended = false,
-    acidSeen = false, record = null,
+    refused = null, refusedAction = null, rinseAllowed = false, lost = false, waterChanged = false, closing = false, cooled = false,
+    ended = false, acidSeen = false, record = null,
 } = {}) {
     const got = pickScreen({
-        status, machineState, substate, owned, settling, rinseAsked, waterChanged, closing, ended, acidSeen, record,
+        status, machineState, substate, owned, settling, rinseAsked, waterChanged, closing, cooled, ended, acidSeen, record,
     });
     const measured = Boolean(status) && !isDescaleOver(status)
         && got.name !== SCREEN.OPEN && got.name !== SCREEN.FINISHING;

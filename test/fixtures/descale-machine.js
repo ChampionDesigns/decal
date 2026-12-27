@@ -35,6 +35,7 @@ export function createDescaleMachine({ publish }) {
     let record;
     let refusals;
     let refuseNext;
+    let acidFailure;
     let plan;
     let log;
     let down;
@@ -76,6 +77,7 @@ export function createDescaleMachine({ publish }) {
         record = { ...NO_RECORD };
         refusals = 0;
         refuseNext = 0;
+        acidFailure = null;
         plan = NORMAL;
         lastNumber = 0;
         failedRinses = 0;
@@ -88,6 +90,14 @@ export function createDescaleMachine({ publish }) {
     function start(phase) {
         log.starts.push(phase);
         if (!Object.hasOwn(START_STATES, phase)) return answer(400, { error: 'phase must be cooldown, acid or rinse' });
+        const failure = phase === 'acid' ? acidFailure : null;
+        if (failure !== null) acidFailure = null;
+        if (failure === 0) return answer(409, { error: 'GuidedDescaleStartPendingException' });
+        if (failure !== null) {
+            status = { ...status, cause: failure };
+            show('idle', 'errorTooHotForDescale');
+            return answer(202, { requestSent: true });
+        }
         if (!START_STATES[phase].includes(current)) {
             return answer(409, {
                 error: `GuidedDescaleStateConflictException: ${phase} cannot start while the machine state is ${current}`,
@@ -98,7 +108,7 @@ export function createDescaleMachine({ publish }) {
                 ...REST, step: 1, mode: plan.modeAfterCheck ? 0 : plan.mode, flowReference: plan.flowReference,
             }, 'cooldown');
         }
-        if (phase === 'acid' && status.step === 2) ask(PROMPT.ACID, { step: 3, acidFlag: true }, 'descaling');
+        if (phase === 'acid' && status.step === 2) ask(PROMPT.ACID, { step: 3, acidFlag: true, cause: 0 }, 'descaling');
         if (phase === 'rinse' && status.acidFlag) ask(PROMPT.FRESH, { step: 6 }, 'waterPathRinse');
         return answer(202, { requestSent: true });
     }
@@ -164,6 +174,11 @@ export function createDescaleMachine({ publish }) {
         log: () => JSON.parse(JSON.stringify(log)),
         plan(next) { plan = { ...NORMAL, ...next }; },
         refuse(times) { refusals = 0; refuseNext = times; },
+        failAcidStart(cause) { acidFailure = cause; },
+        failCooldown(cause) {
+            status = { ...REST, cause };
+            show('idle', 'errorTooHotForDescale');
+        },
         connection(next) { down = !next; },
         record(next) { record = { ...NO_RECORD, ...next }; },
         set(next, state, substate) {
