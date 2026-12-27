@@ -50,7 +50,10 @@ function bench({ status = IDLE, state = 'idle', idle = true } = {}) {
         writes: () => calls.filter(Array.isArray),
         timers: () => timers.length,
         name: () => store.screen().name,
-        says: (key) => store.screen().lines.some((l) => l.key === key),
+        says: (key) => {
+            const { alerts, cause, before, after } = store.screen();
+            return [...alerts, cause, ...before, ...after].some((l) => l?.key === key);
+        },
         is(value) { machine.set({ status: 'live', value: { state: value, substate: 'idle' }, receivedAt: 1 }); },
         async pass(ms) {
             const end = clock + ms;
@@ -116,26 +119,41 @@ describe('the reads', () => {
         assert.equal(b.world.stops, 0);
     });
 
-    test('a failed read keeps the screen, says the connection is lost, and then asks to continue', async () => {
-        const b = bench();
+    test('a short loss keeps the screen, and the page that ran the session goes on by itself', async () => {
+        for (const [step, prompt, name] of [[1, 1, SCREEN.PLAIN_WATER], [6, 4, SCREEN.FRESH_WATER]]) {
+            const b = bench();
+            b.store.open();
+            await b.pass(0);
+            await b.store.press(START);
+            b.world.status = { ...IDLE, step, prompt, promptNumber: 4, acidFlag: step > 2 };
+            await b.pass(1000);
+            assert.equal(b.name(), name);
+            assert.equal(b.store.screen().lost, false);
+            b.world.fail = true;
+            await b.pass(20000);
+            assert.equal(b.name(), name);
+            assert.equal(b.store.screen().lost, true);
+            b.world.fail = false;
+            await b.pass(1000);
+            assert.equal(b.store.screen().lost, false);
+            assert.equal(b.name(), name);
+            assert.equal(b.writes().length, 1);
+        }
+    });
+
+    test('a page that did not run the session asks to continue, also after a loss', async () => {
+        const b = bench({ status: { ...IDLE, step: 1, prompt: 1, promptNumber: 4 } });
         b.store.open();
         await b.pass(0);
-        await b.store.press(START);
-        b.world.status = { ...IDLE, step: 1, prompt: 1, promptNumber: 4 };
-        await b.pass(1000);
-        assert.equal(b.name(), SCREEN.PLAIN_WATER);
-        assert.equal(b.store.screen().lost, false);
+        assert.equal(b.name(), SCREEN.OPEN);
         b.world.fail = true;
         await b.pass(2000);
-        assert.equal(b.name(), SCREEN.PLAIN_WATER);
-        assert.equal(b.store.screen().lost, true);
         b.world.fail = false;
         await b.pass(1000);
-        assert.equal(b.store.screen().lost, false);
         assert.equal(b.name(), SCREEN.OPEN);
         await b.store.press(answer(ACTION.CONTINUE, 0));
         assert.equal(b.name(), SCREEN.PLAIN_WATER);
-        assert.deepEqual(b.writes().at(-1), ['postMachineDescaleCommand', { action: 8, promptNumber: 0 }]);
+        assert.deepEqual(b.writes(), [['postMachineDescaleCommand', { action: 8, promptNumber: 0 }]]);
     });
 });
 
@@ -158,13 +176,64 @@ describe('the record', () => {
         assert.equal(b.store.screen().last.text, 'Water flows better now.');
     });
 
+    test('a session that ends before the acid does not show the record of an earlier one', async () => {
+        for (const step of [1, 2]) {
+            const b = bench();
+            b.world.record = { result: 1, message: 1 };
+            b.store.open();
+            await b.pass(0);
+            await b.store.press(START);
+            b.world.status = { ...IDLE, step, prompt: 1, promptNumber: 4 };
+            await b.pass(2000);
+            b.world.status = { ...IDLE, cause: 31 };
+            await b.pass(2000);
+            assert.equal(b.name(), SCREEN.ENDED);
+            assert.equal(b.store.screen().heading.key, 'The descale ended');
+            assert.equal(b.says('You stopped the descale.'), true);
+            assert.equal(b.says('No acid went into the machine.'), true);
+            assert.equal(b.records(), 1);
+        }
+    });
+
+    test('the acid of one session does not count for the next one', async () => {
+        const b = bench();
+        b.world.record = { result: 1, message: 1 };
+        b.store.open();
+        await b.pass(0);
+        for (const step of [4, 1]) {
+            b.world.status = { ...IDLE, step, acidFlag: step > 2 };
+            await b.pass(1000);
+            b.world.status = IDLE;
+            await b.pass(1000);
+            assert.equal(b.store.screen().heading.key, step === 4 ? 'Descale complete' : 'The descale ended');
+        }
+    });
+
+    test('an end that happened out of sight makes no claim about acid', async () => {
+        const b = bench();
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 2, mode: 1 };
+        await b.pass(1000);
+        b.world.fail = true;
+        await b.pass(5000);
+        b.world.fail = false;
+        b.world.status = IDLE;
+        b.world.record = { result: 3, message: 0 };
+        await b.pass(2000);
+        assert.equal(b.says('No acid went into the machine.'), false);
+        assert.equal(b.name(), SCREEN.START);
+        assert.equal(b.store.screen().last.heading, 'The machine is unlocked');
+    });
+
     test('a page that saw no step shows the start screen with the last record', async () => {
         const b = bench();
         b.world.record = { result: 3, message: 0 };
         b.store.open();
         await b.pass(3000);
         assert.equal(b.name(), SCREEN.START);
-        assert.equal(b.store.screen().last.heading, 'The acid lock is cleared.');
+        assert.equal(b.store.screen().last.heading, 'The machine is unlocked');
         assert.equal(b.records(), 1);
     });
 });
@@ -187,6 +256,7 @@ describe('the presses', () => {
     });
 
     test('the same prompt number after 3 s is a refusal, and a new press or number clears it', async () => {
+        const TANK = 'Take the tank out, put it back, then press the button again.';
         const b = bench();
         b.store.open();
         await b.pass(0);
@@ -195,17 +265,17 @@ describe('the presses', () => {
         await b.pass(1000);
         await b.store.press(answer(1, 7));
         await b.pass(REFUSED_AFTER_MS - 1000);
-        assert.equal(b.says('The machine did not accept this.'), false);
+        assert.equal(b.says(TANK), false);
         await b.pass(2000);
-        assert.equal(b.says('The machine did not accept this.'), true);
-        assert.equal(b.says('After 3 tries the rinse counts as failed.'), true);
+        assert.equal(b.says(TANK), true);
+        assert.equal(b.says('3 failed tries count as a failed rinse.'), true);
         await b.store.press(answer(1, 7));
-        assert.equal(b.says('The machine did not accept this.'), false);
+        assert.equal(b.says(TANK), false);
         await b.pass(5000);
-        assert.equal(b.says('The machine did not accept this.'), true);
+        assert.equal(b.says(TANK), true);
         b.world.status = { ...b.world.status, promptNumber: 8 };
         await b.pass(1000);
-        assert.equal(b.says('The machine did not accept this.'), false);
+        assert.equal(b.says(TANK), false);
         assert.equal(REFUSED_AFTER_MS, 3000);
     });
 

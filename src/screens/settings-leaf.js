@@ -71,6 +71,7 @@ export class SettingsLeaf extends UiElement {
     static properties = {
         /** The leaf id, from `settings-nav.js`. */
         leafId: { type: String, attribute: 'leaf-id' },
+        captionless: { type: Boolean },
 
         /** The leaf's display name. Content, handed down; this element names nothing. */
         heading: { type: String },
@@ -180,6 +181,7 @@ export class SettingsLeaf extends UiElement {
     constructor() {
         super();
         this.leafId = '';
+        this.captionless = false;
         this.heading = '';
         this.eyebrow = '';
         this.model = null;
@@ -266,7 +268,7 @@ export class SettingsLeaf extends UiElement {
         const rows = this.model ? this.model.rows(this.leafId) : [];
         const note = this.model ? this.model.note(this.leafId) : null;
 
-        const desc = leafDescription(this.leafId);
+        const desc = this.captionless ? '' : leafDescription(this.leafId);
         const restorable = this.model?.restorableRows?.(this.leafId)?.length ?? 0;
         /* THE PAGE'S OWN ACTION, if it has one. A registry lookup, not a branch: a leaf
          * gains one by being named in `LEAF_ACTIONS`, and this element still knows nothing

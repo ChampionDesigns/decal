@@ -14,11 +14,23 @@ const status = (over = {}) => readDescaleStatus({
 const screenOf = (over = {}, more = {}) => descaleScreen({
     status: status(over), machineState: 'idle', owned: true, ...more,
 });
-const keys = (screen) => screen.lines.map((line) => line.key);
+const keys = (lines) => lines.map((line) => line.key);
 const buttons = (screen) => screen.buttons.map(({ label, command }) => [label, command]);
-const confirm = (action, promptNumber) => ({ kind: COMMAND.CONFIRM, action, promptNumber });
+const confirm = (action, promptNumber = 17) => ({ kind: COMMAND.CONFIRM, action, promptNumber });
 const start = (phase) => ({ kind: COMMAND.START, phase });
 const STOP = { kind: COMMAND.STOP };
+const END = ['End the descale', STOP];
+const STOP_RINSE = ['Stop and rinse', STOP];
+const words = (screen) => ({
+    name: screen.name,
+    stage: screen.stage,
+    heading: screen.heading.key,
+    cause: screen.cause?.key ?? null,
+    before: keys(screen.before),
+    steps: keys(screen.steps),
+    after: keys(screen.after),
+    buttons: buttons(screen),
+});
 
 test('the machine and its capability pick the page', () => {
     assert.equal(descalePage('de1', false), DESCALE_PAGE.PLAIN);
@@ -28,103 +40,226 @@ test('the machine and its capability pick the page', () => {
     assert.equal(descalePage(null, false), DESCALE_PAGE.WAITING);
 });
 
+const AUTO_RINSE = 'If you wait too long, the machine goes to the rinse by itself.';
+const ACID_STEPS = [
+    'Put the steam wand in the open jug. Keep the end of the wand near the top, so that it stays above the liquid.',
+    'Take the tank out and empty it.',
+    'In the second container, mix 75 g of citric acid into 1.5 L of cold water. Stir until it is clear.',
+    'Pour the mix into the tank and put the tank back.',
+];
+const PROMPTS = [
+    ['plain water', { step: 1, prompt: 1 }, {
+        name: SCREEN.PLAIN_WATER, stage: 1, heading: 'Fill the tank with plain water',
+        steps: [
+            'Take out the portafilter and all cups.',
+            'Empty the drip tray and put it back.',
+            'Put the steam wand in the open, empty 2 L jug, near the top. Leave the tip on the wand.',
+            'Take the tank out, fill it with plain water and put it back. Do not add acid yet.',
+        ],
+        after: ['Warning: Very hot water and steam come out of the wand and the group after you press Start the cool-down.'],
+        buttons: [['Start the cool-down', confirm(1)], END],
+    }],
+    ['the first acid', { step: 3, prompt: 2 }, {
+        name: SCREEN.ACID_IN, stage: 2, heading: 'Fill the tank with the acid mix',
+        steps: ['Empty the jug and the drip tray and put them back. The water can be hot.', ...ACID_STEPS],
+        buttons: [['Start the acid pass', confirm(2)], STOP_RINSE],
+    }],
+    ['more acid', { step: 3, prompt: 2, acidFlag: true, passes: 1, exposure: 40 }, {
+        name: SCREEN.ACID_IN, stage: 2, heading: 'Fill the tank with the acid mix',
+        steps: ['Empty the jug and the drip tray and put them back. They have acid in them.', ...ACID_STEPS],
+        after: [AUTO_RINSE],
+        buttons: [['Start the acid pass', confirm(2)], STOP_RINSE],
+    }],
+    ['a second pass', { step: 5, prompt: 3, acidFlag: true, passes: 1 }, {
+        name: SCREEN.PASS_OFFER, stage: 3, heading: 'Some limescale is left',
+        before: ['A second pass with fresh acid can remove more. It takes about 35 min and 75 g of citric acid.', AUTO_RINSE],
+        buttons: [['Add fresh acid for a second pass', confirm(3)], ['Finish and rinse', confirm(4)]],
+    }],
+    ['another pass', { step: 5, prompt: 3, acidFlag: true, passes: 2 }, {
+        name: SCREEN.PASS_OFFER, stage: 3, heading: 'Some limescale is left',
+        before: ['Another pass with fresh acid can remove more. It takes about 35 min and 75 g of citric acid.', AUTO_RINSE],
+        buttons: [['Add fresh acid for another pass', confirm(3)], ['Finish and rinse', confirm(4)]],
+    }],
+    ['fresh water after acid', { step: 6, prompt: 4, acidFlag: true, exposure: 40, cause: 29 }, {
+        name: SCREEN.FRESH_WATER, stage: 4, heading: 'Fill the tank with fresh water', cause: CAUSE_WORDS[29],
+        steps: [
+            'Empty the jug and the drip tray and put them back. They have acid in them.',
+            'Put the steam wand in the open jug, near the top.',
+            'Take the tank out. Pour out the acid and rinse the tank.',
+            'Fill the tank with fresh water and put it back.',
+        ],
+        buttons: [['Start the rinse', confirm(1)]],
+    }],
+    ['fresh water before any acid', { step: 6, prompt: 4, exposure: 0, cause: 31 }, {
+        name: SCREEN.FRESH_WATER, stage: 4, heading: 'Fill the tank with fresh water', cause: CAUSE_WORDS[31],
+        before: ['No acid went into the machine, so it does not need a rinse.'],
+        steps: [
+            'Empty the jug and the drip tray and put the drip tray back.',
+            'Take the tank out. Pour out the acid and rinse the tank.',
+            'Fill the tank with fresh water and put it back.',
+        ],
+        buttons: [['Finish the descale', confirm(1)]],
+    }],
+    ['the last water', { step: 8, prompt: 5, acidFlag: true }, {
+        name: SCREEN.FINAL_WATER, stage: 5, heading: 'Change the water one last time',
+        steps: [
+            'Empty the jug and the drip tray. Put the drip tray back.',
+            'Take the tank out and pour out the water.',
+            'Fill the tank with fresh water and put it back.',
+        ],
+        after: ['No more water comes out after this.'],
+        buttons: [['Finish the descale', confirm(1)]],
+    }],
+    ['the failed rinse', { step: 10, prompt: 6, acidFlag: true, cause: 12 }, {
+        name: SCREEN.RINSE_FAILED, stage: null, heading: 'The rinse did not finish', cause: CAUSE_WORDS[12],
+        before: ['Acid can still be in the machine. It makes no drinks until the rinse is done.'],
+        buttons: [['Try the rinse again', confirm(1)], ['Unlock the machine without a rinse', confirm(5)]],
+    }],
+    ['the unlock question', { step: 10, prompt: 7, acidFlag: true }, {
+        name: SCREEN.CLEAR_WARNING, stage: null, heading: 'Unlock the machine without a rinse?',
+        before: [
+            'Acid can still be in the machine. It can dry in a hot heater and block it.',
+            'Acid and metal can be in the first water. Do not drink it.',
+        ],
+        buttons: [['Go back to the rinse', confirm(1)], ['Unlock anyway', confirm(6)]],
+    }],
+    ...[1, 2].map((step) => [`the tank at step ${step}`, { step, prompt: 8 }, {
+        name: SCREEN.CHECK_TANK, stage: null, heading: 'Check the tank',
+        steps: ['Take the tank out. If the level is low, fill it with plain water.', 'Put the tank back.'],
+        after: ['The machine continues by itself when the tank is back.'],
+        buttons: [END],
+    }]),
+    ...[3, 4, 5].map((step) => [`the tank at step ${step}`, { step, prompt: 8, acidFlag: true }, {
+        name: SCREEN.CHECK_TANK, stage: null, heading: 'Check the tank',
+        steps: [
+            'Take the tank out. If the level is low, mix 50 g of citric acid into 1 L of cold water in the second container and add it.',
+            'Put the tank back.',
+        ],
+        after: ['The machine continues by itself when the tank is back.'],
+        buttons: [STOP_RINSE],
+    }]),
+    ...[6, 7, 8].map((step) => [`the tank at step ${step}`, { step, prompt: 8, acidFlag: true }, {
+        name: SCREEN.CHECK_TANK, stage: null, heading: 'Check the tank',
+        steps: [
+            'Empty the jug and the drip tray and put them back.',
+            'Put the steam wand in the open jug, near the top.',
+            'Take the tank out, fill it with fresh water and put it back. The rinse starts again from the beginning.',
+        ],
+        after: ['The machine continues by itself when the tank is back.'],
+        buttons: [],
+    }]),
+];
+
 describe('the screen for each status', () => {
+    const REMOVES = 'Removes limescale from the inside of the machine. The machine measures the limescale and picks the program.';
+
     test('no session shows the start screen, its list and one start', () => {
         const screen = screenOf();
-        assert.equal(screen.name, SCREEN.START);
-        assert.equal(screen.heading.key, 'Descale the machine');
+        assert.deepEqual(words(screen), {
+            name: SCREEN.START, stage: null, heading: 'Descale the machine', cause: null,
+            before: [
+                REMOVES,
+                'Routine: about 1 hour. Deep: about 1 hour 20 min, and about 35 min for each extra pass.',
+                'Stay near the machine. You fill the tank 4 times, and one more time for each extra pass.',
+            ],
+            steps: [], after: [], buttons: [['Start', start('cooldown')]],
+        });
         assert.deepEqual(screen.needs, [
-            '75 g of citric acid', 'A jug of 2 L or more', 'Water for 4 tank fills',
-            'Leave the tip on the steam wand',
+            '75 g of citric acid for each pass', 'A kitchen scale', 'An open jug of 2 L or more for the steam wand',
+            'A second container of 2 L or more to mix the acid',
         ]);
-        assert.deepEqual(buttons(screen), [['Start', start('cooldown')]]);
     });
 
-    const PROMPTS = [
-        [1, 1, SCREEN.PLAIN_WATER, 'Fill the tank with plain water', [['Water is in', confirm(1, 17)]]],
-        [3, 2, SCREEN.ACID_IN, 'Fill the tank with acid', [['Acid is in', confirm(2, 17)], ['Stop', STOP]]],
-        [5, 3, SCREEN.PASS_OFFER, 'Some scale is left',
-            [['Add fresh acid', confirm(3, 17)], ['Finish and rinse', confirm(4, 17)]]],
-        [6, 4, SCREEN.FRESH_WATER, 'Fill the tank with fresh water', [['Fresh water is in', confirm(1, 17)]]],
-        [8, 5, SCREEN.FINAL_WATER, 'Change the water one more time', [['Fresh water is in', confirm(1, 17)]]],
-        [10, 6, SCREEN.RINSE_FAILED, 'The rinse did not finish',
-            [['Try the rinse again', confirm(1, 17)], ['Clear the acid lock', confirm(5, 17)]]],
-        [10, 7, SCREEN.CLEAR_WARNING, 'Clear the acid lock?',
-            [['Back to the rinse', confirm(1, 17)], ['Clear the lock', confirm(6, 17)]]],
-        [7, 8, SCREEN.CHECK_TANK, 'Check the tank', []],
-    ];
-    for (const [step, prompt, name, heading, wanted] of PROMPTS) {
+    for (const [title, over, wanted] of PROMPTS) {
         for (const machineState of ['idle', 'needsWater', 'busy', 'descaling', null]) {
-            test(`prompt ${prompt} in ${machineState} shows ${name} and answers with its own number`, () => {
-                const screen = screenOf({ step, prompt, promptNumber: 17, acidFlag: step > 2 }, { machineState });
-                assert.equal(screen.name, name);
-                assert.equal(screen.heading.key, heading);
-                assert.deepEqual(buttons(screen), step > 2 ? wanted : [...wanted, ['End the descale', STOP]]);
-                assert.equal(screen.buttons.filter((b) => b.kind === BUTTON.MAIN).length, wanted.length ? 1 : 0);
+            test(`the prompt for ${title} in ${machineState} has its own words and answers with its own number`, () => {
+                const screen = screenOf({ promptNumber: 17, ...over }, { machineState });
+                assert.deepEqual(words(screen), { cause: null, before: [], steps: [], after: [], ...wanted });
+                assert.equal(screen.buttons.filter((b) => b.kind === BUTTON.MAIN).length,
+                    over.prompt === 8 ? 0 : 1);
             });
         }
     }
 
-    test('each screen of an open session ends with End the descale while no acid is in', () => {
-        const END = ['End the descale', STOP];
-        for (const [step, prompt, , , wanted] of PROMPTS) {
-            const got = buttons(screenOf({ step, prompt, promptNumber: 17 }));
-            assert.deepEqual(got, [...wanted.filter(([label]) => label !== 'Stop'), END], `prompt ${prompt}`);
-        }
-        for (const step of [1, 2, 3, 4, 5, 6, 7, 8, 14]) {
-            assert.deepEqual(buttons(screenOf({ step }, { machineState: 'descaling' })), [END], `step ${step}`);
-        }
-        assert.deepEqual(buttons(screenOf({ step: 1 }, { owned: false })).at(-1), END);
-        assert.equal(buttons(screenOf()).length, 1);
-        assert.equal(buttons(screenOf({}, { ended: true })).length, 1);
+    test('an exposure that the machine does not give keeps the rinse', () => {
+        const screen = screenOf({ step: 6, prompt: 4, promptNumber: 17, exposure: null });
+        assert.deepEqual(buttons(screen), [['Start the rinse', confirm(1)]]);
     });
 
-    test('the clear is the destructive button and the way back is the main one', () => {
+    test('the unlock is the destructive button and the way back is the main one', () => {
         const screen = screenOf({ step: 10, prompt: 7, promptNumber: 4, acidFlag: true });
         assert.deepEqual(screen.buttons.map((b) => b.kind), [BUTTON.MAIN, BUTTON.DANGER]);
     });
 
-    const RUNNING = [
-        [1, 'cooldown', SCREEN.COOLING, 'Cooling and checking the machine', 'End the descale'],
-        [2, 'cooldown', SCREEN.COOLING, 'Cooling and checking the machine', 'End the descale'],
-        [3, 'descaling', SCREEN.DESCALING, 'Descaling', 'Stop'],
-        [4, 'descaling', SCREEN.DESCALING, 'Descaling', 'Stop'],
-        [5, 'descaling', SCREEN.DESCALING, 'Descaling', 'Stop'],
-        [6, 'waterPathRinse', SCREEN.RINSING, 'Rinsing', 'Stop'],
-        [7, 'waterPathRinse', SCREEN.RINSING, 'Rinsing', 'Stop'],
-        [8, 'waterPathRinse', SCREEN.RINSING, 'Rinsing', 'Stop'],
-    ];
-    for (const [step, machineState, name, heading, label] of RUNNING) {
-        test(`step ${step} without a prompt shows ${name}`, () => {
-            const screen = screenOf({ step, mode: 1, acidFlag: step > 2 }, { machineState });
-            assert.equal(screen.name, name);
-            assert.equal(screen.heading.key, heading);
-            assert.deepEqual(buttons(screen), [[label, STOP]]);
+    const COOLS = [SCREEN.COOLING, 1, 'The machine cools down', [
+        'This takes up to 20 min. Then the machine measures the limescale.',
+        'Very hot water and steam come out of the wand and the group. Do not touch them.',
+    ], 'End the descale'];
+    const acid = (time) => [SCREEN.DESCALING, 3, 'The acid removes the limescale', [
+        time, 'Acid comes out of the wand and the group.', 'Do not take the tank out. Keep the jug open.',
+    ], 'Stop and rinse'];
+    const RINSES = [SCREEN.RINSING, 4, 'The machine rinses', [
+        'This takes about 20 min.',
+        'Water comes out of the wand, the group and the hot water spout. Do not drink it.',
+        'Do not take the tank out.',
+    ], 'Stop the rinse'];
+    const SHORT = 'This takes about 25 min.';
+    const LONG = 'This takes about 35 min.';
+    for (const [over, machineState, [name, stage, heading, before, label]] of [
+        [{ step: 1 }, 'cooldown', COOLS],
+        [{ step: 2 }, 'cooldown', COOLS],
+        ...[3, 4, 5].map((step) => [{ step, mode: 1, passes: 1 }, 'descaling', acid(SHORT)]),
+        [{ step: 4, mode: 2, passes: 1 }, 'descaling', acid(LONG)],
+        [{ step: 4, mode: 1, passes: 2 }, 'descaling', acid(LONG)],
+        ...[6, 7, 8].map((step) => [{ step, mode: 1 }, 'waterPathRinse', RINSES]),
+    ]) {
+        test(`a running machine at ${JSON.stringify(over)} shows ${name}`, () => {
+            const screen = screenOf({ acidFlag: over.step > 2, ...over }, { machineState });
+            assert.deepEqual(words(screen), {
+                name, stage, heading, cause: null, before, steps: [], after: [], buttons: [[label, STOP]],
+            });
         });
     }
 
-    test('the end question names the rinse only when acid can be in the machine', () => {
-        const ask = (over, machineState) => screenOf(over, { machineState }).buttons.at(-1).ask;
-        assert.deepEqual(ask({ step: 1 }, 'cooldown'), { question: 'End the descale?', detail: null });
-        const after = {
-            question: 'Stop and rinse?', detail: 'The machine stops and then asks for fresh water.',
+    test('each stop asks the question of its own step', () => {
+        const ask = (over, machineState = 'idle') => screenOf(over, { machineState }).buttons.at(-1).ask;
+        const end = { question: 'End the descale?', detail: null, cancel: 'Continue the descale' };
+        const stop = {
+            question: 'Stop and rinse?',
+            detail: 'You cannot cancel now. The machine stops, then you fill the tank with fresh water for the rinse.',
+            cancel: 'Continue the descale',
         };
-        assert.deepEqual(ask({ step: 3, prompt: 2, promptNumber: 1, acidFlag: true }, 'idle'), after);
-        assert.deepEqual(ask({ step: 4, acidFlag: true }, 'descaling'), after);
-        assert.deepEqual(ask({ step: 7, acidFlag: true }, 'waterPathRinse'), after);
+        const rinse = {
+            question: 'Stop the rinse?',
+            detail: 'This counts as a failed rinse. You must start the rinse again before the machine makes drinks.',
+            cancel: 'Continue the rinse',
+        };
+        assert.deepEqual(ask({ step: 1, prompt: 1 }), end);
+        assert.deepEqual(ask({ step: 1 }, 'cooldown'), end);
+        assert.deepEqual(ask({ step: 2, mode: 1 }), end);
+        assert.deepEqual(ask({ step: 2, prompt: 8 }), end);
+        assert.deepEqual(ask({ step: 3, prompt: 2 }), stop);
+        assert.deepEqual(ask({ step: 4, acidFlag: true }, 'descaling'), stop);
+        assert.deepEqual(ask({ step: 4, prompt: 8, acidFlag: true }), stop);
+        assert.deepEqual(ask({ step: 7, acidFlag: true }, 'waterPathRinse'), rinse);
     });
 
     for (const [mode, heading, time] of [
-        [1, 'The machine picked Routine', 'About 1 hour.'],
-        [2, 'The machine picked Deep', 'About 1 hour 20 min, and about 35 min for each extra pass.'],
+        [1, 'Your machine needs the Routine program', 'About 1 hour in total.'],
+        [2, 'Your machine needs the Deep program',
+            'About 1 hour 20 min in total, and about 35 min for each extra pass.'],
     ]) {
         for (const machineState of ['idle', 'needsWater', 'busy']) {
             test(`step 2 after the check in ${machineState} offers the acid for mode ${mode}`, () => {
-                const screen = screenOf({ step: 2, mode }, { machineState });
-                assert.equal(screen.name, SCREEN.PICKED);
-                assert.equal(screen.heading.key, heading);
-                assert.deepEqual(keys(screen), [time, 'Continue in the next 30 minutes.']);
-                assert.deepEqual(buttons(screen), [['Continue', start('acid')], ['End the descale', STOP]]);
+                assert.deepEqual(words(screenOf({ step: 2, mode }, { machineState })), {
+                    name: SCREEN.PICKED, stage: 1, heading, cause: null,
+                    before: [
+                        time,
+                        'The acid is next. After you continue, you cannot cancel: the machine must rinse before it makes drinks again.',
+                        'Continue in the next 30 min, or you must start again.',
+                    ],
+                    steps: [], after: [], buttons: [['Continue', start('acid')], END],
+                });
             });
         }
     }
@@ -137,9 +272,11 @@ describe('the screen for each status', () => {
         for (const step of [0, 4, 7, 10]) {
             test(`acid without a prompt at step ${step} in ${machineState} offers the rinse`, () => {
                 const screen = screenOf({ step, acidFlag: true, cause: 32 }, { machineState, owned: false });
-                assert.equal(screen.name, SCREEN.UNFINISHED);
-                assert.ok(keys(screen).includes(CAUSE_WORDS[32]));
-                assert.deepEqual(buttons(screen), [['Start the rinse', start('rinse')]]);
+                assert.deepEqual(words(screen), {
+                    name: SCREEN.UNFINISHED, stage: null, heading: 'The descale did not finish', cause: CAUSE_WORDS[32],
+                    before: ['Acid can still be in the machine. It makes no drinks until it is rinsed.'],
+                    steps: [], after: [], buttons: [['Go to the rinse', start('rinse')]],
+                });
             });
         }
     }
@@ -161,20 +298,21 @@ describe('the screen for each status', () => {
             { step: 10, prompt: 6, promptNumber: 9, acidFlag: true },
         ]) {
             const screen = screenOf(over, { machineState: over.step === 1 ? 'cooldown' : 'idle', owned: false });
-            assert.equal(screen.name, SCREEN.OPEN);
-            assert.deepEqual(keys(screen), ['The machine waits for the next step.']);
-            assert.deepEqual(buttons(screen)[0], ['Continue on this tablet', confirm(ACTION.CONTINUE, 0)]);
-            assert.equal(screen.buttons.length, over.acidFlag ? 1 : 2);
+            assert.deepEqual(words(screen), {
+                name: SCREEN.OPEN, stage: null, heading: 'A descale is in progress', cause: null,
+                before: ['It started on another screen. You can continue it here.'],
+                steps: [], after: [], buttons: [['Continue on this tablet', confirm(ACTION.CONTINUE, 0)]],
+            });
         }
     });
 
     test('an unknown prompt and an unknown step keep a way to stop and guess no answer', () => {
         const prompt = screenOf({ step: 4, prompt: 9, promptNumber: 3, acidFlag: true }, { machineState: 'descaling' });
         assert.equal(prompt.name, SCREEN.UNKNOWN);
-        assert.deepEqual(buttons(prompt), [['Stop', STOP]]);
+        assert.deepEqual(buttons(prompt), [STOP_RINSE]);
         const step = screenOf({ step: 14 }, { machineState: 'descaling' });
         assert.equal(step.name, SCREEN.UNKNOWN);
-        assert.deepEqual(buttons(step), [['End the descale', STOP]]);
+        assert.deepEqual(buttons(step), [END]);
     });
 
     test('no answer yet shows no button', () => {
@@ -186,97 +324,120 @@ describe('the screen for each status', () => {
 
 describe('progress and time', () => {
     test('a number gives a bar and null gives none', () => {
-        assert.equal(screenOf({ step: 4, progress: 0.25, acidFlag: true }, { machineState: 'descaling' }).progress, 0.25);
-        assert.equal(screenOf({ step: 4, progress: 0, acidFlag: true }, { machineState: 'descaling' }).progress, 0);
-        assert.equal(screenOf({ step: 4, acidFlag: true }, { machineState: 'descaling' }).progress, null);
+        const at = (over) => screenOf({ step: 4, acidFlag: true, ...over }, { machineState: 'descaling' }).progress;
+        assert.equal(at({ progress: 25 }), 25);
+        assert.equal(at({ progress: 0 }), 0);
+        assert.equal(at({}), null);
     });
-    test('the acid time shows only at the two acid prompts, and only as a number', () => {
-        const at = (over, more = {}) => screenOf({ promptNumber: 3, acidFlag: true, minutesLeft: 150, ...over }, more)
-            .lines.filter((line) => line.params?.n === 150);
-        const wanted = [{ key: 'Do this in the next {n} min.', params: { n: 150 } }];
-        assert.deepEqual(at({ step: 3, prompt: 2 }), wanted);
-        assert.deepEqual(at({ step: 5, prompt: 3 }), wanted);
-        for (const [step, prompt] of [[6, 4], [8, 5], [10, 6], [10, 7], [7, 8]]) {
-            assert.deepEqual(at({ step, prompt }), [], `prompt ${prompt}`);
+    test('the minutes that the machine counts change no screen', () => {
+        for (const [, over] of [...PROMPTS, ['', { step: 4, acidFlag: true }], ['', { step: 2, mode: 2 }]]) {
+            const at = (minutesLeft) => screenOf({ promptNumber: 17, ...over, minutesLeft });
+            assert.deepEqual(at(150), at(null));
         }
-        assert.deepEqual(at({ step: 4 }, { machineState: 'descaling' }), []);
-        assert.deepEqual(at({ step: 7 }, { machineState: 'waterPathRinse' }), []);
-        assert.deepEqual(at({ step: 3, prompt: 2 }, { owned: false }), []);
-        assert.equal(keys(screenOf({ step: 3, prompt: 2, promptNumber: 3 })).length, 1);
     });
 });
 
 describe('causes and levels', () => {
-    const KNOWN = [...Array.from({ length: 13 }, (_, i) => i + 1), ...Array.from({ length: 14 }, (_, i) => i + 20)];
-    for (const cause of KNOWN) {
+    const WORDS = {
+        1: 'This app is too old. Update the app.',
+        2: 'The machine is too hot. Let it cool down, then try again.',
+        3: 'Acid can still be in the machine. Rinse it first.',
+        4: 'The tank is out. Put it back.',
+        5: 'The water level is low. Fill the tank.',
+        6: 'The machine has no mains power. Check the front switch.',
+        7: 'The pump is busy or needs a setup. Wait, then try again.',
+        8: 'The machine has a fault. Clear it first.',
+        9: 'A firmware update waits. Finish the update first.',
+        10: 'The machine could not save its progress. Try again.',
+        11: 'The cool-down is missing or too long ago. Start the descale again.',
+        12: 'No water flows. Check the tank and the steam wand.',
+        13: 'The machine is still too warm. Start the descale again.',
+        20: 'The pressure went too high.',
+        21: 'Water cannot flow through a part of the machine.',
+        22: 'The machine got too warm with acid in it.',
+        23: 'A temperature sensor does not work.',
+        24: 'A pressure sensor does not work.',
+        25: 'A valve does not work.',
+        26: 'The pump does not work.',
+        27: 'A heater did not switch off. Turn the machine off at the wall.',
+        28: 'A step took too long.',
+        29: 'The time for the acid pass ended.',
+        30: 'The descale took more than 3 hours, so the machine stopped it.',
+        31: 'You stopped the descale.',
+        32: 'The machine lost power or started again.',
+        33: 'An old app asked for a descale. Update the app.',
+    };
+    for (const [cause, text] of Object.entries(WORDS)) {
         test(`cause ${cause} has its own words`, () => {
-            assert.equal(typeof CAUSE_WORDS[cause], 'string');
-            assert.deepEqual(screenOf({ cause }).lines[0], { key: CAUSE_WORDS[cause] });
+            assert.deepEqual(screenOf({ cause: Number(cause) }).cause, { key: text });
         });
     }
-    test('there is no other cause, and no two causes share a sentence', () => {
-        assert.deepEqual(Object.keys(CAUSE_WORDS).map(Number), KNOWN);
-        assert.equal(new Set(Object.values(CAUSE_WORDS)).size, KNOWN.length);
-    });
+    test('there is no other cause', () => assert.deepEqual({ ...CAUSE_WORDS }, WORDS));
     test('an unknown cause shows its number and no cause shows nothing', () => {
-        assert.deepEqual(screenOf({ cause: 77 }).lines[0], { key: 'Cause {n}', params: { n: 77 } });
-        assert.equal(screenOf({ cause: 0 }).lines.length, 1);
-        assert.ok(keys(screenOf({ step: 10, prompt: 6, promptNumber: 1, acidFlag: true, cause: 77 })).includes('Cause {n}'));
+        const unknown = { key: 'Cause {n}', params: { n: 77 } };
+        assert.deepEqual(screenOf({ cause: 77 }).cause, unknown);
+        assert.equal(screenOf({ cause: 0 }).cause, null);
+        assert.deepEqual(screenOf({ step: 10, prompt: 6, promptNumber: 1, acidFlag: true, cause: 77 }).cause, unknown);
     });
 
     const failed = (recommendedLevel, step = 10) => screenOf({
         step, prompt: 6, promptNumber: 5, acidFlag: true, cause: 12, recommendedLevel,
     });
-    test('level 1 adds nothing', () => assert.deepEqual(keys(failed(1)), [CAUSE_WORDS[12]]));
+    test('level 1 adds nothing', () => assert.equal(failed(1).before.length, 1));
     test('level 2 names support, and the extra rinse only in the hold', () => {
-        assert.deepEqual(keys(failed(2)), [CAUSE_WORDS[12], 'Contact support and tell them this cause.']);
+        assert.equal(failed(2).before.at(-1).key, 'Contact support and tell them the reason above.');
         assert.deepEqual(buttons(failed(2)).at(-1), ['Support allowed one more rinse', confirm(7, 0)]);
         assert.equal(failed(2, 7).buttons.length, 2);
     });
     test('level 3 names a service visit and hides no button', () => {
-        assert.deepEqual(keys(failed(3)), [CAUSE_WORDS[12], 'Do not use the machine. It needs a service visit.']);
+        assert.equal(failed(3).before.at(-1).key, 'Do not use the machine. It needs a service visit.');
         assert.equal(failed(3).buttons.length, 2);
     });
 });
 
 describe('refusals', () => {
-    const REFUSED = 'The machine did not accept this.';
-    const TANK = 'Take the tank out, fill it and put it back.';
-    const THREE = 'After 3 tries the rinse counts as failed.';
-    const at = (over) => keys(screenOf({ promptNumber: 3, ...over }, { refused: REFUSAL.CONFIRM }));
+    const ACID = 'Take the tank out and check the level: it needs 1.5 L of acid mix. Put the tank back, then press the button again.';
+    const TANK = 'Take the tank out, put it back, then press the button again.';
+    const LOW = 'The water level is too low. Fill the tank, then press the button again.';
+    const NO_MORE = 'The machine does not permit one more rinse now. Turn it off and on, then start the rinse again.';
+    const THREE = '3 failed tries count as a failed rinse.';
+    const at = (over, refusedAction = 1) => screenOf({ promptNumber: 3, ...over }, { refused: REFUSAL.CONFIRM, refusedAction });
 
-    test('a refused confirm says so and gives the tank as the remedy', () => {
-        const got = at({ step: 1, prompt: 1 });
-        assert.ok(got.includes(REFUSED) && got.includes(TANK) && !got.includes(THREE));
+    for (const [title, over, action, alerts] of [
+        ['the acid', { step: 3, prompt: 2 }, 2, [ACID]],
+        ['the acid with a cause', { step: 3, prompt: 2, cause: 5 }, 2, [ACID]],
+        ['the plain water with cause 4', { step: 1, prompt: 1, cause: 4 }, 1, [TANK]],
+        ['the plain water with cause 5', { step: 1, prompt: 1, cause: 5 }, 1, [LOW]],
+        ['the plain water with another cause', { step: 1, prompt: 1, cause: 7 }, 1, [CAUSE_WORDS[7]]],
+        ['the plain water with no cause', { step: 1, prompt: 1 }, 1, [TANK]],
+        ['the fresh water', { step: 6, prompt: 4, exposure: 40, cause: 31 }, 1, [TANK, THREE]],
+        ['the fresh water with cause 5', { step: 6, prompt: 4, exposure: 40, cause: 5 }, 1, [LOW, THREE]],
+        ['the last water', { step: 8, prompt: 5 }, 1, [TANK, THREE]],
+        ['one more rinse', { step: 10, prompt: 6, cause: 12 }, 1, [NO_MORE]],
+        ['the unlock', { step: 10, prompt: 6, cause: 12 }, 5, [TANK]],
+    ]) {
+        test(`a refused button for ${title} says what to do next`, () => {
+            assert.deepEqual(keys(at(over, action).alerts), alerts);
+        });
+    }
+    test('a tank cause is said one time, but the failed rinse keeps its reason', () => {
+        assert.equal(at({ step: 6, prompt: 4, exposure: 40, cause: 5 }).cause, null);
+        assert.equal(at({ step: 6, prompt: 4, exposure: 40, cause: 31 }).cause.key, CAUSE_WORDS[31]);
+        assert.equal(at({ step: 10, prompt: 6, cause: 5 }).cause.key, CAUSE_WORDS[5]);
     });
-    test('the tank causes replace the general remedy', () => {
-        for (const cause of [4, 5]) {
-            const got = at({ step: 1, prompt: 1, cause });
-            assert.ok(got.includes(CAUSE_WORDS[cause]) && !got.includes(TANK));
-        }
-        assert.ok(at({ step: 1, prompt: 1, cause: 12 }).includes(TANK));
-    });
-    test('the rinse prompts name the three tries', () => {
-        assert.ok(at({ step: 6, prompt: 4, acidFlag: true }).includes(THREE));
-        assert.ok(at({ step: 8, prompt: 5, acidFlag: true }).includes(THREE));
-    });
-    test('a stop or a start that fails has no tank remedy', () => {
-        const got = keys(screenOf({ step: 3, prompt: 2, promptNumber: 3, acidFlag: true }, { refused: REFUSAL.COMMAND }));
-        assert.ok(got.includes(REFUSED) && !got.includes(TANK));
-    });
-    test('a cause is said one time', () => {
-        const got = at({ step: 10, prompt: 6, acidFlag: true, cause: 4 });
-        assert.equal(got.filter((key) => key === CAUSE_WORDS[4]).length, 1);
+    test('a stop or a start that the app refuses says only that', () => {
+        const got = screenOf({ step: 3, prompt: 2, promptNumber: 3 }, { refused: REFUSAL.COMMAND });
+        assert.deepEqual(keys(got.alerts), ['The machine did not accept this.']);
     });
     test('a refusal takes no button away', () => {
         const over = { step: 6, prompt: 4, promptNumber: 3, acidFlag: true, cause: 5, recommendedLevel: 3 };
         assert.deepEqual(screenOf(over, { refused: REFUSAL.CONFIRM }).buttons, screenOf(over).buttons);
     });
     test('a refused start shows the cause, and too hot counts as a cause', () => {
-        const cause = screenOf({ cause: 9 });
-        assert.equal(cause.name, SCREEN.START);
-        assert.ok(keys(cause).includes(CAUSE_WORDS[9]));
-        assert.ok(keys(screenOf({}, { substate: 'errorTooHotForDescale' })).includes(CAUSE_WORDS[2]));
+        const got = screenOf({ cause: 9 });
+        assert.equal(got.name, SCREEN.START);
+        assert.equal(got.cause.key, CAUSE_WORDS[9]);
+        assert.equal(screenOf({}, { substate: 'errorTooHotForDescale' }).cause.key, CAUSE_WORDS[2]);
     });
     test('the lost connection keeps the screen and its buttons', () => {
         const over = { step: 6, prompt: 4, promptNumber: 3, acidFlag: true };
@@ -289,29 +450,38 @@ describe('refusals', () => {
 
 describe('the record', () => {
     const record = (over) => readDescaleRecord({ result: 1, message: 0, ...over });
-    for (const [over, heading, text] of [
-        [{ message: 0 }, 'Descale complete', null],
-        [{ message: 1 }, 'Descale complete', 'Water flows better now.'],
-        [{ message: 2 }, 'Descale complete', 'No measurable change in the flow.'],
-        [{ message: 3 }, 'Descale complete', 'Some scale is still there. Contact support.'],
-        [{ result: 2, message: 3 }, 'The descale ended before any acid went in.', 'The machine is ready.'],
-        [{ result: 3 }, 'The acid lock is cleared.', null],
-        [{ result: 9 }, 'The descale ended.', null],
+    const READY = 'The machine is ready to use.';
+    const LEFT = 'Some limescale is still there. You can use the machine, but contact support.';
+    const UNLOCKED = 'The rinse was not completed. Do not drink the first water.';
+    for (const [over, heading, lines, last] of [
+        [{ message: 0 }, 'Descale complete', [READY], null],
+        [{ message: 1 }, 'Descale complete', [READY, 'Water flows better now.'], 'Water flows better now.'],
+        [{ message: 2 }, 'Descale complete', [READY, 'The flow did not change.'], 'The flow did not change.'],
+        [{ message: 3 }, 'Descale complete', [LEFT], LEFT],
+        [{ result: 2, message: 3 }, 'The descale ended', ['No acid went into the machine. It is ready to use.'], null],
+        [{ result: 3 }, 'The machine is unlocked', [UNLOCKED], UNLOCKED],
+        [{ result: 9 }, 'The descale ended', [], null],
     ]) {
         test(`${JSON.stringify(over)} reads ${heading}`, () => {
-            assert.deepEqual(screenOf({}, { record: record(over) }).last, { heading, text });
-            const screen = screenOf({}, { ended: true, record: record(over) });
-            assert.equal(screen.name, SCREEN.ENDED);
-            assert.equal(screen.heading.key, heading);
-            assert.deepEqual(buttons(screen), [['Done', { kind: COMMAND.DONE }]]);
+            assert.deepEqual(screenOf({}, { record: record(over) }).last, { heading, text: last });
+            assert.deepEqual(words(screenOf({}, { ended: true, acidSeen: true, record: record(over) })), {
+                name: SCREEN.ENDED, stage: null, heading, cause: null, before: lines, steps: [], after: [],
+                buttons: [['Done', { kind: COMMAND.DONE }]],
+            });
         });
     }
-    test('an end without a readable record is still an end', () => {
-        assert.equal(screenOf({}, { ended: true, record: null }).heading.key, 'The descale ended.');
+    test('an end before the acid shows its cause and never the record of an earlier session', () => {
+        const got = words(screenOf({ cause: 31 }, { ended: true, acidSeen: false, record: record({ message: 1 }) }));
+        assert.equal(got.heading, 'The descale ended');
+        assert.equal(got.cause, CAUSE_WORDS[31]);
+        assert.deepEqual(got.before, ['No acid went into the machine.']);
     });
-    test('the start screen carries the last record, and none when there is none', () => {
-        assert.deepEqual(screenOf({}, { record: record({ message: 1 }) }).last,
-            { heading: 'Descale complete', text: 'Water flows better now.' });
+    test('an end without a readable record is still an end, and claims nothing about acid', () => {
+        const got = words(screenOf({}, { ended: true, acidSeen: true, record: null }));
+        assert.equal(got.heading, 'The descale ended');
+        assert.deepEqual(got.before, []);
+    });
+    test('the start screen has no last result when there is none', () => {
         assert.equal(screenOf({}, { record: record({ result: 0, message: null }) }).last, null);
     });
 });

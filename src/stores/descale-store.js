@@ -3,7 +3,8 @@ import { createStore } from './store.js';
 import { valueOf } from './feed-store.js';
 import { freshnessOf, READING_FRESHNESS } from '../lib/feed-freshness.js';
 import {
-    ACTION, COMMAND, PHASE, REFUSAL, descaleScreen, isDescaleOver, readDescaleRecord, readDescaleStatus,
+    ACTION, COMMAND, PHASE, REFUSAL, descaleScreen, isDescaleOver, isAcidStep, readDescaleRecord,
+    readDescaleStatus,
 } from '../lib/descale.js';
 
 export const READ_EVERY_MS = 1000;
@@ -19,9 +20,11 @@ const EMPTY = Object.freeze({
     settling: false,
     rinseAsked: false,
     refused: null,
+    refusedAction: null,
     sending: false,
     lost: false,
     ended: false,
+    acidSeen: false,
     record: null,
 });
 
@@ -62,7 +65,10 @@ export function createDescaleStore({
 
     const leaveEnd = () => {
         sawSession = false;
-        patch({ ended: false });
+        patch({ ended: false, acidSeen: false });
+    };
+    const missEnd = () => {
+        if (!store.get().acidSeen && !store.get().ended) sawSession = false;
     };
     const patch = (next) => store.set({ ...store.get(), ...next });
 
@@ -90,16 +96,20 @@ export function createDescaleStore({
         const age = sent ? now() - sent.at : Infinity;
         const next = { settling: age < REFUSED_AFTER_MS, refused: current.refused };
         const over = isDescaleOver(status);
-        if (current.lost) next.owned = false;
         if (!next.settling) next.rinseAsked = false;
         if (current.status && (current.status.promptNumber !== status.promptNumber
             || current.status.prompt !== status.prompt || current.status.step !== status.step)) next.refused = null;
         if (sent?.kind === COMMAND.CONFIRM && !next.settling) {
-            if (status.prompt === sent.prompt && status.promptNumber === sent.number) next.refused = REFUSAL.CONFIRM;
+            if (status.prompt === sent.prompt && status.promptNumber === sent.number) {
+                next.refused = REFUSAL.CONFIRM;
+                next.refusedAction = sent.action;
+            }
             sent = null;
         }
         if (!over) {
             sawSession = true;
+            const fresh = current.status !== null && isDescaleOver(current.status);
+            next.acidSeen = isAcidStep(status) || (current.acidSeen && !fresh);
             recordRead = false;
             recordTries = 0;
             if (sent?.kind === COMMAND.START && !next.settling) sent = null;
@@ -115,13 +125,15 @@ export function createDescaleStore({
         if (mine !== epoch) return;
         const status = result.ok ? readDescaleStatus(result.data) : null;
         if (!status) {
+            missEnd();
             patch({ lost: true });
             return;
         }
         const over = isDescaleOver(status);
-        if (over && !recordRead) await takeRecord(mine);
+        const needsRecord = over && !recordRead && (!sawSession || store.get().acidSeen);
+        if (needsRecord) await takeRecord(mine);
         if (mine !== epoch) return;
-        if (over && !recordRead && sawSession) return;
+        if (needsRecord && !recordRead && sawSession) return;
         const next = judge(status);
         patch({ ...next, status, lost: false, ended: over && sawSession });
     }
@@ -188,6 +200,7 @@ export function createDescaleStore({
                 if (cancelNext) cancelNext();
                 cancelNext = null;
                 if (store.get().ended) leaveEnd();
+                else missEnd();
             };
         },
 
@@ -212,7 +225,7 @@ export function createDescaleStore({
             if (sending && (!stops || latest.kind === COMMAND.STOP)) return store.get();
             const mine = epoch;
             const watched = {
-                kind: command.kind, at: Infinity, prompt: status?.prompt ?? 0, number: status?.promptNumber ?? 0,
+                kind: command.kind, action: command.action ?? null, at: Infinity, prompt: status?.prompt ?? 0, number: status?.promptNumber ?? 0,
             };
             latest = watched;
             sent = watched;

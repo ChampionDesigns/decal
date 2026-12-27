@@ -43,6 +43,7 @@ import { NAV_LEVEL } from 'src/screens/settings-master-detail.js';
 import { DEFAULT_ROUTE_ID as HOME_ROUTE, ROUTES, routeIdFromHash } from 'src/lib/app-routes.js';
 import { settingsModelFor, settingsBespokeFor } from 'src/screens/settings-model.js';
 import { COMMIT_REFUSAL } from 'src/stores/settings-leaf-model.js';
+import { DESCALE_PAGE, GUIDED_DESCALE, descalePage } from 'src/lib/descale.js';
 import { DENSITY_ROW, LEAF_KIND, leafKind } from 'src/lib/settings-leaves.js';
 import { searchSettingControls } from 'src/lib/settings-search.js';
 import { highlightSettingsTarget } from 'src/screens/settings-search-focus.js';
@@ -300,6 +301,10 @@ export class SettingsScreen extends UiElement {
     }
     get #pistonPurge() {
         return this.bespoke?.pistonPurge ?? this.boot?.pistonPurge ?? null;
+    }
+    #guidesItself(leafId) {
+        return leafId === 'maintenance-machine-descaling'
+            && descalePage(this.#machineClass, this.#capability(GUIDED_DESCALE) === 'present') === DESCALE_PAGE.GUIDED;
     }
     #capability = (name) => {
         const answer = this.boot?.capabilities?.capability?.(name) ?? this.bespoke?.capability?.(name) ?? 'unknown';
@@ -579,6 +584,7 @@ export class SettingsScreen extends UiElement {
                         leaf-id=${this.#leaf.id}
                         eyebrow=${navName(category)}
                         heading=${navName(this.#leaf)}
+                        ?captionless=${this.#guidesItself(this.#leaf.id)}
                         .model=${this.model}
                         .liveFeed=${this.#machineFeed}
                         @leaf-action=${this.#onLeafAction}

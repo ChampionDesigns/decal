@@ -28,15 +28,28 @@ export class SettingsDescalePage extends UiElement {
 
         h3,
         p,
+        ol,
         ul {
             margin: 0;
         }
 
-        p,
-        ul {
-            max-inline-size: var(--ui-measure);
+        #descale {
+            color: var(--ui-text);
+            font-size: var(--ui-text-lg);
+            line-height: 1.4;
         }
 
+        #descale-heading {
+            font-size: var(--ui-text-2xl);
+            font-weight: var(--ui-weight-medium);
+            line-height: 1.3;
+        }
+
+        #descale-stage {
+            color: var(--ui-muted);
+        }
+
+        ol,
         ul {
             display: grid;
             gap: var(--ui-space-1);
@@ -116,6 +129,10 @@ export class SettingsDescalePage extends UiElement {
         if (asked) void this.store.press(asked.command);
     };
 
+    #line({ key, params }) {
+        return html`<p class="line">${this.#i18n.t(key, params)}</p>`;
+    }
+
     #last(last) {
         const t = this.#i18n.t;
         const result = [last.heading, last.text].filter(Boolean).map((key) => t(key)).join(' · ');
@@ -129,16 +146,25 @@ export class SettingsDescalePage extends UiElement {
         const ask = this._ask?.ask ?? null;
         return html`
             <section id="descale" class="lines" data-screen=${screen.name} aria-live="polite">
+                ${screen.stage === null
+                    ? nothing
+                    : html`<p id="descale-stage">${t('Step {n} of 5', { n: screen.stage })}</p>`}
                 ${screen.heading
-                    ? html`<h3 id="descale-heading" class="ui-heading">${t(screen.heading.key, screen.heading.params)}</h3>`
+                    ? html`<h3 id="descale-heading">${t(screen.heading.key, screen.heading.params)}</h3>`
                     : nothing}
                 ${screen.lost
-                    ? html`<p id="descale-lost" class="ui-body" role="alert">${t('The connection to the machine is lost.')}</p>`
+                    ? html`<p id="descale-lost" role="alert">${t('The connection to the machine is lost.')}</p>`
                     : nothing}
-                ${screen.lines.map(({ key, params }) => html`<p class="ui-body line">${t(key, params)}</p>`)}
+                ${screen.alerts.map(({ key, params }) => html`<p class="line alert" role="alert">${t(key, params)}</p>`)}
+                ${screen.cause ? this.#line(screen.cause) : nothing}
+                ${screen.before.map((entry) => this.#line(entry))}
+                ${screen.steps.length === 0
+                    ? nothing
+                    : html`<ol>${screen.steps.map(({ key }) => html`<li>${t(key)}</li>`)}</ol>`}
+                ${screen.after.map((entry) => this.#line(entry))}
                 ${screen.needs
-                    ? html`<p class="ui-body">${t('You need:')}</p>
-                        <ul class="ui-body">${screen.needs.map((need) => html`<li>${t(need)}</li>`)}</ul>`
+                    ? html`<p>${t('You need:')}</p>
+                        <ul>${screen.needs.map((need) => html`<li>${t(need)}</li>`)}</ul>`
                     : nothing}
             </section>
             ${screen.progress === null ? nothing : html`<ui-progress-track
@@ -150,6 +176,7 @@ export class SettingsDescalePage extends UiElement {
             ></ui-progress-track>`}
             ${screen.buttons.length === 0 ? nothing : html`<div class="buttons">${screen.buttons.map((button) => html`
                 <ui-button
+                    tall
                     id=${`descale-${button.id}`}
                     variant=${VARIANT[button.kind] ?? nothing}
                     @click=${() => this.#onPress(button)}
@@ -161,6 +188,7 @@ export class SettingsDescalePage extends UiElement {
                 question=${ask ? t(ask.question) : ''}
                 detail=${ask?.detail ? t(ask.detail) : nothing}
                 confirm-label=${this._ask ? t(this._ask.label) : nothing}
+                cancel-label=${ask ? t(ask.cancel) : nothing}
                 tone="destructive"
                 @confirm=${this.#onConfirm}
                 @cancel=${() => { this._ask = null; }}

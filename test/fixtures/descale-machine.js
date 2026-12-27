@@ -72,20 +72,21 @@ export function createDescaleMachine({ publish }) {
             return done;
         }
         switch (`${status.prompt}:${action}`) {
-            case `${PROMPT.PLAIN}:${ACTION.CONFIRM}`: go({ step: 1, progress: 0.25 }, 'cooldown'); break;
+            case `${PROMPT.PLAIN}:${ACTION.CONFIRM}`: go({ step: 1, progress: 25 }, 'cooldown'); break;
             case `${PROMPT.ACID}:${ACTION.ACID_IN}`:
                 go({
                     step: 4, acidFlag: true, heatersLocked: true, passes: status.passes + 1,
-                    progress: 0.4, minutesLeft: 150,
+                    exposure: status.exposure + 40, progress: 40, minutesLeft: 150,
                 }, 'descaling');
                 break;
             case `${PROMPT.OFFER}:${ACTION.ADD_ACID}`: ask(PROMPT.ACID, { step: 3, minutesLeft: 115 }, 'descaling'); break;
             case `${PROMPT.OFFER}:${ACTION.FINISH}`: ask(PROMPT.FRESH, { step: 6 }, 'waterPathRinse'); break;
             case `${PROMPT.FRESH}:${ACTION.CONFIRM}`:
-                go({ step: 7, cause: 0, progress: 0.7, minutesLeft: 90 }, 'waterPathRinse');
+                if (status.exposure === 0) end(2);
+                else go({ step: 7, cause: 0, progress: 70, minutesLeft: 90 }, 'waterPathRinse');
                 break;
             case `${PROMPT.FINAL}:${ACTION.CONFIRM}`:
-                go({ step: 8, cause: 0, progress: 0.9, minutesLeft: 80 }, 'waterPathRinse');
+                go({ step: 8, cause: 0, progress: 90, minutesLeft: 80 }, 'waterPathRinse');
                 break;
             case `${PROMPT.FAILED}:${ACTION.CONFIRM}`:
                 refusals = 0;
@@ -116,8 +117,11 @@ export function createDescaleMachine({ publish }) {
         tankOut() { ask(PROMPT.TANK, {}, 'descaling'); },
         stop() {
             log.stops += 1;
-            if (status.acidFlag) ask(PROMPT.FRESH, { step: 6, cause: 31 }, 'waterPathRinse');
-            else if (status.step !== 0) end(2);
+            if (status.step > 2) ask(PROMPT.FRESH, { step: 6, cause: 31 }, 'waterPathRinse');
+            else if (status.step !== 0) {
+                status = { ...REST, cause: 31 };
+                show('idle');
+            }
         },
         finishStep() {
             if (status.step === 1) go({ step: 2, mode }, 'idle', 'descalePending');
