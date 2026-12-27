@@ -63,7 +63,6 @@ describe('the watch for the tank check', () => {
         await b.pass(0);
         assert.equal(b.tank(), true);
         b.watch.close();
-        assert.equal(b.tank(), false);
         const { length } = b.calls;
         b.is('descaling');
         await b.pass(5000);
@@ -131,6 +130,31 @@ describe('the watch for the tank check', () => {
         first.world.fail = false;
         await first.pass(1);
         assert.equal(first.tank(), true);
+    });
+
+    test('a watch that opens again keeps the last answer until the next one', async () => {
+        const b = bench({ status: TANK, state: 'needsWater' });
+        await b.pass(0);
+        b.watch.close();
+        b.world.fail = true;
+        b.watch.open();
+        assert.equal(b.tank(), true);
+        await b.pass(READ_EVERY_MS - 1);
+        assert.equal(b.calls.length, 2);
+        b.world.fail = false;
+        b.world.status = REST;
+        await b.pass(1);
+        assert.equal(b.tank(), false);
+    });
+
+    test('another machine does not get the last answer', async () => {
+        const b = bench({ status: TANK });
+        await b.pass(0);
+        b.watch.close();
+        b.watch.forget();
+        assert.equal(b.tank(), false);
+        await b.pass(5000);
+        assert.equal(b.calls.length, 1);
     });
 
     test('an old machine reading stops the reads, and a fresh one starts them', async () => {

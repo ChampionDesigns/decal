@@ -26,13 +26,11 @@ export function createDescaleWatch({ transport, machine, call = callRoute, later
     const say = (tankCheck) => {
         if (store.get().tankCheck !== tankCheck) store.set({ tankCheck });
     };
-    const drop = () => {
+    const halt = () => {
         round += 1;
         busy = false;
-        active = false;
         if (cancelNext) cancelNext();
         cancelNext = null;
-        say(false);
     };
 
     async function ask() {
@@ -92,11 +90,13 @@ export function createDescaleWatch({ transport, machine, call = callRoute, later
             if (typeof stopMachine === 'function') stopMachine();
             stopMachine = null;
             reading = NO_READING;
-            drop();
+            halt();
         },
 
         forget() {
-            drop();
+            halt();
+            active = false;
+            say(false);
             void read();
         },
     };
