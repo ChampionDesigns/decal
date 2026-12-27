@@ -109,8 +109,25 @@ describe('the notice order', () => {
     test('the order table lists each notice in severity order', () => {
         assert.deepEqual(NOTICE_ORDER.map((row) => row.notice), [
             NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.REFUSAL,
-            NOTICE.COMMAND, NOTICE.TARE, NOTICE.PURGE_NEEDED, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
+            NOTICE.COMMAND, NOTICE.TARE, NOTICE.DESCALE_PENDING, NOTICE.PURGE_NEEDED, NOTICE.CONNECTION,
+            NOTICE.COMMAND, NOTICE.TARE,
         ]);
+    });
+
+    test('the unfinished descale has its words, and its lock turns every drink request off', () => {
+        assert.equal(noticeFor({ machine: NOTICE.DESCALE_PENDING, connection: 'status' }), NOTICE.DESCALE_PENDING);
+        assert.equal(noticeFor({ machine: NOTICE.DESCALE_PENDING, refusal: true }), NOTICE.REFUSAL);
+        assert.equal(MACHINE_NOTICE_WORDS[NOTICE.DESCALE_PENDING].headline, 'The descale is not finished');
+        assert.equal(DRINK_LOCK_WORDS.descale, 'Off until the descale is finished.');
+        for (const state of [
+            MACHINE_STATE.ESPRESSO, MACHINE_STATE.HOT_WATER, MACHINE_STATE.STEAM, MACHINE_STATE.FLUSH,
+        ]) {
+            assert.equal(isDrinkRequestLocked(state, null, MACHINE_STATE.IDLE, 'descale'), true, state);
+            assert.equal(isDrinkRequestLocked(state, null, MACHINE_STATE.IDLE, null), false, state);
+        }
+        for (const state of [MACHINE_STATE.IDLE, MACHINE_STATE.SLEEPING]) {
+            assert.equal(isDrinkRequestLocked(state, null, MACHINE_STATE.IDLE, 'descale'), false, state);
+        }
     });
 
     test('a connection alert wins over both machine notices', () => {
@@ -260,8 +277,11 @@ describe('the Piston Purge prompt and the drink lock', () => {
         assert.equal(drinkLock(null, MACHINE_STATE.ESPRESSO), null);
     });
 
-    test('the one lock has its reason in words', () => {
-        assert.deepEqual({ ...DRINK_LOCK_WORDS }, { pistonPurgeRunning: 'Off while the Piston Purge runs.' });
+    test('each lock has its reason in words', () => {
+        assert.deepEqual({ ...DRINK_LOCK_WORDS }, {
+            pistonPurgeRunning: 'Off while the Piston Purge runs.',
+            descale: 'Off until the descale is finished.',
+        });
     });
 });
 

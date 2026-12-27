@@ -8,6 +8,7 @@ import { REA_ERROR, ReaError, reaFailure } from '../data/rea-errors.js';
 import { createReaRoutes } from '../data/rea-routes.js';
 import { createReaSockets } from '../data/rea-sockets.js';
 import { createPistonPurgeStore } from '../stores/piston-purge-store.js';
+import { createDescaleStore } from '../stores/descale-store.js';
 import { createStepShaperDefaultsStore } from '../stores/step-shaper-defaults-store.js';
 import { MACHINE_STATE } from '../data/machine-state.js';
 import { createDevicesLink } from '../data/rea-devices.js';
@@ -367,6 +368,13 @@ export function createAppBoot({
         later,
         logger,
     });
+    const descale = createDescaleStore({
+        transport,
+        machine: live.feed(FEED.MACHINE),
+        requestIdle: async () => (await machineState.request(MACHINE_STATE.IDLE)).status === REQUEST_STATUS.SENT,
+        later,
+        logger,
+    });
     const stepShaperDefaults = createStepShaperDefaultsStore({
         transport,
         machine: live.feed(FEED.MACHINE),
@@ -657,6 +665,7 @@ export function createAppBoot({
         workflow.forget();
         cupWarmer.invalidate();
         pistonPurge.forget();
+        descale.forget();
         stepShaperDefaults.forget();
         wakeProfile.forget();
         live.invalidateSensors();
@@ -741,6 +750,7 @@ export function createAppBoot({
         capabilities,
         weather,
         pistonPurge,
+        descale,
         stepShaperDefaults,
         machineInfo,
         workflow,
@@ -785,6 +795,7 @@ export function createAppBoot({
             }
             weather.attach();
             pistonPurge.attach();
+            descale.attach();
             watchConnection();
             watchShotState();
             wakeProfile.start();
@@ -899,6 +910,7 @@ export function createAppBoot({
             live.detachAll();
             weather.detach();
             pistonPurge.detach();
+            descale.detach();
             return boot;
         },
 

@@ -201,6 +201,7 @@ function bundleFor(boot) {
             scaleConnect,
             machineState,
             pistonPurge: boot.pistonPurge ?? null,
+            descale: boot.descale ?? null,
             steamHeater,
             cupWarmer,
             de1Settings,

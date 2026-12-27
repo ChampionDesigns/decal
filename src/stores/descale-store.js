@@ -1,0 +1,225 @@
+import { callRoute } from '../data/rea-routes.js';
+import { createStore } from './store.js';
+import { valueOf } from './feed-store.js';
+import { freshnessOf, READING_FRESHNESS } from '../lib/feed-freshness.js';
+import {
+    ACTION, COMMAND, PHASE, REFUSAL, descaleScreen, isDescaleOver, readDescaleRecord, readDescaleStatus,
+} from '../lib/descale.js';
+
+export const READ_EVERY_MS = 1000;
+export const REFUSED_AFTER_MS = 3000;
+const START_WINDOW_MS = 10000;
+const RECORD_TRIES = 3;
+
+const EMPTY = Object.freeze({
+    status: null,
+    machineState: null,
+    substate: null,
+    owned: false,
+    settling: false,
+    rinseAsked: false,
+    refused: null,
+    sending: false,
+    lost: false,
+    ended: false,
+    record: null,
+});
+
+function readingOf(state) {
+    const value = freshnessOf(state) === READING_FRESHNESS.FRESH ? valueOf(state) : null;
+    return {
+        machineState: typeof value?.state === 'string' ? value.state : null,
+        substate: typeof value?.substate === 'string' ? value.substate : null,
+    };
+}
+
+export function createDescaleStore({
+    transport,
+    machine = null,
+    requestIdle = null,
+    call = callRoute,
+    now = () => Date.now(),
+    later,
+    logger = null,
+} = {}) {
+    if (!transport || typeof transport.request !== 'function') {
+        throw new Error('createDescaleStore: a transport must be injected (see createReaTransport)');
+    }
+    if (typeof later !== 'function') throw new Error('createDescaleStore: a timer must be injected');
+    const log = logger && logger.scope ? logger.scope('descale') : logger;
+    const store = createStore({ ...EMPTY }, { label: 'descale', logger: log });
+
+    let epoch = 0;
+    let pages = 0;
+    let round = 0;
+    let cancelNext = null;
+    let sawSession = false;
+    let recordRead = false;
+    let recordTries = 0;
+    let sent = null;
+    let stopMachine = null;
+
+    const patch = (next) => store.set({ ...store.get(), ...next });
+
+    async function ask(id, options) {
+        try {
+            return await call(transport, id, options);
+        } catch (error) {
+            if (log && log.warn) log.warn(`${id} threw: ${error && error.message}`);
+            return { ok: false, status: null };
+        }
+    }
+
+    async function takeRecord(mine) {
+        const result = await ask('getMachineDescaleRecord');
+        if (mine !== epoch) return;
+        recordTries += 1;
+        const record = result.ok ? readDescaleRecord(result.data) : null;
+        if (!record && recordTries < RECORD_TRIES) return;
+        recordRead = true;
+        patch({ record, ended: sawSession });
+    }
+
+    function judge(status) {
+        const current = store.get();
+        const age = sent ? now() - sent.at : Infinity;
+        const next = { settling: age < REFUSED_AFTER_MS, refused: current.refused };
+        const over = isDescaleOver(status);
+        if (current.lost) next.owned = false;
+        if (!next.settling) next.rinseAsked = false;
+        if (current.status && (current.status.promptNumber !== status.promptNumber
+            || current.status.prompt !== status.prompt || current.status.step !== status.step)) next.refused = null;
+        if (sent?.kind === COMMAND.CONFIRM && !next.settling) {
+            if (status.prompt === sent.prompt && status.promptNumber === sent.number) next.refused = REFUSAL.CONFIRM;
+            sent = null;
+        }
+        if (!over) {
+            sawSession = true;
+            recordRead = false;
+            recordTries = 0;
+            if (sent?.kind === COMMAND.START && !next.settling) sent = null;
+        } else if (current.owned && (sawSession || age >= START_WINDOW_MS)) {
+            next.owned = false;
+        }
+        return next;
+    }
+
+    async function read() {
+        const mine = epoch;
+        const result = await ask('getMachineDescale');
+        if (mine !== epoch) return;
+        const status = result.ok ? readDescaleStatus(result.data) : null;
+        if (!status) {
+            patch({ lost: true });
+            return;
+        }
+        const over = isDescaleOver(status);
+        if (over && !recordRead) await takeRecord(mine);
+        if (mine !== epoch) return;
+        if (over && !recordRead && sawSession) return;
+        const next = judge(status);
+        patch({ ...next, status, lost: false, ended: over && sawSession });
+    }
+
+    function poll(mine) {
+        if (mine !== round) return;
+        const wait = new Promise((done) => {
+            cancelNext = later(() => {
+                cancelNext = null;
+                done();
+            }, READ_EVERY_MS);
+        });
+        void read().then(() => wait).then(() => poll(mine));
+    }
+
+    async function send(command) {
+        if (command.kind === COMMAND.START) {
+            return ask('postMachineDescaleStart', { body: { phase: command.phase } });
+        }
+        if (command.kind === COMMAND.CONFIRM) {
+            return ask('postMachineDescaleCommand', {
+                body: { action: command.action, promptNumber: command.promptNumber },
+            });
+        }
+        try {
+            return { ok: typeof requestIdle === 'function' && (await requestIdle()) === true };
+        } catch (error) {
+            if (log && log.warn) log.warn(`descale stop threw: ${error && error.message}`);
+            return { ok: false };
+        }
+    }
+
+    return {
+        get: store.get,
+        subscribe: store.subscribe,
+        screen: () => descaleScreen(store.get()),
+
+        attach() {
+            if (stopMachine || !machine || typeof machine.subscribe !== 'function') return;
+            const take = (state) => {
+                const next = readingOf(state);
+                const current = store.get();
+                if (next.machineState !== current.machineState || next.substate !== current.substate) patch(next);
+            };
+            if (typeof machine.get === 'function') take(machine.get());
+            stopMachine = machine.subscribe(take);
+        },
+
+        detach() {
+            if (typeof stopMachine === 'function') stopMachine();
+            stopMachine = null;
+        },
+
+        open() {
+            pages += 1;
+            if (pages === 1) poll(++round);
+            let closed = false;
+            return () => {
+                if (closed) return;
+                closed = true;
+                pages -= 1;
+                if (pages > 0) return;
+                round += 1;
+                if (cancelNext) cancelNext();
+                cancelNext = null;
+            };
+        },
+
+        forget() {
+            epoch += 1;
+            sawSession = false;
+            recordRead = false;
+            recordTries = 0;
+            sent = null;
+            const { machineState, substate } = store.get();
+            store.set({ ...EMPTY, machineState, substate });
+        },
+
+        async press(command) {
+            if (command.kind === COMMAND.DONE) {
+                sawSession = false;
+                return patch({ ended: false });
+            }
+            if (store.get().sending) return store.get();
+            const mine = epoch;
+            sent = null;
+            patch({ sending: true, refused: null });
+            const result = await send(command);
+            if (mine !== epoch) return store.get();
+            if (!result.ok) return patch({ sending: false, refused: REFUSAL.COMMAND });
+            const { status, owned } = store.get();
+            const adopts = command.kind === COMMAND.START || command.action === ACTION.CONTINUE;
+            if (command.action !== ACTION.CONTINUE) {
+                sent = {
+                    kind: command.kind, at: now(), prompt: status?.prompt ?? 0, number: status?.promptNumber ?? 0,
+                };
+            }
+            return patch({
+                sending: false,
+                owned: owned || adopts,
+                settling: sent !== null,
+                rinseAsked: command.phase === PHASE.RINSE,
+            });
+        },
+    };
+}

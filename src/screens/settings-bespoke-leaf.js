@@ -85,6 +85,8 @@ import { SAVED_IMMEDIATELY_NOTE } from 'src/lib/header-commit.js';
 import { WAKE_CHOICE, wakeChoice, wakeProfileOptions } from 'src/lib/wake-profile.js';
 import { WAKE_PROFILE_KEY } from 'src/stores/wake-profile-store.js';
 import { LIBRARY_STATUS } from 'src/stores/profile-library-store.js';
+import { DESCALE_PAGE, GUIDED_DESCALE, descalePage } from 'src/lib/descale.js';
+import 'src/screens/settings-descale-page.js';
 import { DESCALE_STEAM_MAX_C } from 'src/lib/descale-gate.js';
 import { COOLDOWN, createSteamCooldown } from 'src/lib/descale-steam-cooldown.js';
 import { DEFAULT_TEMP_UNIT, TEMP_UNIT_KEY, formatTemperature, normaliseUnit } from 'src/lib/temperature.js';
@@ -1570,7 +1572,7 @@ export class SettingsBespokeLeaf extends UiElement {
             case 'display-screen-saver': return this.#screenSaver();
             case 'accessories-lighting': return this.#lighting();
             case 'updates-firmware-update': return this.#firmware();
-            case 'maintenance-machine-descaling': return this.#descaling();
+            case 'maintenance-machine-descaling': return this.#descalePage();
             case 'maintenance-transport-mode': return this.#transportMode();
             case 'maintenance-piston-purge': return this.#pistonPurge();
             case 'extensions-plugins': return this.#plugins();
@@ -3294,6 +3296,22 @@ export class SettingsBespokeLeaf extends UiElement {
     #onFirmwareCancel = () => {
         Promise.resolve(this.deps?.firmware?.cancel?.()).catch(() => {});
     };
+
+    #descalePage() {
+        const t = this.#i18n.t;
+        switch (descalePage(this.deps?.machineClass?.() ?? null, this.#allowed(GUIDED_DESCALE))) {
+            case DESCALE_PAGE.PLAIN: return this.#descaling();
+            case DESCALE_PAGE.GUIDED:
+                return html`<settings-descale-page id="descale-page"
+                    .store=${this.deps.descale ?? null}></settings-descale-page>`;
+            case DESCALE_PAGE.UPDATE:
+                return html`<p id="descale-update" class="ui-body prose"
+                    >${t('Update the app and the machine firmware to descale this machine.')}</p>`;
+            default:
+                return html`<p id="descale-unanswered" class="ui-body prose"
+                    >${t('The machine has not answered yet.')}</p>`;
+        }
+    }
 
     #descaling() {
         const unit = normaliseUnit(this.deps?.settings?.value?.(TEMP_UNIT_KEY)) ?? DEFAULT_TEMP_UNIT;

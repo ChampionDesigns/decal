@@ -98,6 +98,10 @@ describe('the mode', () => {
         );
     });
 
+    test('the descale states have the tone of a machine at work', () => {
+        for (const state of ['cooldown', 'descaling', 'waterPathRinse']) assert.equal(machineTone(state), 'active');
+    });
+
     test('anything that is not a machine state has no tone at all', () => {
         for (const state of ['', null, undefined, 'ready', 'nonsense']) {
             assert.equal(machineTone(state), null,
