@@ -244,6 +244,7 @@ describe('the screen for each status', () => {
     for (const [over, machineState, [name, stage, heading, before, label]] of [
         [{ step: 1 }, 'cooldown', COOLS],
         [{ step: 2 }, 'cooldown', COOLS],
+        [{ step: 3, passes: 0 }, 'descaling', COOLS],
         ...[3, 4, 5].map((step) => [{ step, passes: 1 }, 'descaling', ACID]),
         [{ step: 4, passes: 2 }, 'descaling', ACID],
         ...[6, 7, 8].map((step) => [{ step }, 'waterPathRinse', RINSES]),

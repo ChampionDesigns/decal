@@ -60,7 +60,7 @@ export function descalePage(machineClass, guided) {
     return guided === true ? DESCALE_PAGE.GUIDED : DESCALE_PAGE.UPDATE;
 }
 
-const STEP = Object.freeze({ NONE: 0, COOL: 1, CHECK: 2, ACID_LAST: 5, FINAL: 8, DONE: 9, HOLD: 10 });
+const STEP = Object.freeze({ NONE: 0, COOL: 1, CHECK: 2, ACID_IN: 3, ACID_LAST: 5, FINAL: 8, DONE: 9, HOLD: 10 });
 
 const PROMPT = Object.freeze({
     PLAIN_WATER: 1,
@@ -405,7 +405,7 @@ const rinsingScreen = () => screen(SCREEN.RINSING, 'Rinsing', {
 
 function runningScreen(status, machineState, rinseAsked) {
     const { step } = status;
-    if (step === STEP.COOL || step === STEP.CHECK) {
+    if (step === STEP.COOL || step === STEP.CHECK || (step === STEP.ACID_IN && status.passes === 0)) {
         return screen(SCREEN.COOLING, 'Cooling down', {
             stage: STAGE.COOLING,
             before: ['Up to 20 min. A cold machine takes less.', 'Hot water and steam come out of the wand and the group.'],

@@ -722,9 +722,12 @@ describe('the start of the acid step after the cool-down', () => {
             assert.equal(acidStarts(b), 0, 'the status is older than the end of the cool-down');
             await b.pass(1000);
             assert.deepEqual(b.writes().at(-1), ACID_START);
+            b.world.status = { ...IDLE, step: 3, passes: 0, acidFlag: true };
             await b.pass(1000);
-            b.world.status = { ...IDLE, step: 3, prompt: 2, promptNumber: 2, acidFlag: true };
             b.is('descaling');
+            await b.pass(1000);
+            assert.equal(b.store.get().status.step, 3);
+            b.world.status = { ...IDLE, step: 3, prompt: 2, promptNumber: 2, acidFlag: true };
             await b.pass(10000);
             assert.equal(b.name(), SCREEN.ACID_IN);
             assert.equal(acidStarts(b), 1);
