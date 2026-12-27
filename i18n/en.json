@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "c9275620788c73a69b66cbad1b3b143acab296237489a4fbb7388d1dc4a979a0",
+  "sourceSha256": "d28e175b1d46457c79b18735b7cadbd2485337b3312255a1f1ea167a783c2031",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1371,7 +1371,7 @@
     "Acid comes out of the wand and the group.": "Acid comes out of the wand and the group.",
     "No acid went into the machine.": "No acid went into the machine.",
     "Go to the rinse": "Go to the rinse",
-    "Step {n} of 5": "Step {n} of 5",
+    "Step {n} of 8": "Step {n} of 8",
     "Off until the descale is finished.": "Off until the descale is finished.",
     "Open Piston Purge": "Open Piston Purge",
     "Piston Purge needed": "Piston Purge needed",

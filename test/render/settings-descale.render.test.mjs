@@ -172,7 +172,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const acid = await toDescaling();
             assert.equal(acid.progress, '40%');
             assert.equal(acid.fill, 0.4);
-            assert.equal(acid.stage, 'Step 3 of 5');
+            assert.equal(acid.stage, 'Step 5 of 8');
             await machine('finishStep');
             await on('fresh-water');
             assert.equal((await machine('log')).recordReads, 1, 'no record read while the descale is open');
@@ -209,9 +209,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await toDescaling(2);
             await machine('finishStep');
             const offer = await on('pass-offer');
+            assert.equal(offer.stage, null);
             assert.deepEqual(offer.buttons, ['Add fresh acid for a second pass', 'Finish and rinse']);
             await press('add-acid');
             const again = await on('acid-in', 'acid-in-again');
+            assert.equal(again.stage, 'Step 4 of 8');
             assert.deepEqual(again.buttons, ['Start descaling', 'Stop and rinse']);
             assert.equal(again.steps[0], 'Empty the jug and the drip tray.');
             assert.deepEqual(again.lines, []);
@@ -419,7 +421,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await on('start');
             await press('start');
             const got = await on('plain-water');
-            assert.equal(got.stage, 'Step 1 of 5');
+            assert.equal(got.stage, 'Step 1 of 8');
             assert.equal(got.steps.length, 4);
             const sizes = await page.evalFn(() => {
                 const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
