@@ -428,7 +428,7 @@ describe('the presses', () => {
     });
 
     test('the same prompt number after 3 s is a refusal, and a new press or number clears it', async () => {
-        const TANK = 'Take the tank out and put it back. Then press again.';
+        const TANK = 'Take the water tank out and put it back. Then press again.';
         const b = bench();
         b.store.open();
         await b.pass(0);

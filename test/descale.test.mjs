@@ -46,42 +46,42 @@ const JUGS_BACK = [
 ];
 const FIRST_ACID = [
     'Remove and empty the jug and the drip tray.',
-    'Take the tank out.',
-    'Mix 50 g of citric acid into 1 L of water until clear. You can use the tank water.',
-    'Empty the tank and pour the mix in. Put the tank back.',
+    'Take the water tank out.',
+    'Mix 50 g of citric acid into 1 L of water until clear. You can use the water from the water tank.',
+    'Empty the water tank and pour the mix in. Put the water tank back.',
     ...JUGS_BACK,
 ];
 const MORE_ACID = [
     'Remove and rinse the jugs and the drip tray.',
-    'Take the tank out and empty it.',
+    'Take the water tank out and empty it.',
     'Mix 50 g of citric acid into 1 L of cold water until clear.',
-    'Pour it into the tank. Put the tank back.',
+    'Pour it into the water tank. Put the water tank back.',
     ...JUGS_BACK,
 ];
 const PASS_COST = 'Another pass takes about 25 min and 50 g of citric acid.';
 const AUTO_RINSE = 'If you do not choose, the machine goes to the rinse.';
-const BY_ITSELF = 'Warning: The machine starts by itself when the tank is back.';
+const BY_ITSELF = 'Warning: The machine starts by itself when the water tank is back.';
 const PROMPTS = [
     ['plain water', { step: 1, prompt: 1 }, {
         name: SCREEN.PLAIN_WATER, stage: 1, heading: 'Prepare the machine',
         steps: [
             'Remove the portafilter and all cups.', 'Remove and empty the drip tray.',
-            'If the tank is less than half full, add plain water.', 'Put the drip tray back.',
+            'If the water tank is less than half full, add plain water.', 'Put the drip tray back.',
             'Put the steam wand in the large jug.',
         ],
         after: ['Warning: Hot water and steam come out next.'],
         buttons: [['Start the cool-down', confirm(1)], END],
     }],
     ['the first acid', { step: 3, prompt: 2 }, {
-        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the tank with acid', steps: FIRST_ACID,
+        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the water tank with acid', steps: FIRST_ACID,
         buttons: [['Start descaling', confirm(2)], ['Stop the descale', STOP]],
     }],
     ['the first acid with the flag set', { step: 3, prompt: 2, acidFlag: true }, {
-        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the tank with acid', steps: FIRST_ACID,
+        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the water tank with acid', steps: FIRST_ACID,
         buttons: [['Start descaling', confirm(2)], ['Stop the descale', STOP]],
     }],
     ['more acid', { step: 3, prompt: 2, acidFlag: true, passes: 1, exposure: 1 }, {
-        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the tank with acid', steps: MORE_ACID,
+        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the water tank with acid', steps: MORE_ACID,
         buttons: [['Start descaling', confirm(2)], STOP_RINSE],
     }],
     ...[1, 2, 15].flatMap((passes) => [
@@ -103,19 +103,19 @@ const PROMPTS = [
         ]),
     ]),
     ['fresh water after acid', { step: 6, prompt: 4, acidFlag: true, exposure: 1, cause: 29 }, {
-        name: SCREEN.FRESH_WATER, stage: 6, heading: 'Fill the tank with fresh water', cause: CAUSE_WORDS[29],
+        name: SCREEN.FRESH_WATER, stage: 6, heading: 'Fill the water tank with fresh water', cause: CAUSE_WORDS[29],
         steps: [
-            'Remove and rinse the jugs and the drip tray.', 'Take the tank out and rinse it.',
+            'Remove and rinse the jugs and the drip tray.', 'Take the water tank out and rinse it.',
             'Fill it with 1.4 L or more of fresh water. Put it back.', 'Put the drip tray back.',
             'Put the wand in the large jug.', 'Put the small jug under the group.',
         ],
         buttons: [['Start the rinse', confirm(1)]],
     }],
     ['fresh water before any acid', { step: 6, prompt: 4, acidFlag: true, exposure: 0, cause: 31 }, {
-        name: SCREEN.FRESH_WATER, stage: null, heading: 'Fill the tank with fresh water', cause: CAUSE_WORDS[31],
+        name: SCREEN.FRESH_WATER, stage: null, heading: 'Fill the water tank with fresh water', cause: CAUSE_WORDS[31],
         before: ['No acid went into the machine. It needs no rinse.'],
         steps: [
-            'Remove and empty the jug and the drip tray.', 'Take the tank out and rinse it.',
+            'Remove and empty the jug and the drip tray.', 'Take the water tank out and rinse it.',
             'Fill it with fresh water. Put it back.', 'Put the drip tray back.',
         ],
         buttons: [['Finish', confirm(1)]],
@@ -123,7 +123,7 @@ const PROMPTS = [
     ['the last water', { step: 8, prompt: 5, acidFlag: true }, {
         name: SCREEN.FINAL_WATER, stage: 8, heading: 'Change the water',
         steps: [
-            'Remove and empty the jugs and the drip tray.', 'Take the tank out and empty it.',
+            'Remove and empty the jugs and the drip tray.', 'Take the water tank out and empty it.',
             'Fill it with fresh water. Put it back.', 'Put the drip tray back.',
         ],
         buttons: [['Finish', confirm(1)]],
@@ -139,29 +139,29 @@ const PROMPTS = [
         buttons: [['Go back', confirm(1)], ['Unlock', confirm(6)]],
     }],
     ...[1, 2].map((step) => [`the tank at step ${step}`, { step, prompt: 8 }, {
-        name: SCREEN.CHECK_TANK, stage: 2, heading: 'Check the tank',
+        name: SCREEN.CHECK_TANK, stage: 2, heading: 'Check the water tank',
         before: [BY_ITSELF],
         steps: [
-            'Remove the jug and the drip tray.', 'Fill the tank with plain water. Put it back.',
+            'Remove the jug and the drip tray.', 'Fill the water tank with plain water. Put it back.',
             'Put the drip tray and the jug back at once.',
         ],
         buttons: [END],
     }]),
     ...[3, 4, 5].map((step) => [`the tank at step ${step}`, { step, prompt: 8, acidFlag: true }, {
-        name: SCREEN.CHECK_TANK, stage: 5, heading: 'Check the tank',
+        name: SCREEN.CHECK_TANK, stage: 5, heading: 'Check the water tank',
         before: [BY_ITSELF],
         steps: [
             'Remove the jugs and the drip tray.',
-            'If the tank is low, add acid mix: 50 g of citric acid for 1 L of water.', 'Put the tank back.',
+            'If the water tank is low, add acid mix: 50 g of citric acid for 1 L of water.', 'Put the water tank back.',
             'Put the drip tray and the jugs back at once.',
         ],
         buttons: [STOP_RINSE],
     }]),
     ...[6, 7, 8].map((step) => [`the tank at step ${step}`, { step, prompt: 8, acidFlag: true }, {
-        name: SCREEN.CHECK_TANK, stage: 7, heading: 'Check the tank',
+        name: SCREEN.CHECK_TANK, stage: 7, heading: 'Check the water tank',
         before: [BY_ITSELF],
         steps: [
-            'Remove and empty the jugs and the drip tray.', 'Fill the tank with fresh water. Put it back.',
+            'Remove and empty the jugs and the drip tray.', 'Fill the water tank with fresh water. Put it back.',
             'Put the drip tray and the jugs back at once.',
         ],
         buttons: [['Stop the rinse', STOP]],
@@ -236,10 +236,10 @@ describe('the screen for each status', () => {
         'Up to 20 min. A cold machine takes less.', 'Hot water and steam come out of the wand and the group.',
     ], 'End the descale'];
     const ACID = [SCREEN.DESCALING, 5, 'Descaling', [
-        'About 25 min.', 'Acid comes out of the wand and the group.', 'Leave the tank, the drip tray and the jugs in place.',
+        'About 25 min.', 'Acid comes out of the wand and the group.', 'Leave the water tank, the drip tray and the jugs in place.',
     ], 'Stop and rinse'];
     const RINSES = [SCREEN.RINSING, 7, 'Rinsing', [
-        'About 20 min.', 'Do not drink the water.', 'Leave the tank, the drip tray and the jugs in place.',
+        'About 20 min.', 'Do not drink the water.', 'Leave the water tank, the drip tray and the jugs in place.',
     ], 'Stop the rinse'];
     for (const [over, machineState, [name, stage, heading, before, label]] of [
         [{ step: 1 }, 'cooldown', COOLS],
@@ -413,15 +413,15 @@ describe('causes and levels', () => {
         1: 'This app is too old. Update it.',
         2: 'The machine is too hot. Let it cool down.',
         3: 'Acid can still be in the machine. Rinse it first.',
-        4: 'The tank is out.',
-        5: 'The tank is low.',
+        4: 'The water tank is out.',
+        5: 'The water tank is low.',
         6: 'No mains power. Check the front switch.',
         7: 'The pump is not ready.',
         8: 'The machine has a fault.',
         9: 'A firmware update waits. Finish it first.',
         10: 'The machine could not save its progress. Try again.',
         11: 'The cool-down is too long ago. Start again.',
-        12: 'No water flows. Check the tank and the steam wand.',
+        12: 'No water flows. Check the water tank and the steam wand.',
         13: 'The machine is still too warm. Start again.',
         20: 'The pressure was too high.',
         21: 'A water path is blocked.',
@@ -467,9 +467,9 @@ describe('causes and levels', () => {
 });
 
 describe('refusals', () => {
-    const ACID = 'Take the tank out, check that it has 1 L and put it back. Then press again.';
-    const TANK = 'Take the tank out and put it back. Then press again.';
-    const LOW = 'Add water to the tank. Then press again.';
+    const ACID = 'Take the water tank out, check that it has 1 L and put it back. Then press again.';
+    const TANK = 'Take the water tank out and put it back. Then press again.';
+    const LOW = 'Add water to the water tank. Then press again.';
     const NO_MORE = 'No more tries now. Turn the machine off and on.';
     const at = (over, refusedAction = 1) => screenOf({ promptNumber: 3, ...over }, { refused: REFUSAL.CONFIRM, refusedAction });
 
@@ -600,6 +600,31 @@ describe('the live screen questions', () => {
             assert.equal(descaleSleepLock(true, state), null, String(state));
         }
     });
+});
+
+test('every text of the page calls it the water tank', () => {
+    const texts = new Set(Object.values(CAUSE_WORDS));
+    const add = (value) => {
+        if (typeof value === 'string') texts.add(value);
+        else if (value && typeof value === 'object') Object.values(value).forEach(add);
+    };
+    const range = (count) => Array.from({ length: count }, (_, index) => index);
+    for (const step of range(11)) {
+        for (const prompt of range(9)) {
+            for (const [acidFlag, passes, exposure] of [[false, 0, 0], [true, 0, 0], [true, 1, 1]]) {
+                for (const cause of [0, 5]) {
+                    const over = { step, prompt, promptNumber: 1, acidFlag, passes, exposure, cause };
+                    for (const more of [{}, { machineState: 'descaling' }, { refused: REFUSAL.CONFIRM, refusedAction: 1 }]) {
+                        const { name: _, ...shown } = screenOf(over, more);
+                        add(shown);
+                    }
+                }
+            }
+        }
+    }
+    const named = [...texts].filter((text) => /\btank\b/i.test(text));
+    assert.ok(named.length >= 20, `${named.length} texts name the tank`);
+    assert.deepEqual(named.filter((text) => /(?<!\bwater )\btank\b/i.test(text)), []);
 });
 
 test('a body that is not a status is no status', () => {

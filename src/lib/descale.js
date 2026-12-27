@@ -86,15 +86,15 @@ export const CAUSE_WORDS = Object.freeze({
     1: 'This app is too old. Update it.',
     2: 'The machine is too hot. Let it cool down.',
     3: 'Acid can still be in the machine. Rinse it first.',
-    4: 'The tank is out.',
-    5: 'The tank is low.',
+    4: 'The water tank is out.',
+    5: 'The water tank is low.',
     6: 'No mains power. Check the front switch.',
     7: 'The pump is not ready.',
     8: 'The machine has a fault.',
     9: 'A firmware update waits. Finish it first.',
     10: 'The machine could not save its progress. Try again.',
     11: 'The cool-down is too long ago. Start again.',
-    12: 'No water flows. Check the tank and the steam wand.',
+    12: 'No water flows. Check the water tank and the steam wand.',
     13: 'The machine is still too warm. Start again.',
     20: 'The pressure was too high.',
     21: 'A water path is blocked.',
@@ -126,9 +126,9 @@ const MESSAGES = Object.freeze({
 
 const REFUSED_WORDS = Object.freeze({
     COMMAND: 'The machine did not accept this.',
-    ACID: 'Take the tank out, check that it has {litres} L and put it back. Then press again.',
-    LOW_LEVEL: 'Add water to the tank. Then press again.',
-    TANK: 'Take the tank out and put it back. Then press again.',
+    ACID: 'Take the water tank out, check that it has {litres} L and put it back. Then press again.',
+    LOW_LEVEL: 'Add water to the water tank. Then press again.',
+    TANK: 'Take the water tank out and put it back. Then press again.',
     NO_MORE_RINSES: 'No more tries now. Turn the machine off and on.',
 });
 
@@ -235,20 +235,20 @@ const EMPTY_JUGS = 'Remove and empty the jugs and the drip tray.';
 const RINSE_JUGS = 'Remove and rinse the jugs and the drip tray.';
 const TAKE_JUG = 'Remove the jug and the drip tray.';
 const TAKE_JUGS = 'Remove the jugs and the drip tray.';
-const EMPTY_TANK = 'Take the tank out and empty it.';
-const RINSE_TANK = 'Take the tank out and rinse it.';
-const PLAIN_IN = 'Fill the tank with plain water. Put it back.';
+const EMPTY_TANK = 'Take the water tank out and empty it.';
+const RINSE_TANK = 'Take the water tank out and rinse it.';
+const PLAIN_IN = 'Fill the water tank with plain water. Put it back.';
 const FRESH_IN = 'Fill it with fresh water. Put it back.';
 const TRAY_IN = 'Put the drip tray back.';
 const WAND_IN = 'Put the wand in the large jug.';
 const JUG_IN_NOW = 'Put the drip tray and the jug back at once.';
 const JUGS_IN_NOW = 'Put the drip tray and the jugs back at once.';
-const STARTS_ITSELF = 'Warning: The machine starts by itself when the tank is back.';
-const LEAVE_IN = 'Leave the tank, the drip tray and the jugs in place.';
+const STARTS_ITSELF = 'Warning: The machine starts by itself when the water tank is back.';
+const LEAVE_IN = 'Leave the water tank, the drip tray and the jugs in place.';
 
 function tankScreen({ step, acidFlag }) {
     if (step <= STEP.CHECK && !acidFlag) {
-        return screen(SCREEN.CHECK_TANK, 'Check the tank', {
+        return screen(SCREEN.CHECK_TANK, 'Check the water tank', {
             stage: STAGE.COOLING,
             before: [STARTS_ITSELF],
             steps: [TAKE_JUG, PLAIN_IN, JUG_IN_NOW],
@@ -256,29 +256,29 @@ function tankScreen({ step, acidFlag }) {
         });
     }
     if (step <= STEP.ACID_LAST) {
-        return screen(SCREEN.CHECK_TANK, 'Check the tank', {
+        return screen(SCREEN.CHECK_TANK, 'Check the water tank', {
             stage: STAGE.DESCALING,
             before: [STARTS_ITSELF],
             steps: [
                 TAKE_JUGS,
-                mixLine('If the tank is low, add acid mix: {grams} g of citric acid for {litres} L of water.'),
-                'Put the tank back.',
+                mixLine('If the water tank is low, add acid mix: {grams} g of citric acid for {litres} L of water.'),
+                'Put the water tank back.',
                 JUGS_IN_NOW,
             ],
             buttons: [stopButton()],
         });
     }
-    return screen(SCREEN.CHECK_TANK, 'Check the tank', {
+    return screen(SCREEN.CHECK_TANK, 'Check the water tank', {
         stage: STAGE.RINSING,
         before: [STARTS_ITSELF],
-        steps: [EMPTY_JUGS, 'Fill the tank with fresh water. Put it back.', JUGS_IN_NOW],
+        steps: [EMPTY_JUGS, 'Fill the water tank with fresh water. Put it back.', JUGS_IN_NOW],
         buttons: [stopRinseButton()],
     });
 }
 
 function freshWaterScreen(status, confirm) {
     const dry = status.exposure === 0;
-    return screen(SCREEN.FRESH_WATER, 'Fill the tank with fresh water', {
+    return screen(SCREEN.FRESH_WATER, 'Fill the water tank with fresh water', {
         stage: dry ? null : STAGE.FRESH_WATER,
         cause: status.cause,
         before: dry ? ['No acid went into the machine. It needs no rinse.'] : [],
@@ -295,19 +295,21 @@ function freshWaterScreen(status, confirm) {
 
 function acidScreen({ passes }, confirm) {
     const again = passes > 0;
-    return screen(SCREEN.ACID_IN, 'Fill the tank with acid', {
+    return screen(SCREEN.ACID_IN, 'Fill the water tank with acid', {
         stage: STAGE.ACID_IN,
         steps: [
             ...(again ? [
                 RINSE_JUGS,
                 EMPTY_TANK,
                 mixLine('Mix {grams} g of citric acid into {litres} L of cold water until clear.'),
-                'Pour it into the tank. Put the tank back.',
+                'Pour it into the water tank. Put the water tank back.',
             ] : [
                 EMPTY_JUG,
-                'Take the tank out.',
-                mixLine('Mix {grams} g of citric acid into {litres} L of water until clear. You can use the tank water.'),
-                'Empty the tank and pour the mix in. Put the tank back.',
+                'Take the water tank out.',
+                mixLine(
+                    'Mix {grams} g of citric acid into {litres} L of water until clear. You can use the water from the water tank.',
+                ),
+                'Empty the water tank and pour the mix in. Put the water tank back.',
             ]),
             TRAY_IN,
             WAND_IN,
@@ -345,7 +347,7 @@ function promptScreen(status) {
                 steps: [
                     'Remove the portafilter and all cups.',
                     'Remove and empty the drip tray.',
-                    'If the tank is less than half full, add plain water.',
+                    'If the water tank is less than half full, add plain water.',
                     TRAY_IN,
                     'Put the steam wand in the large jug.',
                 ],

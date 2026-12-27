@@ -311,7 +311,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual(acid.buttons, ['Start descaling', 'Stop the descale']);
             assert.equal(acid.steps.length, 7);
             assert.equal(acid.steps[2],
-                'Mix 50 g of citric acid into 1 L of water until clear. You can use the tank water.');
+                'Mix 50 g of citric acid into 1 L of water until clear. You can use the water from the water tank.');
             await press('stop');
             assert.deepEqual((await view()).ask,
                 { question: 'Stop the descale?', detail: null, confirm: 'Stop', cancel: 'Continue' });
@@ -333,7 +333,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await machine('refuse', 3);
             for (let count = 0; count < 2; count += 1) {
                 await press('fresh-in');
-                const refused = await until('the refusal', (v) => v.lines[0] === 'Add water to the tank. Then press again.');
+                const refused = await until('the refusal', (v) => v.lines[0] === 'Add water to the water tank. Then press again.');
                 assert.equal(refused.lines.length, 1);
                 await fits('fresh-water-refused');
             }
