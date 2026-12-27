@@ -258,6 +258,38 @@ describe('the record', () => {
         assert.equal(b.store.screen().last.heading, 'The machine is unlocked');
     });
 
+    test('a good end does not read as unfinished while the machine still stores its record', async () => {
+        const b = bench({ state: 'waterPathRinse' });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 9, acidFlag: true };
+        await b.pass(4000);
+        assert.equal(b.name(), SCREEN.FINISHING);
+        b.world.status = { ...IDLE, acidFlag: true };
+        b.is('idle');
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.FINISHING);
+        assert.equal(b.records(), 1);
+        b.world.status = IDLE;
+        b.world.record = { result: 1, message: 1 };
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.ENDED);
+        assert.equal(b.store.screen().heading.key, 'Descale complete');
+    });
+
+    test('acid that stays after the last step reads as unfinished', async () => {
+        const b = bench();
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 9, acidFlag: true };
+        await b.pass(1000);
+        b.world.status = { ...IDLE, acidFlag: true };
+        await b.pass(1000 + REFUSED_AFTER_MS);
+        assert.equal(b.name(), SCREEN.UNFINISHED);
+    });
+
     test('a page that saw no step shows the start screen with the last record', async () => {
         const b = bench();
         b.world.record = { result: 3, message: 0 };
@@ -287,7 +319,7 @@ describe('the presses', () => {
     });
 
     test('the same prompt number after 3 s is a refusal, and a new press or number clears it', async () => {
-        const TANK = 'Take the tank out, put it back, then press the button again.';
+        const TANK = 'Take the tank out and put it back. Then press again.';
         const b = bench();
         b.store.open();
         await b.pass(0);
@@ -299,7 +331,6 @@ describe('the presses', () => {
         assert.equal(b.says(TANK), false);
         await b.pass(2000);
         assert.equal(b.says(TANK), true);
-        assert.equal(b.says('3 failed tries count as a failed rinse.'), true);
         await b.store.press(answer(1, 7));
         assert.equal(b.says(TANK), false);
         await b.pass(5000);

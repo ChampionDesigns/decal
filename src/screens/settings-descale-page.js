@@ -203,7 +203,7 @@ export class SettingsDescalePage extends UiElement {
                 .open=${ask !== null}
                 question=${ask ? t(ask.question) : ''}
                 detail=${ask?.detail ? t(ask.detail) : nothing}
-                confirm-label=${this._ask ? t(this._ask.label) : nothing}
+                confirm-label=${ask ? t(ask.confirm) : nothing}
                 cancel-label=${ask ? t(ask.cancel) : nothing}
                 tone="destructive"
                 @confirm=${this.#onConfirm}

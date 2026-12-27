@@ -3306,7 +3306,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     .store=${this.deps.descale ?? null}></settings-descale-page>`;
             case DESCALE_PAGE.UPDATE:
                 return html`<p id="descale-update" class="ui-body prose"
-                    >${t('Update the app and the machine firmware to descale this machine.')}</p>`;
+                    >${t('Update the app and the machine firmware first.')}</p>`;
             default:
                 return html`<p id="descale-unanswered" class="ui-body prose"
                     >${t('The machine has not answered yet.')}</p>`;

@@ -10,6 +10,7 @@ import {
 export const READ_EVERY_MS = 1000;
 export const REFUSED_AFTER_MS = 3000;
 const START_WINDOW_MS = 10000;
+const CLOSES_WITHIN_MS = 3000;
 const RECORD_TRIES = 3;
 const SHORT_LOSS_MS = 10000;
 
@@ -20,6 +21,7 @@ const EMPTY = Object.freeze({
     owned: false,
     settling: false,
     rinseAsked: false,
+    closing: false,
     refused: null,
     refusedAction: null,
     sending: false,
@@ -64,6 +66,7 @@ export function createDescaleStore({
     let stopMachine = null;
     let latest = null;
     let lostSince = null;
+    let closedAt = null;
 
     const leaveEnd = () => {
         sawSession = false;
@@ -99,6 +102,9 @@ export function createDescaleStore({
         const next = { settling: age < REFUSED_AFTER_MS, refused: current.refused };
         const over = isDescaleOver(status);
         if (!next.settling) next.rinseAsked = false;
+        if (over || status.step !== 0) closedAt = null;
+        else if (current.status && current.status.step !== 0) closedAt = now();
+        next.closing = closedAt !== null && now() - closedAt < CLOSES_WITHIN_MS;
         if (current.status && (current.status.promptNumber !== status.promptNumber
             || current.status.prompt !== status.prompt || current.status.step !== status.step)) next.refused = null;
         if (sent?.kind === COMMAND.CONFIRM && !next.settling) {
@@ -220,6 +226,7 @@ export function createDescaleStore({
             sent = null;
             latest = null;
             lostSince = null;
+            closedAt = null;
             const { machineState, substate } = store.get();
             store.set({ ...EMPTY, machineState, substate });
         },
