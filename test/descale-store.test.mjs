@@ -278,6 +278,47 @@ describe('the record', () => {
         assert.equal(b.store.screen().heading.key, 'Descale complete');
     });
 
+    test('the page reads Finishing from the last confirm to the result', async () => {
+        const b = bench({ state: 'waterPathRinse' });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        const shows = async (over, name) => {
+            b.world.status = { ...IDLE, acidFlag: true, ...over };
+            await b.pass(1000);
+            assert.equal(b.name(), name, JSON.stringify(over));
+        };
+        await shows({ step: 8 }, SCREEN.RINSING);
+        await shows({ step: 8, prompt: 5, promptNumber: 9 }, SCREEN.FINAL_WATER);
+        await b.store.press(answer(ACTION.CONFIRM, 9));
+        await shows({ step: 8 }, SCREEN.FINISHING);
+        await b.pass(5000);
+        assert.equal(b.name(), SCREEN.FINISHING);
+        b.is('idle');
+        assert.equal(b.name(), SCREEN.FINISHING);
+        await shows({ step: 9 }, SCREEN.FINISHING);
+        await shows({}, SCREEN.FINISHING);
+        b.world.record = { result: 1, message: 1 };
+        await shows({ acidFlag: false }, SCREEN.ENDED);
+    });
+
+    test('a rinse that runs again after the last confirm reads as the rinse', async () => {
+        const b = bench({ state: 'waterPathRinse' });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        for (const [over, name] of [
+            [{ step: 8, prompt: 5, promptNumber: 9 }, SCREEN.FINAL_WATER],
+            [{ step: 10, prompt: 6, promptNumber: 10 }, SCREEN.RINSE_FAILED],
+            [{ step: 7 }, SCREEN.RINSING],
+            [{ step: 8 }, SCREEN.RINSING],
+        ]) {
+            b.world.status = { ...IDLE, acidFlag: true, ...over };
+            await b.pass(4000);
+            assert.equal(b.name(), name, JSON.stringify(over));
+        }
+    });
+
     test('acid that stays after the last step reads as unfinished', async () => {
         const b = bench();
         b.store.open();

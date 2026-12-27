@@ -60,7 +60,7 @@ export function descalePage(machineClass, guided) {
     return guided === true ? DESCALE_PAGE.GUIDED : DESCALE_PAGE.UPDATE;
 }
 
-const STEP = Object.freeze({ NONE: 0, COOL: 1, CHECK: 2, ACID_LAST: 5, RINSE_LAST: 8, DONE: 9, HOLD: 10 });
+const STEP = Object.freeze({ NONE: 0, COOL: 1, CHECK: 2, ACID_LAST: 5, FINAL: 8, DONE: 9, HOLD: 10 });
 
 const PROMPT = Object.freeze({
     PLAIN_WATER: 1,
@@ -166,6 +166,9 @@ export function readDescaleRecord(body) {
 }
 
 export const isTankCheck = (status) => status.prompt === PROMPT.CHECK_TANK;
+
+export const isWaterChanged = (status, before) => status.step === STEP.FINAL
+    && (status.prompt === PROMPT.FINAL_WATER || before);
 
 export const isDescaleOver = (status) => status.step === STEP.NONE && !status.acidFlag;
 
@@ -355,7 +358,7 @@ function promptScreen(status) {
     }
 }
 
-const finishingScreen = () => screen(SCREEN.FINISHING, 'A descale is in progress');
+const finishingScreen = () => screen(SCREEN.FINISHING, 'Finishing');
 
 const unknownScreen = (status) => screen(SCREEN.UNKNOWN, 'A descale is in progress', {
     buttons: [status.acidFlag ? stopButton() : endButton()],
@@ -387,7 +390,7 @@ function runningScreen(status, machineState, rinseAsked) {
         });
     }
     if (step > STEP.CHECK && step <= STEP.ACID_LAST) return descalingScreen(status);
-    if (step > STEP.ACID_LAST && step <= STEP.RINSE_LAST) return rinsingScreen();
+    if (step > STEP.ACID_LAST && step <= STEP.FINAL) return rinsingScreen();
     if (!status.acidFlag) return unknownScreen(status);
     return machineState === DESCALE_STATE.RINSE || rinseAsked ? rinsingScreen() : descalingScreen(status);
 }
@@ -422,13 +425,14 @@ function endedScreen(status, acidSeen, record) {
 }
 
 function pickScreen({
-    status, machineState, substate, owned, settling, rinseAsked, closing, ended, acidSeen, record,
+    status, machineState, substate, owned, settling, rinseAsked, waterChanged, closing, ended, acidSeen, record,
 }) {
     if (!status) return screen(SCREEN.WAITING, null, { before: ['The machine has not answered yet.'] });
     if (isDescaleOver(status)) {
         return ended ? endedScreen(status, acidSeen, record) : startScreen(status, substate, record);
     }
-    if (!status.prompt && (status.step === STEP.DONE || closing)) return finishingScreen();
+    const finishing = closing || status.step === STEP.DONE || (status.step === STEP.FINAL && waterChanged);
+    if (!status.prompt && finishing) return finishingScreen();
     const resting = typeof machineState === 'string' && !RUNNING_STATES.has(machineState) && !settling;
     if (status.acidFlag && !status.prompt && (resting || (status.step === STEP.NONE && !machineState && !settling))) {
         return screen(SCREEN.UNFINISHED, 'The descale did not finish', {
@@ -474,14 +478,16 @@ function withRefusal(got, status, refused, action) {
 
 export function descaleScreen({
     status = null, machineState = null, substate = null, owned = false, settling = false, rinseAsked = false,
-    refused = null, refusedAction = null, lost = false, closing = false, ended = false, acidSeen = false, record = null,
+    refused = null, refusedAction = null, lost = false, waterChanged = false, closing = false, ended = false,
+    acidSeen = false, record = null,
 } = {}) {
     const got = pickScreen({
-        status, machineState, substate, owned, settling, rinseAsked, closing, ended, acidSeen, record,
+        status, machineState, substate, owned, settling, rinseAsked, waterChanged, closing, ended, acidSeen, record,
     });
-    const open = Boolean(status) && !isDescaleOver(status) && got.name !== SCREEN.OPEN;
+    const measured = Boolean(status) && !isDescaleOver(status)
+        && got.name !== SCREEN.OPEN && got.name !== SCREEN.FINISHING;
     const shown = refused ? withRefusal(got, status, refused, refusedAction) : got;
-    return { needs: null, last: null, ...shown, progress: open ? status.progress : null, lost };
+    return { needs: null, last: null, ...shown, progress: measured ? status.progress : null, lost };
 }
 
 export const isAcidStep = (status) => status.acidFlag || status.step > STEP.CHECK;

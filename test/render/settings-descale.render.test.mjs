@@ -181,11 +181,13 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await machine('finishStep');
             await on('final-water');
             await press('fresh-in');
-            await on('rinsing');
-            await machine('finishStep');
             const finishing = await on('finishing');
-            assert.equal(finishing.heading, 'A descale is in progress');
-            assert.deepEqual(finishing.buttons, []);
+            assert.equal(finishing.heading, 'Finishing');
+            assert.equal(finishing.stage, null);
+            assert.equal(finishing.progress, null);
+            assert.deepEqual([...finishing.lines, ...finishing.steps, ...finishing.buttons], []);
+            await machine('finishStep');
+            await on('finishing');
             await machine('finishStep');
             assert.equal((await machine('log')).recordReads, 1, 'no record read while the acid flag is set');
             await machine('finishStep');
@@ -350,6 +352,19 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await questionFits(['question', 'detail', 'cancel', 'confirm'], [36, 30, 27, 27]);
             await answerDialog('cancel');
             assert.equal((await machine('log')).stops, 0);
+            await press('stop');
+            await answerDialog('confirm');
+            const failed = await on('rinse-failed', 'rinse-stopped');
+            assert.deepEqual(failed.lines, ['Acid can still be in the machine.']);
+            assert.deepEqual(failed.buttons, ['Try again', 'Unlock without a rinse']);
+            await press('try-again');
+            await on('fresh-water');
+            await press('fresh-in');
+            await on('rinsing');
+            await press('stop');
+            await answerDialog('confirm');
+            assert.deepEqual((await on('rinse-failed', 'rinse-stopped-again')).buttons,
+                ['Try again', 'Unlock without a rinse', 'Extra rinse from support']);
         });
 
         test('level 3 names the service visit', async () => {
@@ -423,6 +438,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await new Promise((done) => { setTimeout(done, 300); });
             const got = await view();
             assert.equal(got.update, UPDATE);
+            assert.equal(got.caption, null);
+            assert.equal(await page.evalFn(() => parseFloat(getComputedStyle(
+                window.__settings.bespokeEl().shadowRoot.getElementById('descale-update'),
+            ).fontSize)), 30);
             assert.equal(got.screen, null);
             assert.equal(got.old, false);
             assert.deepEqual(await machine('log'), before);

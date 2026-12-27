@@ -39,6 +39,7 @@ export function createDescaleMachine({ publish }) {
     let down;
     let current;
     let lastNumber;
+    let failedRinses;
 
     const active = () => status.step !== 0 || status.acidFlag;
     const stage = (state) => {
@@ -75,6 +76,7 @@ export function createDescaleMachine({ publish }) {
         refuseNext = 0;
         mode = 1;
         lastNumber = 0;
+        failedRinses = 0;
         log = { reads: 0, recordReads: 0, starts: [], commands: [], stops: 0 };
         down = false;
         show('idle');
@@ -134,6 +136,7 @@ export function createDescaleMachine({ publish }) {
                 break;
             case `${PROMPT.FINAL}:${ACTION.CONFIRM}`: go({ step: 8, cause: 0, progress: 90 }, 'waterPathRinse'); break;
             case `${PROMPT.FAILED}:${ACTION.CONFIRM}`:
+                if (status.step === HOLD) break;
                 refusals = 0;
                 ask(PROMPT.FRESH, { step: 6, cause: 0, recommendedLevel: 0 }, 'waterPathRinse');
                 break;
@@ -161,7 +164,10 @@ export function createDescaleMachine({ publish }) {
         tankOut() { ask(PROMPT.TANK, {}, 'needsWater'); },
         stop() {
             log.stops += 1;
-            if (status.acidFlag) ask(PROMPT.FRESH, { step: 6, cause: 31 }, 'waterPathRinse');
+            if (status.step === 7) {
+                failedRinses += 1;
+                ask(PROMPT.FAILED, failedRinses > 1 ? { step: HOLD, recommendedLevel: 2 } : { step: 6 }, 'waterPathRinse');
+            } else if (status.acidFlag) ask(PROMPT.FRESH, { step: 6, cause: 31 }, 'waterPathRinse');
             else if (status.step !== 0) {
                 status = { ...REST, cause: 31 };
                 show('idle');

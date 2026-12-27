@@ -302,9 +302,10 @@ export class SettingsScreen extends UiElement {
     get #pistonPurge() {
         return this.bespoke?.pistonPurge ?? this.boot?.pistonPurge ?? null;
     }
-    #guidesItself(leafId) {
-        return leafId === 'maintenance-machine-descaling'
-            && descalePage(this.#machineClass, this.#capability(GUIDED_DESCALE) === 'present') === DESCALE_PAGE.GUIDED;
+    #isCaptionless(leafId) {
+        if (leafId !== 'maintenance-machine-descaling') return false;
+        const shown = descalePage(this.#machineClass, this.#capability(GUIDED_DESCALE) === 'present');
+        return shown === DESCALE_PAGE.GUIDED || shown === DESCALE_PAGE.UPDATE;
     }
     #capability = (name) => {
         const answer = this.boot?.capabilities?.capability?.(name) ?? this.bespoke?.capability?.(name) ?? 'unknown';
@@ -584,7 +585,7 @@ export class SettingsScreen extends UiElement {
                         leaf-id=${this.#leaf.id}
                         eyebrow=${navName(category)}
                         heading=${navName(this.#leaf)}
-                        ?captionless=${this.#guidesItself(this.#leaf.id)}
+                        ?captionless=${this.#isCaptionless(this.#leaf.id)}
                         .model=${this.model}
                         .liveFeed=${this.#machineFeed}
                         @leaf-action=${this.#onLeafAction}

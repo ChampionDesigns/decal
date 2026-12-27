@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "82092a34ea09f49551b21ece255021d3ea3170654146308be420da85221f9521",
+  "sourceSha256": "a8ec8d4eb7395729b87d0e15062a3b9e6ffb0b1c992fcdefbe3d1260e1ef6908",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1367,6 +1367,7 @@
     "Add fresh acid for another pass": "Add fresh acid for another pass",
     "Add fresh acid for a second pass": "Add fresh acid for a second pass",
     "A descale is in progress": "A descale is in progress",
+    "Finishing": "Finishing",
     "Acid comes out of the wand and the group.": "Acid comes out of the wand and the group.",
     "No acid went into the machine.": "No acid went into the machine.",
     "Go to the rinse": "Go to the rinse",

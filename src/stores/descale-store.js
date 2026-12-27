@@ -3,8 +3,8 @@ import { createStore } from './store.js';
 import { valueOf } from './feed-store.js';
 import { freshnessOf, READING_FRESHNESS } from '../lib/feed-freshness.js';
 import {
-    ACTION, COMMAND, PHASE, REFUSAL, descaleScreen, isDescaleOver, isAcidStep, readDescaleRecord,
-    readDescaleStatus,
+    ACTION, COMMAND, PHASE, REFUSAL, descaleScreen, isDescaleOver, isAcidStep, isWaterChanged,
+    readDescaleRecord, readDescaleStatus,
 } from '../lib/descale.js';
 
 export const READ_EVERY_MS = 1000;
@@ -21,6 +21,7 @@ const EMPTY = Object.freeze({
     owned: false,
     settling: false,
     rinseAsked: false,
+    waterChanged: false,
     closing: false,
     refused: null,
     refusedAction: null,
@@ -99,7 +100,11 @@ export function createDescaleStore({
     function judge(status) {
         const current = store.get();
         const age = sent ? now() - sent.at : Infinity;
-        const next = { settling: age < REFUSED_AFTER_MS, refused: current.refused };
+        const next = {
+            settling: age < REFUSED_AFTER_MS,
+            refused: current.refused,
+            waterChanged: isWaterChanged(status, current.waterChanged),
+        };
         const over = isDescaleOver(status);
         if (!next.settling) next.rinseAsked = false;
         if (over || status.step !== 0) closedAt = null;

@@ -542,6 +542,12 @@ export class SettingsBespokeLeaf extends UiElement {
             max-inline-size: var(--ui-measure);
         }
 
+        #descale-update {
+            color: var(--ui-text);
+            font-size: calc(var(--ui-text-lg) * 1.5);
+            line-height: 1.4;
+        }
+
         .caution {
             display: block;
             margin: 0;
@@ -3305,7 +3311,7 @@ export class SettingsBespokeLeaf extends UiElement {
                 return html`<settings-descale-page id="descale-page"
                     .store=${this.deps.descale ?? null}></settings-descale-page>`;
             case DESCALE_PAGE.UPDATE:
-                return html`<p id="descale-update" class="ui-body prose"
+                return html`<p id="descale-update" class="prose"
                     >${t('Update the app and the machine firmware first.')}</p>`;
             default:
                 return html`<p id="descale-unanswered" class="ui-body prose"

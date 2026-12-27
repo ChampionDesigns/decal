@@ -1362,6 +1362,7 @@
     {"key":"Add fresh acid for another pass","note":"Settings, Maintenance, Machine Descaling page: button. Keep it short."},
     {"key":"Add fresh acid for a second pass","note":"Settings, Maintenance, Machine Descaling page: button. Keep it short."},
     {"key":"A descale is in progress","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
+    {"key":"Finishing","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Acid comes out of the wand and the group.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"No acid went into the machine.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Go to the rinse","note":"Settings, Maintenance, Machine Descaling page: button. Keep it short."},

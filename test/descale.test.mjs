@@ -253,12 +253,21 @@ describe('the screen for each status', () => {
         for (const [over, more] of [
             [{ step: 9 }, { machineState: 'waterPathRinse' }], [{ step: 9 }, { machineState: 'idle' }],
             [{ step: 0 }, { machineState: 'idle', closing: true }],
+            [{ step: 8 }, { machineState: 'waterPathRinse', waterChanged: true }],
+            [{ step: 8 }, { machineState: 'idle', waterChanged: true }],
         ]) {
             const screen = screenOf({ acidFlag: true, ...over }, more);
-            assert.equal(screen.name, SCREEN.FINISHING);
-            assert.equal(screen.heading.key, 'A descale is in progress');
-            assert.deepEqual(screen.buttons, []);
+            assert.deepEqual(words(screen), {
+                name: SCREEN.FINISHING, stage: null, heading: 'Finishing', cause: null, before: [], steps: [], after: [],
+                buttons: [],
+            });
         }
+    });
+
+    test('the last step reads as the rinse until the last water is in', () => {
+        const screen = screenOf({ step: 8, acidFlag: true }, { machineState: 'waterPathRinse' });
+        assert.equal(screen.name, SCREEN.RINSING);
+        assert.equal(screen.heading.key, 'Rinsing');
     });
 
     test('acid at step 0 never shows the start screen while the machine runs', () => {
