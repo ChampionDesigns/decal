@@ -86,19 +86,21 @@ const PROMPTS = [
     }],
     ...[1, 2, 15].flatMap((passes) => [
         [`the offer after pass ${passes}`, {
-            step: 5, prompt: 3, acidFlag: true, passes, flowReference: 900,
+            step: 5, prompt: 3, acidFlag: true, passes, flowReference: 900, flowLast: 1200,
         }, {
             name: SCREEN.PASS_OFFER, stage: null, heading: 'Some limescale is left',
             before: [PASS_COST, AUTO_RINSE],
             buttons: [['Add fresh acid for another pass', confirm(3)], ['Finish and rinse', confirm(4)]],
         }],
-        [`the offer after pass ${passes} without a reference`, {
-            step: 5, prompt: 3, acidFlag: true, passes, flowReference: null,
-        }, {
-            name: SCREEN.PASS_OFFER, stage: null, heading: 'Do you want another pass?',
-            before: ['The machine cannot measure if limescale is left.', PASS_COST, AUTO_RINSE],
-            buttons: [['Add fresh acid for another pass', confirm(3)], ['Finish and rinse', confirm(4)]],
-        }],
+        ...[[null, null], [null, 1200], [900, null]].map(([flowReference, flowLast]) => [
+            `the offer after pass ${passes} with reference ${flowReference} and last reading ${flowLast}`,
+            { step: 5, prompt: 3, acidFlag: true, passes, flowReference, flowLast },
+            {
+                name: SCREEN.PASS_OFFER, stage: null, heading: 'Do you want another pass?',
+                before: ['The machine cannot measure if limescale is left.', PASS_COST, AUTO_RINSE],
+                buttons: [['Add fresh acid for another pass', confirm(3)], ['Finish and rinse', confirm(4)]],
+            },
+        ]),
     ]),
     ['fresh water after acid', { step: 6, prompt: 4, acidFlag: true, exposure: 1, cause: 29 }, {
         name: SCREEN.FRESH_WATER, stage: 6, heading: 'Fill the tank with fresh water', cause: CAUSE_WORDS[29],
@@ -175,7 +177,7 @@ describe('the screen for each status', () => {
             steps: [], after: [], buttons: [['Start', start('cooldown')]],
         });
         assert.deepEqual(keys(screen.needs), [
-            '50 g of citric acid for each pass', 'A large jug, 2 L or more', 'A small jug, 0.5 L or more',
+            '50 g of citric acid for each pass', 'A large jug, 1 to 2 L', 'A small jug, 0.5 L or more',
             'A container to mix 1 L',
         ]);
     });
@@ -191,12 +193,17 @@ describe('the screen for each status', () => {
         }
     }
 
-    test('the offer has the same buttons in the same order, and only its main button follows the reference', () => {
-        const kinds = (flowReference) => screenOf({ step: 5, prompt: 3, acidFlag: true, passes: 1, flowReference })
-            .buttons.map(({ id, kind }) => [id, kind]);
-        assert.deepEqual(kinds(900), [['add-acid', BUTTON.MAIN], ['finish', BUTTON.PLAIN]]);
-        assert.deepEqual(kinds(0), kinds(900));
-        assert.deepEqual(kinds(null), [['add-acid', BUTTON.PLAIN], ['finish', BUTTON.MAIN]]);
+    test('the offer has the same buttons in the same order, and only its main button follows the measurement', () => {
+        const kinds = (flowReference, flowLast) => screenOf({
+            step: 5, prompt: 3, acidFlag: true, passes: 1, flowReference, flowLast,
+        }).buttons.map(({ id, kind }) => [id, kind]);
+        const measured = [['add-acid', BUTTON.MAIN], ['finish', BUTTON.PLAIN]];
+        const unmeasured = [['add-acid', BUTTON.PLAIN], ['finish', BUTTON.MAIN]];
+        assert.deepEqual(kinds(900, 1200), measured);
+        assert.deepEqual(kinds(0, 0), measured);
+        assert.deepEqual(kinds(null, 1200), unmeasured);
+        assert.deepEqual(kinds(900, null), unmeasured);
+        assert.deepEqual(kinds(null, null), unmeasured);
     });
 
     test('each line with an amount takes it as a parameter', () => {

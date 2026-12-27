@@ -150,6 +150,7 @@ export function readDescaleStatus(body) {
         cause: numberOr(body.cause, 0),
         progress: numberOr(body.progress, null),
         flowReference: numberOr(body.flowReference, null),
+        flowLast: numberOr(body.flowLast, null),
     });
 }
 
@@ -316,8 +317,8 @@ function acidScreen({ passes }, confirm) {
     });
 }
 
-function offerScreen({ flowReference }, answer) {
-    const measured = flowReference !== null;
+function offerScreen({ flowReference, flowLast }, answer) {
+    const measured = flowReference !== null && flowLast !== null;
     return screen(SCREEN.PASS_OFFER, measured ? 'Some limescale is left' : 'Do you want another pass?', {
         before: [
             ...(measured ? [] : ['The machine cannot measure if limescale is left.']),
@@ -428,7 +429,7 @@ function startScreen(status, substate, record) {
     });
     got.needs = [
         mixLine('{grams} g of citric acid for each pass'),
-        line('A large jug, 2 L or more'),
+        line('A large jug, 1 to 2 L'),
         line('A small jug, 0.5 L or more'),
         mixLine('A container to mix {litres} L'),
     ];

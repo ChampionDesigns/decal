@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "05d9db963780a7596e3c6fdbc7748a81bca041d585e5a362bd6b538bbde0c7bd",
+  "sourceSha256": "8c5896cfd172c02072204123bbd1e90c451eeff61f8b053d9849e06ceef96df0",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1439,7 +1439,7 @@
     "The machine needs service.": "The machine needs service.",
     "The machine is ready.": "The machine is ready.",
     "Some limescale is left. Contact support.": "Some limescale is left. Contact support.",
-    "A large jug, 2 L or more": "A large jug, 2 L or more",
+    "A large jug, 1 to 2 L": "A large jug, 1 to 2 L",
     "A small jug, 0.5 L or more": "A small jug, 0.5 L or more",
     "A container to mix {litres} L": "A container to mix {litres} L",
     "Take the tank out, check that it has {litres} L and put it back. Then press again.": "Take the tank out, check that it has {litres} L and put it back. Then press again.",

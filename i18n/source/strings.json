@@ -1434,7 +1434,7 @@
     {"key":"The machine needs service.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"The machine is ready.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Some limescale is left. Contact support.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
-    {"key":"A large jug, 2 L or more","note":"Settings, Maintenance, Machine Descaling page: an item in the list of things to prepare."},
+    {"key":"A large jug, 1 to 2 L","note":"Settings, Maintenance, Machine Descaling page: an item in the list of things to prepare."},
     {"key":"A small jug, 0.5 L or more","note":"Settings, Maintenance, Machine Descaling page: an item in the list of things to prepare."},
     {"key":"A container to mix {litres} L","note":"Settings, Maintenance, Machine Descaling page: an item in the list of things to prepare. {litres} is the volume of the water in litres."},
     {"key":"Take the tank out, check that it has {litres} L and put it back. Then press again.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step. {litres} is the volume of the water in litres."},

@@ -14,7 +14,7 @@ const NO_RECORD = Object.freeze({
     rinseVolume: null, restrictionBefore: null, restrictionAfter: null, flowBefore: null, flowAfter: null,
     message: null, sessionCount: null,
 });
-const NORMAL = Object.freeze({ mode: 1, modeAfterCheck: false, flowReference: 900, offers: 0 });
+const NORMAL = Object.freeze({ mode: 1, modeAfterCheck: false, flowReference: 900, flowLast: 1200, offers: 0 });
 const VOLUMES = Object.freeze({ steam: 600, group: 40, spigot: 20, return: 300 });
 const EXPOSURE = Object.freeze({ NONE: 0, POSSIBLE: 1 });
 const HOLD = 10;
@@ -187,8 +187,9 @@ export function createDescaleMachine({ publish }) {
             if (prompt !== 0) return;
             if (step === 2) go({ mode: plan.mode }, 'idle');
             else if (step === 4) go({ step: 5, progress: 40, minutesLeft: 140 }, 'descaling');
-            else if (step === 5 && passes <= plan.offers) ask(PROMPT.OFFER, { minutesLeft: 120 }, 'descaling');
-            else if (step === 5) ask(PROMPT.FRESH, { step: 6 }, 'waterPathRinse');
+            else if (step === 5 && passes <= plan.offers) {
+                ask(PROMPT.OFFER, { minutesLeft: 120, flowLast: plan.flowLast }, 'descaling');
+            } else if (step === 5) ask(PROMPT.FRESH, { step: 6 }, 'waterPathRinse');
             else if (step === 7) ask(PROMPT.FINAL, { step: 8 }, 'waterPathRinse');
             else if (step === 8) go({ step: 9 }, 'waterPathRinse');
             else if (step === 9) go({ step: 0 }, 'idle');

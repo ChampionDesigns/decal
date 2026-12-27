@@ -172,7 +172,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('a normal run goes from Start to Descale complete', async () => {
             const first = await on('start');
             assert.deepEqual(first.needs, [
-                '50 g of citric acid for each pass', 'A large jug, 2 L or more', 'A small jug, 0.5 L or more',
+                '50 g of citric acid for each pass', 'A large jug, 1 to 2 L', 'A small jug, 0.5 L or more',
                 'A container to mix 1 L',
             ]);
             assert.equal(first.stage, null);
