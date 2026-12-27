@@ -7,6 +7,9 @@ const MODULES = ['/test/fixtures/settings-shell-fixture.js'];
 const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>';
 const LEAF = 'maintenance-machine-descaling';
 const GUIDED = ['scaleCalibration', 'guidedDescale'];
+const EVERY_PASS = 15;
+const NO_REFERENCE = { flowReference: null, offers: EVERY_PASS };
+const TWO_PROGRAMS = { mode: 2, modeAfterCheck: true, offers: 2 };
 const UPDATE = 'Update the app and the machine firmware first.';
 
 let browser;
@@ -103,6 +106,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }, id), true, `no button ${id}`);
             await page.settle();
         };
+        const mainButtons = () => page.evalFn(() => {
+            const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+            return [...root.querySelectorAll('.buttons ui-button[variant="primary"]')].map((el) => el.id);
+        });
         const answerDialog = async (choice) => {
             await page.evalFn((c) => {
                 const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
@@ -126,18 +133,18 @@ for (const geometry of GATE_A_GEOMETRIES) {
             }, parts);
             assert.deepEqual(dialog, { sizes, inside: true, oneRow: true });
         };
-        const toPicked = async (mode) => {
-            await machine('pick', mode);
+        const toCooled = async (plan = {}) => {
+            await machine('plan', plan);
             await on('start');
             await press('start');
             await on('plain-water');
             await press('water-in');
             await on('cooling');
             await machine('finishStep');
-            return on('picked', mode === 2 ? 'picked-deep' : 'picked');
+            return on('cooled');
         };
-        const toDescaling = async (mode = 1) => {
-            await toPicked(mode);
+        const toDescaling = async (plan) => {
+            await toCooled(plan);
             await press('continue');
             await on('acid-in');
             await press('acid-in');
@@ -164,7 +171,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('a normal run goes from Start to Descale complete', async () => {
             const first = await on('start');
-            assert.equal(first.needs.length, 4);
+            assert.deepEqual(first.needs, [
+                '50 g of citric acid for each pass', 'A large jug, 2 L or more', 'A small jug, 0.5 L or more',
+                'A container to mix 1 L',
+            ]);
             assert.equal(first.stage, null);
             assert.equal(first.caption, null);
             assert.deepEqual(first.buttons, ['Start']);
@@ -206,25 +216,69 @@ for (const geometry of GATE_A_GEOMETRIES) {
         });
 
         test('a second pass asks for fresh acid, then finishes', async () => {
-            await toDescaling(2);
+            await toDescaling({ offers: 2 });
             await machine('finishStep');
             const offer = await on('pass-offer');
             assert.equal(offer.stage, null);
-            assert.deepEqual(offer.buttons, ['Add fresh acid for a second pass', 'Finish and rinse']);
+            assert.equal(offer.heading, 'Some limescale is left');
+            assert.deepEqual(offer.lines, [
+                'Another pass takes about 25 min and 50 g of citric acid.',
+                'If you do not choose, the machine goes to the rinse.',
+            ]);
+            assert.deepEqual(offer.buttons, ['Add fresh acid for another pass', 'Finish and rinse']);
+            assert.deepEqual(await mainButtons(), ['descale-add-acid']);
             await press('add-acid');
             const again = await on('acid-in', 'acid-in-again');
             assert.equal(again.stage, 'Step 4 of 8');
             assert.deepEqual(again.buttons, ['Start descaling', 'Stop and rinse']);
             assert.equal(again.steps[0], 'Remove and rinse the jugs and the drip tray.');
+            assert.equal(again.steps[2], 'Mix 50 g of citric acid into 1 L of cold water until clear.');
             assert.equal(again.steps.length, 7);
             assert.deepEqual(again.lines, []);
             await press('acid-in');
             await on('descaling');
             await machine('finishStep');
             await machine('finishStep');
-            assert.equal((await on('pass-offer', 'pass-offer-again')).buttons[0], 'Add fresh acid for another pass');
+            const more = await on('pass-offer', 'pass-offer-again');
+            assert.deepEqual([more.heading, more.lines, more.buttons], [offer.heading, offer.lines, offer.buttons]);
             await press('finish');
             await on('fresh-water');
+        });
+
+        test('a machine without a reference asks after each pass, and its main button is the rinse', async () => {
+            await toDescaling(NO_REFERENCE);
+            for (let pass = 1; pass <= 3; pass += 1) {
+                await machine('finishStep');
+                const offer = await on('pass-offer', 'pass-offer-no-reference');
+                assert.equal(offer.heading, 'Do you want another pass?');
+                assert.deepEqual(offer.lines, [
+                    'The machine cannot measure if limescale is left.',
+                    'Another pass takes about 25 min and 50 g of citric acid.',
+                    'If you do not choose, the machine goes to the rinse.',
+                ]);
+                assert.deepEqual(offer.buttons, ['Add fresh acid for another pass', 'Finish and rinse']);
+                assert.deepEqual(await mainButtons(), ['descale-finish']);
+                if (pass === 3) break;
+                await press('add-acid');
+                await on('acid-in', 'acid-in-again');
+                await press('acid-in');
+                await on('descaling');
+                await machine('finishStep');
+            }
+            await press('finish');
+            await on('fresh-water');
+        });
+
+        test('a firmware with two programs shows the same screens', async () => {
+            await toDescaling(TWO_PROGRAMS);
+            assert.equal((await view()).lines[0], 'About 25 min.');
+            await machine('finishStep');
+            assert.equal((await on('pass-offer')).heading, 'Some limescale is left');
+            await press('add-acid');
+            await on('acid-in', 'acid-in-again');
+            await press('acid-in');
+            await on('descaling');
+            assert.equal((await view()).lines[0], 'About 25 min.');
         });
 
         test('Stop in the acid asks first, and the machine then asks for fresh water', async () => {
@@ -248,9 +302,16 @@ for (const geometry of GATE_A_GEOMETRIES) {
         });
 
         test('Stop before the acid pass starts needs no rinse', async () => {
-            await toPicked(1);
+            const cooled = await toCooled();
+            assert.equal(cooled.stage, 'Step 3 of 8');
+            assert.equal(cooled.heading, 'The cool-down is done');
+            assert.deepEqual(cooled.lines, ['If you do not continue within 30 min, the descale ends.']);
             await press('continue');
-            assert.deepEqual((await on('acid-in')).buttons, ['Start descaling', 'Stop the descale']);
+            const acid = await on('acid-in');
+            assert.deepEqual(acid.buttons, ['Start descaling', 'Stop the descale']);
+            assert.equal(acid.steps.length, 7);
+            assert.equal(acid.steps[2],
+                'Mix 50 g of citric acid into 1 L of water until clear. You can use the tank water.');
             await press('stop');
             assert.deepEqual((await view()).ask,
                 { question: 'Stop the descale?', detail: null, confirm: 'Stop', cancel: 'Continue' });

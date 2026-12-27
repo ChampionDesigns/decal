@@ -176,11 +176,11 @@ export class SettingsDescalePage extends UiElement {
                 ${screen.before.map((entry) => this.#line(entry))}
                 ${screen.steps.length === 0
                     ? nothing
-                    : html`<ol>${screen.steps.map(({ key }) => html`<li>${t(key)}</li>`)}</ol>`}
+                    : html`<ol>${screen.steps.map(({ key, params }) => html`<li>${t(key, params)}</li>`)}</ol>`}
                 ${screen.after.map((entry) => this.#line(entry))}
                 ${screen.needs
                     ? html`<p>${t('You need:')}</p>
-                        <ul>${screen.needs.map((need) => html`<li>${t(need)}</li>`)}</ul>`
+                        <ul>${screen.needs.map(({ key, params }) => html`<li>${t(key, params)}</li>`)}</ul>`
                     : nothing}
             </section>
             ${screen.progress === null ? nothing : html`<ui-progress-track

@@ -14,6 +14,7 @@ const NO_RECORD = Object.freeze({
     rinseVolume: null, restrictionBefore: null, restrictionAfter: null, flowBefore: null, flowAfter: null,
     message: null, sessionCount: null,
 });
+const NORMAL = Object.freeze({ mode: 1, modeAfterCheck: false, flowReference: 900, offers: 0 });
 const VOLUMES = Object.freeze({ steam: 600, group: 40, spigot: 20, return: 300 });
 const EXPOSURE = Object.freeze({ NONE: 0, POSSIBLE: 1 });
 const HOLD = 10;
@@ -34,7 +35,7 @@ export function createDescaleMachine({ publish }) {
     let record;
     let refusals;
     let refuseNext;
-    let mode;
+    let plan;
     let log;
     let down;
     let current;
@@ -75,7 +76,7 @@ export function createDescaleMachine({ publish }) {
         record = { ...NO_RECORD };
         refusals = 0;
         refuseNext = 0;
-        mode = 1;
+        plan = NORMAL;
         lastNumber = 0;
         failedRinses = 0;
         rinseAllowed = false;
@@ -92,7 +93,11 @@ export function createDescaleMachine({ publish }) {
                 error: `GuidedDescaleStateConflictException: ${phase} cannot start while the machine state is ${current}`,
             });
         }
-        if (phase === 'cooldown' && !active()) ask(PROMPT.PLAIN, { ...REST, step: 1 }, 'cooldown');
+        if (phase === 'cooldown' && !active()) {
+            ask(PROMPT.PLAIN, {
+                ...REST, step: 1, mode: plan.modeAfterCheck ? 0 : plan.mode, flowReference: plan.flowReference,
+            }, 'cooldown');
+        }
         if (phase === 'acid' && status.step === 2) ask(PROMPT.ACID, { step: 3, acidFlag: true }, 'descaling');
         if (phase === 'rinse' && status.acidFlag) ask(PROMPT.FRESH, { step: 6 }, 'waterPathRinse');
         return answer(202, { requestSent: true });
@@ -157,7 +162,7 @@ export function createDescaleMachine({ publish }) {
     return {
         reset,
         log: () => JSON.parse(JSON.stringify(log)),
-        pick(next) { mode = next; },
+        plan(next) { plan = { ...NORMAL, ...next }; },
         refuse(times) { refusals = 0; refuseNext = times; },
         connection(next) { down = !next; },
         record(next) { record = { ...NO_RECORD, ...next }; },
@@ -180,9 +185,9 @@ export function createDescaleMachine({ publish }) {
         finishStep() {
             const { step, passes, prompt, acidFlag } = status;
             if (prompt !== 0) return;
-            if (step === 2) go({ mode }, 'idle');
+            if (step === 2) go({ mode: plan.mode }, 'idle');
             else if (step === 4) go({ step: 5, progress: 40, minutesLeft: 140 }, 'descaling');
-            else if (step === 5 && mode === 2 && passes < 3) ask(PROMPT.OFFER, { minutesLeft: 120 }, 'descaling');
+            else if (step === 5 && passes <= plan.offers) ask(PROMPT.OFFER, { minutesLeft: 120 }, 'descaling');
             else if (step === 5) ask(PROMPT.FRESH, { step: 6 }, 'waterPathRinse');
             else if (step === 7) ask(PROMPT.FINAL, { step: 8 }, 'waterPathRinse');
             else if (step === 8) go({ step: 9 }, 'waterPathRinse');
