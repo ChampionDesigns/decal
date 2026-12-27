@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "dc39f19f88be38a15e20f6bfe239dc7549c0a3c45a64c75eed14f572104c0a26",
+  "sourceSha256": "05d9db963780a7596e3c6fdbc7748a81bca041d585e5a362bd6b538bbde0c7bd",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1354,7 +1354,6 @@
     "The machine got too warm with acid in it.": "The machine got too warm with acid in it.",
     "You stopped the descale.": "You stopped the descale.",
     "About 1 hour, plus about 25 min for each extra pass.": "About 1 hour, plus about 25 min for each extra pass.",
-    "To save water and time, let the machine sleep for 2 hours first.": "To save water and time, let the machine sleep for 2 hours first.",
     "Water flows normally.": "Water flows normally.",
     "{grams} g of citric acid for each pass": "{grams} g of citric acid for each pass",
     "The descale ended": "The descale ended",

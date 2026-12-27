@@ -423,10 +423,7 @@ function runningScreen(status, machineState, rinseAsked) {
 function startScreen(status, substate, record) {
     const got = screen(SCREEN.START, 'Descale the machine', {
         cause: status.cause || (substate === DESCALE_TOO_HOT ? CAUSE.TOO_HOT : 0),
-        before: [
-            'About 1 hour, plus about 25 min for each extra pass.',
-            'To save water and time, let the machine sleep for 2 hours first.',
-        ],
+        before: ['About 1 hour, plus about 25 min for each extra pass.'],
         buttons: [button('start', 'Start', start(PHASE.COOLDOWN), BUTTON.MAIN)],
     });
     got.needs = [

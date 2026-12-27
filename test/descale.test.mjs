@@ -171,10 +171,7 @@ describe('the screen for each status', () => {
         const screen = screenOf();
         assert.deepEqual(words(screen), {
             name: SCREEN.START, stage: null, heading: 'Descale the machine', cause: null,
-            before: [
-                'About 1 hour, plus about 25 min for each extra pass.',
-                'To save water and time, let the machine sleep for 2 hours first.',
-            ],
+            before: ['About 1 hour, plus about 25 min for each extra pass.'],
             steps: [], after: [], buttons: [['Start', start('cooldown')]],
         });
         assert.deepEqual(keys(screen.needs), [

@@ -1349,7 +1349,6 @@
     {"key":"The machine got too warm with acid in it.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},
     {"key":"You stopped the descale.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},
     {"key":"About 1 hour, plus about 25 min for each extra pass.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
-    {"key":"To save water and time, let the machine sleep for 2 hours first.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Water flows normally.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"{grams} g of citric acid for each pass","note":"Settings, Maintenance, Machine Descaling page: an item in the list of things to prepare. {grams} is the weight of the acid in grams."},
     {"key":"The descale ended","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
