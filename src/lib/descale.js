@@ -240,33 +240,44 @@ const screen = (name, heading, { stage = null, cause = 0, before = [], steps = [
     buttons,
 });
 
-const EMPTY_BOTH = 'Empty the jug and the drip tray.';
-const WAND_IN = 'Put the wand back in the jug.';
+const EMPTY_BOTH = 'Remove and empty the jug and the drip tray.';
+const TAKE_BOTH = 'Remove the jug and the drip tray.';
+const EMPTY_TANK = 'Take the tank out and empty it.';
 const RINSE_TANK = 'Take the tank out and rinse it.';
+const PLAIN_IN = 'Fill the tank with plain water. Put it back.';
 const FRESH_IN = 'Fill it with fresh water. Put it back.';
-const CONTINUES = 'The machine continues by itself.';
+const TRAY_IN = 'Put the drip tray back.';
+const WAND_IN = 'Put the wand in the empty jug.';
+const BOTH_IN_NOW = 'Put the drip tray and the jug back at once.';
+const STARTS_ITSELF = 'Warning: The machine starts by itself when the tank is back.';
+const LEAVE_IN = 'Leave the tank, the drip tray and the jug in place.';
 
 function tankScreen({ step, acidFlag }) {
     if (step <= STEP.CHECK && !acidFlag) {
         return screen(SCREEN.CHECK_TANK, 'Check the tank', {
             stage: STAGE.COOLING,
-            steps: ['Fill the tank with plain water.', 'Put it back.'],
-            after: [CONTINUES],
+            before: [STARTS_ITSELF],
+            steps: [TAKE_BOTH, PLAIN_IN, BOTH_IN_NOW],
             buttons: [endButton()],
         });
     }
     if (step <= STEP.ACID_LAST) {
         return screen(SCREEN.CHECK_TANK, 'Check the tank', {
             stage: STAGE.DESCALING,
-            steps: ['If the tank is low, add acid mix: 50 g of citric acid for 1 L of water.', 'Put the tank back.'],
-            after: [CONTINUES],
+            before: [STARTS_ITSELF],
+            steps: [
+                TAKE_BOTH,
+                'If the tank is low, add acid mix: 50 g of citric acid for 1 L of water.',
+                'Put the tank back.',
+                BOTH_IN_NOW,
+            ],
             buttons: [stopButton()],
         });
     }
     return screen(SCREEN.CHECK_TANK, 'Check the tank', {
         stage: STAGE.RINSING,
-        steps: [EMPTY_BOTH, WAND_IN, 'Fill the tank with fresh water. Put it back.'],
-        after: ['The rinse starts again by itself.'],
+        before: [STARTS_ITSELF],
+        steps: [EMPTY_BOTH, 'Fill the tank with fresh water. Put it back.', BOTH_IN_NOW],
         buttons: [stopRinseButton()],
     });
 }
@@ -277,7 +288,7 @@ function freshWaterScreen(status, confirm) {
         stage: dry ? null : STAGE.FRESH_WATER,
         cause: status.cause,
         before: dry ? ['No acid went into the machine. It needs no rinse.'] : [],
-        steps: dry ? [EMPTY_BOTH, RINSE_TANK, FRESH_IN] : [EMPTY_BOTH, WAND_IN, RINSE_TANK, FRESH_IN],
+        steps: [EMPTY_BOTH, RINSE_TANK, FRESH_IN, TRAY_IN, ...(dry ? [] : [WAND_IN])],
         buttons: [confirm('fresh-in', dry ? 'Finish' : 'Start the rinse')],
     });
 }
@@ -295,9 +306,10 @@ function promptScreen(status) {
                 stage: STAGE.PLAIN_WATER,
                 steps: [
                     'Remove the portafilter and all cups.',
-                    'Empty the drip tray.',
+                    'Remove and empty the drip tray.',
+                    PLAIN_IN,
+                    TRAY_IN,
                     'Put the steam wand in the empty jug.',
-                    'Fill the tank with plain water.',
                 ],
                 after: ['Warning: Hot water and steam come out next.'],
                 buttons: [main('water-in', 'Start the cool-down'), endButton()],
@@ -307,10 +319,11 @@ function promptScreen(status) {
                 stage: STAGE.ACID_IN,
                 steps: [
                     EMPTY_BOTH,
-                    'Put the wand back in the jug, near the top.',
-                    'Take the tank out and empty it.',
+                    EMPTY_TANK,
                     'Mix 75 g of citric acid into 1.5 L of cold water until clear.',
                     'Pour it into the tank. Put the tank back.',
+                    TRAY_IN,
+                    WAND_IN,
                 ],
                 buttons: [
                     main('acid-in', 'Start descaling', ACTION.ACID_IN),
@@ -334,7 +347,7 @@ function promptScreen(status) {
         case PROMPT.FINAL_WATER:
             return screen(SCREEN.FINAL_WATER, 'Change the water', {
                 stage: STAGE.FINAL_WATER,
-                steps: [EMPTY_BOTH, 'Take the tank out and empty it.', FRESH_IN],
+                steps: [EMPTY_BOTH, EMPTY_TANK, FRESH_IN, TRAY_IN],
                 buttons: [main('fresh-in', 'Finish')],
             });
         case PROMPT.CHECK_TANK: return tankScreen(status);
@@ -375,14 +388,14 @@ const descalingScreen = ({ mode, passes }) => screen(SCREEN.DESCALING, 'Descalin
     before: [
         mode === MODE.DEEP || passes > 1 ? 'About 35 min.' : 'About 25 min.',
         'Acid comes out of the wand and the group.',
-        'Leave the tank and the jug in place.',
+        LEAVE_IN,
     ],
     buttons: [stopButton()],
 });
 
 const rinsingScreen = () => screen(SCREEN.RINSING, 'Rinsing', {
     stage: STAGE.RINSING,
-    before: ['About 20 min.', 'Do not drink the water.', 'Leave the tank and the jug in place.'],
+    before: ['About 20 min.', 'Do not drink the water.', LEAVE_IN],
     buttons: [stopRinseButton()],
 });
 

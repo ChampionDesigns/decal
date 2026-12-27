@@ -215,7 +215,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const again = await on('acid-in', 'acid-in-again');
             assert.equal(again.stage, 'Step 4 of 8');
             assert.deepEqual(again.buttons, ['Start descaling', 'Stop and rinse']);
-            assert.equal(again.steps[0], 'Empty the jug and the drip tray.');
+            assert.equal(again.steps[0], 'Remove and empty the jug and the drip tray.');
             assert.deepEqual(again.lines, []);
             await press('acid-in');
             await on('descaling');
@@ -422,7 +422,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await press('start');
             const got = await on('plain-water');
             assert.equal(got.stage, 'Step 1 of 8');
-            assert.equal(got.steps.length, 4);
+            assert.equal(got.steps.length, 5);
             const sizes = await page.evalFn(() => {
                 const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
                 const size = (q) => parseFloat(getComputedStyle(root.querySelector(q)).fontSize);
