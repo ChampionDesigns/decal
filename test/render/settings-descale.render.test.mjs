@@ -1,0 +1,628 @@
+import { test, describe, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
+
+const MODULES = ['/test/fixtures/settings-shell-fixture.js'];
+const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>';
+const LEAF = 'maintenance-machine-descaling';
+const GUIDED = ['scaleCalibration', 'guidedDescale'];
+const EVERY_PASS = 15;
+const NO_REFERENCE = { flowReference: null, offers: EVERY_PASS };
+const TWO_PROGRAMS = { mode: 2, modeAfterCheck: true, offers: 2 };
+const UPDATE = 'Update the app and the machine firmware first.';
+
+let browser;
+before(async () => { browser = await launch(); });
+after(async () => { await browser?.close(); });
+
+for (const geometry of GATE_A_GEOMETRIES) {
+    describe(`the guided descale @ ${geometry.name} (${geometry.width}x${geometry.height})`, () => {
+        let page;
+        const machine = (name, ...args) => page.evalFn((n, a) => window.__settings.descale(n, ...a), name, args);
+        const show = async (leafId) => {
+            await page.evalFn(async (l) => {
+                await window.__settings.selectCategory('maintenance');
+                await window.__settings.selectLeaf(l);
+                return true;
+            }, leafId);
+            await page.settle();
+        };
+        const serve = async (entries) => {
+            await page.evalFn((e) => window.__settings.capabilities(e).then(() => true), entries);
+            await page.settle();
+        };
+        const view = () => page.evalFn(() => {
+            const leaf = window.__settings.bespokeEl().shadowRoot;
+            const root = leaf.querySelector('settings-descale-page')?.shadowRoot ?? null;
+            const text = (el) => el?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+            const dialog = root?.getElementById('descale-ask') ?? null;
+            const words = document.querySelector('settings-screen').shadowRoot.querySelector('settings-leaf').shadowRoot;
+            return {
+                caption: text(words.getElementById('leaf-desc')),
+                stage: text(root?.getElementById('descale-stage')),
+                screen: root?.getElementById('descale')?.dataset.screen ?? null,
+                heading: text(root?.getElementById('descale-heading')),
+                lines: [...root?.querySelectorAll('.line') ?? []].map(text),
+                needs: [...root?.querySelectorAll('ul li') ?? []].map(text),
+                steps: [...root?.querySelectorAll('ol li') ?? []].map(text),
+                last: text(root?.getElementById('descale-last')),
+                lost: text(root?.getElementById('descale-lost')),
+                buttons: [...root?.querySelectorAll('.buttons ui-button') ?? []].map(text),
+                progress: root?.getElementById('descale-progress')?.getAttribute('value-text') ?? null,
+                fill: (() => {
+                    const track = root?.getElementById('descale-progress');
+                    return track ? track.value / track.max : null;
+                })(),
+                ask: dialog?.open ? {
+                    question: dialog.question, detail: dialog.getAttribute('detail'),
+                    confirm: dialog.getAttribute('confirm-label'),
+                    cancel: dialog.getAttribute('cancel-label'),
+                } : null,
+                update: text(leaf.getElementById('descale-update')),
+                old: leaf.getElementById('descale-start') !== null,
+            };
+        });
+        const until = async (what, check) => {
+            const end = Date.now() + 4000;
+            let last;
+            do {
+                last = await view();
+                if (check(last)) return last;
+                await new Promise((done) => { setTimeout(done, 40); });
+            } while (Date.now() < end);
+            assert.fail(`${what}: ${JSON.stringify(last)}`);
+            return last;
+        };
+        const fits = async (name) => {
+            await page.settle();
+            const report = await page.evalFn(() => {
+                const pane = document.querySelector('settings-screen').shadowRoot.getElementById('leaf-pane');
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                const box = pane.getBoundingClientRect();
+                const parts = [...root.querySelectorAll('h3, p, li, ui-button, ui-progress-track')]
+                    .map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
+                return {
+                    scroll: pane.scrollHeight - pane.clientHeight,
+                    across: pane.scrollWidth - pane.clientWidth,
+                    below: Math.max(...parts.map((r) => r.bottom)) - Math.min(box.bottom, window.innerHeight),
+                    right: Math.max(...parts.map((r) => r.right)) - box.right,
+                };
+            });
+            assert.ok(report.scroll <= 1 && report.across <= 1 && report.below <= 0.5 && report.right <= 0.5,
+                `${name} does not fit: ${JSON.stringify(report)}`);
+        };
+        const on = async (name, picture = name) => {
+            const got = await until(`the ${name} screen`, (v) => v.screen === name);
+            await fits(picture);
+            return got;
+        };
+        const press = async (id) => {
+            assert.equal(await page.evalFn((i) => {
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                const button = root.getElementById(`descale-${i}`);
+                button?.click();
+                return button !== null;
+            }, id), true, `no button ${id}`);
+            await page.settle();
+        };
+        const mainButtons = () => page.evalFn(() => {
+            const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+            return [...root.querySelectorAll('.buttons ui-button[variant="primary"]')].map((el) => el.id);
+        });
+        const answerDialog = async (choice) => {
+            await page.evalFn((c) => {
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                root.getElementById('descale-ask').shadowRoot.getElementById(c).click();
+                return true;
+            }, choice);
+            await page.settle();
+        };
+        const questionFits = async (parts, sizes) => {
+            const dialog = await page.evalFn((ids) => {
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                const ask = root.getElementById('descale-ask').shadowRoot;
+                const shown = ids.map((id) => ask.getElementById(id));
+                const boxes = shown.map((el) => el.getBoundingClientRect());
+                return {
+                    sizes: shown.map((el) => parseFloat(getComputedStyle(el.querySelector('.press') ?? el).fontSize)),
+                    inside: boxes.every((r) => r.height > 0 && r.top >= 0 && r.left >= 0
+                        && r.bottom <= window.innerHeight && r.right <= window.innerWidth),
+                    oneRow: Math.abs(boxes.at(-2).top - boxes.at(-1).top) < 1,
+                };
+            }, parts);
+            assert.deepEqual(dialog, { sizes, inside: true, oneRow: true });
+        };
+        const toCooling = async (plan = {}) => {
+            await machine('plan', plan);
+            await on('start');
+            await press('start');
+            await on('plain-water');
+            await press('water-in');
+            return on('cooling');
+        };
+        const toAcidIn = async (plan) => {
+            await toCooling(plan);
+            await machine('finishStep');
+            return on('acid-in');
+        };
+        const toDescaling = async (plan) => {
+            await toAcidIn(plan);
+            await press('acid-in');
+            await on('descaling');
+            await machine('finishStep');
+            return on('descaling');
+        };
+
+        before(async () => {
+            page = await browser.newPage({ geometry });
+            await page.mount(STAGE, MODULES);
+            await page.evalFn(() => window.__settings.mount().then(() => true));
+            await page.settle();
+        });
+        after(async () => { await page?.close(); });
+
+        beforeEach(async () => {
+            await show('maintenance-transport-mode');
+            await page.evalFn(() => window.__settings.descaleForget());
+            await machine('reset');
+            await serve(GUIDED);
+            await show(LEAF);
+        });
+
+        test('a normal run goes from Start to Descale complete', async () => {
+            const first = await on('start');
+            assert.deepEqual(first.needs, [
+                '50 g of citric acid for each pass', 'A large jug, 1 to 2 L', 'A small jug, 0.5 L or more',
+                'A container to mix 1 L',
+            ]);
+            assert.equal(first.stage, null);
+            assert.equal(first.caption, null);
+            assert.deepEqual(first.buttons, ['Start']);
+            assert.equal(first.last, null);
+            const acid = await toDescaling();
+            assert.equal(acid.progress, '40%');
+            assert.equal(acid.fill, 0.4);
+            assert.equal(acid.stage, 'Step 4 of 7');
+            await machine('finishStep');
+            await on('fresh-water');
+            assert.equal((await machine('log')).recordReads, 1, 'no record read while the descale is open');
+            await press('fresh-in');
+            await on('rinsing');
+            await machine('finishStep');
+            await on('final-water');
+            await press('fresh-in');
+            const finishing = await on('finishing');
+            assert.equal(finishing.heading, 'Finishing');
+            assert.equal(finishing.stage, null);
+            assert.equal(finishing.progress, null);
+            assert.deepEqual([...finishing.lines, ...finishing.steps, ...finishing.buttons], []);
+            await machine('finishStep');
+            await on('finishing');
+            await machine('finishStep');
+            assert.equal((await machine('log')).recordReads, 1, 'no record read while the acid flag is set');
+            await machine('finishStep');
+            const ended = await on('ended', 'complete');
+            assert.equal(ended.heading, 'Descale complete');
+            assert.deepEqual(ended.lines, ['The machine is ready.', 'Water flows better now.']);
+            await press('done');
+            assert.equal((await on('start', 'start-last')).last, 'Last descale: Descale complete · Water flows better now.');
+            assert.equal(await page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                return parseFloat(getComputedStyle(root.getElementById('descale-last')).fontSize);
+            }), 30);
+            const log = await machine('log');
+            assert.deepEqual(log.starts, ['cooldown', 'acid']);
+            assert.deepEqual(log.commands.map((sent) => sent.action), [1, 2, 1, 1]);
+        });
+
+        test('a second pass asks for fresh acid, then finishes', async () => {
+            await toDescaling({ offers: 2 });
+            await machine('finishStep');
+            const offer = await on('pass-offer');
+            assert.equal(offer.stage, null);
+            assert.equal(offer.heading, 'Some limescale is left');
+            assert.deepEqual(offer.lines, [
+                'Another pass takes about 25 min and 50 g of citric acid.',
+                'If you do not choose, the machine goes to the rinse.',
+            ]);
+            assert.deepEqual(offer.buttons, ['Add fresh acid for another pass', 'Finish and rinse']);
+            assert.deepEqual(await mainButtons(), ['descale-add-acid']);
+            await press('add-acid');
+            const again = await on('acid-in', 'acid-in-again');
+            assert.equal(again.stage, 'Step 3 of 7');
+            assert.deepEqual(again.buttons, ['Start descaling', 'Stop and rinse']);
+            assert.equal(again.steps[0], 'Remove and rinse the jugs and the drip tray.');
+            assert.equal(again.steps[2], 'Mix 50 g of citric acid into 1 L of fresh cold water until clear.');
+            assert.equal(again.steps.length, 7);
+            assert.deepEqual(again.lines, []);
+            await press('acid-in');
+            await on('descaling');
+            await machine('finishStep');
+            await machine('finishStep');
+            const more = await on('pass-offer', 'pass-offer-again');
+            assert.deepEqual([more.heading, more.lines, more.buttons], [offer.heading, offer.lines, offer.buttons]);
+            await press('finish');
+            await on('fresh-water');
+        });
+
+        test('a machine without a reference asks after each pass, and its main button is the rinse', async () => {
+            await toDescaling(NO_REFERENCE);
+            for (let pass = 1; pass <= 3; pass += 1) {
+                await machine('finishStep');
+                const offer = await on('pass-offer', 'pass-offer-no-reference');
+                assert.equal(offer.heading, 'Do you want another pass?');
+                assert.deepEqual(offer.lines, [
+                    'The machine cannot measure if limescale is left.',
+                    'Another pass takes about 25 min and 50 g of citric acid.',
+                    'If you do not choose, the machine goes to the rinse.',
+                ]);
+                assert.deepEqual(offer.buttons, ['Add fresh acid for another pass', 'Finish and rinse']);
+                assert.deepEqual(await mainButtons(), ['descale-finish']);
+                if (pass === 3) break;
+                await press('add-acid');
+                await on('acid-in', 'acid-in-again');
+                await press('acid-in');
+                await on('descaling');
+                await machine('finishStep');
+            }
+            await press('finish');
+            await on('fresh-water');
+        });
+
+        test('a firmware with two programs shows the same screens', async () => {
+            await toDescaling(TWO_PROGRAMS);
+            assert.equal((await view()).lines[0], 'About 25 min.');
+            await machine('finishStep');
+            assert.equal((await on('pass-offer')).heading, 'Some limescale is left');
+            await press('add-acid');
+            await on('acid-in', 'acid-in-again');
+            await press('acid-in');
+            await on('descaling');
+            assert.equal((await view()).lines[0], 'About 25 min.');
+        });
+
+        test('Stop in the acid asks first, and the machine then asks for fresh water', async () => {
+            await toDescaling();
+            await press('stop');
+            assert.deepEqual((await view()).ask, {
+                question: 'Stop and rinse?',
+                detail: null,
+                confirm: 'Stop and rinse',
+                cancel: 'Continue',
+            });
+            await questionFits(['question', 'cancel', 'confirm'], [36, 27, 27]);
+            await answerDialog('cancel');
+            assert.equal((await machine('log')).stops, 0);
+            await press('stop');
+            await answerDialog('confirm');
+            const fresh = await on('fresh-water', 'fresh-water-stopped');
+            assert.deepEqual(fresh.lines, ['You stopped the descale.']);
+            assert.deepEqual(fresh.buttons, ['Start the rinse']);
+            assert.equal((await machine('log')).stops, 1);
+        });
+
+        test('Stop before the acid pass starts needs no rinse', async () => {
+            const acid = await toAcidIn();
+            assert.equal(acid.stage, 'Step 3 of 7');
+            assert.deepEqual(acid.buttons, ['Start descaling', 'Stop the descale']);
+            assert.equal(acid.steps.length, 7);
+            assert.equal(acid.steps[2], 'Mix 50 g of citric acid into 1 L of fresh cold water until clear.');
+            await press('stop');
+            assert.deepEqual((await view()).ask,
+                { question: 'Stop the descale?', detail: null, confirm: 'Stop', cancel: 'Continue' });
+            await answerDialog('confirm');
+            const fresh = await on('fresh-water', 'fresh-water-no-acid');
+            assert.deepEqual(fresh.lines,
+                ['You stopped the descale.', 'No acid went into the machine. It needs no rinse.']);
+            assert.deepEqual(fresh.buttons, ['Finish']);
+            await press('fresh-in');
+            const ended = await on('ended', 'ended-no-acid');
+            assert.equal(ended.heading, 'The descale ended');
+            assert.deepEqual(ended.lines, ['The machine is ready.']);
+        });
+
+        test('Cooling down goes to the acid with no screen between them', async () => {
+            await toCooling();
+            await page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                const section = root.getElementById('descale');
+                window.__shown = [section.dataset.screen];
+                new MutationObserver(() => window.__shown.push(section.dataset.screen))
+                    .observe(section, { attributes: true, attributeFilter: ['data-screen'] });
+                return true;
+            });
+            await machine('finishStep');
+            await on('acid-in');
+            assert.deepEqual(await page.evalFn(() => window.__shown), ['cooling', 'acid-in']);
+            assert.deepEqual((await machine('log')).starts, ['cooldown', 'acid']);
+        });
+
+        test('a start of the acid that fails shows why, and Continue starts it again', async () => {
+            for (const [cause, picture, text] of [
+                [0, 'cooled-refused', 'The machine did not accept this.'], [7, 'cooled', 'The pump is not ready.'],
+            ]) {
+                await machine('reset');
+                await page.evalFn(() => window.__settings.descaleForget());
+                await toCooling();
+                await machine('failAcidStart', cause);
+                await machine('finishStep');
+                const cooled = await on('cooled', picture);
+                assert.equal(cooled.stage, 'Step 2 of 7');
+                assert.equal(cooled.heading, 'The cool-down is done');
+                assert.deepEqual(cooled.lines, [text]);
+                assert.deepEqual(cooled.buttons, ['Continue', 'End the descale']);
+                assert.deepEqual((await machine('log')).starts, ['cooldown', 'acid']);
+                await press('continue');
+                await on('acid-in');
+                assert.deepEqual((await machine('log')).starts, ['cooldown', 'acid', 'acid']);
+            }
+        });
+
+        test('a cool-down that fails shows its cause and starts no acid', async () => {
+            await toCooling();
+            await machine('failCooldown', 13);
+            const ended = await on('ended', 'ended-too-warm');
+            assert.deepEqual(ended.lines, ['The machine is still too warm. Start again.', 'No acid went into the machine.']);
+            assert.deepEqual((await machine('log')).starts, ['cooldown']);
+        });
+
+        test('a page that is closed at the end of the cool-down starts the acid when it opens', async () => {
+            await toCooling();
+            await show('maintenance-transport-mode');
+            await machine('finishStep');
+            await new Promise((done) => { setTimeout(done, 2500); });
+            assert.deepEqual((await machine('log')).starts, ['cooldown']);
+            await show(LEAF);
+            await on('acid-in');
+            assert.deepEqual((await machine('log')).starts, ['cooldown', 'acid']);
+        });
+
+        test('three refused confirms lead to the failed rinse, and a clear needs its second confirm', async () => {
+            await toDescaling();
+            await machine('finishStep');
+            await on('fresh-water');
+            await machine('refuse', 3);
+            for (let count = 0; count < 2; count += 1) {
+                await press('fresh-in');
+                const refused = await until('the refusal', (v) => v.lines[0] === 'Add water to the water tank. Then press again.');
+                assert.equal(refused.lines.length, 1);
+                await fits('fresh-water-refused');
+            }
+            await press('fresh-in');
+            const failed = await on('rinse-failed');
+            assert.deepEqual(failed.buttons,
+                ['Try again', 'Unlock without a rinse', 'Extra rinse from support']);
+            assert.ok(failed.lines.includes('Contact support.'));
+            await press('clear');
+            assert.deepEqual((await on('clear-warning')).buttons, ['Go back', 'Unlock']);
+            await press('back');
+            await on('rinse-failed');
+            await press('clear');
+            await on('clear-warning');
+            await press('clear-confirmed');
+            assert.equal((await on('ended', 'ended-unlocked')).heading, 'The machine is unlocked');
+        });
+
+        test('a reload in the middle offers Continue on this tablet, and sends nothing before that', async () => {
+            await toDescaling();
+            const before = (await machine('log')).commands.length;
+            await page.evalFn(() => window.__settings.descaleForget());
+            assert.deepEqual((await on('open')).buttons, ['Continue on this tablet']);
+            assert.equal((await machine('log')).commands.length, before);
+            await press('continue-here');
+            await on('descaling');
+            assert.deepEqual((await machine('log')).commands.at(-1), { action: 8, promptNumber: 0 });
+        });
+
+        test('acid with no prompt and a machine at rest offers only the rinse', async () => {
+            await machine('set', { step: 0, acidFlag: true, exposure: 1, cause: 32 }, 'idle', 'descalePending');
+            assert.deepEqual((await on('unfinished')).buttons, ['Go to the rinse']);
+            await press('rinse');
+            await on('fresh-water', 'fresh-water-power-loss');
+            assert.deepEqual((await machine('log')).starts, ['rinse']);
+        });
+
+        test('a descale that stops before any acid asks for fresh water and no rinse', async () => {
+            await machine('set', { step: 0, acidFlag: true, exposure: 0, cause: 31 }, 'idle', 'descalePending');
+            const unfinished = await on('unfinished', 'unfinished-no-acid');
+            assert.deepEqual(unfinished.lines, [
+                'You stopped the descale.', 'No acid went into the machine.', 'Change the water before you use the machine.',
+            ]);
+            assert.deepEqual(unfinished.buttons, ['Continue']);
+            await press('rinse');
+            assert.deepEqual((await on('fresh-water', 'fresh-water-no-acid')).buttons, ['Finish']);
+            assert.deepEqual((await machine('log')).starts, ['rinse']);
+        });
+
+        for (const [choice, next, starts] of [
+            ['cancel', 'acid-in', ['cooldown', 'acid']], ['confirm', 'ended', ['cooldown']],
+        ]) {
+            test(`the open question to end the descale holds the start of the acid, then ${choice}`, async () => {
+                await toCooling();
+                await press('end');
+                await machine('finishStep');
+                await new Promise((done) => { setTimeout(done, 2500); });
+                assert.deepEqual((await machine('log')).starts, ['cooldown']);
+                const held = await view();
+                assert.equal(held.screen, 'cooling');
+                assert.equal(held.ask.question, 'End the descale?');
+                await answerDialog(choice);
+                await on(next);
+                assert.deepEqual((await machine('log')).starts, starts);
+            });
+        }
+
+        test('the tank check has the words and the button of its step', async () => {
+            await press('start');
+            await on('plain-water');
+            await press('water-in');
+            await on('cooling');
+            await machine('tankOut');
+            assert.deepEqual((await on('check-tank', 'check-tank-water')).buttons, ['End the descale']);
+            await machine('reset');
+            await page.evalFn(() => window.__settings.descaleForget());
+            await toDescaling();
+            await machine('tankOut');
+            assert.deepEqual((await on('check-tank', 'check-tank-acid')).buttons, ['Stop and rinse']);
+            await machine('set', { step: 7 }, 'needsWater');
+            const rinse = await until('the rinse words', (v) => v.steps.length === 3);
+            await fits('check-tank-rinse');
+            assert.deepEqual(rinse.buttons, ['Stop the rinse']);
+            await press('stop');
+            assert.deepEqual((await view()).ask, {
+                question: 'Stop the rinse?', detail: 'You must start the rinse again.', confirm: 'Stop', cancel: 'Continue',
+            });
+            await answerDialog('confirm');
+            await on('rinse-failed', 'rinse-stopped-tank');
+        });
+
+        test('the descale ends from a prompt before any acid is in', async () => {
+            await on('start');
+            await press('start');
+            assert.deepEqual((await on('plain-water')).buttons, ['Start the cool-down', 'End the descale']);
+            await press('end');
+            assert.deepEqual((await view()).ask,
+                { question: 'End the descale?', detail: null, confirm: 'End', cancel: 'Continue' });
+            await answerDialog('confirm');
+            const ended = await on('ended', 'ended-early');
+            assert.equal(ended.heading, 'The descale ended');
+            assert.deepEqual(ended.lines, ['You stopped the descale.', 'No acid went into the machine.']);
+            assert.equal((await machine('log')).stops, 1);
+        });
+
+        test('Stop in the rinse says that the rinse starts again', async () => {
+            await toDescaling();
+            await machine('finishStep');
+            await on('fresh-water');
+            await press('fresh-in');
+            await on('rinsing');
+            await press('stop');
+            assert.deepEqual((await view()).ask, {
+                question: 'Stop the rinse?', detail: 'You must start the rinse again.', confirm: 'Stop', cancel: 'Continue',
+            });
+            await questionFits(['question', 'detail', 'cancel', 'confirm'], [36, 30, 27, 27]);
+            await answerDialog('cancel');
+            assert.equal((await machine('log')).stops, 0);
+            await press('stop');
+            await answerDialog('confirm');
+            const failed = await on('rinse-failed', 'rinse-stopped');
+            assert.deepEqual(failed.lines, ['Acid can still be in the machine.']);
+            assert.deepEqual(failed.buttons, ['Try again', 'Unlock without a rinse']);
+            await press('try-again');
+            await on('fresh-water');
+            await press('fresh-in');
+            await on('rinsing');
+            await press('stop');
+            await answerDialog('confirm');
+            assert.deepEqual((await on('rinse-failed', 'rinse-stopped-again')).buttons,
+                ['Try again', 'Unlock without a rinse', 'Extra rinse from support']);
+            await press('extra-rinse');
+            const allowed = await until('the allowed rinse',
+                (v) => v.lines[0] === 'One more rinse is allowed. Press Try again.');
+            assert.equal(allowed.screen, 'rinse-failed');
+            await fits('rinse-allowed');
+            const { reads } = await machine('log');
+            const end = Date.now() + 4000;
+            while ((await machine('log')).reads < reads + 2 && Date.now() < end) {
+                await new Promise((done) => { setTimeout(done, 40); });
+            }
+            await press('try-again');
+            assert.equal((await on('fresh-water', 'fresh-water-allowed')).buttons[0], 'Start the rinse');
+            assert.deepEqual((await machine('log')).commands.slice(-2).map((sent) => sent.action), [7, 1]);
+        });
+
+        test('level 3 names the service visit', async () => {
+            await toDescaling();
+            await machine('set', { step: 10, prompt: 6, promptNumber: 9, cause: 21, recommendedLevel: 3, progress: null },
+                'waterPathRinse');
+            const failed = await on('rinse-failed', 'service-visit');
+            assert.ok(failed.lines.includes('The machine needs service.'));
+            assert.deepEqual(failed.buttons, ['Try again', 'Unlock without a rinse']);
+        });
+
+        test('a prompt that the page does not know keeps a way to stop', async () => {
+            await toDescaling();
+            await machine('set', { prompt: 99 }, 'descaling');
+            assert.deepEqual((await on('unknown')).buttons, ['Stop and rinse']);
+        });
+
+        test('a lost connection keeps the screen and says so', async () => {
+            await toDescaling();
+            await machine('connection', false);
+            const lost = await until('the lost line', (v) => v.lost !== null);
+            assert.equal(lost.screen, 'descaling');
+            assert.equal(lost.lost, 'The connection to the machine is lost.');
+            await fits('descaling-lost');
+            const sent = (await machine('log')).commands.length;
+            await machine('connection', true);
+            const back = await until('the end of the loss', (v) => v.lost === null);
+            assert.equal(back.screen, 'descaling');
+            assert.equal((await machine('log')).commands.length, sent);
+        });
+
+        test('the text is large, the steps are a numbered list and the buttons are tall', async () => {
+            await on('start');
+            await press('start');
+            const got = await on('plain-water');
+            assert.equal(got.stage, 'Step 1 of 7');
+            assert.equal(got.steps.length, 5);
+            const sizes = await page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                const size = (q) => parseFloat(getComputedStyle(root.querySelector(q)).fontSize);
+                const top = (q) => root.querySelector(q).getBoundingClientRect().top;
+                return {
+                    text: ['#descale-heading', '#descale-stage', 'ol li', '.line', '.buttons ui-button .press'].map(size),
+                    marker: getComputedStyle(root.querySelector('ol li')).listStyleType,
+                    indent: parseFloat(getComputedStyle(root.querySelector('ol')).paddingInlineStart),
+                    above: top('#descale-stage') < top('#descale-heading'),
+                    button: Math.min(...[...root.querySelectorAll('.buttons ui-button')]
+                        .map((el) => el.offsetHeight)),
+                };
+            });
+            assert.deepEqual(sizes.text, [36, 24, 30, 30, 27]);
+            assert.equal(sizes.marker, 'decimal');
+            assert.ok(sizes.indent >= 36, `the numbers need room: ${sizes.indent}`);
+            assert.equal(sizes.above, true);
+            assert.equal(sizes.button, 82);
+        });
+
+        test('the page reads the status only while it is open', async () => {
+            await on('start');
+            await show('maintenance-transport-mode');
+            const { reads } = await machine('log');
+            await new Promise((done) => { setTimeout(done, 400); });
+            assert.equal((await machine('log')).reads, reads);
+        });
+
+        test('a Bengle without the capability shows the update text, no Start and no request', async () => {
+            await show('maintenance-transport-mode');
+            await serve(['scaleCalibration']);
+            const before = await machine('log');
+            await show(LEAF);
+            await new Promise((done) => { setTimeout(done, 300); });
+            const got = await view();
+            assert.equal(got.update, UPDATE);
+            assert.equal(got.caption, null);
+            assert.equal(await page.evalFn(() => parseFloat(getComputedStyle(
+                window.__settings.bespokeEl().shadowRoot.getElementById('descale-update'),
+            ).fontSize)), 30);
+            assert.equal(got.screen, null);
+            assert.equal(got.old, false);
+            assert.deepEqual(await machine('log'), before);
+        });
+
+        test('a DE1 keeps its own page and sends no guided request', async () => {
+            await show('maintenance-transport-mode');
+            await serve([]);
+            const before = await machine('log');
+            await show(LEAF);
+            const got = await view();
+            assert.equal(got.old, true);
+            assert.equal(got.caption, 'Run descaling solution through the machine to clear scale.');
+            assert.equal(got.update, null);
+            assert.equal(got.screen, null);
+            assert.deepEqual(await machine('log'), before);
+        });
+    });
+}

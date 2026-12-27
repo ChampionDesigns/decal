@@ -37,6 +37,7 @@ import { liveDimming, railDimGroup, railKeepsInput } from 'src/screens/live-dimm
 import { isMachineAsleep } from 'src/lib/screensaver-policy.js';
 import { LiveWiring } from 'src/screens/live-wiring.js';
 import { causeLabel } from 'src/lib/piston-purge.js';
+import { descaleLock, descaleSleepLock, isDescalePending, isDescaleState } from 'src/lib/descale.js';
 
 import 'src/screens/live-header.js';
 import 'src/screens/live-rail.js';
@@ -279,6 +280,8 @@ export class LiveScreen extends UiElement {
          */
         weather: { attribute: false },
         pistonPurge: { attribute: false },
+        guidedDescale: { attribute: false },
+        descaleTankCheck: { attribute: false },
         _ratingOpen: { state: true },
         historyCount: { type: Number, attribute: 'history-count' },
 
@@ -847,6 +850,8 @@ export class LiveScreen extends UiElement {
         this.readings = null;
         this.weather = null;
         this.pistonPurge = null;
+        this.guidedDescale = false;
+        this.descaleTankCheck = false;
         this._ratingOpen = false;
         this.warmer = null;
         this.limits = null;
@@ -1013,6 +1018,7 @@ export class LiveScreen extends UiElement {
     get #machineStatus() {
         const notice = this.#machineNotice;
         if (notice) return MACHINE_NOTICE_WORDS[notice].status;
+        if (isDescaleState(this.guidedDescale, this.machineState)) return 'Descaling';
         switch (this.machineState) {
             case 'idle': return 'Machine idle';
             case 'steam': return 'Steaming';
@@ -1030,15 +1036,25 @@ export class LiveScreen extends UiElement {
         return machineTone(this.machineState) ?? nothing;
     }
 
-    get #machineNotice() {
-        const reading = {
+    get #machineReading() {
+        return {
             state: this.machineState || null,
             substate: this.machineSubstate || null,
             stale: this.#machineStale,
         };
+    }
+
+    get descaleLock() { return descaleLock(this.guidedDescale, this.#machineReading); }
+
+    get sleepLock() { return descaleSleepLock(this.guidedDescale, this.machineState, this.descaleTankCheck); }
+
+    get #machineNotice() {
+        const reading = this.#machineReading;
         if (isMachineError(reading)) return NOTICE.MACHINE_ERROR;
         if (isFrontSwitchOff(reading)) return NOTICE.FRONT_SWITCH;
         if (isOutOfWater(reading)) return NOTICE.OUT_OF_WATER;
+        if (isDescalePending(this.guidedDescale, reading)) return NOTICE.DESCALE_PENDING;
+        if (!reading.stale && isDescaleState(this.guidedDescale, reading.state)) return NOTICE.DESCALE_RUNNING;
         if (!reading.stale && isPistonPurgeNeeded(this.pistonPurge, reading.state)) return NOTICE.PURGE_NEEDED;
         return null;
     }
@@ -1656,6 +1672,8 @@ export class LiveScreen extends UiElement {
         return isMachineAsleep(this.machineState) ? 'Wake' : SLEEP_ACTION;
     }
 
+    #actionLock(action) { return action === SLEEP_ACTION ? this.sleepLock : null; }
+
     #onAction(event) {
         this.dispatchEvent(new CustomEvent('header-action', {
             detail: { action: event.currentTarget.dataset.action },
@@ -1694,7 +1712,7 @@ export class LiveScreen extends UiElement {
     #renderMachineKeys() {
         const t = this.#i18n.t;
         const gate = machineKeyGate(this.machineState);
-        const lock = gate.stop ? null : drinkLock(this.pistonPurge, this.machineState);
+        const lock = gate.stop ? null : this.descaleLock ?? drinkLock(this.pistonPurge, this.machineState);
         const lockWords = lock ? t(DRINK_LOCK_WORDS[lock]) : null;
         return html`
             <div slot="ghc" class="ghc-strip"
@@ -1745,21 +1763,25 @@ export class LiveScreen extends UiElement {
             role="alert"
             data-notice=${notice}
             tone=${words.bannerTone ?? nothing}
-            >${t(words.headline)}<span slot="remedy" class="remedy"
+            >${t(words.headline)}${words.remedy ? html`<span slot="remedy" class="remedy"
                 >${this.#purgeCause(notice)}<span id="machine-remedy">${t(words.remedy)}</span></span
-            >${notice === NOTICE.PURGE_NEEDED
-                ? html`<ui-button id="purge-open" slot="actions" @click=${this.#openPurgePage}
+            >` : nothing}${notice === NOTICE.DESCALE_PENDING || notice === NOTICE.DESCALE_RUNNING
+                ? html`<ui-button id="descale-open" slot="actions"
+                    @click=${() => this.#openSettings('maintenance-machine-descaling')}
+                    >${t('Open descale')}</ui-button>`
+                : nothing}${notice === NOTICE.PURGE_NEEDED
+                ? html`<ui-button id="purge-open" slot="actions" @click=${() => this.#openSettings('maintenance-piston-purge')}
                     >${t('Open Piston Purge')}</ui-button>`
                 : nothing}</ui-alert-banner>`;
     }
 
-    #openPurgePage = () => {
+    #openSettings(page) {
         this.dispatchEvent(new CustomEvent('navigate', {
-            detail: { route: 'settings', page: 'maintenance-piston-purge' },
+            detail: { route: 'settings', page },
             bubbles: true,
             composed: true,
         }));
-    };
+    }
 
     #renderMachineError(showing) {
         const t = this.#i18n.t;
@@ -1880,12 +1902,17 @@ export class LiveScreen extends UiElement {
                 <div slot="actions" class="actions">
                     ${this.#renderWarmer()}
 
-                    ${ACTIONS.map((action) => html`
+                    ${ACTIONS.map((action) => {
+                        const lock = this.#actionLock(action);
+                        return html`
                         <ui-button tall
                             variant=${action === PRIMARY_ACTION ? 'primary' : 'default'}
+                            ?disabled=${lock !== null}
+                            title=${lock ? t(DRINK_LOCK_WORDS[lock]) : nothing}
                             @click=${this.#onAction} data-action=${action}
                             >${t(this.#actionLabel(action))}</ui-button
-                        >`)}
+                        >`;
+                    })}
 
                 </div>
             </live-header>

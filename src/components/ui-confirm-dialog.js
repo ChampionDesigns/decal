@@ -64,6 +64,15 @@ export class UiConfirmDialog extends UiElement {
 
         .detail {
             max-inline-size: var(--ui-measure);
+            font-size: var(--_ui-confirm-detail, var(--ui-text-base));
+        }
+
+        .question {
+            font-size: var(--_ui-confirm-question, var(--ui-text-xl));
+        }
+
+        .press {
+            font-size: var(--_ui-confirm-press, inherit);
         }
     `];
 
@@ -227,13 +236,13 @@ export class UiConfirmDialog extends UiElement {
                     >${this.detail}</p>`
                 : nothing}<slot></slot></div
         ><ui-button id="cancel" slot="actions" @click=${this.#onCancelPress}
-            >${this.cancelText}</ui-button
+            ><span class="press">${this.cancelText}</span></ui-button
         ><ui-button
             id="confirm"
             slot="actions"
             variant=${TONE_VARIANT[this.tone] ?? TONE_VARIANT[DEFAULT_TONE]}
             @click=${this.#onConfirmPress}
-            >${this.confirmText}</ui-button
+            ><span class="press">${this.confirmText}</span></ui-button
         ></ui-dialog>`;
     }
 }

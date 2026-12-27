@@ -7,6 +7,8 @@ export const NOTICE = Object.freeze({
     MACHINE_ERROR: 'machineError',
     FRONT_SWITCH: 'frontSwitch',
     OUT_OF_WATER: 'outOfWater',
+    DESCALE_PENDING: 'descalePending',
+    DESCALE_RUNNING: 'descaleRunning',
     PURGE_NEEDED: 'purgeNeeded',
     REFUSAL: 'refusal',
     COMMAND: 'command',
@@ -35,6 +37,20 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
         chipTone: 'attention',
         bannerTone: 'water',
     }),
+    [NOTICE.DESCALE_PENDING]: Object.freeze({
+        headline: 'The descale is not finished',
+        remedy: null,
+        status: 'Descale not finished',
+        chipTone: 'attention',
+        bannerTone: null,
+    }),
+    [NOTICE.DESCALE_RUNNING]: Object.freeze({
+        headline: 'The machine is descaling',
+        remedy: null,
+        status: 'Descaling',
+        chipTone: 'active',
+        bannerTone: null,
+    }),
     [NOTICE.PURGE_NEEDED]: Object.freeze({
         headline: 'The pump needs a Piston Purge',
         remedy: 'Run the Piston Purge in Settings, under Maintenance.',
@@ -46,6 +62,7 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
 
 export const DRINK_LOCK_WORDS = Object.freeze({
     pistonPurgeRunning: 'Off while the Piston Purge runs.',
+    descale: 'Off until the descale is finished.',
 });
 
 const RESTING = new Set([MACHINE_STATE.IDLE, MACHINE_STATE.SCHED_IDLE]);
@@ -123,8 +140,8 @@ const DRINK_STATES = new Set([
     MACHINE_STATE.ESPRESSO, MACHINE_STATE.HOT_WATER, MACHINE_STATE.STEAM, MACHINE_STATE.FLUSH,
 ]);
 
-export function isDrinkRequestLocked(state, purge, machineState) {
-    return DRINK_STATES.has(state) && drinkLock(purge, machineState) !== null;
+export function isDrinkRequestLocked(state, purge, machineState, descale = null) {
+    return DRINK_STATES.has(state) && (descale !== null || drinkLock(purge, machineState) !== null);
 }
 
 const isAlert = (outcome) => Boolean(outcome) && Boolean(outcome.alert);
@@ -137,6 +154,8 @@ export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.REFUSAL, when: (s) => s.refusal === true }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => isAlert(s.command) }),
     Object.freeze({ notice: NOTICE.TARE, when: (s) => isAlert(s.tare) }),
+    Object.freeze({ notice: NOTICE.DESCALE_PENDING, when: (s) => s.machine === NOTICE.DESCALE_PENDING }),
+    Object.freeze({ notice: NOTICE.DESCALE_RUNNING, when: (s) => s.machine === NOTICE.DESCALE_RUNNING }),
     Object.freeze({ notice: NOTICE.PURGE_NEEDED, when: (s) => s.machine === NOTICE.PURGE_NEEDED }),
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'status' }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => Boolean(s.command) }),

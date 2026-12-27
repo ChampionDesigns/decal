@@ -30,6 +30,7 @@ import {
 } from 'src/lib/steam-chart.js';
 import { createSteamBuffer } from 'src/stores/steam-buffer.js';
 import { CAPABILITY } from 'src/stores/capabilities-store.js';
+import { GUIDED_DESCALE } from 'src/lib/descale.js';
 import { shownProfileName } from 'src/lib/profile-name.js';
 import { DYE2_PLUGIN_ID } from 'src/lib/plugin-pages.js';
 import { MACHINE_STATE } from 'src/data/machine-state.js';
@@ -129,7 +130,7 @@ function bank(held, rowName = 'preset bank') {
 const WATCHED_STORES = Object.freeze([
     'capabilities', 'machineInfo', 'arm', 'workflow', 'library', 'shotHistory', 'cupWarmer',
     'appSettings', 'plugins', 'savedShot', 'shotProfile', 'scaleTare',
-    'weather', 'wakeProfile', 'pistonPurge',
+    'weather', 'wakeProfile', 'pistonPurge', 'descaleWatch',
 ]);
 
 export const STALENESS_TICK_MS = 500;
@@ -328,6 +329,10 @@ export class LiveWiring {
         /* THE WEATHER CORNER'S READING. Null on a machine without the plugin, which is
          * what makes the corner absent rather than empty. */
         this.host.weather = this.boot && this.boot.weather ? this.boot.weather.get() : null;
+        this.host.guidedDescale = this.boot?.capabilities?.capability?.(GUIDED_DESCALE) === CAPABILITY.PRESENT;
+        if (this.host.guidedDescale) this.boot.descaleWatch?.open();
+        else this.boot?.descaleWatch?.close();
+        this.host.descaleTankCheck = this.boot?.descaleWatch?.get().tankCheck === true;
         this.host.pistonPurge = this.boot && this.boot.pistonPurge ? this.boot.pistonPurge.get() : null;
 
         this.host.compliance = this.#compliance;
@@ -1112,7 +1117,8 @@ export class LiveWiring {
     #keyAllowed(state) {
         if (state === STOP_STATE) return true;
         if (this.host.modalOpen === true) return false;
-        return !isDrinkRequestLocked(state, this.host.pistonPurge, this.host.machineState);
+        if (state === MACHINE_STATE.SLEEPING && this.host.sleepLock) return false;
+        return !isDrinkRequestLocked(state, this.host.pistonPurge, this.host.machineState, this.host.descaleLock ?? null);
     }
 
     /* ──────────────────────────────────────────────────────────────── subscriptions */
@@ -1203,6 +1209,7 @@ export class LiveWiring {
         this.steam.clear();
         for (const unsubscribe of this.subscriptions) unsubscribe();
         this.subscriptions = [];
+        this.boot?.descaleWatch?.close();
         this.gates = null;
         this.connection = null;
         this.machine = null;

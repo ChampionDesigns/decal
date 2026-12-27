@@ -1,0 +1,222 @@
+import { css, html, nothing } from 'lit';
+
+import { UiElement } from 'src/components/base.js';
+import { I18nController } from 'src/lib/i18n.js';
+import { BUTTON, PROGRESS_FULL } from 'src/lib/descale.js';
+
+import 'src/components/ui-button.js';
+import 'src/components/ui-confirm-dialog.js';
+import 'src/components/ui-progress-track.js';
+
+const VARIANT = Object.freeze({ [BUTTON.MAIN]: 'primary', [BUTTON.DANGER]: 'danger' });
+
+export class SettingsDescalePage extends UiElement {
+    static properties = {
+        store: { attribute: false },
+        _version: { state: true },
+        _ask: { state: true },
+    };
+
+    static styles = css`
+        :host {
+            display: grid;
+            gap: var(--ui-space-4);
+            align-content: start;
+            min-inline-size: 0;
+        }
+
+        h3,
+        p,
+        ol,
+        ul {
+            margin: 0;
+        }
+
+        #descale,
+        #descale-last {
+            color: var(--ui-text);
+            font-size: calc(var(--ui-text-lg) * 1.5);
+            line-height: 1.4;
+        }
+
+        #descale-heading {
+            font-size: calc(var(--ui-text-2xl) * 1.5);
+            font-weight: var(--ui-weight-medium);
+            line-height: 1.3;
+        }
+
+        #descale-stage {
+            color: var(--ui-muted);
+            font-size: var(--ui-text-2xl);
+        }
+
+        #descale-last {
+            color: var(--ui-muted);
+        }
+
+        ol,
+        ul {
+            display: grid;
+            gap: var(--ui-space-1);
+            padding-inline-start: 1.3em;
+        }
+
+        .lines {
+            display: grid;
+            gap: var(--ui-space-2);
+            min-inline-size: 0;
+        }
+
+        .buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--ui-space-3);
+        }
+
+        #descale-ask {
+            --_ui-confirm-inline: 820px;
+            --_ui-confirm-detail: calc(var(--ui-text-lg) * 1.5);
+            --_ui-confirm-question: calc(var(--ui-text-2xl) * 1.5);
+            --_ui-confirm-press: calc(var(--ui-text-md) * 1.5);
+        }
+
+        .press {
+            font-size: calc(var(--ui-text-md) * 1.5);
+        }
+    `;
+
+    #i18n = new I18nController(this);
+    #close = null;
+    #unwatch = null;
+    #opened = null;
+
+    constructor() {
+        super();
+        this.store = null;
+        this._version = 0;
+        this._ask = null;
+    }
+
+    connectedCallback() {
+        super.connectedCallback();
+        this.#open();
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback?.();
+        this.#shut();
+    }
+
+    willUpdate(changed) {
+        super.willUpdate?.(changed);
+        if (changed.has('store') && this.store !== this.#opened) this.#open();
+        if (this._ask && !this.#button(this._ask.id)) this._ask = null;
+    }
+
+    updated(changed) {
+        super.updated?.(changed);
+        if (changed.has('_ask')) this.#opened?.asks(this._ask !== null);
+    }
+
+    #open() {
+        this.#shut();
+        if (!this.isConnected || !this.store) return;
+        this.#opened = this.store;
+        this.#unwatch = this.store.subscribe(() => { this._version += 1; });
+        this.#close = this.store.open();
+    }
+
+    #shut() {
+        this.#opened?.asks(false);
+        this.#unwatch?.();
+        this.#close?.();
+        this.#unwatch = null;
+        this.#close = null;
+        this.#opened = null;
+        this._ask = null;
+    }
+
+    #button(id) {
+        return this.store?.screen().buttons.find((button) => button.id === id) ?? null;
+    }
+
+    #onPress(button) {
+        if (button.ask) this._ask = button;
+        else void this.store.press(button.command);
+    }
+
+    #onConfirm = () => {
+        const asked = this._ask;
+        this._ask = null;
+        if (asked) void this.store.press(asked.command);
+    };
+
+    #line({ key, params }) {
+        return html`<p class="line">${this.#i18n.t(key, params)}</p>`;
+    }
+
+    #last(last) {
+        const t = this.#i18n.t;
+        const result = [last.heading, last.text].filter(Boolean).map((key) => t(key)).join(' · ');
+        return html`<p id="descale-last">${t('Last descale: {result}', { result })}</p>`;
+    }
+
+    render() {
+        if (!this.store) return nothing;
+        const t = this.#i18n.t;
+        const screen = this.store.screen();
+        const ask = this._ask?.ask ?? null;
+        return html`
+            <section id="descale" class="lines" data-screen=${screen.name} aria-live="polite">
+                ${screen.stage === null
+                    ? nothing
+                    : html`<p id="descale-stage">${t('Step {n} of 7', { n: screen.stage })}</p>`}
+                ${screen.heading
+                    ? html`<h3 id="descale-heading">${t(screen.heading.key, screen.heading.params)}</h3>`
+                    : nothing}
+                ${screen.lost
+                    ? html`<p id="descale-lost" role="alert">${t('The connection to the machine is lost.')}</p>`
+                    : nothing}
+                ${screen.alerts.map(({ key, params }) => html`<p class="line alert" role="alert">${t(key, params)}</p>`)}
+                ${screen.cause ? this.#line(screen.cause) : nothing}
+                ${screen.before.map((entry) => this.#line(entry))}
+                ${screen.steps.length === 0
+                    ? nothing
+                    : html`<ol>${screen.steps.map(({ key, params }) => html`<li>${t(key, params)}</li>`)}</ol>`}
+                ${screen.after.map((entry) => this.#line(entry))}
+                ${screen.needs
+                    ? html`<p>${t('You need:')}</p>
+                        <ul>${screen.needs.map(({ key, params }) => html`<li>${t(key, params)}</li>`)}</ul>`
+                    : nothing}
+            </section>
+            ${screen.progress === null ? nothing : html`<ui-progress-track
+                id="descale-progress"
+                .value=${screen.progress}
+                .max=${PROGRESS_FULL}
+                label=${t('Descale progress')}
+                value-text=${`${Math.round((screen.progress / PROGRESS_FULL) * 100)}%`}
+            ></ui-progress-track>`}
+            ${screen.buttons.length === 0 ? nothing : html`<div class="buttons">${screen.buttons.map((button) => html`
+                <ui-button
+                    tall
+                    id=${`descale-${button.id}`}
+                    variant=${VARIANT[button.kind] ?? nothing}
+                    @click=${() => this.#onPress(button)}
+                ><span class="press">${t(button.label)}</span></ui-button>`)}</div>`}
+            ${screen.last ? this.#last(screen.last) : nothing}
+            <ui-confirm-dialog
+                id="descale-ask"
+                .open=${ask !== null}
+                question=${ask ? t(ask.question) : ''}
+                detail=${ask?.detail ? t(ask.detail) : nothing}
+                confirm-label=${ask ? t(ask.confirm) : nothing}
+                cancel-label=${ask ? t(ask.cancel) : nothing}
+                tone="destructive"
+                @confirm=${this.#onConfirm}
+                @cancel=${() => { this._ask = null; }}
+                @open-change=${(event) => { if (event?.detail?.open === false) this._ask = null; }}
+            ></ui-confirm-dialog>`;
+    }
+}
+
+customElements.define('settings-descale-page', SettingsDescalePage);

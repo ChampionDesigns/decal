@@ -519,6 +519,124 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.deepEqual(await page.evalFn(() => window.__live.typeKey('e')), ['espresso']);
             }));
 
+        const push = async (page, state, substate = 'idle') => {
+            await page.evalFn((s) => window.__live.pushRestingMachine(s), { state, substate });
+            await page.settle(4);
+            return purgePicture(page);
+        };
+        const LOCK = 'Off until the descale is finished.';
+        const sleepButton = (page) => page.evalFn(() => {
+            const button = window.__h.q('live-screen').shadowRoot.querySelector('ui-button[data-action="Sleep"]');
+            const seen = [];
+            const hear = (event) => seen.push(event.detail.action);
+            window.addEventListener('header-action', hear);
+            button.shadowRoot.querySelector('button').click();
+            window.removeEventListener('header-action', hear);
+            return { off: button.hasAttribute('disabled'), title: button.getAttribute('title'), seen };
+        });
+        const opensDescale = async (page) => assert.deepEqual(await page.evalFn(() => {
+            const seen = [];
+            window.addEventListener('navigate', (event) => seen.push(event.detail), { once: true });
+            const button = window.__h.q('live-screen').shadowRoot.querySelector('#descale-open');
+            const label = button.textContent.trim();
+            button.click();
+            return { label, seen };
+        }), {
+            label: 'Open descale',
+            seen: [{ route: 'settings', page: 'maintenance-machine-descaling' }],
+        });
+
+        test('an unfinished descale shows its message and locks the drinks, above the purge prompt', () =>
+            mounted(async (page) => {
+                await page.evalFn(() => window.__live.loadCapabilities(['scaleCalibration', 'guidedDescale']));
+                await purge(page, PURGE_NEEDED);
+                const shown = await push(page, 'idle', 'descalePending');
+                assert.equal(shown.notice, 'descalePending');
+                assert.equal(shown.slotted, 'The descale is not finished');
+                assert.equal(shown.disabled, 4);
+                assert.equal(shown.lock, LOCK);
+                assert.equal(shown.lockVisible, true);
+                for (const key of ['e', 'w', 's', 'f']) {
+                    assert.deepEqual(await page.evalFn((k) => window.__live.typeKey(k), key), [], key);
+                }
+                await opensDescale(page);
+                assert.deepEqual(await sleepButton(page), { off: false, title: null, seen: ['Sleep'] });
+                assert.deepEqual(await page.evalFn(() => window.__live.typeKey('p')), ['sleeping']);
+                assert.equal((await push(page, 'idle')).notice, 'purgeNeeded');
+            }));
+
+        test('the three descale states show the running message, read Descaling and lock the drinks', () =>
+            mounted(async (page) => {
+                await page.evalFn(() => window.__live.loadCapabilities(['scaleCalibration', 'guidedDescale']));
+                await page.evalFn((frame) => window.__live.pushDevices(frame), READY);
+                await settleHold(page);
+                for (const state of ['cooldown', 'descaling', 'waterPathRinse']) {
+                    const shown = await push(page, state);
+                    assert.equal(shown.chip, 'Descaling', state);
+                    assert.equal(shown.disabled, 4, state);
+                    assert.equal(shown.lock, LOCK, state);
+                    assert.equal(shown.notice, 'descaleRunning', state);
+                    assert.equal(shown.slotted, 'The machine is descaling', state);
+                    await opensDescale(page);
+                    for (const key of ['e', 'p']) {
+                        assert.deepEqual(await page.evalFn((k) => window.__live.typeKey(k), key), [], `${state} ${key}`);
+                    }
+                    assert.deepEqual(await sleepButton(page), { off: true, title: LOCK, seen: [] }, state);
+                }
+            }));
+
+        const REST = { step: 0, prompt: 0, promptNumber: 0, acidFlag: false };
+        const TANK = { step: 4, prompt: 8, promptNumber: 5, acidFlag: true };
+        const reads = (page) => page.evalFn(() => window.__live.calls.filter((c) => c.path === '/machine/descale').length);
+        const sleepIs = async (page, off) => {
+            const end = Date.now() + 4000;
+            let got;
+            do {
+                got = await sleepButton(page);
+                if (got.off === off) return got;
+                await new Promise((done) => { setTimeout(done, 40); });
+            } while (Date.now() < end);
+            assert.fail(`the Sleep button: ${JSON.stringify(got)}`);
+            return got;
+        };
+
+        for (const state of ['idle', 'needsWater']) {
+            test(`Sleep is off in ${state} while the descale asks for the tank, and on after it`, () =>
+                mounted(async (page) => {
+                    await page.evalFn((s) => window.__live.descale(s), TANK);
+                    await push(page, state);
+                    await page.evalFn(() => window.__live.loadCapabilities(['scaleCalibration', 'guidedDescale']));
+                    assert.deepEqual(await sleepIs(page, true), { off: true, title: LOCK, seen: [] });
+                    assert.deepEqual(await page.evalFn(() => window.__live.typeKey('p')), []);
+                    await page.evalFn((s) => window.__live.descale(s), REST);
+                    assert.deepEqual(await sleepIs(page, false), { off: false, title: null, seen: ['Sleep'] });
+                    assert.deepEqual(await page.evalFn(() => window.__live.typeKey('p')), ['sleeping']);
+                    const settled = await reads(page);
+                    await new Promise((done) => { setTimeout(done, 400); });
+                    assert.equal(await reads(page), settled);
+                }));
+        }
+
+        for (const [name, served] of [['a DE1', []], ['a Bengle without the guided descale', ['scaleCalibration']]]) {
+            test(`${name} shows no descale message, lock or name`, () =>
+                mounted(async (page) => {
+                    await page.evalFn((list) => window.__live.loadCapabilities(list), served);
+                    await page.evalFn((s) => window.__live.descale(s), TANK);
+                    const idle = await push(page, 'idle', 'descalePending');
+                    assert.equal(idle.notice, null);
+                    assert.equal(idle.disabled, 0);
+                    assert.equal(idle.lock, null);
+                    assert.equal(idle.chip, 'Machine idle');
+                    const running = await push(page, 'descaling');
+                    assert.equal(running.disabled, 0);
+                    assert.equal(running.lock, null);
+                    assert.equal(running.chip, 'descaling');
+                    assert.equal(await reads(page), 0);
+                    assert.deepEqual(await sleepButton(page), { off: false, title: null, seen: ['Sleep'] });
+                    assert.deepEqual(await page.evalFn(() => window.__live.typeKey('p')), ['sleeping']);
+                }));
+        }
+
         test('a DE1, which the app reports as unsupported, shows no prompt and no lock', () =>
             mounted(async (page) => {
                 assert.equal(await page.evalFn(() => window.__live.loadPistonPurge()), false);

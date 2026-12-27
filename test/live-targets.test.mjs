@@ -88,6 +88,7 @@ describe('the mode', () => {
                 heating: 'active', preheating: 'active', espresso: 'active',
                 hotWater: 'active', flush: 'active', steam: 'active', steamRinse: 'active',
                 airPurge: 'active', pistonPurge: 'active', cleaning: 'active', descaling: 'active',
+                cooldown: 'active', waterPathRinse: 'active',
                 calibration: 'active', selfTest: 'active', fwUpgrade: 'active',
                 skipStep: 'active',
                 error: 'error',

@@ -116,6 +116,8 @@ const [
     import('../../src/data/rea-ws-channels.js'),
 ]);
 const { createPistonPurgeStore, RESULT_WINDOW_MS } = await import('../../src/stores/piston-purge-store.js');
+const { createDescaleStore } = await import('../../src/stores/descale-store.js');
+const { createDescaleMachine } = await import('./descale-machine.js');
 
 /** What the machine says its settings are. A recording, not a guess: the nine keys
  *  `GET /api/v1/machine/settings` returns, at values inside the declared ranges. */
@@ -203,6 +205,17 @@ const publishMachineFeed = () => {
         try { listener(machineFeedState()); } catch { /* a subscriber's own problem */ }
     }
 };
+
+const DESCALE_SPEED = 10;
+let descale = null;
+const descaleMachine = createDescaleMachine({
+    publish: (state, substate) => {
+        if (!descale) return;
+        SERVER.machineFrame = state;
+        SERVER.machineSubstate = substate;
+        publishMachineFeed();
+    },
+});
 
 /* ---- the app-update feed, through the REAL reader -------------------------
  *
@@ -421,6 +434,28 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         },
     });
     pistonPurge.attach();
+    descale = createDescaleStore({
+        transport,
+        machine: {
+            get: () => machineFeedState(),
+            subscribe: (listener) => {
+                machineFeedListeners.add(listener);
+                return () => machineFeedListeners.delete(listener);
+            },
+        },
+        requestIdle: async () => {
+            const sent = (await machineState.request('idle')).status === 'sent';
+            if (sent) descaleMachine.stop();
+            return sent;
+        },
+        call: (...args) => descaleMachine.call(...args),
+        now: () => performance.now() * DESCALE_SPEED,
+        later: (fn, ms) => {
+            const id = setTimeout(fn, ms / DESCALE_SPEED);
+            return () => clearTimeout(id);
+        },
+    });
+    descale.attach();
     const app = createAppSettingsStore({ transport });
     /* THE DE1 CLIENT, for the reset leaf alone. The two DE1 documents themselves are
      * still scripted below — this fixture has always answered them by hand — so what
@@ -484,6 +519,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         scaleConnect,
         machineState,
         pistonPurge,
+        descale,
         app,
         cupWarmer,
         de1Settings,
@@ -2061,6 +2097,15 @@ const api = {
         SERVER.machineSubstate = substate === null || substate === undefined ? null : String(substate);
         publishMachineFeed();
         await settle();
+        return true;
+    },
+
+    descale(name, ...args) {
+        return descaleMachine[name](...args) ?? null;
+    },
+
+    descaleForget() {
+        descale.forget();
         return true;
     },
 
