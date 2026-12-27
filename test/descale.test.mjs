@@ -322,7 +322,7 @@ describe('the screen for each status', () => {
     for (const machineState of ['idle', 'needsWater', 'busy']) {
         for (const step of [0, 4, 7, 10]) {
             test(`acid without a prompt at step ${step} in ${machineState} offers the rinse`, () => {
-                const screen = screenOf({ step, acidFlag: true, cause: 32 }, { machineState, owned: false });
+                const screen = screenOf({ step, acidFlag: true, exposure: 1, cause: 32 }, { machineState, owned: false });
                 assert.deepEqual(words(screen), {
                     name: SCREEN.UNFINISHED, stage: null, heading: 'The descale did not finish', cause: CAUSE_WORDS[32],
                     before: ['Rinse the machine before you use it.'],
@@ -331,6 +331,20 @@ describe('the screen for each status', () => {
             });
         }
     }
+
+    test('an unfinished descale asks for no rinse only when the machine says that no acid went in', () => {
+        const unfinished = (exposure) => words(screenOf({ step: 0, acidFlag: true, cause: 31, exposure }, { machineState: 'idle' }));
+        assert.deepEqual(unfinished(0), {
+            name: SCREEN.UNFINISHED, stage: null, heading: 'The descale did not finish', cause: CAUSE_WORDS[31],
+            before: ['No acid went into the machine.', 'Change the water before you use the machine.'],
+            steps: [], after: [], buttons: [['Continue', start('rinse')]],
+        });
+        for (const exposure of [1, 2, null]) {
+            const { before, buttons } = unfinished(exposure);
+            assert.deepEqual(before, ['Rinse the machine before you use it.'], `exposure ${exposure}`);
+            assert.deepEqual(buttons, [['Go to the rinse', start('rinse')]], `exposure ${exposure}`);
+        }
+    });
 
     test('the end of the last step is not an unfinished descale and has nothing to stop', () => {
         for (const [over, more] of [

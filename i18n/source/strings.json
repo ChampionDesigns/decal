@@ -1498,6 +1498,7 @@
     {"key":"Up to 20 min. A cold machine takes less.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Hot water and steam come out of the wand and the group.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Rinse the machine before you use it.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
+    {"key":"Change the water before you use the machine.","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"A descale is open","note":"Settings, Maintenance, Machine Descaling page: heading or text of one step."},
     {"key":"Update the app and the machine firmware first.","note":"Settings, Maintenance, Machine Descaling page: shown in place of the Start button when the app or the firmware is too old."}
   ]

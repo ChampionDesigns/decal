@@ -823,6 +823,9 @@ describe('the start of the acid step after the cool-down', () => {
         assert.equal(acidStarts(b), 0);
         assert.equal(b.name(), SCREEN.COOLED);
         assert.equal(b.says(NOT_ACCEPTED), true);
+        b.names.length = 0;
+        await b.store.press({ kind: COMMAND.STOP });
+        assert.deepEqual([...new Set(b.names)], [SCREEN.COOLED]);
         await b.store.press(ACID);
         assert.equal(acidStarts(b), 1);
     });
@@ -872,6 +875,97 @@ describe('the start of the acid step after the cool-down', () => {
         assert.equal(acidStarts(b), 0);
         b.is('needsWater');
         await b.pass(1000);
+        assert.equal(acidStarts(b), 1);
+    });
+
+    test('a tank check that ends with the machine still at rest gives Continue and starts nothing by itself', async () => {
+        for (const refused of [false, true]) {
+            const b = await cooling();
+            if (refused) {
+                b.world.startAnswer = { ok: false, status: 409 };
+                b.is('needsWater');
+                await b.pass(2000);
+            }
+            b.world.status = { ...COOL, prompt: 8, promptNumber: 2 };
+            b.is('needsWater');
+            await b.pass(5000);
+            const before = acidStarts(b);
+            b.world.status = COOL;
+            await b.pass(REFUSED_AFTER_MS - 1000);
+            assert.equal(b.name(), SCREEN.COOLING);
+            await b.pass(3000);
+            assert.equal(b.name(), SCREEN.COOLED);
+            assert.deepEqual(buttonIds(b), ['continue', 'end']);
+            assert.equal(acidStarts(b), before);
+            b.world.startAnswer = ok({}, 202);
+            await b.store.press(ACID);
+            assert.equal(acidStarts(b), before + 1);
+            await b.pass(1000);
+            assert.equal(b.name(), SCREEN.COOLED);
+        }
+    });
+
+    test('a tank check that goes back to the cool-down takes Continue away', async () => {
+        const b = await cooling();
+        b.world.status = { ...COOL, prompt: 8, promptNumber: 2 };
+        b.is('needsWater');
+        await b.pass(2000);
+        b.world.status = COOL;
+        await b.pass(6000);
+        assert.equal(b.name(), SCREEN.COOLED);
+        b.is('cooldown');
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.COOLING);
+        b.world.status = { ...COOL, prompt: 8, promptNumber: 3 };
+        b.is('needsWater');
+        await b.pass(2000);
+        b.world.status = COOL;
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.COOLING);
+        assert.equal(acidStarts(b), 0);
+    });
+
+    test('a cool-down whose state was never seen gives Continue and starts nothing by itself', async () => {
+        const b = bench();
+        b.store.open();
+        await b.pass(100);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 1, prompt: 1, promptNumber: 1 };
+        await b.pass(1000);
+        await b.store.press(answer(ACTION.CONFIRM, 1));
+        b.world.status = COOL;
+        await b.pass(10000);
+        assert.equal(b.name(), SCREEN.COOLED);
+        assert.equal(acidStarts(b), 0);
+    });
+
+    test('nothing starts while the page asks to end the descale', async () => {
+        const b = await cooling();
+        b.store.asks(true);
+        b.is('idle');
+        await b.pass(10000);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.name(), SCREEN.COOLING);
+        b.store.asks(false);
+        await b.pass(1000);
+        assert.equal(acidStarts(b), 1);
+    });
+
+    test('a start with no reply shows Continue at once, also when the connection stays lost', async () => {
+        const b = await cooling();
+        const release = holdAnswers(b);
+        b.world.startAnswer = { ok: false, status: 504 };
+        b.is('idle');
+        await b.pass(1000);
+        b.world.fail = true;
+        b.names.length = 0;
+        release();
+        await b.pass(0);
+        assert.equal(b.name(), SCREEN.COOLED);
+        assert.equal(b.says(NOT_ACCEPTED), true);
+        await b.pass(20000);
+        assert.equal(b.name(), SCREEN.COOLED);
+        assert.deepEqual([...new Set(b.names)], [SCREEN.COOLED]);
         assert.equal(acidStarts(b), 1);
     });
 

@@ -76,6 +76,8 @@ export function createDescaleStore({
     let restsSince = null;
     let stopAsked = false;
     let acidAsked = false;
+    let endAsked = false;
+    let stillSince = null;
 
     const noteState = (machineState) => {
         if (machineState === null || machineState === DESCALE_STATE.COOLDOWN) restsSince = null;
@@ -149,10 +151,21 @@ export function createDescaleStore({
         return next;
     }
 
+    function isAtRestAfterCooldown(status) {
+        const { machineState } = store.get();
+        return isAfterCooldown(status) && machineState !== null && !isDescaleState(true, machineState);
+    }
+
     function restsAfterCooldown(status, turn) {
         if (restsSince === null || turn <= restsSince) return false;
         if (isBeforeAcid(status)) restsSince = null;
-        return isAfterCooldown(status) && !isDescaleState(true, store.get().machineState);
+        return isAtRestAfterCooldown(status);
+    }
+
+    function isStill(status) {
+        if (isAtRestAfterCooldown(status)) stillSince ??= now();
+        else stillSince = null;
+        return stillSince !== null && now() - stillSince >= REFUSED_AFTER_MS;
     }
 
     async function read() {
@@ -182,12 +195,15 @@ export function createDescaleStore({
             acidAsked = false;
         }
         const { owned, cooled } = store.get();
-        const rests = restsAfterCooldown(status, turn) && owned && pages > 0;
-        const starts = rests && !status.cause && !stopAsked && !acidAsked;
+        const here = owned && pages > 0;
+        const still = isStill(status);
+        const rests = restsAfterCooldown(status, turn);
+        const due = here && rests && !status.cause && !stopAsked && !acidAsked;
+        const waits = here && !due && (rests || still);
         patch({
-            ...next, status, lost: false, ended: over && sawSession, cooled: rests && (next.settling ? cooled : !starts),
+            ...next, status, lost: false, ended: over && sawSession, cooled: waits && (!next.settling || cooled),
         });
-        if (starts) void press({ kind: COMMAND.START, phase: PHASE.ACID });
+        if (due && !endAsked) void press({ kind: COMMAND.START, phase: PHASE.ACID });
     }
 
     function poll(mine) {
@@ -248,9 +264,12 @@ export function createDescaleStore({
         if (latest !== watched) return patch({ owned });
         if (!result.ok) {
             sent = null;
-            const { status: at } = store.get();
-            const worked = command.phase === PHASE.ACID && Boolean(at) && !isAfterCooldown(at);
-            return patch({ sending: false, settling: false, refused: worked ? null : REFUSAL.COMMAND });
+            const { status: at, cooled } = store.get();
+            const acid = command.phase === PHASE.ACID && Boolean(at);
+            const waits = acid ? isAfterCooldown(at) : cooled;
+            return patch({
+                sending: false, settling: false, cooled: waits, refused: acid && !waits ? null : REFUSAL.COMMAND,
+            });
         }
         const extra = command.action === ACTION.EXTRA_RINSE;
         if (extra || command.action === ACTION.CONTINUE) sent = null;
@@ -324,5 +343,7 @@ export function createDescaleStore({
         },
 
         press,
+
+        asks(open) { endAsked = open; },
     };
 }

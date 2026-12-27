@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "4190f3b0e3758129ec9c604b3551647868e51b13eb151594e3a09f396707d607",
+  "sourceSha256": "8eb3f8dbd57b88e4dd36da0a41d5f50af39bd8b8e664934716ae7a53d357db9c",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1503,6 +1503,7 @@
     "Up to 20 min. A cold machine takes less.": "Up to 20 min. A cold machine takes less.",
     "Hot water and steam come out of the wand and the group.": "Hot water and steam come out of the wand and the group.",
     "Rinse the machine before you use it.": "Rinse the machine before you use it.",
+    "Change the water before you use the machine.": "Change the water before you use the machine.",
     "A descale is open": "A descale is open",
     "Update the app and the machine firmware first.": "Update the app and the machine firmware first."
   }

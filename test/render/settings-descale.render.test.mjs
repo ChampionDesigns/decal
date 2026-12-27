@@ -372,7 +372,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await toCooling();
             await show('maintenance-transport-mode');
             await machine('finishStep');
-            await new Promise((done) => { setTimeout(done, 400); });
+            await new Promise((done) => { setTimeout(done, 2500); });
             assert.deepEqual((await machine('log')).starts, ['cooldown']);
             await show(LEAF);
             await on('acid-in');
@@ -423,6 +423,36 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await on('fresh-water', 'fresh-water-power-loss');
             assert.deepEqual((await machine('log')).starts, ['rinse']);
         });
+
+        test('a descale that stops before any acid asks for fresh water and no rinse', async () => {
+            await machine('set', { step: 0, acidFlag: true, exposure: 0, cause: 31 }, 'idle', 'descalePending');
+            const unfinished = await on('unfinished', 'unfinished-no-acid');
+            assert.deepEqual(unfinished.lines, [
+                'You stopped the descale.', 'No acid went into the machine.', 'Change the water before you use the machine.',
+            ]);
+            assert.deepEqual(unfinished.buttons, ['Continue']);
+            await press('rinse');
+            assert.deepEqual((await on('fresh-water', 'fresh-water-no-acid')).buttons, ['Finish']);
+            assert.deepEqual((await machine('log')).starts, ['rinse']);
+        });
+
+        for (const [choice, next, starts] of [
+            ['cancel', 'acid-in', ['cooldown', 'acid']], ['confirm', 'ended', ['cooldown']],
+        ]) {
+            test(`the open question to end the descale holds the start of the acid, then ${choice}`, async () => {
+                await toCooling();
+                await press('end');
+                await machine('finishStep');
+                await new Promise((done) => { setTimeout(done, 2500); });
+                assert.deepEqual((await machine('log')).starts, ['cooldown']);
+                const held = await view();
+                assert.equal(held.screen, 'cooling');
+                assert.equal(held.ask.question, 'End the descale?');
+                await answerDialog(choice);
+                await on(next);
+                assert.deepEqual((await machine('log')).starts, starts);
+            });
+        }
 
         test('the tank check has the words and the button of its step', async () => {
             await press('start');

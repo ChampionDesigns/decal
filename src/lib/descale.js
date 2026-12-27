@@ -468,10 +468,13 @@ function pickScreen({
     if (!status.prompt && finishing) return finishingScreen();
     const resting = typeof machineState === 'string' && !RUNNING_STATES.has(machineState) && !settling;
     if (status.acidFlag && !status.prompt && (resting || (status.step === STEP.NONE && !machineState && !settling))) {
+        const dry = status.exposure === 0;
         return screen(SCREEN.UNFINISHED, 'The descale did not finish', {
             cause: status.cause,
-            before: ['Rinse the machine before you use it.'],
-            buttons: [button('rinse', 'Go to the rinse', start(PHASE.RINSE), BUTTON.MAIN)],
+            before: dry
+                ? ['No acid went into the machine.', 'Change the water before you use the machine.']
+                : ['Rinse the machine before you use it.'],
+            buttons: [button('rinse', dry ? 'Continue' : 'Go to the rinse', start(PHASE.RINSE), BUTTON.MAIN)],
         });
     }
     if (!owned) {

@@ -113,6 +113,11 @@ export class SettingsDescalePage extends UiElement {
         if (this._ask && !this.#button(this._ask.id)) this._ask = null;
     }
 
+    updated(changed) {
+        super.updated?.(changed);
+        if (changed.has('_ask')) this.#opened?.asks(this._ask !== null);
+    }
+
     #open() {
         this.#shut();
         if (!this.isConnected || !this.store) return;
@@ -122,6 +127,7 @@ export class SettingsDescalePage extends UiElement {
     }
 
     #shut() {
+        this.#opened?.asks(false);
         this.#unwatch?.();
         this.#close?.();
         this.#unwatch = null;
