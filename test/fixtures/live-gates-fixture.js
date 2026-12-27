@@ -42,6 +42,7 @@ const { FEED } = await import('../../src/stores/live-stores.js');
 const { FEED_STATUS } = await import('../../src/stores/feed-store.js');
 const { readDevicesFrame } = await import('../../src/data/rea-devices.js');
 const { readMachineSnapshot } = await import('../../src/data/rea-address.js');
+const { createDescaleWatch } = await import('../../src/stores/descale-watch.js');
 const { createPistonPurgeStore } = await import('../../src/stores/piston-purge-store.js');
 await import('../../src/screens/live-screen.js');
 
@@ -260,6 +261,12 @@ const pistonPurge = createPistonPurgeStore({
 });
 pistonPurge.attach();
 
+const descaleWatch = createDescaleWatch({
+    transport,
+    machine: feeds[FEED.MACHINE],
+    later: (fn, ms) => { const id = setTimeout(fn, ms / 10); return () => clearTimeout(id); },
+});
+
 const boot = {
     live: { feed: (name) => feeds[name] },
     devices: {
@@ -282,6 +289,7 @@ const boot = {
     storage,
     wakeProfile,
     pistonPurge,
+    descaleWatch,
     machineState: {
         request: async (state) => { machineRequests.push(state); return true; },
     },
@@ -295,6 +303,8 @@ const api = {
     boot,
     calls,
     connects,
+
+    descale(status) { answers.set('/machine/descale', () => served(status)); },
 
     /** Script one route's answer, by the path the generated table builds. */
     answer(path, value) { answers.set(path, value); },

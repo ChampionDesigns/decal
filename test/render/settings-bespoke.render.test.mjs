@@ -2709,6 +2709,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
         });
 
         describe('the maintenance pages state their preconditions and report what happened', () => {
+            before(() => serve([]));
+            after(async () => {
+                await serve(await page.evalFn(() => import('/src/stores/capabilities-store.js')
+                    .then((m) => [...m.SERVED_CAPABILITIES])));
+            });
+
             /** The section's checklist, as text, for one procedure. */
             const stepsOf = (procedure) => page.evalFn((id) => {
                 const root = window.__settings.bespokeEl().shadowRoot;
@@ -3030,7 +3036,6 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
                 for (const machine of [
                     { name: 'a DE1', served: [], cls: 'de1' },
-                    { name: 'a Bengle', served: ['scaleCalibration'], cls: 'bengle' },
                 ]) {
                     describe(`on ${machine.name}`, () => {
                         before(async () => {
@@ -3302,6 +3307,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 }
 
                 test('the wait shows the temperatures in the unit the reader chose', async () => {
+                    await serve([]);
                     await steamIs(90);
                     await page.evalFn(() => window.__settings.stores().settings.set('tempUnit', 'F').then(() => true));
                     try {

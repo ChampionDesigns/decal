@@ -7,7 +7,7 @@ import { join } from 'node:path';
 /** The ReaPrime checkout the contract is generated from. Set REA_ROOT to point at one. */
 export const REA_ROOT = process.env.REA_ROOT || '../reaprime';
 
-export const PINNED_COMMIT = '9aaf60726614af2a97f9127e8a02ef907e73c071';
+export const PINNED_COMMIT = '2bdfbf62553c5a6319136a45da4192ac37601d25';
 
 /**
  * Whether REA_ROOT resolves to a checkout. Without one, the gates and the suites that

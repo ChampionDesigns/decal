@@ -27,6 +27,7 @@ export const SERVED_CAPABILITIES = Object.freeze([
 
 export const CONDITIONAL_CAPABILITIES = Object.freeze([
     'pistonPurge',
+    'guidedDescale',
 ]);
 
 /** The tri-state. Rule 1. */

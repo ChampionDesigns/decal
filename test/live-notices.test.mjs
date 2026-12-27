@@ -14,6 +14,7 @@ import { FEED_STATUS, valueOf } from '../src/stores/feed-store.js';
 import { READING_FRESHNESS, freshnessOf } from '../src/lib/feed-freshness.js';
 
 const SWITCH_OFF = MACHINE_SUBSTATE.ERROR_FRONT_SWITCH_OFF;
+const TOO_HOT = MACHINE_SUBSTATE.ERROR_TOO_HOT_FOR_DESCALE;
 const reading = (state, substate = MACHINE_SUBSTATE.IDLE, stale = false) => ({ state, substate, stale });
 const machineNoticeFor = (r) => {
     if (isFrontSwitchOff(r)) return NOTICE.FRONT_SWITCH;
@@ -109,8 +110,28 @@ describe('the notice order', () => {
     test('the order table lists each notice in severity order', () => {
         assert.deepEqual(NOTICE_ORDER.map((row) => row.notice), [
             NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.REFUSAL,
-            NOTICE.COMMAND, NOTICE.TARE, NOTICE.PURGE_NEEDED, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
+            NOTICE.COMMAND, NOTICE.TARE, NOTICE.DESCALE_PENDING,
+            NOTICE.DESCALE_RUNNING, NOTICE.PURGE_NEEDED, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
         ]);
+    });
+
+    test('the unfinished descale has its words, and its lock turns every drink request off', () => {
+        assert.equal(noticeFor({ machine: NOTICE.DESCALE_PENDING, connection: 'status' }), NOTICE.DESCALE_PENDING);
+        assert.equal(noticeFor({ machine: NOTICE.DESCALE_PENDING, refusal: true }), NOTICE.REFUSAL);
+        assert.equal(MACHINE_NOTICE_WORDS[NOTICE.DESCALE_PENDING].headline, 'The descale is not finished');
+        assert.equal(noticeFor({ machine: NOTICE.DESCALE_RUNNING, connection: 'status' }), NOTICE.DESCALE_RUNNING);
+        assert.equal(MACHINE_NOTICE_WORDS[NOTICE.DESCALE_RUNNING].headline, 'The machine is descaling');
+        assert.equal(MACHINE_NOTICE_WORDS[NOTICE.DESCALE_RUNNING].status, 'Descaling');
+        assert.equal(DRINK_LOCK_WORDS.descale, 'Off until the descale is finished.');
+        for (const state of [
+            MACHINE_STATE.ESPRESSO, MACHINE_STATE.HOT_WATER, MACHINE_STATE.STEAM, MACHINE_STATE.FLUSH,
+        ]) {
+            assert.equal(isDrinkRequestLocked(state, null, MACHINE_STATE.IDLE, 'descale'), true, state);
+            assert.equal(isDrinkRequestLocked(state, null, MACHINE_STATE.IDLE, null), false, state);
+        }
+        for (const state of [MACHINE_STATE.IDLE, MACHINE_STATE.SLEEPING]) {
+            assert.equal(isDrinkRequestLocked(state, null, MACHINE_STATE.IDLE, 'descale'), false, state);
+        }
     });
 
     test('a connection alert wins over both machine notices', () => {
@@ -260,8 +281,11 @@ describe('the Piston Purge prompt and the drink lock', () => {
         assert.equal(drinkLock(null, MACHINE_STATE.ESPRESSO), null);
     });
 
-    test('the one lock has its reason in words', () => {
-        assert.deepEqual({ ...DRINK_LOCK_WORDS }, { pistonPurgeRunning: 'Off while the Piston Purge runs.' });
+    test('each lock has its reason in words', () => {
+        assert.deepEqual({ ...DRINK_LOCK_WORDS }, {
+            pistonPurgeRunning: 'Off while the Piston Purge runs.',
+            descale: 'Off until the descale is finished.',
+        });
     });
 });
 
@@ -279,12 +303,13 @@ describe('the machine error banner', () => {
         }
     });
 
-    test('an error substate shows the banner in any other state, apart from the front switch', () => {
+    test('an error substate shows the banner in any other state, apart from the front switch and a refused descale', () => {
         for (const state of MACHINE_STATES) {
-            for (const substate of ERRORS) {
+            for (const substate of ERRORS.filter((name) => name !== TOO_HOT)) {
                 assert.equal(isMachineError(reading(state, substate)), true, `${state} ${substate}`);
             }
             if (state === MACHINE_STATE.ERROR) continue;
+            assert.equal(isMachineError(reading(state, TOO_HOT)), false, state);
             assert.equal(isMachineError(reading(state, SWITCH_OFF)), false, state);
             assert.equal(isMachineError(reading(state, MACHINE_SUBSTATE.IDLE)), false, state);
         }

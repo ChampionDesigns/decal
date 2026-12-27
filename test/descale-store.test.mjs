@@ -1,0 +1,1129 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createDescaleStore, READ_EVERY_MS, REFUSED_AFTER_MS } from '../src/stores/descale-store.js';
+import { ACTION, COMMAND, PHASE, SCREEN, REFUSAL } from '../src/lib/descale.js';
+import { createStore } from '../src/stores/store.js';
+
+const IDLE = {
+    step: 0, prompt: 0, promptNumber: 0, mode: 0, acidFlag: false, recommendedLevel: 0, cause: 0,
+    minutesLeft: null, progress: null,
+};
+const ok = (data, status = 200) => ({ ok: true, status, data });
+const turn = () => new Promise((done) => setImmediate(done));
+
+function bench({ status = IDLE, state = 'idle', idle = true } = {}) {
+    const calls = [];
+    const machine = createStore({ status: 'live', value: { state, substate: 'idle' }, receivedAt: 1 });
+    let clock = 0;
+    let timers = [];
+    const world = {
+        status, record: { result: 0, message: null }, fail: false, startAnswer: ok({}, 202), commandAnswer: ok({}, 202),
+        idle, stops: 0,
+    };
+    const store = createDescaleStore({
+        transport: { request: async () => assert.fail('every request goes through the route call') },
+        machine,
+        requestIdle: async () => { world.stops += 1; return world.idle; },
+        now: () => clock,
+        later: (fn, ms) => {
+            const timer = { fn, at: clock + ms };
+            timers.push(timer);
+            return () => { timers = timers.filter((t) => t !== timer); };
+        },
+        call: async (transport, id, { body } = {}) => {
+            calls.push(body === undefined ? id : [id, body]);
+            if (id === 'getMachineDescale') {
+                const got = world.fail ? { ok: false, status: 503 } : ok(structuredClone(world.status));
+                if (world.holdRead) await world.holdRead;
+                return got;
+            }
+            if (id === 'getMachineDescaleRecord') return world.fail ? { ok: false, status: 503 } : ok({ ...world.record });
+            if (world.hold) await world.hold;
+            if (id === 'postMachineDescaleStart') return world.startAnswer;
+            return world.commandAnswer;
+        },
+    });
+    store.attach();
+    return {
+        store, calls, world, machine,
+        reads: () => calls.filter((c) => c === 'getMachineDescale').length,
+        records: () => calls.filter((c) => c === 'getMachineDescaleRecord').length,
+        writes: () => calls.filter(Array.isArray),
+        timers: () => timers.length,
+        name: () => store.screen().name,
+        says: (key) => {
+            const { alerts, cause, before, after } = store.screen();
+            return [...alerts, cause, ...before, ...after].some((l) => l?.key === key);
+        },
+        is(value) { machine.set({ status: 'live', value: { state: value, substate: 'idle' }, receivedAt: 1 }); },
+        async pass(ms) {
+            const end = clock + ms;
+            await turn();
+            for (;;) {
+                const next = timers.filter((t) => t.at <= end).sort((a, b) => a.at - b.at)[0];
+                if (!next) break;
+                timers = timers.filter((t) => t !== next);
+                clock = next.at;
+                next.fn();
+                await turn();
+            }
+            clock = end;
+        },
+    };
+}
+
+const START = { kind: COMMAND.START, phase: PHASE.COOLDOWN };
+const answer = (action, promptNumber) => ({ kind: COMMAND.CONFIRM, action, promptNumber });
+
+describe('the reads', () => {
+    test('one read each second while open and none when closed', async () => {
+        const b = bench();
+        await b.pass(5000);
+        assert.equal(b.reads(), 0);
+        const close = b.store.open();
+        await b.pass(0);
+        assert.equal(b.reads(), 1);
+        await b.pass(READ_EVERY_MS * 5);
+        assert.equal(b.reads(), 6);
+        close();
+        close();
+        await b.pass(10000);
+        assert.equal(b.reads(), 6);
+        assert.equal(b.timers(), 0);
+        assert.equal(READ_EVERY_MS, 1000);
+    });
+
+    test('two open pages share one read', async () => {
+        const b = bench();
+        const first = b.store.open();
+        b.store.open();
+        await b.pass(3000);
+        assert.equal(b.reads(), 4);
+        first();
+        await b.pass(1000);
+        assert.equal(b.reads(), 5);
+    });
+
+    test('a whole session with no press writes nothing', async () => {
+        const b = bench();
+        b.store.open();
+        for (const [step, prompt] of [[1, 1], [2, 0], [3, 2], [4, 0], [5, 3], [6, 4], [10, 6], [10, 7], [7, 8]]) {
+            b.world.status = { ...IDLE, step, prompt, promptNumber: step, mode: 1, acidFlag: step > 2 };
+            await b.pass(5000);
+        }
+        b.world.fail = true;
+        await b.pass(5000);
+        b.world.fail = false;
+        b.world.status = IDLE;
+        await b.pass(5000);
+        assert.deepEqual(b.writes(), []);
+        assert.equal(b.world.stops, 0);
+    });
+
+    test('a short loss keeps the screen, and the page that ran the session goes on by itself', async () => {
+        for (const [step, prompt, name] of [[1, 1, SCREEN.PLAIN_WATER], [6, 4, SCREEN.FRESH_WATER]]) {
+            const b = bench();
+            b.store.open();
+            await b.pass(0);
+            await b.store.press(START);
+            b.world.status = { ...IDLE, step, prompt, promptNumber: 4, acidFlag: step > 2 };
+            await b.pass(1000);
+            assert.equal(b.name(), name);
+            assert.equal(b.store.screen().lost, false);
+            b.world.fail = true;
+            await b.pass(20000);
+            assert.equal(b.name(), name);
+            assert.equal(b.store.screen().lost, true);
+            b.world.fail = false;
+            await b.pass(1000);
+            assert.equal(b.store.screen().lost, false);
+            assert.equal(b.name(), name);
+            assert.equal(b.writes().length, 1);
+        }
+    });
+
+    test('a page that did not run the session asks to continue, also after a loss', async () => {
+        const b = bench({ status: { ...IDLE, step: 1, prompt: 1, promptNumber: 4 } });
+        b.store.open();
+        await b.pass(0);
+        assert.equal(b.name(), SCREEN.OPEN);
+        b.world.fail = true;
+        await b.pass(2000);
+        b.world.fail = false;
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.OPEN);
+        await b.store.press(answer(ACTION.CONTINUE, 0));
+        assert.equal(b.name(), SCREEN.PLAIN_WATER);
+        assert.deepEqual(b.writes(), [['postMachineDescaleCommand', { action: 8, promptNumber: 0 }]]);
+    });
+});
+
+describe('the record', () => {
+    test('it is read one time at rest, and never while a step is open or acid is in the machine', async () => {
+        const b = bench({ status: { ...IDLE, step: 4, acidFlag: true }, state: 'descaling' });
+        b.store.open();
+        await b.pass(3000);
+        b.world.status = { ...IDLE, acidFlag: true };
+        await b.pass(3000);
+        assert.equal(b.records(), 0);
+        b.world.status = IDLE;
+        b.world.record = { result: 1, message: 1 };
+        await b.pass(3000);
+        assert.equal(b.records(), 1);
+        assert.equal(b.name(), SCREEN.ENDED);
+        assert.equal(b.store.screen().heading.key, 'Descale complete');
+        await b.store.press({ kind: COMMAND.DONE });
+        assert.equal(b.name(), SCREEN.START);
+        assert.equal(b.store.screen().last.text, 'Water flows better now.');
+    });
+
+    test('a session that ends before the acid does not show the record of an earlier one', async () => {
+        for (const step of [1, 2]) {
+            const b = bench();
+            b.world.record = { result: 1, message: 1 };
+            b.store.open();
+            await b.pass(0);
+            await b.store.press(START);
+            b.world.status = { ...IDLE, step, prompt: 1, promptNumber: 4 };
+            await b.pass(2000);
+            b.world.status = { ...IDLE, cause: 31 };
+            await b.pass(2000);
+            assert.equal(b.name(), SCREEN.ENDED);
+            assert.equal(b.store.screen().heading.key, 'The descale ended');
+            assert.equal(b.says('You stopped the descale.'), true);
+            assert.equal(b.says('No acid went into the machine.'), true);
+            assert.equal(b.records(), 1);
+        }
+    });
+
+    test('the acid of one session does not count for the next one', async () => {
+        const b = bench();
+        b.world.record = { result: 1, message: 1 };
+        b.store.open();
+        await b.pass(0);
+        for (const step of [4, 1]) {
+            b.world.status = { ...IDLE, step, acidFlag: step > 2 };
+            await b.pass(1000);
+            b.world.status = IDLE;
+            await b.pass(1000);
+            assert.equal(b.store.screen().heading.key, step === 4 ? 'Descale complete' : 'The descale ended');
+        }
+    });
+
+    test('one lost read does not hide the end that the press asked for', async () => {
+        const b = bench();
+        b.world.record = { result: 1, message: 1 };
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 2, mode: 1 };
+        await b.pass(1000);
+        await b.store.press({ kind: COMMAND.STOP });
+        b.world.fail = true;
+        await b.pass(1000);
+        b.world.fail = false;
+        b.world.status = { ...IDLE, cause: 31 };
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.ENDED);
+        assert.equal(b.says('You stopped the descale.'), true);
+        assert.equal(b.says('No acid went into the machine.'), true);
+    });
+
+    test('a page that opens again reads the last record again', async () => {
+        const b = bench();
+        b.world.record = { result: 1, message: 1 };
+        const close = b.store.open();
+        await b.pass(1000);
+        close();
+        b.world.record = { result: 3, message: 0 };
+        b.store.open();
+        await b.pass(1000);
+        assert.equal(b.store.screen().last.heading, 'The machine is unlocked');
+    });
+
+    test('an end that happened out of sight makes no claim about acid', async () => {
+        const b = bench();
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 2, mode: 1 };
+        await b.pass(1000);
+        b.world.fail = true;
+        await b.pass(20000);
+        b.world.fail = false;
+        b.world.status = IDLE;
+        b.world.record = { result: 3, message: 0 };
+        await b.pass(2000);
+        assert.equal(b.says('No acid went into the machine.'), false);
+        assert.equal(b.name(), SCREEN.START);
+        assert.equal(b.store.screen().last.heading, 'The machine is unlocked');
+    });
+
+    test('a good end does not read as unfinished while the machine still stores its record', async () => {
+        const b = bench({ state: 'waterPathRinse' });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 9, acidFlag: true };
+        await b.pass(4000);
+        assert.equal(b.name(), SCREEN.FINISHING);
+        b.world.status = { ...IDLE, acidFlag: true };
+        b.is('idle');
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.FINISHING);
+        assert.equal(b.records(), 1);
+        b.world.status = IDLE;
+        b.world.record = { result: 1, message: 1 };
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.ENDED);
+        assert.equal(b.store.screen().heading.key, 'Descale complete');
+    });
+
+    test('the page reads Finishing from the last confirm to the result', async () => {
+        const b = bench({ state: 'waterPathRinse' });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        const shows = async (over, name) => {
+            b.world.status = { ...IDLE, acidFlag: true, ...over };
+            await b.pass(1000);
+            assert.equal(b.name(), name, JSON.stringify(over));
+        };
+        await shows({ step: 8 }, SCREEN.RINSING);
+        await shows({ step: 8, prompt: 5, promptNumber: 9 }, SCREEN.FINAL_WATER);
+        await b.store.press(answer(ACTION.CONFIRM, 9));
+        await shows({ step: 8 }, SCREEN.FINISHING);
+        await b.pass(5000);
+        assert.equal(b.name(), SCREEN.FINISHING);
+        b.is('idle');
+        assert.equal(b.name(), SCREEN.FINISHING);
+        await shows({ step: 9 }, SCREEN.FINISHING);
+        await shows({}, SCREEN.FINISHING);
+        b.world.record = { result: 1, message: 1 };
+        await shows({ acidFlag: false }, SCREEN.ENDED);
+    });
+
+    test('the page reads Finishing after the last confirm at each step that can follow it', async () => {
+        const b = bench({ state: 'waterPathRinse' });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        for (const [over, name] of [
+            [{ step: 10, prompt: 5, promptNumber: 9 }, SCREEN.FINAL_WATER],
+            [{ step: 10 }, SCREEN.FINISHING],
+            [{ step: 8 }, SCREEN.FINISHING],
+            [{ step: 9 }, SCREEN.FINISHING],
+        ]) {
+            b.world.status = { ...IDLE, acidFlag: true, ...over };
+            await b.pass(4000);
+            assert.equal(b.name(), name, JSON.stringify(over));
+        }
+    });
+
+    test('a new descale after a last confirm out of sight does not read as Finishing', async () => {
+        for (const [step, state, name] of [
+            [1, 'cooldown', SCREEN.COOLING], [4, 'descaling', SCREEN.DESCALING],
+            [6, 'waterPathRinse', SCREEN.RINSING], [7, 'waterPathRinse', SCREEN.RINSING],
+        ]) {
+            const b = bench({ state: 'waterPathRinse' });
+            const close = b.store.open();
+            await b.pass(0);
+            await b.store.press(START);
+            b.world.status = { ...IDLE, step: 8, prompt: 5, promptNumber: 9, acidFlag: true };
+            await b.pass(1000);
+            close();
+            b.world.status = { ...IDLE, step, acidFlag: step > 2 };
+            b.is(state);
+            b.store.open();
+            await b.pass(1000);
+            assert.equal(b.name(), name);
+        }
+    });
+
+    test('the acid of a descale that another tablet finished does not count for the next one', async () => {
+        for (const rest of [false, true]) {
+            const b = bench({ status: { ...IDLE, step: 4, acidFlag: true }, state: 'descaling' });
+            const close = b.store.open();
+            await b.pass(1000);
+            close();
+            b.world.record = { result: 1, message: 1 };
+            if (rest) {
+                b.world.status = IDLE;
+                const look = b.store.open();
+                await b.pass(1000);
+                look();
+            }
+            b.world.status = { ...IDLE, step: 1 };
+            b.is('cooldown');
+            b.store.open();
+            await b.pass(1000);
+            await b.store.press({ kind: COMMAND.STOP });
+            b.world.status = { ...IDLE, cause: 31 };
+            b.is('idle');
+            await b.pass(1000);
+            assert.equal(b.name(), SCREEN.ENDED);
+            assert.equal(b.store.screen().heading.key, 'The descale ended', `a read at rest: ${rest}`);
+            assert.equal(b.says('No acid went into the machine.'), true);
+        }
+    });
+
+    test('a rinse that runs again after the last confirm reads as the rinse', async () => {
+        const b = bench({ state: 'waterPathRinse' });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        for (const [over, name] of [
+            [{ step: 8, prompt: 5, promptNumber: 9 }, SCREEN.FINAL_WATER],
+            [{ step: 10, prompt: 6, promptNumber: 10 }, SCREEN.RINSE_FAILED],
+            [{ step: 7 }, SCREEN.RINSING],
+            [{ step: 8 }, SCREEN.RINSING],
+        ]) {
+            b.world.status = { ...IDLE, acidFlag: true, ...over };
+            await b.pass(4000);
+            assert.equal(b.name(), name, JSON.stringify(over));
+        }
+    });
+
+    test('acid that stays after the last step reads as unfinished', async () => {
+        const b = bench();
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 9, acidFlag: true };
+        await b.pass(1000);
+        b.world.status = { ...IDLE, acidFlag: true };
+        await b.pass(1000 + REFUSED_AFTER_MS);
+        assert.equal(b.name(), SCREEN.UNFINISHED);
+    });
+
+    test('a page that saw no step shows the start screen with the last record', async () => {
+        const b = bench();
+        b.world.record = { result: 3, message: 0 };
+        b.store.open();
+        await b.pass(3000);
+        assert.equal(b.name(), SCREEN.START);
+        assert.equal(b.store.screen().last.heading, 'The machine is unlocked');
+        assert.equal(b.records(), 1);
+    });
+});
+
+describe('the presses', () => {
+    test('each press sends its own request one time', async () => {
+        const b = bench();
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        await b.pass(1000);
+        await b.store.press({ kind: COMMAND.START, phase: PHASE.RINSE });
+        await b.pass(1000);
+        await b.store.press(answer(3, 9));
+        await b.store.press({ kind: COMMAND.STOP });
+        assert.deepEqual(b.writes(), [
+            ['postMachineDescaleStart', { phase: 'cooldown' }],
+            ['postMachineDescaleStart', { phase: 'rinse' }],
+            ['postMachineDescaleCommand', { action: 3, promptNumber: 9 }],
+        ]);
+        assert.equal(b.world.stops, 1);
+    });
+
+    test('the same prompt number after 3 s is a refusal, and a new press or number clears it', async () => {
+        const TANK = 'Take the water tank out and put it back. Then press again.';
+        const b = bench();
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 6, prompt: 4, promptNumber: 7, acidFlag: true };
+        await b.pass(1000);
+        await b.store.press(answer(1, 7));
+        await b.pass(REFUSED_AFTER_MS - 1000);
+        assert.equal(b.says(TANK), false);
+        await b.pass(2000);
+        assert.equal(b.says(TANK), true);
+        await b.store.press(answer(1, 7));
+        assert.equal(b.says(TANK), false);
+        await b.pass(5000);
+        assert.equal(b.says(TANK), true);
+        b.world.status = { ...b.world.status, promptNumber: 8 };
+        await b.pass(1000);
+        assert.equal(b.says(TANK), false);
+        assert.equal(REFUSED_AFTER_MS, 3000);
+    });
+
+    const ALLOWED = 'One more rinse is allowed. Press Try again.';
+    const NO_MORE = 'No more tries now. Turn the machine off and on.';
+    const HELD_RINSE = { ...IDLE, step: 10, prompt: 6, promptNumber: 7, acidFlag: true, cause: 12, recommendedLevel: 2 };
+    const ownedAt = async (status, options = {}) => {
+        const b = bench({ status, ...options });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(answer(ACTION.CONTINUE, 0));
+        await b.pass(1000);
+        b.calls.length = 0;
+        return b;
+    };
+
+    test('an extra rinse keeps its prompt, is no refusal, and the next try opens the fresh water', async () => {
+        const b = await ownedAt(HELD_RINSE);
+        await b.store.press(answer(ACTION.EXTRA_RINSE, 0));
+        assert.equal(b.says(ALLOWED), true);
+        for (let second = 0; second < 8; second += 1) {
+            await b.pass(1000);
+            assert.equal(b.store.get().refused, null);
+            assert.equal(b.says(ALLOWED), true);
+        }
+        await b.store.press(answer(ACTION.CONFIRM, 7));
+        assert.equal(b.says(ALLOWED), false);
+        b.world.status = { ...HELD_RINSE, prompt: 4, promptNumber: 8 };
+        await b.pass(5000);
+        assert.equal(b.name(), SCREEN.FRESH_WATER);
+        assert.equal(b.store.get().refused, null);
+        assert.deepEqual(b.writes(), [
+            ['postMachineDescaleCommand', { action: 7, promptNumber: 0 }],
+            ['postMachineDescaleCommand', { action: 1, promptNumber: 7 }],
+        ]);
+    });
+
+    test('the allowed rinse is not said after a refused request or on a later prompt', async () => {
+        const refused = await ownedAt(HELD_RINSE);
+        refused.world.commandAnswer = { ok: false, status: 409 };
+        await refused.store.press(answer(ACTION.EXTRA_RINSE, 0));
+        assert.equal(refused.says(ALLOWED), false);
+        assert.equal(refused.says('The machine did not accept this.'), true);
+        const later = await ownedAt(HELD_RINSE);
+        await later.store.press(answer(ACTION.EXTRA_RINSE, 0));
+        later.world.status = { ...HELD_RINSE, promptNumber: 8 };
+        await later.pass(1000);
+        assert.equal(later.says(ALLOWED), false);
+        await later.store.press(answer(ACTION.CONFIRM, 8));
+        await later.pass(5000);
+        assert.equal(later.says(NO_MORE), true);
+    });
+
+    test('a second tap after the answer sends nothing until the next status', async () => {
+        const fresh = { ...IDLE, step: 6, prompt: 4, promptNumber: 7, acidFlag: true };
+        for (const [status, first, second] of [
+            [fresh, answer(ACTION.CONFIRM, 7), answer(ACTION.CONFIRM, 7)],
+            [IDLE, START, START],
+            [fresh, answer(ACTION.CONTINUE, 0), answer(ACTION.CONTINUE, 0)],
+            [fresh, answer(ACTION.CONTINUE, 0), answer(ACTION.CONFIRM, 7)],
+        ]) {
+            const b = await ownedAt(status);
+            await b.store.press(first);
+            await b.pass(200);
+            await b.store.press(second);
+            assert.equal(b.writes().length, 1, JSON.stringify([first, second]));
+            await b.pass(1000);
+            await b.store.press(second);
+            assert.equal(b.writes().length, 2, 'the next status opens the button again');
+        }
+    });
+
+    test('a status read that began before the answer does not open the button', async () => {
+        const b = await ownedAt({ ...IDLE, step: 6, prompt: 4, promptNumber: 7, acidFlag: true });
+        let release;
+        b.world.holdRead = new Promise((done) => { release = done; });
+        await b.pass(1000);
+        await b.store.press(answer(ACTION.CONFIRM, 7));
+        b.world.holdRead = null;
+        release();
+        await b.pass(0);
+        await b.store.press(answer(ACTION.CONFIRM, 7));
+        assert.equal(b.writes().length, 1);
+        await b.pass(1000);
+        await b.store.press(answer(ACTION.CONFIRM, 7));
+        assert.equal(b.writes().length, 2);
+    });
+
+    test('a failed read does not open the button', async () => {
+        const b = await ownedAt({ ...IDLE, step: 6, prompt: 4, promptNumber: 7, acidFlag: true });
+        await b.store.press(answer(ACTION.CONFIRM, 7));
+        b.world.fail = true;
+        await b.pass(3000);
+        await b.store.press(answer(ACTION.CONFIRM, 7));
+        assert.equal(b.writes().length, 1);
+        b.world.fail = false;
+        await b.pass(1000);
+        await b.store.press(answer(ACTION.CONFIRM, 7));
+        assert.equal(b.writes().length, 2);
+    });
+
+    test('Stop goes out between an answer and the next status', async () => {
+        const b = await ownedAt({ ...IDLE, step: 3, prompt: 2, promptNumber: 5, acidFlag: true });
+        await b.store.press(answer(ACTION.ACID_IN, 5));
+        await b.store.press({ kind: COMMAND.STOP });
+        assert.equal(b.world.stops, 1);
+        await b.store.press(answer(ACTION.ACID_IN, 5));
+        assert.equal(b.writes().length, 1);
+        await b.store.press({ kind: COMMAND.STOP });
+        assert.equal(b.world.stops, 2);
+    });
+
+    test('a prompt that closed is no refusal', async () => {
+        const b = bench();
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 1, prompt: 1, promptNumber: 7 };
+        await b.pass(1000);
+        await b.store.press(answer(1, 7));
+        b.world.status = { ...IDLE, step: 1, prompt: 0, promptNumber: 7 };
+        b.is('cooldown');
+        await b.pass(6000);
+        assert.equal(b.store.get().refused, null);
+        assert.equal(b.name(), SCREEN.COOLING);
+    });
+
+    test('a request that the app refuses says so at once', async () => {
+        const b = bench();
+        b.world.startAnswer = { ok: false, status: 409 };
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        assert.equal(b.store.get().refused, REFUSAL.COMMAND);
+        assert.equal(b.says('The machine did not accept this.'), true);
+        b.world.status = { ...IDLE, step: 1 };
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.OPEN);
+    });
+
+    test('a stop that fails says so and stays on the screen', async () => {
+        const b = bench({ idle: false });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 4, acidFlag: true };
+        b.is('descaling');
+        await b.pass(1000);
+        await b.store.press({ kind: COMMAND.STOP });
+        assert.equal(b.name(), SCREEN.DESCALING);
+        assert.equal(b.says('The machine did not accept this.'), true);
+    });
+
+    const held = async (over) => {
+        const b = bench({ status: { ...IDLE, ...over } });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(answer(ACTION.CONTINUE, 0));
+        await b.pass(1000);
+        let release;
+        b.world.hold = new Promise((done) => { release = done; });
+        return { b, release: () => { b.world.hold = null; release(); } };
+    };
+
+    test('a slow answer to an accepted confirm is no refusal, and the screen moves on in the meantime', async () => {
+        const { b, release } = await held({ step: 6, prompt: 4, promptNumber: 7, acidFlag: true });
+        const pressed = b.store.press(answer(ACTION.CONFIRM, 7));
+        b.world.status = { ...IDLE, step: 7, promptNumber: 7, acidFlag: true };
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.RINSING);
+        release();
+        await pressed;
+        b.is('waterPathRinse');
+        for (let second = 0; second < 6; second += 1) {
+            await b.pass(1000);
+            assert.equal(b.store.get().refused, null);
+        }
+    });
+
+    test('Stop goes out while another answer is late, and that answer changes nothing', async () => {
+        const { b, release } = await held({ step: 3, prompt: 2, promptNumber: 5 });
+        b.world.commandAnswer = { ok: false, status: 409 };
+        const pressed = b.store.press(answer(ACTION.ACID_IN, 5));
+        await b.store.press({ kind: COMMAND.STOP });
+        assert.equal(b.world.stops, 1);
+        release();
+        await pressed;
+        assert.equal(b.store.get().refused, null);
+        assert.equal(b.store.get().sending, false);
+    });
+
+    test('an end that was on screen is gone after the page closes, and one that was not still shows', async () => {
+        const b = bench({ status: { ...IDLE, step: 8 } });
+        const first = b.store.open();
+        await b.pass(1000);
+        first();
+        b.world.status = IDLE;
+        b.world.record = { result: 1, message: 1 };
+        const second = b.store.open();
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.ENDED);
+        second();
+        b.store.open();
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.START);
+        assert.equal(b.store.screen().last.heading, 'Descale complete');
+    });
+
+    test('a start that no step follows gives the session up', async () => {
+        const b = bench();
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        await b.pass(12000);
+        b.world.status = { ...IDLE, step: 1 };
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.OPEN);
+    });
+
+    test('another machine starts with nothing', async () => {
+        const b = bench();
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 1, prompt: 1, promptNumber: 2 };
+        await b.pass(1000);
+        b.store.forget();
+        assert.equal(b.name(), SCREEN.WAITING);
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.OPEN);
+    });
+});
+
+describe('the start of the acid step after the cool-down', () => {
+    const COOL = { ...IDLE, step: 2 };
+    const ACID_START = ['postMachineDescaleStart', { phase: 'acid' }];
+    const ACID = { kind: COMMAND.START, phase: PHASE.ACID };
+    const NOT_ACCEPTED = 'The machine did not accept this.';
+    const acidStarts = (b) => b.writes().filter(([, body]) => body.phase === 'acid').length;
+    const buttonIds = (b) => b.store.screen().buttons.map(({ id }) => id);
+    const cooling = async () => {
+        const b = bench();
+        b.close = b.store.open();
+        await b.pass(100);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 1, prompt: 1, promptNumber: 1 };
+        b.is('cooldown');
+        await b.pass(1000);
+        await b.store.press(answer(ACTION.CONFIRM, 1));
+        b.world.status = COOL;
+        await b.pass(5000);
+        assert.equal(b.name(), SCREEN.COOLING);
+        assert.equal(acidStarts(b), 0);
+        b.names = [];
+        b.store.subscribe(() => b.names.push(b.name()));
+        return b;
+    };
+    const holdReads = (b) => {
+        let release;
+        b.world.holdRead = new Promise((done) => { release = done; });
+        return () => { b.world.holdRead = null; release(); };
+    };
+    const holdAnswers = (b) => {
+        let release;
+        b.world.hold = new Promise((done) => { release = done; });
+        return () => { b.world.hold = null; release(); };
+    };
+
+    test('a good cool-down starts the acid one time, and Cooling down stays until its prompt', async () => {
+        for (const rest of ['idle', 'needsWater']) {
+            const b = await cooling();
+            b.is(rest);
+            assert.equal(acidStarts(b), 0, 'the status is older than the end of the cool-down');
+            await b.pass(1000);
+            assert.deepEqual(b.writes().at(-1), ACID_START);
+            b.world.status = { ...IDLE, step: 3, passes: 0, acidFlag: true };
+            await b.pass(1000);
+            b.is('descaling');
+            await b.pass(1000);
+            assert.equal(b.store.get().status.step, 3);
+            b.world.status = { ...IDLE, step: 3, prompt: 2, promptNumber: 2, acidFlag: true };
+            await b.pass(10000);
+            assert.equal(b.name(), SCREEN.ACID_IN);
+            assert.equal(acidStarts(b), 1);
+            assert.deepEqual([...new Set(b.names)], [SCREEN.COOLING, SCREEN.ACID_IN]);
+        }
+    });
+
+    test('the next cool-down has its own start', async () => {
+        const b = await cooling();
+        for (let count = 1; count <= 2; count += 1) {
+            b.is('idle');
+            await b.pass(1000);
+            assert.equal(acidStarts(b), count);
+            b.world.status = { ...IDLE, cause: 31 };
+            await b.pass(4000);
+            await b.store.press({ kind: COMMAND.DONE });
+            await b.store.press(START);
+            b.world.status = { ...IDLE, step: 1, prompt: 1, promptNumber: 5 };
+            b.is('cooldown');
+            await b.pass(1000);
+            b.world.status = COOL;
+            await b.pass(4000);
+        }
+    });
+
+    test('a cool-down that another tablet began later has its own start after Continue on this tablet', async () => {
+        const b = await cooling();
+        b.is('idle');
+        await b.pass(1000);
+        await b.store.press({ kind: COMMAND.STOP });
+        b.world.status = { ...IDLE, cause: 31 };
+        await b.pass(1000);
+        b.world.status = { ...IDLE, step: 1 };
+        b.is('cooldown');
+        await b.pass(1000);
+        b.world.status = COOL;
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.OPEN);
+        await b.store.press(answer(ACTION.CONTINUE, 0));
+        b.is('idle');
+        await b.pass(2000);
+        assert.equal(acidStarts(b), 2);
+    });
+
+    test('a cool-down that fails starts nothing and shows its own cause', async () => {
+        const b = await cooling();
+        b.world.status = { ...IDLE, cause: 13 };
+        b.is('idle');
+        assert.equal(b.name(), SCREEN.COOLING);
+        await b.pass(5000);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.name(), SCREEN.ENDED);
+        assert.equal(b.says('The machine is still too warm. Start again.'), true);
+        assert.deepEqual([...new Set(b.names)], [SCREEN.COOLING, SCREEN.ENDED]);
+    });
+
+    test('a stop in the cool-down starts nothing and goes to the result', async () => {
+        const b = await cooling();
+        await b.store.press({ kind: COMMAND.STOP });
+        b.is('idle');
+        assert.equal(b.name(), SCREEN.COOLING);
+        b.world.status = { ...IDLE, cause: 31 };
+        await b.pass(5000);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.name(), SCREEN.ENDED);
+        assert.equal(b.says('You stopped the descale.'), true);
+        assert.deepEqual([...new Set(b.names)], [SCREEN.COOLING, SCREEN.ENDED]);
+    });
+
+    test('a stop in the second that the cool-down ends starts nothing, also while the stop is on its way', async () => {
+        for (const late of [false, true]) {
+            const b = await cooling();
+            let release;
+            if (late) b.world.idle = new Promise((done) => { release = done; });
+            b.is('idle');
+            const pressed = b.store.press({ kind: COMMAND.STOP });
+            await b.pass(2000);
+            if (late) release(true);
+            await pressed;
+            await b.pass(1000);
+            assert.equal(acidStarts(b), 0);
+            b.world.status = { ...IDLE, cause: 31 };
+            await b.pass(1000);
+            assert.equal(acidStarts(b), 0);
+            assert.equal(b.name(), SCREEN.ENDED);
+            assert.deepEqual([...new Set(b.names)], [SCREEN.COOLING, SCREEN.ENDED], `a late answer: ${late}`);
+        }
+    });
+
+    test('a stop that the app refuses leaves the choice to the user', async () => {
+        const b = await cooling();
+        b.world.idle = false;
+        await b.store.press({ kind: COMMAND.STOP });
+        b.is('idle');
+        await b.pass(5000);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.name(), SCREEN.COOLED);
+        assert.equal(b.says(NOT_ACCEPTED), true);
+        b.names.length = 0;
+        await b.store.press({ kind: COMMAND.STOP });
+        assert.deepEqual([...new Set(b.names)], [SCREEN.COOLED]);
+        await b.store.press(ACID);
+        assert.equal(acidStarts(b), 1);
+    });
+
+    test('a stop goes out while the start is on its way, and nothing starts after it', async () => {
+        const b = await cooling();
+        const release = holdAnswers(b);
+        b.is('idle');
+        await b.pass(1000);
+        assert.equal(acidStarts(b), 1);
+        await b.store.press({ kind: COMMAND.STOP });
+        assert.equal(b.world.stops, 1);
+        b.world.status = { ...IDLE, cause: 31 };
+        release();
+        await b.pass(5000);
+        assert.equal(acidStarts(b), 1);
+        assert.equal(b.name(), SCREEN.ENDED);
+    });
+
+    test('a status from before the end of the cool-down starts nothing', async () => {
+        const b = await cooling();
+        const release = holdReads(b);
+        await b.pass(1000);
+        b.is('idle');
+        b.world.status = { ...IDLE, cause: 13 };
+        release();
+        await b.pass(0);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.name(), SCREEN.COOLING);
+        await b.pass(5000);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.says('The machine is still too warm. Start again.'), true);
+    });
+
+    test('a tank check in the cool-down starts nothing until the cool-down really ends', async () => {
+        const b = await cooling();
+        b.is('needsWater');
+        b.world.status = { ...COOL, prompt: 8, promptNumber: 2 };
+        await b.pass(2000);
+        assert.equal(b.name(), SCREEN.CHECK_TANK);
+        b.world.status = COOL;
+        await b.pass(2000);
+        assert.equal(b.name(), SCREEN.COOLING);
+        assert.equal(acidStarts(b), 0);
+        b.is('cooldown');
+        await b.pass(2000);
+        assert.equal(acidStarts(b), 0);
+        b.is('needsWater');
+        await b.pass(1000);
+        assert.equal(acidStarts(b), 1);
+    });
+
+    test('a tank check that ends with the machine still at rest gives Continue and starts nothing by itself', async () => {
+        for (const refused of [false, true]) {
+            const b = await cooling();
+            if (refused) {
+                b.world.startAnswer = { ok: false, status: 409 };
+                b.is('needsWater');
+                await b.pass(2000);
+            }
+            b.world.status = { ...COOL, prompt: 8, promptNumber: 2 };
+            b.is('needsWater');
+            await b.pass(5000);
+            const before = acidStarts(b);
+            b.world.status = COOL;
+            await b.pass(REFUSED_AFTER_MS - 1000);
+            assert.equal(b.name(), SCREEN.COOLING);
+            await b.pass(3000);
+            assert.equal(b.name(), SCREEN.COOLED);
+            assert.deepEqual(buttonIds(b), ['continue', 'end']);
+            assert.equal(acidStarts(b), before);
+            b.world.startAnswer = ok({}, 202);
+            await b.store.press(ACID);
+            assert.equal(acidStarts(b), before + 1);
+            await b.pass(1000);
+            assert.equal(b.name(), SCREEN.COOLED);
+        }
+    });
+
+    test('a tank check that goes back to the cool-down takes Continue away', async () => {
+        const b = await cooling();
+        b.world.status = { ...COOL, prompt: 8, promptNumber: 2 };
+        b.is('needsWater');
+        await b.pass(2000);
+        b.world.status = COOL;
+        await b.pass(6000);
+        assert.equal(b.name(), SCREEN.COOLED);
+        b.is('cooldown');
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.COOLING);
+        b.world.status = { ...COOL, prompt: 8, promptNumber: 3 };
+        b.is('needsWater');
+        await b.pass(2000);
+        b.world.status = COOL;
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.COOLING);
+        assert.equal(acidStarts(b), 0);
+    });
+
+    test('a cool-down whose state was never seen gives Continue and starts nothing by itself', async () => {
+        const b = bench();
+        b.store.open();
+        await b.pass(100);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 1, prompt: 1, promptNumber: 1 };
+        await b.pass(1000);
+        await b.store.press(answer(ACTION.CONFIRM, 1));
+        b.world.status = COOL;
+        await b.pass(10000);
+        assert.equal(b.name(), SCREEN.COOLED);
+        assert.equal(acidStarts(b), 0);
+    });
+
+    test('nothing starts while the page asks to end the descale', async () => {
+        const b = await cooling();
+        b.store.asks(true);
+        b.is('idle');
+        await b.pass(10000);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.name(), SCREEN.COOLING);
+        b.store.asks(false);
+        await b.pass(1000);
+        assert.equal(acidStarts(b), 1);
+    });
+
+    test('a start with no reply shows Continue at once, also when the connection stays lost', async () => {
+        const b = await cooling();
+        const release = holdAnswers(b);
+        b.world.startAnswer = { ok: false, status: 504 };
+        b.is('idle');
+        await b.pass(1000);
+        b.world.fail = true;
+        b.names.length = 0;
+        release();
+        await b.pass(0);
+        assert.equal(b.name(), SCREEN.COOLED);
+        assert.equal(b.says(NOT_ACCEPTED), true);
+        await b.pass(20000);
+        assert.equal(b.name(), SCREEN.COOLED);
+        assert.deepEqual([...new Set(b.names)], [SCREEN.COOLED]);
+        assert.equal(acidStarts(b), 1);
+    });
+
+    test('a connection lost at the end of the cool-down starts the acid when it is back', async () => {
+        const b = await cooling();
+        b.world.fail = true;
+        b.machine.set({ status: 'stale', value: { state: 'cooldown', substate: 'idle' }, receivedAt: 1 });
+        await b.pass(5000);
+        b.is('idle');
+        await b.pass(20000);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.name(), SCREEN.COOLING);
+        assert.equal(b.store.screen().lost, true);
+        b.world.fail = false;
+        await b.pass(1000);
+        assert.equal(acidStarts(b), 1);
+    });
+
+    test('a machine state that is not known starts nothing', async () => {
+        const b = await cooling();
+        b.machine.set({ status: 'stale', value: { state: 'idle', substate: 'idle' }, receivedAt: 1 });
+        await b.pass(5000);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.name(), SCREEN.COOLING);
+        b.is('idle');
+        await b.pass(1000);
+        assert.equal(acidStarts(b), 1);
+    });
+
+    test('a closed page starts nothing, and starts the acid when it opens again', async () => {
+        const b = await cooling();
+        const release = holdReads(b);
+        b.is('idle');
+        await b.pass(1000);
+        b.close();
+        release();
+        await b.pass(60000);
+        assert.equal(acidStarts(b), 0);
+        b.names.length = 0;
+        b.store.open();
+        await b.pass(0);
+        assert.equal(acidStarts(b), 1);
+        assert.deepEqual([...new Set(b.names)], [SCREEN.COOLING]);
+    });
+
+    test('a page that opens after the time ran out shows the start screen and starts nothing', async () => {
+        const b = await cooling();
+        b.is('idle');
+        b.close();
+        b.world.status = IDLE;
+        b.store.open();
+        await b.pass(5000);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.name(), SCREEN.START);
+    });
+
+    test('another tablet starts the acid only after Continue on this tablet', async () => {
+        const b = bench({ status: COOL, state: 'cooldown' });
+        b.store.open();
+        await b.pass(1000);
+        b.is('idle');
+        await b.pass(5000);
+        assert.equal(b.name(), SCREEN.OPEN);
+        assert.deepEqual(b.writes(), []);
+        await b.store.press(answer(ACTION.CONTINUE, 0));
+        assert.equal(b.name(), SCREEN.COOLING);
+        await b.pass(1000);
+        assert.deepEqual(b.writes(), [['postMachineDescaleCommand', { action: 8, promptNumber: 0 }], ACID_START]);
+        assert.equal(b.name(), SCREEN.COOLING);
+    });
+
+    test('a start of another tablet is not sent again', async () => {
+        const b = await cooling();
+        const release = holdReads(b);
+        b.is('idle');
+        await b.pass(1000);
+        b.is('descaling');
+        release();
+        await b.pass(0);
+        assert.equal(acidStarts(b), 0);
+        b.world.status = { ...IDLE, step: 3, prompt: 2, promptNumber: 2, acidFlag: true };
+        await b.pass(1000);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.name(), SCREEN.ACID_IN);
+    });
+
+    test('a start that the app refuses or does not answer waits for Continue', async () => {
+        for (const status of [409, null]) {
+            const b = await cooling();
+            b.world.startAnswer = { ok: false, status };
+            b.is('idle');
+            await b.pass(2000);
+            assert.equal(b.name(), SCREEN.COOLED);
+            assert.equal(b.says(NOT_ACCEPTED), true);
+            assert.deepEqual(buttonIds(b), ['continue', 'end']);
+            await b.pass(20000);
+            assert.equal(acidStarts(b), 1);
+            b.world.startAnswer = ok({}, 202);
+            await b.store.press(ACID);
+            assert.equal(acidStarts(b), 2);
+            assert.equal(b.name(), SCREEN.COOLED);
+            assert.equal(b.says(NOT_ACCEPTED), false);
+            b.world.status = { ...IDLE, step: 3, prompt: 2, promptNumber: 2, acidFlag: true };
+            await b.pass(1000);
+            assert.equal(b.name(), SCREEN.ACID_IN);
+            assert.equal(acidStarts(b), 2);
+        }
+    });
+
+    test('a start that the machine refuses shows the cause, and Continue starts again', async () => {
+        const b = await cooling();
+        b.is('idle');
+        await b.pass(1000);
+        b.world.status = { ...COOL, cause: 7 };
+        await b.pass(5000);
+        assert.equal(b.name(), SCREEN.COOLED);
+        assert.equal(b.says('The pump is not ready.'), true);
+        assert.equal(b.says(NOT_ACCEPTED), false);
+        assert.equal(acidStarts(b), 1);
+        await b.store.press(ACID);
+        assert.equal(acidStarts(b), 2);
+    });
+
+    test('a start that changes nothing says that the machine did not accept it', async () => {
+        const b = await cooling();
+        b.is('idle');
+        await b.pass(1000 + REFUSED_AFTER_MS - 1000);
+        assert.equal(b.name(), SCREEN.COOLING);
+        await b.pass(2000);
+        assert.equal(b.name(), SCREEN.COOLED);
+        assert.equal(b.says(NOT_ACCEPTED), true);
+        assert.equal(acidStarts(b), 1);
+    });
+
+    test('a cause at the end of the cool-down waits for Continue', async () => {
+        const b = await cooling();
+        b.world.status = { ...COOL, cause: 5 };
+        b.is('idle');
+        await b.pass(5000);
+        assert.equal(acidStarts(b), 0);
+        assert.equal(b.name(), SCREEN.COOLED);
+        assert.equal(b.says('The water tank is low.'), true);
+    });
+
+    test('a lost answer of a start that worked is no refusal', async () => {
+        const b = await cooling();
+        const release = holdAnswers(b);
+        b.world.startAnswer = { ok: false, status: null };
+        b.is('idle');
+        await b.pass(1000);
+        b.world.status = { ...IDLE, step: 3, prompt: 2, promptNumber: 2, acidFlag: true };
+        await b.pass(1000);
+        release();
+        await b.pass(100);
+        assert.equal(b.name(), SCREEN.ACID_IN);
+        assert.equal(b.says(NOT_ACCEPTED), false);
+    });
+});

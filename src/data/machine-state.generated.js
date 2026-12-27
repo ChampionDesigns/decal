@@ -2,8 +2,8 @@
 //
 //   generator: scripts/generate-machine-state.js
 //   source:    lib/src/models/device/machine.dart (ReaPrime)
-//   commit:    9aaf60726614af2a97f9127e8a02ef907e73c071
-//   sha256:    31ea05d2baf0c03190c23755bccf458ea5cbdbfd68dd658aeaacc63dcb651695
+//   commit:    2bdfbf62553c5a6319136a45da4192ac37601d25
+//   sha256:    5a9dc7e2c432d980826065321598b1af17448f7b21ab8fe834c52f32ace2f2bd
 //
 // Regenerate with `node scripts/generate-machine-state.js`; `--check` fails on a stale
 // artifact and test/machine-state-freshness.test.mjs runs that check.
@@ -36,6 +36,8 @@ export const MACHINE_STATES = Object.freeze([
     'error',
     'fwUpgrade',
     'pistonPurge',
+    'cooldown',
+    'waterPathRinse',
 ]);
 
 /** The same members by symbolic name. Generated, so it cannot drift from the enum. */
@@ -62,6 +64,8 @@ export const MACHINE_STATE = Object.freeze({
     ERROR: 'error',
     FW_UPGRADE: 'fwUpgrade',
     PISTON_PURGE: 'pistonPurge',
+    COOLDOWN: 'cooldown',
+    WATER_PATH_RINSE: 'waterPathRinse',
 });
 
 /** ReaPrime `enum MachineSubstate` — every member, in declaration order. */
@@ -118,6 +122,18 @@ export const MACHINE_SUBSTATES = Object.freeze([
     'purgeFlush',
     'purgeDone',
     'purgeUnknown',
+    'descalePending',
+    'descalePrecheck',
+    'descaleCool',
+    'descaleAcidIn',
+    'descaleAcidCharge',
+    'descaleAcidPass',
+    'descaleWaterIn',
+    'descaleRinse',
+    'descaleFinalWater',
+    'descaleDone',
+    'descaleServiceHold',
+    'errorTooHotForDescale',
 ]);
 
 /** The same members by symbolic name. Generated, so it cannot drift from the enum. */
@@ -174,11 +190,23 @@ export const MACHINE_SUBSTATE = Object.freeze({
     PURGE_FLUSH: 'purgeFlush',
     PURGE_DONE: 'purgeDone',
     PURGE_UNKNOWN: 'purgeUnknown',
+    DESCALE_PENDING: 'descalePending',
+    DESCALE_PRECHECK: 'descalePrecheck',
+    DESCALE_COOL: 'descaleCool',
+    DESCALE_ACID_IN: 'descaleAcidIn',
+    DESCALE_ACID_CHARGE: 'descaleAcidCharge',
+    DESCALE_ACID_PASS: 'descaleAcidPass',
+    DESCALE_WATER_IN: 'descaleWaterIn',
+    DESCALE_RINSE: 'descaleRinse',
+    DESCALE_FINAL_WATER: 'descaleFinalWater',
+    DESCALE_DONE: 'descaleDone',
+    DESCALE_SERVICE_HOLD: 'descaleServiceHold',
+    ERROR_TOO_HOT_FOR_DESCALE: 'errorTooHotForDescale',
 });
 
 /** Provenance, asserted by the freshness test rather than trusted. */
 export const MACHINE_STATE_SOURCE = Object.freeze({
     file: 'lib/src/models/device/machine.dart',
-    commit: '9aaf60726614af2a97f9127e8a02ef907e73c071',
-    sha256: '31ea05d2baf0c03190c23755bccf458ea5cbdbfd68dd658aeaacc63dcb651695',
+    commit: '2bdfbf62553c5a6319136a45da4192ac37601d25',
+    sha256: '5a9dc7e2c432d980826065321598b1af17448f7b21ab8fe834c52f32ace2f2bd',
 });
