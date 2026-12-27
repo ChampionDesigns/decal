@@ -289,7 +289,7 @@ function freshWaterScreen(status, confirm) {
         steps: [
             dry ? EMPTY_JUG : RINSE_JUGS,
             RINSE_TANK,
-            dry ? FRESH_IN : 'Fill it with 1.4 L or more of fresh water. Put it back.',
+            dry ? FRESH_IN : 'Fill the water tank (at least 1.5 L). Put it back.',
             TRAY_IN,
             ...(dry ? [] : [WAND_IN, 'Put the small jug under the group.']),
         ],
@@ -302,19 +302,10 @@ function acidScreen({ passes }, confirm) {
     return screen(SCREEN.ACID_IN, 'Fill the water tank with acid', {
         stage: STAGE.ACID_IN,
         steps: [
-            ...(again ? [
-                RINSE_JUGS,
-                EMPTY_TANK,
-                mixLine('Mix {grams} g of citric acid into {litres} L of cold water until clear.'),
-                'Pour it into the water tank. Put the water tank back.',
-            ] : [
-                EMPTY_JUG,
-                'Take the water tank out.',
-                mixLine(
-                    'Mix {grams} g of citric acid into {litres} L of water until clear. You can use the water from the water tank.',
-                ),
-                'Empty the water tank and pour the mix in. Put the water tank back.',
-            ]),
+            again ? RINSE_JUGS : EMPTY_JUG,
+            EMPTY_TANK,
+            mixLine('Mix {grams} g of citric acid into {litres} L of fresh cold water until clear.'),
+            'Pour it into the water tank. Put the water tank back.',
             TRAY_IN,
             WAND_IN,
             'Put the small jug under the group to catch acid.',

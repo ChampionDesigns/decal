@@ -233,7 +233,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(again.stage, 'Step 3 of 7');
             assert.deepEqual(again.buttons, ['Start descaling', 'Stop and rinse']);
             assert.equal(again.steps[0], 'Remove and rinse the jugs and the drip tray.');
-            assert.equal(again.steps[2], 'Mix 50 g of citric acid into 1 L of cold water until clear.');
+            assert.equal(again.steps[2], 'Mix 50 g of citric acid into 1 L of fresh cold water until clear.');
             assert.equal(again.steps.length, 7);
             assert.deepEqual(again.lines, []);
             await press('acid-in');
@@ -307,8 +307,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(acid.stage, 'Step 3 of 7');
             assert.deepEqual(acid.buttons, ['Start descaling', 'Stop the descale']);
             assert.equal(acid.steps.length, 7);
-            assert.equal(acid.steps[2],
-                'Mix 50 g of citric acid into 1 L of water until clear. You can use the water from the water tank.');
+            assert.equal(acid.steps[2], 'Mix 50 g of citric acid into 1 L of fresh cold water until clear.');
             await press('stop');
             assert.deepEqual((await view()).ask,
                 { question: 'Stop the descale?', detail: null, confirm: 'Stop', cancel: 'Continue' });

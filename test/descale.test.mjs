@@ -46,15 +46,15 @@ const JUGS_BACK = [
 ];
 const FIRST_ACID = [
     'Remove and empty the jug and the drip tray.',
-    'Take the water tank out.',
-    'Mix 50 g of citric acid into 1 L of water until clear. You can use the water from the water tank.',
-    'Empty the water tank and pour the mix in. Put the water tank back.',
+    'Take the water tank out and empty it.',
+    'Mix 50 g of citric acid into 1 L of fresh cold water until clear.',
+    'Pour it into the water tank. Put the water tank back.',
     ...JUGS_BACK,
 ];
 const MORE_ACID = [
     'Remove and rinse the jugs and the drip tray.',
     'Take the water tank out and empty it.',
-    'Mix 50 g of citric acid into 1 L of cold water until clear.',
+    'Mix 50 g of citric acid into 1 L of fresh cold water until clear.',
     'Pour it into the water tank. Put the water tank back.',
     ...JUGS_BACK,
 ];
@@ -106,7 +106,7 @@ const PROMPTS = [
         name: SCREEN.FRESH_WATER, stage: 5, heading: 'Fill the water tank with fresh water', cause: CAUSE_WORDS[29],
         steps: [
             'Remove and rinse the jugs and the drip tray.', 'Take the water tank out and rinse it.',
-            'Fill it with 1.4 L or more of fresh water. Put it back.', 'Put the drip tray back.',
+            'Fill the water tank (at least 1.5 L). Put it back.', 'Put the drip tray back.',
             'Put the wand in the large jug.', 'Put the small jug under the group.',
         ],
         buttons: [['Start the rinse', confirm(1)]],

@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "8eb3f8dbd57b88e4dd36da0a41d5f50af39bd8b8e664934716ae7a53d357db9c",
+  "sourceSha256": "4233e8a5a3dee0e1f450ffff5c34ed7430f456a42d4a37b7df7d984931e38f6a",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1465,7 +1465,7 @@
     "Put the drip tray and the jugs back at once.": "Put the drip tray and the jugs back at once.",
     "Take the water tank out and rinse it.": "Take the water tank out and rinse it.",
     "Fill it with fresh water. Put it back.": "Fill it with fresh water. Put it back.",
-    "Fill it with 1.4 L or more of fresh water. Put it back.": "Fill it with 1.4 L or more of fresh water. Put it back.",
+    "Fill the water tank (at least 1.5 L). Put it back.": "Fill the water tank (at least 1.5 L). Put it back.",
     "Warning: The machine starts by itself when the water tank is back.": "Warning: The machine starts by itself when the water tank is back.",
     "Fill the water tank with plain water. Put it back.": "Fill the water tank with plain water. Put it back.",
     "If the water tank is low, add acid mix: {grams} g of citric acid for {litres} L of water.": "If the water tank is low, add acid mix: {grams} g of citric acid for {litres} L of water.",
@@ -1477,10 +1477,7 @@
     "Put the steam wand in the large jug.": "Put the steam wand in the large jug.",
     "Warning: Hot water and steam come out next.": "Warning: Hot water and steam come out next.",
     "Fill the water tank with acid": "Fill the water tank with acid",
-    "Take the water tank out.": "Take the water tank out.",
-    "Mix {grams} g of citric acid into {litres} L of water until clear. You can use the water from the water tank.": "Mix {grams} g of citric acid into {litres} L of water until clear. You can use the water from the water tank.",
-    "Empty the water tank and pour the mix in. Put the water tank back.": "Empty the water tank and pour the mix in. Put the water tank back.",
-    "Mix {grams} g of citric acid into {litres} L of cold water until clear.": "Mix {grams} g of citric acid into {litres} L of cold water until clear.",
+    "Mix {grams} g of citric acid into {litres} L of fresh cold water until clear.": "Mix {grams} g of citric acid into {litres} L of fresh cold water until clear.",
     "Pour it into the water tank. Put the water tank back.": "Pour it into the water tank. Put the water tank back.",
     "Start descaling": "Start descaling",
     "Another pass takes about 25 min and {grams} g of citric acid.": "Another pass takes about 25 min and {grams} g of citric acid.",
