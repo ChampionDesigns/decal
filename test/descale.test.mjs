@@ -40,14 +40,17 @@ test('the machine and its capability pick the page', () => {
     assert.equal(descalePage(null, false), DESCALE_PAGE.WAITING);
 });
 
-const ACID_STEPS = [
-    'Remove and empty the jug and the drip tray.',
+const acidSteps = (first) => [
+    first,
     'Take the tank out and empty it.',
     'Mix 75 g of citric acid into 1.5 L of cold water until clear.',
     'Pour it into the tank. Put the tank back.',
     'Put the drip tray back.',
-    'Put the wand in the empty jug.',
+    'Put the wand in the large jug.',
+    'Put the small jug under the group to catch acid.',
 ];
+const FIRST_ACID = acidSteps('Remove and empty the jug and the drip tray.');
+const MORE_ACID = acidSteps('Remove and rinse the jugs and the drip tray.');
 const AUTO_RINSE = 'If you do not choose, the machine goes to the rinse.';
 const BY_ITSELF = 'Warning: The machine starts by itself when the tank is back.';
 const PROMPTS = [
@@ -56,21 +59,21 @@ const PROMPTS = [
         steps: [
             'Remove the portafilter and all cups.', 'Remove and empty the drip tray.',
             'Fill the tank with plain water. Put it back.', 'Put the drip tray back.',
-            'Put the steam wand in the empty jug.',
+            'Put the steam wand in the large jug.',
         ],
         after: ['Warning: Hot water and steam come out next.'],
         buttons: [['Start the cool-down', confirm(1)], END],
     }],
     ['the first acid', { step: 3, prompt: 2 }, {
-        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the tank with acid', steps: ACID_STEPS,
+        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the tank with acid', steps: FIRST_ACID,
         buttons: [['Start descaling', confirm(2)], ['Stop the descale', STOP]],
     }],
     ['the first acid with the flag set', { step: 3, prompt: 2, acidFlag: true }, {
-        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the tank with acid', steps: ACID_STEPS,
+        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the tank with acid', steps: FIRST_ACID,
         buttons: [['Start descaling', confirm(2)], ['Stop the descale', STOP]],
     }],
     ['more acid', { step: 3, prompt: 2, acidFlag: true, passes: 1, exposure: 1 }, {
-        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the tank with acid', steps: ACID_STEPS,
+        name: SCREEN.ACID_IN, stage: 4, heading: 'Fill the tank with acid', steps: MORE_ACID,
         buttons: [['Start descaling', confirm(2)], STOP_RINSE],
     }],
     ['a second pass', { step: 5, prompt: 3, acidFlag: true, passes: 1 }, {
@@ -86,8 +89,9 @@ const PROMPTS = [
     ['fresh water after acid', { step: 6, prompt: 4, acidFlag: true, exposure: 1, cause: 29 }, {
         name: SCREEN.FRESH_WATER, stage: 6, heading: 'Fill the tank with fresh water', cause: CAUSE_WORDS[29],
         steps: [
-            'Remove and empty the jug and the drip tray.', 'Take the tank out and rinse it.',
-            'Fill it with fresh water. Put it back.', 'Put the drip tray back.', 'Put the wand in the empty jug.',
+            'Remove and rinse the jugs and the drip tray.', 'Take the tank out and rinse it.',
+            'Fill it with fresh water. Put it back.', 'Put the drip tray back.', 'Put the wand in the large jug.',
+            'Put the small jug under the group.',
         ],
         buttons: [['Start the rinse', confirm(1)]],
     }],
@@ -103,7 +107,7 @@ const PROMPTS = [
     ['the last water', { step: 8, prompt: 5, acidFlag: true }, {
         name: SCREEN.FINAL_WATER, stage: 8, heading: 'Change the water',
         steps: [
-            'Remove and empty the jug and the drip tray.', 'Take the tank out and empty it.',
+            'Remove and empty the jugs and the drip tray.', 'Take the tank out and empty it.',
             'Fill it with fresh water. Put it back.', 'Put the drip tray back.',
         ],
         buttons: [['Finish', confirm(1)]],
@@ -131,9 +135,9 @@ const PROMPTS = [
         name: SCREEN.CHECK_TANK, stage: 5, heading: 'Check the tank',
         before: [BY_ITSELF],
         steps: [
-            'Remove the jug and the drip tray.',
+            'Remove the jugs and the drip tray.',
             'If the tank is low, add acid mix: 50 g of citric acid for 1 L of water.', 'Put the tank back.',
-            'Put the drip tray and the jug back at once.',
+            'Put the drip tray and the jugs back at once.',
         ],
         buttons: [STOP_RINSE],
     }]),
@@ -141,8 +145,8 @@ const PROMPTS = [
         name: SCREEN.CHECK_TANK, stage: 7, heading: 'Check the tank',
         before: [BY_ITSELF],
         steps: [
-            'Remove and empty the jug and the drip tray.', 'Fill the tank with fresh water. Put it back.',
-            'Put the drip tray and the jug back at once.',
+            'Remove and empty the jugs and the drip tray.', 'Fill the tank with fresh water. Put it back.',
+            'Put the drip tray and the jugs back at once.',
         ],
         buttons: [['Stop the rinse', STOP]],
     }]),
@@ -161,7 +165,8 @@ describe('the screen for each status', () => {
             steps: [], after: [], buttons: [['Start', start('cooldown')]],
         });
         assert.deepEqual(screen.needs, [
-            '75 g of citric acid for each pass', 'A jug, 2 L or more', 'A container to mix 1.5 L',
+            '75 g of citric acid for each pass', 'A large jug, 2 L or more', 'A small jug, 0.5 L or more',
+            'A container to mix 1.5 L',
         ]);
     });
 
@@ -190,10 +195,10 @@ describe('the screen for each status', () => {
         'Up to 20 min.', 'Hot water and steam come out of the wand and the group.',
     ], 'End the descale'];
     const acid = (time) => [SCREEN.DESCALING, 5, 'Descaling', [
-        time, 'Acid comes out of the wand and the group.', 'Leave the tank, the drip tray and the jug in place.',
+        time, 'Acid comes out of the wand and the group.', 'Leave the tank, the drip tray and the jugs in place.',
     ], 'Stop and rinse'];
     const RINSES = [SCREEN.RINSING, 7, 'Rinsing', [
-        'About 20 min.', 'Do not drink the water.', 'Leave the tank, the drip tray and the jug in place.',
+        'About 20 min.', 'Do not drink the water.', 'Leave the tank, the drip tray and the jugs in place.',
     ], 'Stop the rinse'];
     const SHORT = 'About 25 min.';
     const LONG = 'About 35 min.';

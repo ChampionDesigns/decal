@@ -164,7 +164,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
         test('a normal run goes from Start to Descale complete', async () => {
             const first = await on('start');
-            assert.equal(first.needs.length, 3);
+            assert.equal(first.needs.length, 4);
             assert.equal(first.stage, null);
             assert.equal(first.caption, null);
             assert.deepEqual(first.buttons, ['Start']);
@@ -215,7 +215,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const again = await on('acid-in', 'acid-in-again');
             assert.equal(again.stage, 'Step 4 of 8');
             assert.deepEqual(again.buttons, ['Start descaling', 'Stop and rinse']);
-            assert.equal(again.steps[0], 'Remove and empty the jug and the drip tray.');
+            assert.equal(again.steps[0], 'Remove and rinse the jugs and the drip tray.');
+            assert.equal(again.steps.length, 7);
             assert.deepEqual(again.lines, []);
             await press('acid-in');
             await on('descaling');
