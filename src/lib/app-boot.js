@@ -657,6 +657,7 @@ export function createAppBoot({
 
     /** Called when the machine is replaced, so a store holding per-machine state drops it. */
     const machineForgetters = new Set();
+    let descaledMachine = null;
 
     function machineChanged(id) {
         newCapabilityRound();
@@ -665,7 +666,10 @@ export function createAppBoot({
         workflow.forget();
         cupWarmer.invalidate();
         pistonPurge.forget();
-        descale.forget();
+        if (id !== null && id !== descaledMachine) {
+            descaledMachine = id;
+            descale.forget();
+        }
         stepShaperDefaults.forget();
         wakeProfile.forget();
         live.invalidateSensors();

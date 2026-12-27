@@ -124,13 +124,13 @@ const PROMPTS = [
         buttons: [['Go back to the rinse', confirm(1)], ['Unlock anyway', confirm(6)]],
     }],
     ...[1, 2].map((step) => [`the tank at step ${step}`, { step, prompt: 8 }, {
-        name: SCREEN.CHECK_TANK, stage: null, heading: 'Check the tank',
+        name: SCREEN.CHECK_TANK, stage: 1, heading: 'Check the tank',
         steps: ['Take the tank out. If the level is low, fill it with plain water.', 'Put the tank back.'],
         after: ['The machine continues by itself when the tank is back.'],
         buttons: [END],
     }]),
     ...[3, 4, 5].map((step) => [`the tank at step ${step}`, { step, prompt: 8, acidFlag: true }, {
-        name: SCREEN.CHECK_TANK, stage: null, heading: 'Check the tank',
+        name: SCREEN.CHECK_TANK, stage: 3, heading: 'Check the tank',
         steps: [
             'Take the tank out. If the level is low, mix 50 g of citric acid into 1 L of cold water in the second container and add it.',
             'Put the tank back.',
@@ -139,7 +139,7 @@ const PROMPTS = [
         buttons: [STOP_RINSE],
     }]),
     ...[6, 7, 8].map((step) => [`the tank at step ${step}`, { step, prompt: 8, acidFlag: true }, {
-        name: SCREEN.CHECK_TANK, stage: null, heading: 'Check the tank',
+        name: SCREEN.CHECK_TANK, stage: 4, heading: 'Check the tank',
         steps: [
             'Empty the jug and the drip tray and put them back.',
             'Put the steam wand in the open jug, near the top.',

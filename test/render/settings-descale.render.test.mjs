@@ -46,7 +46,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 last: text(root?.getElementById('descale-last')),
                 lost: text(root?.getElementById('descale-lost')),
                 buttons: [...root?.querySelectorAll('.buttons ui-button') ?? []].map(text),
-                progress: root?.getElementById('descale-progress')?.value ?? null,
+                progress: root?.getElementById('descale-progress')?.getAttribute('value-text') ?? null,
+                fill: (() => {
+                    const track = root?.getElementById('descale-progress');
+                    return track ? track.value / track.max : null;
+                })(),
                 ask: dialog?.open ? {
                     question: dialog.question, detail: dialog.getAttribute('detail'),
                     confirm: dialog.getAttribute('confirm-label'),
@@ -149,7 +153,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual(first.buttons, ['Start']);
             assert.equal(first.last, null);
             const acid = await toDescaling();
-            assert.equal(acid.progress, 40);
+            assert.equal(acid.progress, '40%');
+            assert.equal(acid.fill, 0.4);
             assert.equal(acid.stage, 'Step 3 of 5');
             await machine('finishStep');
             await on('fresh-water');

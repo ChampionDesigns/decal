@@ -209,6 +209,37 @@ describe('the record', () => {
         }
     });
 
+    test('one lost read does not hide the end that the press asked for', async () => {
+        const b = bench();
+        b.world.record = { result: 1, message: 1 };
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(START);
+        b.world.status = { ...IDLE, step: 2, mode: 1 };
+        await b.pass(1000);
+        await b.store.press({ kind: COMMAND.STOP });
+        b.world.fail = true;
+        await b.pass(1000);
+        b.world.fail = false;
+        b.world.status = { ...IDLE, cause: 31 };
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.ENDED);
+        assert.equal(b.says('You stopped the descale.'), true);
+        assert.equal(b.says('No acid went into the machine.'), true);
+    });
+
+    test('a page that opens again reads the last record again', async () => {
+        const b = bench();
+        b.world.record = { result: 1, message: 1 };
+        const close = b.store.open();
+        await b.pass(1000);
+        close();
+        b.world.record = { result: 3, message: 0 };
+        b.store.open();
+        await b.pass(1000);
+        assert.equal(b.store.screen().last.heading, 'The machine is unlocked');
+    });
+
     test('an end that happened out of sight makes no claim about acid', async () => {
         const b = bench();
         b.store.open();
@@ -217,7 +248,7 @@ describe('the record', () => {
         b.world.status = { ...IDLE, step: 2, mode: 1 };
         await b.pass(1000);
         b.world.fail = true;
-        await b.pass(5000);
+        await b.pass(20000);
         b.world.fail = false;
         b.world.status = IDLE;
         b.world.record = { result: 3, message: 0 };

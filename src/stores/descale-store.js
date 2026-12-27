@@ -11,6 +11,7 @@ export const READ_EVERY_MS = 1000;
 export const REFUSED_AFTER_MS = 3000;
 const START_WINDOW_MS = 10000;
 const RECORD_TRIES = 3;
+const SHORT_LOSS_MS = 10000;
 
 const EMPTY = Object.freeze({
     status: null,
@@ -62,6 +63,7 @@ export function createDescaleStore({
     let sent = null;
     let stopMachine = null;
     let latest = null;
+    let lostSince = null;
 
     const leaveEnd = () => {
         sawSession = false;
@@ -125,10 +127,13 @@ export function createDescaleStore({
         if (mine !== epoch) return;
         const status = result.ok ? readDescaleStatus(result.data) : null;
         if (!status) {
-            missEnd();
+            lostSince ??= now();
+            if (now() - lostSince >= SHORT_LOSS_MS) missEnd();
             patch({ lost: true });
             return;
         }
+        if (lostSince !== null && now() - lostSince >= SHORT_LOSS_MS) missEnd();
+        lostSince = null;
         const over = isDescaleOver(status);
         const needsRecord = over && !recordRead && (!sawSession || store.get().acidSeen);
         if (needsRecord) await takeRecord(mine);
@@ -199,6 +204,9 @@ export function createDescaleStore({
                 round += 1;
                 if (cancelNext) cancelNext();
                 cancelNext = null;
+                lostSince = null;
+                recordRead = false;
+                recordTries = 0;
                 if (store.get().ended) leaveEnd();
                 else missEnd();
             };
@@ -211,6 +219,7 @@ export function createDescaleStore({
             recordTries = 0;
             sent = null;
             latest = null;
+            lostSince = null;
             const { machineState, substate } = store.get();
             store.set({ ...EMPTY, machineState, substate });
         },

@@ -249,17 +249,20 @@ const TANK_CHECKS = Object.freeze({
 });
 
 function tankScreen({ step, acidFlag }) {
+    let stage = 4;
     let steps = TANK_CHECKS.RINSE;
     let buttons = [];
     if (step <= STEP.CHECK && !acidFlag) {
+        stage = 1;
         steps = TANK_CHECKS.WATER;
         buttons = [endButton()];
     } else if (step <= STEP.ACID_LAST) {
+        stage = 3;
         steps = TANK_CHECKS.ACID;
         buttons = [stopButton()];
     }
     return screen(SCREEN.CHECK_TANK, 'Check the tank', {
-        steps, after: ['The machine continues by itself when the tank is back.'], buttons,
+        stage, steps, after: ['The machine continues by itself when the tank is back.'], buttons,
     });
 }
 
