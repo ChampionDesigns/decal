@@ -73,6 +73,13 @@ export class SettingsDescalePage extends UiElement {
             gap: var(--ui-space-3);
         }
 
+        #descale-ask {
+            --_ui-confirm-inline: 820px;
+            --_ui-confirm-detail: calc(var(--ui-text-lg) * 1.5);
+            --_ui-confirm-question: calc(var(--ui-text-2xl) * 1.5);
+            --_ui-confirm-press: calc(var(--ui-text-md) * 1.5);
+        }
+
         .press {
             font-size: calc(var(--ui-text-md) * 1.5);
         }

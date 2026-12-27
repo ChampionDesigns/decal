@@ -207,6 +207,19 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 confirm: 'Stop and rinse',
                 cancel: 'Continue the descale',
             });
+            const dialog = await page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                const ask = root.getElementById('descale-ask').shadowRoot;
+                const parts = ['question', 'detail', 'cancel', 'confirm'].map((id) => ask.getElementById(id));
+                const boxes = parts.map((el) => el.getBoundingClientRect());
+                return {
+                    sizes: parts.map((el) => parseFloat(getComputedStyle(el.querySelector('.press') ?? el).fontSize)),
+                    inside: boxes.every((r) => r.height > 0 && r.top >= 0 && r.left >= 0
+                        && r.bottom <= window.innerHeight && r.right <= window.innerWidth),
+                    oneRow: Math.abs(boxes[2].top - boxes[3].top) < 1,
+                };
+            });
+            assert.deepEqual(dialog, { sizes: [36, 30, 27, 27], inside: true, oneRow: true });
             await answerDialog('cancel');
             assert.equal((await machine('log')).stops, 0);
             await press('stop');
