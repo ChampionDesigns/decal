@@ -1,7 +1,6 @@
 import { css, html, nothing } from 'lit';
 
 import { UiElement } from 'src/components/base.js';
-import { typeRoles } from 'src/components/type-roles.js';
 import { I18nController } from 'src/lib/i18n.js';
 import { BUTTON, PROGRESS_FULL } from 'src/lib/descale.js';
 
@@ -18,7 +17,7 @@ export class SettingsDescalePage extends UiElement {
         _ask: { state: true },
     };
 
-    static styles = [typeRoles, css`
+    static styles = css`
         :host {
             display: grid;
             gap: var(--ui-space-4);
@@ -33,19 +32,25 @@ export class SettingsDescalePage extends UiElement {
             margin: 0;
         }
 
-        #descale {
+        #descale,
+        #descale-last {
             color: var(--ui-text);
-            font-size: var(--ui-text-lg);
+            font-size: calc(var(--ui-text-lg) * 1.5);
             line-height: 1.4;
         }
 
         #descale-heading {
-            font-size: var(--ui-text-2xl);
+            font-size: calc(var(--ui-text-2xl) * 1.5);
             font-weight: var(--ui-weight-medium);
             line-height: 1.3;
         }
 
         #descale-stage {
+            color: var(--ui-muted);
+            font-size: var(--ui-text-2xl);
+        }
+
+        #descale-last {
             color: var(--ui-muted);
         }
 
@@ -53,7 +58,7 @@ export class SettingsDescalePage extends UiElement {
         ul {
             display: grid;
             gap: var(--ui-space-1);
-            padding-inline-start: var(--ui-space-5);
+            padding-inline-start: 1.3em;
         }
 
         .lines {
@@ -67,7 +72,11 @@ export class SettingsDescalePage extends UiElement {
             flex-wrap: wrap;
             gap: var(--ui-space-3);
         }
-    `];
+
+        .press {
+            font-size: calc(var(--ui-text-md) * 1.5);
+        }
+    `;
 
     #i18n = new I18nController(this);
     #close = null;
@@ -136,7 +145,7 @@ export class SettingsDescalePage extends UiElement {
     #last(last) {
         const t = this.#i18n.t;
         const result = [last.heading, last.text].filter(Boolean).map((key) => t(key)).join(' · ');
-        return html`<p id="descale-last" class="ui-caption">${t('Last descale: {result}', { result })}</p>`;
+        return html`<p id="descale-last">${t('Last descale: {result}', { result })}</p>`;
     }
 
     render() {
@@ -180,7 +189,7 @@ export class SettingsDescalePage extends UiElement {
                     id=${`descale-${button.id}`}
                     variant=${VARIANT[button.kind] ?? nothing}
                     @click=${() => this.#onPress(button)}
-                >${t(button.label)}</ui-button>`)}</div>`}
+                ><span class="press">${t(button.label)}</span></ui-button>`)}</div>`}
             ${screen.last ? this.#last(screen.last) : nothing}
             <ui-confirm-dialog
                 id="descale-ask"

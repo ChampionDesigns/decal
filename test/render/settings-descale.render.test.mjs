@@ -170,7 +170,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(ended.heading, 'Descale complete');
             assert.deepEqual(ended.lines, ['The machine is ready to use.', 'Water flows better now.']);
             await press('done');
-            assert.equal((await on('start')).last, 'Last descale: Descale complete · Water flows better now.');
+            assert.equal((await on('start', 'start-last')).last, 'Last descale: Descale complete · Water flows better now.');
+            assert.equal(await page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                return parseFloat(getComputedStyle(root.getElementById('descale-last')).fontSize);
+            }), 30);
             const log = await machine('log');
             assert.deepEqual(log.starts, ['cooldown', 'acid']);
             assert.deepEqual(log.commands.map((sent) => sent.action), [1, 2, 1, 1]);
@@ -345,15 +349,17 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const size = (q) => parseFloat(getComputedStyle(root.querySelector(q)).fontSize);
                 const top = (q) => root.querySelector(q).getBoundingClientRect().top;
                 return {
-                    text: ['#descale-heading', '#descale-stage', 'ol li', '.line'].map(size),
+                    text: ['#descale-heading', '#descale-stage', 'ol li', '.line', '.buttons ui-button .press'].map(size),
                     marker: getComputedStyle(root.querySelector('ol li')).listStyleType,
+                    indent: parseFloat(getComputedStyle(root.querySelector('ol')).paddingInlineStart),
                     above: top('#descale-stage') < top('#descale-heading'),
                     button: Math.min(...[...root.querySelectorAll('.buttons ui-button')]
                         .map((el) => el.offsetHeight)),
                 };
             });
-            assert.deepEqual(sizes.text, [24, 20, 20, 20]);
+            assert.deepEqual(sizes.text, [36, 24, 30, 30, 27]);
             assert.equal(sizes.marker, 'decimal');
+            assert.ok(sizes.indent >= 36, `the numbers need room: ${sizes.indent}`);
             assert.equal(sizes.above, true);
             assert.equal(sizes.button, 82);
         });
