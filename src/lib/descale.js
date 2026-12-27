@@ -209,6 +209,10 @@ export function descaleLock(supported, reading) {
     return isDescalePending(supported, reading) || isDescaleState(supported, reading?.state) ? 'descale' : null;
 }
 
+export function descaleSleepLock(supported, state) {
+    return isDescaleState(supported, state) ? 'descale' : null;
+}
+
 const line = (key, params) => (params ? { key, params } : { key });
 const button = (id, label, command, kind = BUTTON.PLAIN) => ({ id, label, command, kind });
 const start = (phase) => ({ kind: COMMAND.START, phase });

@@ -1114,6 +1114,7 @@ export class LiveWiring {
     #keyAllowed(state) {
         if (state === STOP_STATE) return true;
         if (this.host.modalOpen === true) return false;
+        if (state === MACHINE_STATE.SLEEPING && this.host.sleepLock) return false;
         return !isDrinkRequestLocked(state, this.host.pistonPurge, this.host.machineState, this.host.descaleLock ?? null);
     }
 

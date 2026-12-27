@@ -525,6 +525,15 @@ for (const geometry of GATE_A_GEOMETRIES) {
             return purgePicture(page);
         };
         const LOCK = 'Off until the descale is finished.';
+        const sleepButton = (page) => page.evalFn(() => {
+            const button = window.__h.q('live-screen').shadowRoot.querySelector('ui-button[data-action="Sleep"]');
+            const seen = [];
+            const hear = (event) => seen.push(event.detail.action);
+            window.addEventListener('header-action', hear);
+            button.shadowRoot.querySelector('button').click();
+            window.removeEventListener('header-action', hear);
+            return { off: button.hasAttribute('disabled'), title: button.getAttribute('title'), seen };
+        });
         const opensDescale = async (page) => assert.deepEqual(await page.evalFn(() => {
             const seen = [];
             window.addEventListener('navigate', (event) => seen.push(event.detail), { once: true });
@@ -551,6 +560,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     assert.deepEqual(await page.evalFn((k) => window.__live.typeKey(k), key), [], key);
                 }
                 await opensDescale(page);
+                assert.deepEqual(await sleepButton(page), { off: false, title: null, seen: ['Sleep'] });
+                assert.deepEqual(await page.evalFn(() => window.__live.typeKey('p')), ['sleeping']);
                 assert.equal((await push(page, 'idle')).notice, 'purgeNeeded');
             }));
 
@@ -567,7 +578,10 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     assert.equal(shown.notice, 'descaleRunning', state);
                     assert.equal(shown.slotted, 'The machine is descaling', state);
                     await opensDescale(page);
-                    assert.deepEqual(await page.evalFn(() => window.__live.typeKey('e')), [], state);
+                    for (const key of ['e', 'p']) {
+                        assert.deepEqual(await page.evalFn((k) => window.__live.typeKey(k), key), [], `${state} ${key}`);
+                    }
+                    assert.deepEqual(await sleepButton(page), { off: true, title: LOCK, seen: [] }, state);
                 }
             }));
 
@@ -584,6 +598,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     assert.equal(running.disabled, 0);
                     assert.equal(running.lock, null);
                     assert.equal(running.chip, 'descaling');
+                    assert.deepEqual(await sleepButton(page), { off: false, title: null, seen: ['Sleep'] });
+                    assert.deepEqual(await page.evalFn(() => window.__live.typeKey('p')), ['sleeping']);
                 }));
         }
 

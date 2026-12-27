@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
     ACTION, BUTTON, CAUSE_WORDS, COMMAND, DESCALE_PAGE, REFUSAL, SCREEN, descaleLock, descalePage, descaleScreen,
-    isDescalePending, readDescaleRecord, readDescaleStatus,
+    descaleSleepLock, isDescalePending, readDescaleRecord, readDescaleStatus,
 } from '../src/lib/descale.js';
 
 const status = (over = {}) => readDescaleStatus({
@@ -501,6 +501,16 @@ describe('the live screen questions', () => {
             assert.equal(descaleLock(false, reading), null);
         }
         for (const reading of [S('idle'), S('needsWater'), S('espresso')]) assert.equal(descaleLock(true, reading), null);
+    });
+
+    test('Sleep is locked while the machine runs a step, and not between the steps', () => {
+        for (const state of ['cooldown', 'descaling', 'waterPathRinse']) {
+            assert.equal(descaleSleepLock(true, state), 'descale', state);
+            assert.equal(descaleSleepLock(false, state), null, state);
+        }
+        for (const state of ['idle', 'needsWater', 'sleeping', 'espresso', null]) {
+            assert.equal(descaleSleepLock(true, state), null, String(state));
+        }
     });
 });
 

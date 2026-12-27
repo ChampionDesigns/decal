@@ -37,7 +37,7 @@ import { liveDimming, railDimGroup, railKeepsInput } from 'src/screens/live-dimm
 import { isMachineAsleep } from 'src/lib/screensaver-policy.js';
 import { LiveWiring } from 'src/screens/live-wiring.js';
 import { causeLabel } from 'src/lib/piston-purge.js';
-import { descaleLock, isDescalePending, isDescaleState } from 'src/lib/descale.js';
+import { descaleLock, descaleSleepLock, isDescalePending, isDescaleState } from 'src/lib/descale.js';
 
 import 'src/screens/live-header.js';
 import 'src/screens/live-rail.js';
@@ -1044,6 +1044,8 @@ export class LiveScreen extends UiElement {
 
     get descaleLock() { return descaleLock(this.guidedDescale, this.#machineReading); }
 
+    get sleepLock() { return descaleSleepLock(this.guidedDescale, this.machineState); }
+
     get #machineNotice() {
         const reading = this.#machineReading;
         if (isMachineError(reading)) return NOTICE.MACHINE_ERROR;
@@ -1668,6 +1670,8 @@ export class LiveScreen extends UiElement {
         return isMachineAsleep(this.machineState) ? 'Wake' : SLEEP_ACTION;
     }
 
+    #actionLock(action) { return action === SLEEP_ACTION ? this.sleepLock : null; }
+
     #onAction(event) {
         this.dispatchEvent(new CustomEvent('header-action', {
             detail: { action: event.currentTarget.dataset.action },
@@ -1896,12 +1900,17 @@ export class LiveScreen extends UiElement {
                 <div slot="actions" class="actions">
                     ${this.#renderWarmer()}
 
-                    ${ACTIONS.map((action) => html`
+                    ${ACTIONS.map((action) => {
+                        const lock = this.#actionLock(action);
+                        return html`
                         <ui-button tall
                             variant=${action === PRIMARY_ACTION ? 'primary' : 'default'}
+                            ?disabled=${lock !== null}
+                            title=${lock ? t(DRINK_LOCK_WORDS[lock]) : nothing}
                             @click=${this.#onAction} data-action=${action}
                             >${t(this.#actionLabel(action))}</ui-button
-                        >`)}
+                        >`;
+                    })}
 
                 </div>
             </live-header>
