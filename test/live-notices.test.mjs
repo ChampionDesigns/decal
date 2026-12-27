@@ -14,6 +14,7 @@ import { FEED_STATUS, valueOf } from '../src/stores/feed-store.js';
 import { READING_FRESHNESS, freshnessOf } from '../src/lib/feed-freshness.js';
 
 const SWITCH_OFF = MACHINE_SUBSTATE.ERROR_FRONT_SWITCH_OFF;
+const TOO_HOT = MACHINE_SUBSTATE.ERROR_TOO_HOT_FOR_DESCALE;
 const reading = (state, substate = MACHINE_SUBSTATE.IDLE, stale = false) => ({ state, substate, stale });
 const machineNoticeFor = (r) => {
     if (isFrontSwitchOff(r)) return NOTICE.FRONT_SWITCH;
@@ -302,12 +303,13 @@ describe('the machine error banner', () => {
         }
     });
 
-    test('an error substate shows the banner in any other state, apart from the front switch', () => {
+    test('an error substate shows the banner in any other state, apart from the front switch and a refused descale', () => {
         for (const state of MACHINE_STATES) {
-            for (const substate of ERRORS) {
+            for (const substate of ERRORS.filter((name) => name !== TOO_HOT)) {
                 assert.equal(isMachineError(reading(state, substate)), true, `${state} ${substate}`);
             }
             if (state === MACHINE_STATE.ERROR) continue;
+            assert.equal(isMachineError(reading(state, TOO_HOT)), false, state);
             assert.equal(isMachineError(reading(state, SWITCH_OFF)), false, state);
             assert.equal(isMachineError(reading(state, MACHINE_SUBSTATE.IDLE)), false, state);
         }

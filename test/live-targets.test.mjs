@@ -88,6 +88,7 @@ describe('the mode', () => {
                 heating: 'active', preheating: 'active', espresso: 'active',
                 hotWater: 'active', flush: 'active', steam: 'active', steamRinse: 'active',
                 airPurge: 'active', pistonPurge: 'active', cleaning: 'active', descaling: 'active',
+                cooldown: 'active', waterPathRinse: 'active',
                 calibration: 'active', selfTest: 'active', fwUpgrade: 'active',
                 skipStep: 'active',
                 error: 'error',
@@ -96,10 +97,6 @@ describe('the mode', () => {
                 sleeping: 'asleep',
             },
         );
-    });
-
-    test('the descale states have the tone of a machine at work', () => {
-        for (const state of ['cooldown', 'descaling', 'waterPathRinse']) assert.equal(machineTone(state), 'active');
     });
 
     test('anything that is not a machine state has no tone at all', () => {

@@ -3,7 +3,6 @@
  */
 
 import { MACHINE_STATE } from '../data/machine-state.js';
-import { DESCALE_STATE } from './descale.js';
 import { hasLimit, step as stepLimit, clamp as clampLimit, bandHint } from './machine-limits.js';
 import { machineFallbackFor } from './settings-defaults.js';
 import { unitLabel } from './i18n.js';
@@ -80,9 +79,9 @@ const MACHINE_TONE = Object.freeze({
     [MACHINE_STATE.AIR_PURGE]: 'active',
     [MACHINE_STATE.PISTON_PURGE]: 'active',
     [MACHINE_STATE.CLEANING]: 'active',
-    [DESCALE_STATE.COOLDOWN]: 'active',
-    [DESCALE_STATE.DESCALING]: 'active',
-    [DESCALE_STATE.RINSE]: 'active',
+    [MACHINE_STATE.COOLDOWN]: 'active',
+    [MACHINE_STATE.DESCALING]: 'active',
+    [MACHINE_STATE.WATER_PATH_RINSE]: 'active',
     [MACHINE_STATE.CALIBRATION]: 'active',
     [MACHINE_STATE.SELF_TEST]: 'active',
     [MACHINE_STATE.FW_UPGRADE]: 'active',

@@ -1,12 +1,12 @@
-import { MACHINE_STATE } from '../data/machine-state.js';
+import { MACHINE_STATE, MACHINE_SUBSTATE } from '../data/machine-state.js';
 
 export const DESCALE_STATE = Object.freeze({
-    COOLDOWN: 'cooldown',
+    COOLDOWN: MACHINE_STATE.COOLDOWN,
     DESCALING: MACHINE_STATE.DESCALING,
-    RINSE: 'waterPathRinse',
+    RINSE: MACHINE_STATE.WATER_PATH_RINSE,
 });
-export const DESCALE_PENDING = 'descalePending';
-export const DESCALE_TOO_HOT = 'errorTooHotForDescale';
+export const DESCALE_PENDING = MACHINE_SUBSTATE.DESCALE_PENDING;
+export const DESCALE_TOO_HOT = MACHINE_SUBSTATE.ERROR_TOO_HOT_FOR_DESCALE;
 export const GUIDED_DESCALE = 'guidedDescale';
 
 export const PROGRESS_FULL = 100;

@@ -141,6 +141,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await press('continue');
             await on('acid-in');
             await press('acid-in');
+            await on('descaling');
+            await machine('finishStep');
             return on('descaling');
         };
 
@@ -181,6 +183,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await press('fresh-in');
             await on('rinsing');
             await machine('finishStep');
+            const finishing = await on('finishing');
+            assert.equal(finishing.heading, 'A descale is in progress');
+            assert.deepEqual(finishing.buttons, []);
+            await machine('finishStep');
+            assert.equal((await machine('log')).recordReads, 1, 'no record read while the acid flag is set');
+            await machine('finishStep');
             const ended = await on('ended', 'complete');
             assert.equal(ended.heading, 'Descale complete');
             assert.deepEqual(ended.lines, ['The machine is ready.', 'Water flows better now.']);
@@ -207,6 +215,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual(again.lines, []);
             await press('acid-in');
             await on('descaling');
+            await machine('finishStep');
             await machine('finishStep');
             assert.equal((await on('pass-offer', 'pass-offer-again')).buttons[0], 'Add fresh acid for another pass');
             await press('finish');
@@ -289,7 +298,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
         });
 
         test('acid with no prompt and a machine at rest offers only the rinse', async () => {
-            await machine('set', { step: 0, acidFlag: true, exposure: 40, cause: 32 }, 'idle', 'descalePending');
+            await machine('set', { step: 0, acidFlag: true, exposure: 1, cause: 32 }, 'idle', 'descalePending');
             assert.deepEqual((await on('unfinished')).buttons, ['Go to the rinse']);
             await press('rinse');
             await on('fresh-water', 'fresh-water-power-loss');
@@ -308,7 +317,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await toDescaling();
             await machine('tankOut');
             assert.deepEqual((await on('check-tank', 'check-tank-acid')).buttons, ['Stop and rinse']);
-            await machine('set', { step: 7 }, 'waterPathRinse');
+            await machine('set', { step: 7 }, 'needsWater');
             const rinse = await until('the rinse words', (v) => v.steps.length === 3);
             await fits('check-tank-rinse');
             assert.deepEqual(rinse.buttons, []);

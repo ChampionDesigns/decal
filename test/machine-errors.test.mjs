@@ -5,16 +5,22 @@ import { MACHINE_ERRORS, MACHINE_ERROR_WORDS, machineErrorFor } from '../src/dat
 import { MACHINE_SUBSTATES } from '../src/data/machine-state.generated.js';
 import { readTable } from '../scripts/build-i18n.js';
 
+const TOO_HOT = 'errorTooHotForDescale';
 const POWER_CYCLE = [200, 201, 202, 208, 210, 211, 212, 213, 221, 222];
 
 describe('the machine error table', () => {
     test('every error substate the app can send has one row', () => {
-        const errors = MACHINE_SUBSTATES.filter((name) => name.startsWith('error'));
+        const errors = MACHINE_SUBSTATES.filter((name) => name.startsWith('error') && name !== TOO_HOT);
         assert.equal(errors.length, 23);
         for (const name of errors) {
             assert.equal(MACHINE_ERRORS.filter((row) => row.substate === name).length, 1, name);
         }
         assert.equal(MACHINE_ERRORS.length, errors.length);
+    });
+
+    test('a refused descale start is not a machine error', () => {
+        assert.ok(MACHINE_SUBSTATES.includes(TOO_HOT));
+        assert.equal(machineErrorFor(TOO_HOT), null);
     });
 
     test('the codes run from 200 to 222 in order, one row for each', () => {
