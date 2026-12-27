@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "bc4a6f338b77fac3b40a45ed86ffbb9edc5c95ebd301a3672de4c0e6aad97733",
+  "sourceSha256": "687509127b71c17f1c64111738df08074ce3448be52f495d14f04fdc9cef596c",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1411,13 +1411,14 @@
     "Continue on this tablet": "Continue on this tablet",
     "Continue in the next 30 minutes.": "Continue in the next 30 minutes.",
     "Continue": "Continue",
-    "Time left for the acid: {n} min": "Time left for the acid: {n} min",
+    "Do this in the next {n} min.": "Do this in the next {n} min.",
     "You need:": "You need:",
     "Last descale: {result}": "Last descale: {result}",
     "The connection to the machine is lost.": "The connection to the machine is lost.",
     "Descale progress": "Descale progress",
     "Update the app and the machine firmware to descale this machine.": "Update the app and the machine firmware to descale this machine.",
     "The descale is not finished": "The descale is not finished",
+    "The machine is descaling": "The machine is descaling",
     "Descale not finished": "Descale not finished",
     "Open descale": "Open descale",
     "Off until the descale is finished.": "Off until the descale is finished.",

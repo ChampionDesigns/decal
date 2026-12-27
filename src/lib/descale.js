@@ -203,6 +203,12 @@ const stopButton = () => ({
     ask: { question: 'Stop and rinse?', detail: 'The machine stops and then asks for fresh water.' },
 });
 
+const withWayOut = (buttons, acidFlag) => (acidFlag
+    ? buttons : [...buttons.filter(({ id }) => id !== 'stop'), endButton()]);
+
+const timeLeft = (status) => (status.minutesLeft === null
+    ? [] : [line('Do this in the next {n} min.', { n: status.minutesLeft })]);
+
 const screen = (name, heading, lines = [], buttons = []) => ({
     name, heading: heading === null ? null : line(heading), lines: lines.map((key) => line(key)), buttons,
 });
@@ -219,17 +225,23 @@ function promptScreen(status) {
                 'Put the steam wand in an empty jug of 2 L or more.',
                 'The water in the wand can be very hot.',
             ], [main('water-in', 'Water is in', ACTION.CONFIRM)]);
-        case PROMPT.ACID_IN:
-            return screen(SCREEN.ACID_IN, 'Fill the tank with acid', [
+        case PROMPT.ACID_IN: {
+            const acid = screen(SCREEN.ACID_IN, 'Fill the tank with acid', [
                 'Empty the tank. Mix 75 g of citric acid in 1.5 L of cold water until it is clear. Fill the tank and put it back. Empty the jug and the drip tray.',
             ], [main('acid-in', 'Acid is in', ACTION.ACID_IN), stopButton()]);
-        case PROMPT.PASS_OFFER:
-            return screen(SCREEN.PASS_OFFER, 'Some scale is left', [
+            acid.lines.push(...timeLeft(status));
+            return acid;
+        }
+        case PROMPT.PASS_OFFER: {
+            const offer = screen(SCREEN.PASS_OFFER, 'Some scale is left', [
                 'The water still flows slowly through the steam heater. A second pass with fresh acid takes about 35 min.',
             ], [
                 main('add-acid', 'Add fresh acid', ACTION.ADD_ACID),
                 answer('finish', 'Finish and rinse', ACTION.FINISH),
             ]);
+            offer.lines.push(...timeLeft(status));
+            return offer;
+        }
         case PROMPT.FRESH_WATER:
             return screen(SCREEN.FRESH_WATER, 'Fill the tank with fresh water', [
                 'Empty the tank and rinse it. Fill it with fresh water and put it back. Empty the jug and the drip tray.',
@@ -269,7 +281,7 @@ function promptScreen(status) {
 }
 
 const unknownScreen = (status) => screen(SCREEN.UNKNOWN, 'A descale is open', [],
-    [status.acidFlag ? stopButton() : endButton()]);
+    status.acidFlag ? [stopButton()] : []);
 
 const descalingScreen = () => screen(SCREEN.DESCALING, 'Descaling', [
     'Keep the end of the wand above the liquid in the jug.',
@@ -285,7 +297,7 @@ function runningScreen(status, machineState, rinseAsked) {
     if (step === STEP.COOL || step === STEP.CHECK) {
         return screen(SCREEN.COOLING, 'Cooling and checking the machine', [
             'Hot water and steam come out of the wand and the group.',
-        ], [endButton()]);
+        ]);
     }
     if (step > STEP.CHECK && step <= STEP.ACID_LAST) return descalingScreen();
     if (step > STEP.ACID_LAST && step <= STEP.RINSE_LAST) return rinsingScreen();
@@ -332,7 +344,7 @@ function pickScreen({ status, machineState, substate, owned, settling, rinseAske
     if (status.step === STEP.CHECK && mode && typeof machineState === 'string'
         && machineState !== DESCALE_STATE.COOLDOWN) {
         const got = screen(SCREEN.PICKED, mode.heading, [mode.time, 'Continue in the next 30 minutes.'],
-            [button('continue', 'Continue', start(PHASE.ACID), BUTTON.MAIN), endButton()]);
+            [button('continue', 'Continue', start(PHASE.ACID), BUTTON.MAIN)]);
         const cause = causeWords(status.cause);
         if (cause) got.lines.push(cause);
         return got;
@@ -354,10 +366,9 @@ export function descaleScreen({
     refused = null, lost = false, ended = false, record = null,
 } = {}) {
     const got = pickScreen({ status, machineState, substate, owned, settling, rinseAsked, ended, record });
-    const open = status && !isDescaleOver(status) && got.name !== SCREEN.OPEN;
-    if (open && status.minutesLeft !== null) {
-        got.lines.push(line('Time left for the acid: {n} min', { n: status.minutesLeft }));
-    }
+    const session = Boolean(status) && !isDescaleOver(status);
+    const open = session && got.name !== SCREEN.OPEN;
+    if (session) got.buttons = withWayOut(got.buttons, status.acidFlag);
     if (refused) {
         const shown = new Set(got.lines.map((entry) => entry.key));
         got.lines.push(...refusalLines(status, refused).filter((entry) => !shown.has(entry.key)));

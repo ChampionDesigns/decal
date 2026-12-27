@@ -1050,6 +1050,7 @@ export class LiveScreen extends UiElement {
         if (isFrontSwitchOff(reading)) return NOTICE.FRONT_SWITCH;
         if (isOutOfWater(reading)) return NOTICE.OUT_OF_WATER;
         if (isDescalePending(this.guidedDescale, reading)) return NOTICE.DESCALE_PENDING;
+        if (!reading.stale && isDescaleState(this.guidedDescale, reading.state)) return NOTICE.DESCALE_RUNNING;
         if (!reading.stale && isPistonPurgeNeeded(this.pistonPurge, reading.state)) return NOTICE.PURGE_NEEDED;
         return null;
     }
@@ -1758,7 +1759,7 @@ export class LiveScreen extends UiElement {
             tone=${words.bannerTone ?? nothing}
             >${t(words.headline)}${words.remedy ? html`<span slot="remedy" class="remedy"
                 >${this.#purgeCause(notice)}<span id="machine-remedy">${t(words.remedy)}</span></span
-            >` : nothing}${notice === NOTICE.DESCALE_PENDING
+            >` : nothing}${notice === NOTICE.DESCALE_PENDING || notice === NOTICE.DESCALE_RUNNING
                 ? html`<ui-button id="descale-open" slot="actions"
                     @click=${() => this.#openSettings('maintenance-machine-descaling')}
                     >${t('Open descale')}</ui-button>`

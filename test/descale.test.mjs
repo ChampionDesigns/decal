@@ -59,11 +59,25 @@ describe('the screen for each status', () => {
                 const screen = screenOf({ step, prompt, promptNumber: 17, acidFlag: step > 2 }, { machineState });
                 assert.equal(screen.name, name);
                 assert.equal(screen.heading.key, heading);
-                assert.deepEqual(buttons(screen), wanted);
+                assert.deepEqual(buttons(screen), step > 2 ? wanted : [...wanted, ['End the descale', STOP]]);
                 assert.equal(screen.buttons.filter((b) => b.kind === BUTTON.MAIN).length, wanted.length ? 1 : 0);
             });
         }
     }
+
+    test('each screen of an open session ends with End the descale while no acid is in', () => {
+        const END = ['End the descale', STOP];
+        for (const [step, prompt, , , wanted] of PROMPTS) {
+            const got = buttons(screenOf({ step, prompt, promptNumber: 17 }));
+            assert.deepEqual(got, [...wanted.filter(([label]) => label !== 'Stop'), END], `prompt ${prompt}`);
+        }
+        for (const step of [1, 2, 3, 4, 5, 6, 7, 8, 14]) {
+            assert.deepEqual(buttons(screenOf({ step }, { machineState: 'descaling' })), [END], `step ${step}`);
+        }
+        assert.deepEqual(buttons(screenOf({ step: 1 }, { owned: false })).at(-1), END);
+        assert.equal(buttons(screenOf()).length, 1);
+        assert.equal(buttons(screenOf({}, { ended: true })).length, 1);
+    });
 
     test('the clear is the destructive button and the way back is the main one', () => {
         const screen = screenOf({ step: 10, prompt: 7, promptNumber: 4, acidFlag: true });
@@ -149,7 +163,8 @@ describe('the screen for each status', () => {
             const screen = screenOf(over, { machineState: over.step === 1 ? 'cooldown' : 'idle', owned: false });
             assert.equal(screen.name, SCREEN.OPEN);
             assert.deepEqual(keys(screen), ['The machine waits for the next step.']);
-            assert.deepEqual(buttons(screen), [['Continue on this tablet', confirm(ACTION.CONTINUE, 0)]]);
+            assert.deepEqual(buttons(screen)[0], ['Continue on this tablet', confirm(ACTION.CONTINUE, 0)]);
+            assert.equal(screen.buttons.length, over.acidFlag ? 1 : 2);
         }
     });
 
@@ -175,12 +190,19 @@ describe('progress and time', () => {
         assert.equal(screenOf({ step: 4, progress: 0, acidFlag: true }, { machineState: 'descaling' }).progress, 0);
         assert.equal(screenOf({ step: 4, acidFlag: true }, { machineState: 'descaling' }).progress, null);
     });
-    test('the time left for the acid is a line only when there is a number', () => {
-        const at = (minutesLeft) => screenOf({ step: 4, minutesLeft, acidFlag: true }, { machineState: 'descaling' })
-            .lines.find((line) => line.key === 'Time left for the acid: {n} min');
-        assert.deepEqual(at(178).params, { n: 178 });
-        assert.deepEqual(at(0).params, { n: 0 });
-        assert.equal(at(null), undefined);
+    test('the acid time shows only at the two acid prompts, and only as a number', () => {
+        const at = (over, more = {}) => screenOf({ promptNumber: 3, acidFlag: true, minutesLeft: 150, ...over }, more)
+            .lines.filter((line) => line.params?.n === 150);
+        const wanted = [{ key: 'Do this in the next {n} min.', params: { n: 150 } }];
+        assert.deepEqual(at({ step: 3, prompt: 2 }), wanted);
+        assert.deepEqual(at({ step: 5, prompt: 3 }), wanted);
+        for (const [step, prompt] of [[6, 4], [8, 5], [10, 6], [10, 7], [7, 8]]) {
+            assert.deepEqual(at({ step, prompt }), [], `prompt ${prompt}`);
+        }
+        assert.deepEqual(at({ step: 4 }, { machineState: 'descaling' }), []);
+        assert.deepEqual(at({ step: 7 }, { machineState: 'waterPathRinse' }), []);
+        assert.deepEqual(at({ step: 3, prompt: 2 }, { owned: false }), []);
+        assert.equal(keys(screenOf({ step: 3, prompt: 2, promptNumber: 3 })).length, 1);
     });
 });
 

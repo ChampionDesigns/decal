@@ -79,7 +79,7 @@ export function createDescaleMachine({ publish }) {
                     progress: 0.4, minutesLeft: 150,
                 }, 'descaling');
                 break;
-            case `${PROMPT.OFFER}:${ACTION.ADD_ACID}`: ask(PROMPT.ACID, { step: 3 }, 'descaling'); break;
+            case `${PROMPT.OFFER}:${ACTION.ADD_ACID}`: ask(PROMPT.ACID, { step: 3, minutesLeft: 115 }, 'descaling'); break;
             case `${PROMPT.OFFER}:${ACTION.FINISH}`: ask(PROMPT.FRESH, { step: 6 }, 'waterPathRinse'); break;
             case `${PROMPT.FRESH}:${ACTION.CONFIRM}`:
                 go({ step: 7, cause: 0, progress: 0.7, minutesLeft: 90 }, 'waterPathRinse');
@@ -121,7 +121,7 @@ export function createDescaleMachine({ publish }) {
         },
         finishStep() {
             if (status.step === 1) go({ step: 2, mode }, 'idle', 'descalePending');
-            else if (status.step === 4 && mode === 2 && status.passes < 3) ask(PROMPT.OFFER, { step: 5 }, 'descaling');
+            else if (status.step === 4 && mode === 2 && status.passes < 3) ask(PROMPT.OFFER, { step: 5, minutesLeft: 120 }, 'descaling');
             else if (status.step === 4) ask(PROMPT.FRESH, { step: 6 }, 'waterPathRinse');
             else if (status.step === 7) ask(PROMPT.FINAL, { step: 8 }, 'waterPathRinse');
             else if (status.step === 8) end(1, 1);

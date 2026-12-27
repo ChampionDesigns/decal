@@ -80,9 +80,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.ok(report.scroll <= 1 && report.across <= 1 && report.below <= 0.5 && report.right <= 0.5,
                 `${name} does not fit: ${JSON.stringify(report)}`);
         };
-        const on = async (name) => {
+        const on = async (name, picture = name) => {
             const got = await until(`the ${name} screen`, (v) => v.screen === name);
-            await fits(name);
+            await fits(picture);
             return got;
         };
         const press = async (id) => {
@@ -110,7 +110,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await press('water-in');
             await on('cooling');
             await machine('finishStep');
-            return on('picked');
+            return on('picked', mode === 2 ? 'picked-deep' : 'picked');
         };
         const toDescaling = async (mode = 1) => {
             await toPicked(mode);
@@ -142,7 +142,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual(first.buttons, ['Start']);
             assert.equal(first.last, null);
             assert.equal((await toDescaling()).progress, 0.4);
-            assert.ok((await view()).lines.includes('Time left for the acid: 150 min'));
+            assert.ok((await view()).lines.every((text) => !text.includes('150')));
             await machine('finishStep');
             await on('fresh-water');
             assert.equal((await machine('log')).recordReads, 1, 'no record read while the descale is open');
@@ -153,7 +153,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await press('fresh-in');
             await on('rinsing');
             await machine('finishStep');
-            const ended = await on('ended');
+            const ended = await on('ended', 'complete');
             assert.equal(ended.heading, 'Descale complete');
             assert.deepEqual(ended.lines, ['Water flows better now.']);
             await press('done');
@@ -166,9 +166,13 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('a second pass asks for fresh acid, then finishes', async () => {
             await toDescaling(2);
             await machine('finishStep');
-            assert.deepEqual((await on('pass-offer')).buttons, ['Add fresh acid', 'Finish and rinse']);
+            const offer = await on('pass-offer');
+            assert.deepEqual(offer.buttons, ['Add fresh acid', 'Finish and rinse']);
+            assert.ok(offer.lines.includes('Do this in the next 120 min.'));
             await press('add-acid');
-            await on('acid-in');
+            const again = await on('acid-in', 'acid-in-again');
+            assert.deepEqual(again.buttons, ['Acid is in', 'Stop']);
+            assert.ok(again.lines.includes('Do this in the next 115 min.'));
             await press('acid-in');
             await on('descaling');
             await machine('finishStep');
@@ -241,6 +245,32 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await toDescaling();
             await machine('tankOut');
             assert.deepEqual((await on('check-tank')).buttons, []);
+        });
+
+        test('the descale ends from a prompt before any acid is in', async () => {
+            await on('start');
+            await press('start');
+            assert.deepEqual((await on('plain-water')).buttons, ['Water is in', 'End the descale']);
+            await press('end');
+            assert.equal((await view()).ask.question, 'End the descale?');
+            await answerDialog('confirm');
+            assert.equal((await on('ended', 'ended-no-acid')).heading, 'The descale ended before any acid went in.');
+            assert.equal((await machine('log')).stops, 1);
+        });
+
+        test('level 3 names the service visit', async () => {
+            await toDescaling();
+            await machine('set', { step: 10, prompt: 6, promptNumber: 9, cause: 21, recommendedLevel: 3, progress: null },
+                'waterPathRinse');
+            const failed = await on('rinse-failed', 'service-visit');
+            assert.ok(failed.lines.includes('Do not use the machine. It needs a service visit.'));
+            assert.deepEqual(failed.buttons, ['Try the rinse again', 'Clear the acid lock']);
+        });
+
+        test('a prompt that the page does not know keeps a way to stop', async () => {
+            await toDescaling();
+            await machine('set', { prompt: 99 }, 'descaling');
+            assert.deepEqual((await on('unknown')).buttons, ['Stop']);
         });
 
         test('a lost connection keeps the screen and says so', async () => {

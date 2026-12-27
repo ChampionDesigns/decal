@@ -109,8 +109,8 @@ describe('the notice order', () => {
     test('the order table lists each notice in severity order', () => {
         assert.deepEqual(NOTICE_ORDER.map((row) => row.notice), [
             NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.REFUSAL,
-            NOTICE.COMMAND, NOTICE.TARE, NOTICE.DESCALE_PENDING, NOTICE.PURGE_NEEDED, NOTICE.CONNECTION,
-            NOTICE.COMMAND, NOTICE.TARE,
+            NOTICE.COMMAND, NOTICE.TARE, NOTICE.DESCALE_PENDING,
+            NOTICE.DESCALE_RUNNING, NOTICE.PURGE_NEEDED, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
         ]);
     });
 
@@ -118,6 +118,9 @@ describe('the notice order', () => {
         assert.equal(noticeFor({ machine: NOTICE.DESCALE_PENDING, connection: 'status' }), NOTICE.DESCALE_PENDING);
         assert.equal(noticeFor({ machine: NOTICE.DESCALE_PENDING, refusal: true }), NOTICE.REFUSAL);
         assert.equal(MACHINE_NOTICE_WORDS[NOTICE.DESCALE_PENDING].headline, 'The descale is not finished');
+        assert.equal(noticeFor({ machine: NOTICE.DESCALE_RUNNING, connection: 'status' }), NOTICE.DESCALE_RUNNING);
+        assert.equal(MACHINE_NOTICE_WORDS[NOTICE.DESCALE_RUNNING].headline, 'The machine is descaling');
+        assert.equal(MACHINE_NOTICE_WORDS[NOTICE.DESCALE_RUNNING].status, 'Descaling');
         assert.equal(DRINK_LOCK_WORDS.descale, 'Off until the descale is finished.');
         for (const state of [
             MACHINE_STATE.ESPRESSO, MACHINE_STATE.HOT_WATER, MACHINE_STATE.STEAM, MACHINE_STATE.FLUSH,

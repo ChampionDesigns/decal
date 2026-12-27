@@ -525,6 +525,17 @@ for (const geometry of GATE_A_GEOMETRIES) {
             return purgePicture(page);
         };
         const LOCK = 'Off until the descale is finished.';
+        const opensDescale = async (page) => assert.deepEqual(await page.evalFn(() => {
+            const seen = [];
+            window.addEventListener('navigate', (event) => seen.push(event.detail), { once: true });
+            const button = window.__h.q('live-screen').shadowRoot.querySelector('#descale-open');
+            const label = button.textContent.trim();
+            button.click();
+            return { label, seen };
+        }), {
+            label: 'Open descale',
+            seen: [{ route: 'settings', page: 'maintenance-machine-descaling' }],
+        });
 
         test('an unfinished descale shows its message and locks the drinks, above the purge prompt', () =>
             mounted(async (page) => {
@@ -539,30 +550,23 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 for (const key of ['e', 'w', 's', 'f']) {
                     assert.deepEqual(await page.evalFn((k) => window.__live.typeKey(k), key), [], key);
                 }
-                const open = await page.evalFn(() => {
-                    const seen = [];
-                    window.addEventListener('navigate', (event) => seen.push(event.detail), { once: true });
-                    const button = window.__h.q('live-screen').shadowRoot.querySelector('#descale-open');
-                    const label = button.textContent.trim();
-                    button.click();
-                    return { label, seen };
-                });
-                assert.deepEqual(open, {
-                    label: 'Open descale',
-                    seen: [{ route: 'settings', page: 'maintenance-machine-descaling' }],
-                });
+                await opensDescale(page);
                 assert.equal((await push(page, 'idle')).notice, 'purgeNeeded');
             }));
 
-        test('the three descale states read Descaling and lock the drinks', () =>
+        test('the three descale states show the running message, read Descaling and lock the drinks', () =>
             mounted(async (page) => {
                 await page.evalFn(() => window.__live.loadCapabilities(['scaleCalibration', 'guidedDescale']));
+                await page.evalFn((frame) => window.__live.pushDevices(frame), READY);
+                await settleHold(page);
                 for (const state of ['cooldown', 'descaling', 'waterPathRinse']) {
                     const shown = await push(page, state);
                     assert.equal(shown.chip, 'Descaling', state);
                     assert.equal(shown.disabled, 4, state);
                     assert.equal(shown.lock, LOCK, state);
-                    assert.equal(shown.notice, null, state);
+                    assert.equal(shown.notice, 'descaleRunning', state);
+                    assert.equal(shown.slotted, 'The machine is descaling', state);
+                    await opensDescale(page);
                     assert.deepEqual(await page.evalFn(() => window.__live.typeKey('e')), [], state);
                 }
             }));
