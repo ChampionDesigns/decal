@@ -281,6 +281,7 @@ export class LiveScreen extends UiElement {
         weather: { attribute: false },
         pistonPurge: { attribute: false },
         guidedDescale: { attribute: false },
+        descaleTankCheck: { attribute: false },
         _ratingOpen: { state: true },
         historyCount: { type: Number, attribute: 'history-count' },
 
@@ -850,6 +851,7 @@ export class LiveScreen extends UiElement {
         this.weather = null;
         this.pistonPurge = null;
         this.guidedDescale = false;
+        this.descaleTankCheck = false;
         this._ratingOpen = false;
         this.warmer = null;
         this.limits = null;
@@ -1044,7 +1046,7 @@ export class LiveScreen extends UiElement {
 
     get descaleLock() { return descaleLock(this.guidedDescale, this.#machineReading); }
 
-    get sleepLock() { return descaleSleepLock(this.guidedDescale, this.machineState); }
+    get sleepLock() { return descaleSleepLock(this.guidedDescale, this.machineState, this.descaleTankCheck); }
 
     get #machineNotice() {
         const reading = this.#machineReading;

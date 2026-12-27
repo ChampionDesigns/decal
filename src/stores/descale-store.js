@@ -31,7 +31,7 @@ const EMPTY = Object.freeze({
     record: null,
 });
 
-function readingOf(state) {
+export function readingOf(state) {
     const value = freshnessOf(state) === READING_FRESHNESS.FRESH ? valueOf(state) : null;
     return {
         machineState: typeof value?.state === 'string' ? value.state : null,

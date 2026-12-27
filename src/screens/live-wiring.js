@@ -130,7 +130,7 @@ function bank(held, rowName = 'preset bank') {
 const WATCHED_STORES = Object.freeze([
     'capabilities', 'machineInfo', 'arm', 'workflow', 'library', 'shotHistory', 'cupWarmer',
     'appSettings', 'plugins', 'savedShot', 'shotProfile', 'scaleTare',
-    'weather', 'wakeProfile', 'pistonPurge',
+    'weather', 'wakeProfile', 'pistonPurge', 'descaleWatch',
 ]);
 
 export const STALENESS_TICK_MS = 500;
@@ -330,6 +330,9 @@ export class LiveWiring {
          * what makes the corner absent rather than empty. */
         this.host.weather = this.boot && this.boot.weather ? this.boot.weather.get() : null;
         this.host.guidedDescale = this.boot?.capabilities?.capability?.(GUIDED_DESCALE) === CAPABILITY.PRESENT;
+        if (this.host.guidedDescale) this.boot.descaleWatch?.open();
+        else this.boot?.descaleWatch?.close();
+        this.host.descaleTankCheck = this.boot?.descaleWatch?.get().tankCheck === true;
         this.host.pistonPurge = this.boot && this.boot.pistonPurge ? this.boot.pistonPurge.get() : null;
 
         this.host.compliance = this.#compliance;
@@ -1206,6 +1209,7 @@ export class LiveWiring {
         this.steam.clear();
         for (const unsubscribe of this.subscriptions) unsubscribe();
         this.subscriptions = [];
+        this.boot?.descaleWatch?.close();
         this.gates = null;
         this.connection = null;
         this.machine = null;

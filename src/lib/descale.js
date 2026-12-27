@@ -165,6 +165,8 @@ export function readDescaleRecord(body) {
     return Object.freeze({ result: body.result, message: numberOr(body.message, 0) });
 }
 
+export const isTankCheck = (status) => status.prompt === PROMPT.CHECK_TANK;
+
 export const isDescaleOver = (status) => status.step === STEP.NONE && !status.acidFlag;
 
 function causeWords(cause) {

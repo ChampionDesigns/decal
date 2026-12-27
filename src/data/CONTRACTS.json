@@ -998,7 +998,8 @@
       "checkedCommit": "2bdfbf62553c5a6319136a45da4192ac37601d25",
       "status": "consumed",
       "consumedBy": [
-        "src/stores/descale-store.js (callRoute(transport, 'getMachineDescale'))"
+        "src/stores/descale-store.js (callRoute(transport, 'getMachineDescale'))",
+        "src/stores/descale-watch.js (callRoute(transport, 'getMachineDescale'))"
       ],
       "gates": [
         {

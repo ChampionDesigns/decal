@@ -585,10 +585,43 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 }
             }));
 
+        const REST = { step: 0, prompt: 0, promptNumber: 0, acidFlag: false };
+        const TANK = { step: 4, prompt: 8, promptNumber: 5, acidFlag: true };
+        const reads = (page) => page.evalFn(() => window.__live.calls.filter((c) => c.path === '/machine/descale').length);
+        const sleepIs = async (page, off) => {
+            const end = Date.now() + 4000;
+            let got;
+            do {
+                got = await sleepButton(page);
+                if (got.off === off) return got;
+                await new Promise((done) => { setTimeout(done, 40); });
+            } while (Date.now() < end);
+            assert.fail(`the Sleep button: ${JSON.stringify(got)}`);
+            return got;
+        };
+
+        for (const state of ['idle', 'needsWater']) {
+            test(`Sleep is off in ${state} while the descale asks for the tank, and on after it`, () =>
+                mounted(async (page) => {
+                    await page.evalFn((s) => window.__live.descale(s), TANK);
+                    await push(page, state);
+                    await page.evalFn(() => window.__live.loadCapabilities(['scaleCalibration', 'guidedDescale']));
+                    assert.deepEqual(await sleepIs(page, true), { off: true, title: LOCK, seen: [] });
+                    assert.deepEqual(await page.evalFn(() => window.__live.typeKey('p')), []);
+                    await page.evalFn((s) => window.__live.descale(s), REST);
+                    assert.deepEqual(await sleepIs(page, false), { off: false, title: null, seen: ['Sleep'] });
+                    assert.deepEqual(await page.evalFn(() => window.__live.typeKey('p')), ['sleeping']);
+                    const settled = await reads(page);
+                    await new Promise((done) => { setTimeout(done, 400); });
+                    assert.equal(await reads(page), settled);
+                }));
+        }
+
         for (const [name, served] of [['a DE1', []], ['a Bengle without the guided descale', ['scaleCalibration']]]) {
             test(`${name} shows no descale message, lock or name`, () =>
                 mounted(async (page) => {
                     await page.evalFn((list) => window.__live.loadCapabilities(list), served);
+                    await page.evalFn((s) => window.__live.descale(s), TANK);
                     const idle = await push(page, 'idle', 'descalePending');
                     assert.equal(idle.notice, null);
                     assert.equal(idle.disabled, 0);
@@ -598,6 +631,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     assert.equal(running.disabled, 0);
                     assert.equal(running.lock, null);
                     assert.equal(running.chip, 'descaling');
+                    assert.equal(await reads(page), 0);
                     assert.deepEqual(await sleepButton(page), { off: false, title: null, seen: ['Sleep'] });
                     assert.deepEqual(await page.evalFn(() => window.__live.typeKey('p')), ['sleeping']);
                 }));
