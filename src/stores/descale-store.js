@@ -58,7 +58,12 @@ export function createDescaleStore({
     let recordTries = 0;
     let sent = null;
     let stopMachine = null;
+    let latest = null;
 
+    const leaveEnd = () => {
+        sawSession = false;
+        patch({ ended: false });
+    };
     const patch = (next) => store.set({ ...store.get(), ...next });
 
     async function ask(id, options) {
@@ -182,6 +187,7 @@ export function createDescaleStore({
                 round += 1;
                 if (cancelNext) cancelNext();
                 cancelNext = null;
+                if (store.get().ended) leaveEnd();
             };
         },
 
@@ -191,34 +197,39 @@ export function createDescaleStore({
             recordRead = false;
             recordTries = 0;
             sent = null;
+            latest = null;
             const { machineState, substate } = store.get();
             store.set({ ...EMPTY, machineState, substate });
         },
 
         async press(command) {
             if (command.kind === COMMAND.DONE) {
-                sawSession = false;
-                return patch({ ended: false });
+                leaveEnd();
+                return store.get();
             }
-            if (store.get().sending) return store.get();
+            const { sending, status } = store.get();
+            const stops = command.kind === COMMAND.STOP;
+            if (sending && (!stops || latest.kind === COMMAND.STOP)) return store.get();
             const mine = epoch;
-            sent = null;
-            patch({ sending: true, refused: null });
+            const watched = {
+                kind: command.kind, at: Infinity, prompt: status?.prompt ?? 0, number: status?.promptNumber ?? 0,
+            };
+            latest = watched;
+            sent = watched;
+            patch({ sending: true, settling: true, refused: null });
             const result = await send(command);
             if (mine !== epoch) return store.get();
-            if (!result.ok) return patch({ sending: false, refused: REFUSAL.COMMAND });
-            const { status, owned } = store.get();
-            const adopts = command.kind === COMMAND.START || command.action === ACTION.CONTINUE;
-            if (command.action !== ACTION.CONTINUE) {
-                sent = {
-                    kind: command.kind, at: now(), prompt: status?.prompt ?? 0, number: status?.promptNumber ?? 0,
-                };
+            const adopts = result.ok && (command.kind === COMMAND.START || command.action === ACTION.CONTINUE);
+            const owned = store.get().owned || adopts;
+            if (latest !== watched) return patch({ owned });
+            if (!result.ok) {
+                sent = null;
+                return patch({ sending: false, settling: false, refused: REFUSAL.COMMAND });
             }
+            if (command.action === ACTION.CONTINUE) sent = null;
+            else watched.at = now();
             return patch({
-                sending: false,
-                owned: owned || adopts,
-                settling: sent !== null,
-                rinseAsked: command.phase === PHASE.RINSE,
+                sending: false, owned, settling: sent !== null, rinseAsked: command.phase === PHASE.RINSE,
             });
         },
     };

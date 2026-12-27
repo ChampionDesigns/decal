@@ -37,6 +37,7 @@ function bench({ status = IDLE, state = 'idle', idle = true } = {}) {
                 return world.fail ? { ok: false, status: 503 } : ok(structuredClone(world.status));
             }
             if (id === 'getMachineDescaleRecord') return world.fail ? { ok: false, status: 503 } : ok({ ...world.record });
+            if (world.hold) await world.hold;
             if (id === 'postMachineDescaleStart') return world.startAnswer;
             return world.commandAnswer;
         },
@@ -247,6 +248,61 @@ describe('the presses', () => {
         await b.store.press({ kind: COMMAND.STOP });
         assert.equal(b.name(), SCREEN.DESCALING);
         assert.equal(b.says('The machine did not accept this.'), true);
+    });
+
+    const held = async (over) => {
+        const b = bench({ status: { ...IDLE, ...over } });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(answer(ACTION.CONTINUE, 0));
+        await b.pass(1000);
+        let release;
+        b.world.hold = new Promise((done) => { release = done; });
+        return { b, release: () => { b.world.hold = null; release(); } };
+    };
+
+    test('a slow answer to an accepted confirm is no refusal, and the screen moves on in the meantime', async () => {
+        const { b, release } = await held({ step: 6, prompt: 4, promptNumber: 7, acidFlag: true });
+        const pressed = b.store.press(answer(ACTION.CONFIRM, 7));
+        b.world.status = { ...IDLE, step: 7, promptNumber: 7, acidFlag: true };
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.RINSING);
+        release();
+        await pressed;
+        b.is('waterPathRinse');
+        for (let second = 0; second < 6; second += 1) {
+            await b.pass(1000);
+            assert.equal(b.store.get().refused, null);
+        }
+    });
+
+    test('Stop goes out while another answer is late, and that answer changes nothing', async () => {
+        const { b, release } = await held({ step: 3, prompt: 2, promptNumber: 5 });
+        b.world.commandAnswer = { ok: false, status: 409 };
+        const pressed = b.store.press(answer(ACTION.ACID_IN, 5));
+        await b.store.press({ kind: COMMAND.STOP });
+        assert.equal(b.world.stops, 1);
+        release();
+        await pressed;
+        assert.equal(b.store.get().refused, null);
+        assert.equal(b.store.get().sending, false);
+    });
+
+    test('an end that was on screen is gone after the page closes, and one that was not still shows', async () => {
+        const b = bench({ status: { ...IDLE, step: 8 } });
+        const first = b.store.open();
+        await b.pass(1000);
+        first();
+        b.world.status = IDLE;
+        b.world.record = { result: 1, message: 1 };
+        const second = b.store.open();
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.ENDED);
+        second();
+        b.store.open();
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.START);
+        assert.equal(b.store.screen().last.heading, 'Descale complete');
     });
 
     test('a start that no step follows gives the session up', async () => {
