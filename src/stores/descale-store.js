@@ -4,7 +4,7 @@ import { valueOf } from './feed-store.js';
 import { freshnessOf, READING_FRESHNESS } from '../lib/feed-freshness.js';
 import {
     ACTION, COMMAND, DESCALE_STATE, PHASE, REFUSAL, descaleScreen, isAcidStep, isAfterCooldown, isBeforeAcid,
-    isDescaleOver, isDescaleState, isWaterChanged, readDescaleRecord, readDescaleStatus,
+    isAnswerFirst, isDescaleOver, isDescaleState, isWaterChanged, pauseSecondsOf, readDescaleRecord, readDescaleStatus,
 } from '../lib/descale.js';
 
 export const READ_EVERY_MS = 1000;
@@ -13,6 +13,9 @@ const START_WINDOW_MS = 10000;
 const CLOSES_WITHIN_MS = 3000;
 const RECORD_TRIES = 3;
 const SHORT_LOSS_MS = 10000;
+const STATUS_OLD_MS = 5000;
+const PAUSE_UNIT_MS = 5000;
+const PAUSE_SLACK_MS = PAUSE_UNIT_MS + READ_EVERY_MS;
 
 const EMPTY = Object.freeze({
     status: null,
@@ -32,6 +35,9 @@ const EMPTY = Object.freeze({
     ended: false,
     acidSeen: false,
     record: null,
+    fresh: false,
+    pauseLeft: null,
+    waits: false,
 });
 
 export function readingOf(state) {
@@ -78,6 +84,10 @@ export function createDescaleStore({
     let acidAsked = false;
     let endAsked = false;
     let stillSince = null;
+    let waitsFor = null;
+    let pauseEndsAt = null;
+    let cancelTick = null;
+    let cancelOld = null;
 
     const noteState = (machineState) => {
         if (machineState === null || machineState === DESCALE_STATE.COOLDOWN) restsSince = null;
@@ -91,6 +101,57 @@ export function createDescaleStore({
         if (!store.get().acidSeen && !store.get().ended) sawSession = false;
     };
     const patch = (next) => store.set({ ...store.get(), ...next });
+
+    const stopCount = () => {
+        cancelTick?.();
+        cancelOld?.();
+        cancelTick = null;
+        cancelOld = null;
+    };
+    const secondsLeft = () => (pauseEndsAt === null ? null : Math.max(0, Math.ceil((pauseEndsAt - now()) / 1000)));
+
+    function tick() {
+        cancelTick = null;
+        const pauseLeft = secondsLeft();
+        if (pauseLeft !== store.get().pauseLeft) patch({ pauseLeft });
+        countOn();
+    }
+
+    function countOn() {
+        const left = secondsLeft();
+        if (left) cancelTick = later(tick, pauseEndsAt - now() - (left - 1) * 1000);
+    }
+
+    function takePause(status) {
+        stopCount();
+        const seconds = pauseSecondsOf(status);
+        if (seconds === null) pauseEndsAt = null;
+        else {
+            const endsAt = now() + seconds * 1000;
+            if (pauseEndsAt === null || Math.abs(pauseEndsAt - endsAt) > PAUSE_SLACK_MS) pauseEndsAt = endsAt;
+        }
+        if (pages > 0) {
+            cancelOld = later(() => {
+                stopCount();
+                patch({ fresh: false });
+            }, STATUS_OLD_MS);
+            countOn();
+        }
+        return { fresh: pages > 0, pauseLeft: secondsLeft() };
+    }
+
+    function answerWait(watched) {
+        if (waitsFor !== watched) return;
+        waitsFor = null;
+        const { status, lost } = store.get();
+        const asked = status?.prompt === watched.prompt && status.promptNumber === watched.number;
+        if (sent !== watched || blocked || lost || !asked) {
+            patch({ waits: false });
+            return;
+        }
+        sent = null;
+        patch({ waits: false, settling: false, refused: REFUSAL.CONFIRM, refusedAction: watched.action });
+    }
 
     async function ask(id, options) {
         try {
@@ -128,12 +189,16 @@ export function createDescaleStore({
             || current.status.prompt !== status.prompt || current.status.step !== status.step)) {
             next.refused = null;
             next.rinseAllowed = false;
+            next.waits = false;
+            waitsFor = null;
         }
         if (sent?.kind === COMMAND.CONFIRM && !next.settling) {
             if (status.prompt === sent.prompt && status.promptNumber === sent.number) {
                 next.refused = REFUSAL.CONFIRM;
                 next.refusedAction = sent.action;
             }
+            next.waits = false;
+            waitsFor = null;
             sent = null;
         }
         if (!over) {
@@ -178,7 +243,8 @@ export function createDescaleStore({
         if (!status) {
             lostSince ??= now();
             if (now() - lostSince >= SHORT_LOSS_MS) missEnd();
-            patch({ lost: true });
+            stopCount();
+            patch({ lost: true, fresh: false });
             return;
         }
         if (lostSince !== null && now() - lostSince >= SHORT_LOSS_MS) missEnd();
@@ -201,7 +267,7 @@ export function createDescaleStore({
         const due = here && rests && !status.cause && !stopAsked && !acidAsked;
         const waits = here && !due && (rests || still);
         patch({
-            ...next, status, lost: false, ended: over && sawSession, cooled: waits && (!next.settling || cooled),
+            ...next, ...takePause(status), status, lost: false, ended: over && sawSession, cooled: waits && (!next.settling || cooled),
         });
         if (due && !endAsked) void press({ kind: COMMAND.START, phase: PHASE.ACID });
     }
@@ -239,9 +305,9 @@ export function createDescaleStore({
             leaveEnd();
             return store.get();
         }
-        const { sending, status } = store.get();
+        const { sending, status, waits } = store.get();
         const stops = command.kind === COMMAND.STOP;
-        if (blocked && !stops) return store.get();
+        if ((blocked || waits) && !stops) return store.get();
         if (sending && (!stops || latest.kind === COMMAND.STOP)) return store.get();
         if (stops) stopAsked = true;
         if (command.phase === PHASE.ACID) acidAsked = true;
@@ -252,12 +318,22 @@ export function createDescaleStore({
         };
         latest = watched;
         sent = watched;
-        patch({ sending: true, settling: true, refused: null, rinseAllowed: false });
+        const holds = command.kind === COMMAND.CONFIRM && command.action !== ACTION.CONTINUE
+            && Boolean(status) && isAnswerFirst(status);
+        if (holds) waitsFor = watched;
+        patch({ sending: true, settling: true, refused: null, rinseAllowed: false, waits: holds || waits });
         const result = await send(command);
         if (mine !== epoch) return store.get();
         if (result.ok) {
             blocked = true;
             blockedThrough = readsBegun;
+        }
+        if (waitsFor === watched) {
+            if (result.ok) later(() => answerWait(watched), REFUSED_AFTER_MS);
+            else {
+                waitsFor = null;
+                patch({ waits: false });
+            }
         }
         const adopts = result.ok && (command.kind === COMMAND.START || command.action === ACTION.CONTINUE);
         const owned = store.get().owned || adopts;
@@ -316,6 +392,9 @@ export function createDescaleStore({
                 round += 1;
                 if (cancelNext) cancelNext();
                 cancelNext = null;
+                stopCount();
+                pauseEndsAt = null;
+                patch({ fresh: false, pauseLeft: null });
                 lostSince = null;
                 recordRead = false;
                 recordTries = 0;
@@ -336,6 +415,9 @@ export function createDescaleStore({
             blocked = false;
             stopAsked = false;
             acidAsked = false;
+            waitsFor = null;
+            stopCount();
+            pauseEndsAt = null;
             const { machineState, substate } = store.get();
             restsSince = null;
             noteState(machineState);

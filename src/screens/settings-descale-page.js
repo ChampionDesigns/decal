@@ -45,6 +45,11 @@ export class SettingsDescalePage extends UiElement {
             line-height: 1.3;
         }
 
+        #descale-flow {
+            font-weight: var(--ui-weight-medium);
+            font-variant-numeric: tabular-nums;
+        }
+
         #descale-stage {
             color: var(--ui-muted);
             font-size: var(--ui-text-2xl);
@@ -155,6 +160,12 @@ export class SettingsDescalePage extends UiElement {
         return html`<p class="line">${this.#i18n.t(key, params)}</p>`;
     }
 
+    #flow({ text, note }) {
+        const t = this.#i18n.t;
+        return html`<p id="descale-flow">${t(text.key, text.params)}</p>
+            ${note ? html`<p id="descale-flow-note">${t(note.key)}</p>` : nothing}`;
+    }
+
     #last(last) {
         const t = this.#i18n.t;
         const result = [last.heading, last.text].filter(Boolean).map((key) => t(key)).join(' · ');
@@ -167,27 +178,32 @@ export class SettingsDescalePage extends UiElement {
         const screen = this.store.screen();
         const ask = this._ask?.ask ?? null;
         return html`
-            <section id="descale" class="lines" data-screen=${screen.name} aria-live="polite">
-                ${screen.stage === null
-                    ? nothing
-                    : html`<p id="descale-stage">${t('Step {n} of 7', { n: screen.stage })}</p>`}
-                ${screen.heading
-                    ? html`<h3 id="descale-heading">${t(screen.heading.key, screen.heading.params)}</h3>`
-                    : nothing}
-                ${screen.lost
-                    ? html`<p id="descale-lost" role="alert">${t('The connection to the machine is lost.')}</p>`
-                    : nothing}
-                ${screen.alerts.map(({ key, params }) => html`<p class="line alert" role="alert">${t(key, params)}</p>`)}
-                ${screen.cause ? this.#line(screen.cause) : nothing}
-                ${screen.before.map((entry) => this.#line(entry))}
-                ${screen.steps.length === 0
-                    ? nothing
-                    : html`<ol>${screen.steps.map(({ key, params }) => html`<li>${t(key, params)}</li>`)}</ol>`}
-                ${screen.after.map((entry) => this.#line(entry))}
-                ${screen.needs
-                    ? html`<p>${t('You need:')}</p>
-                        <ul>${screen.needs.map(({ key, params }) => html`<li>${t(key, params)}</li>`)}</ul>`
-                    : nothing}
+            <section id="descale" class="lines" data-screen=${screen.name}>
+                <div class="lines" aria-live="polite">
+                    ${screen.stage === null
+                        ? nothing
+                        : html`<p id="descale-stage">${t('Step {n} of 7', { n: screen.stage })}</p>`}
+                    ${screen.heading
+                        ? html`<h3 id="descale-heading">${t(screen.heading.key, screen.heading.params)}</h3>`
+                        : nothing}
+                </div>
+                ${screen.flow ? this.#flow(screen.flow) : nothing}
+                <div class="lines" aria-live="polite">
+                    ${screen.lost
+                        ? html`<p id="descale-lost" role="alert">${t('The connection to the machine is lost.')}</p>`
+                        : nothing}
+                    ${screen.alerts.map(({ key, params }) => html`<p class="line alert" role="alert">${t(key, params)}</p>`)}
+                    ${screen.cause ? this.#line(screen.cause) : nothing}
+                    ${screen.before.map((entry) => this.#line(entry))}
+                    ${screen.steps.length === 0
+                        ? nothing
+                        : html`<ol>${screen.steps.map(({ key, params }) => html`<li>${t(key, params)}</li>`)}</ol>`}
+                    ${screen.after.map((entry) => this.#line(entry))}
+                    ${screen.needs
+                        ? html`<p>${t('You need:')}</p>
+                            <ul>${screen.needs.map(({ key, params }) => html`<li>${t(key, params)}</li>`)}</ul>`
+                        : nothing}
+                </div>
             </section>
             ${screen.progress === null ? nothing : html`<ui-progress-track
                 id="descale-progress"
@@ -201,6 +217,7 @@ export class SettingsDescalePage extends UiElement {
                     tall
                     id=${`descale-${button.id}`}
                     variant=${VARIANT[button.kind] ?? nothing}
+                    ?disabled=${button.waits}
                     @click=${() => this.#onPress(button)}
                 ><span class="press">${t(button.label)}</span></ui-button>`)}</div>`}
             ${screen.last ? this.#last(screen.last) : nothing}
