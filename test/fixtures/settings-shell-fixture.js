@@ -209,6 +209,7 @@ const publishMachineFeed = () => {
 const DESCALE_SPEED = 10;
 let descale = null;
 const descaleMachine = createDescaleMachine({
+    now: () => performance.now() * DESCALE_SPEED,
     publish: (state, substate) => {
         if (!descale) return;
         SERVER.machineFrame = state;
