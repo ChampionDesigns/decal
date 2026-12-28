@@ -501,7 +501,7 @@ describe('the presses', () => {
     });
 
     test('a second tap after the answer sends nothing until the next status', async () => {
-        const fresh = { ...IDLE, step: 6, prompt: 4, promptNumber: 7, acidFlag: true };
+        const fresh = { ...IDLE, step: 3, prompt: 2, promptNumber: 7, acidFlag: true };
         for (const [status, first, second] of [
             [fresh, answer(ACTION.CONFIRM, 7), answer(ACTION.CONFIRM, 7)],
             [IDLE, START, START],
@@ -520,7 +520,7 @@ describe('the presses', () => {
     });
 
     test('a status read that began before the answer does not open the button', async () => {
-        const b = await ownedAt({ ...IDLE, step: 6, prompt: 4, promptNumber: 7, acidFlag: true });
+        const b = await ownedAt({ ...IDLE, step: 3, prompt: 2, promptNumber: 7, acidFlag: true });
         let release;
         b.world.holdRead = new Promise((done) => { release = done; });
         await b.pass(1000);
@@ -1125,5 +1125,271 @@ describe('the start of the acid step after the cool-down', () => {
         await b.pass(100);
         assert.equal(b.name(), SCREEN.ACID_IN);
         assert.equal(b.says(NOT_ACCEPTED), false);
+    });
+});
+
+describe('a press at a prompt whose refusals count', () => {
+    const WAITING = [
+        [{ step: 6, prompt: 4, acidFlag: true }, 'waterPathRinse'],
+        [{ step: 8, prompt: 5, acidFlag: true }, 'waterPathRinse'],
+        ...[2, 4, 7].map((step) => [{ step, prompt: 8, acidFlag: step > 2 }, 'needsWater']),
+    ];
+    const at = async ([over, state], more = {}) => {
+        const b = bench({ status: { ...IDLE, promptNumber: 7, ...over, ...more }, state });
+        b.store.open();
+        await b.pass(0);
+        await b.store.press(answer(ACTION.CONTINUE, 0));
+        await b.pass(1000);
+        b.calls.length = 0;
+        return b;
+    };
+    const press = (b) => b.store.press(answer(ACTION.CONFIRM, b.store.get().status.promptNumber));
+    const main = (b) => b.store.screen().buttons[0];
+
+    for (const place of WAITING) {
+        const name = `prompt ${place[0].prompt} at step ${place[0].step}`;
+
+        test(`${name} takes one press for each answer that shows`, async () => {
+            for (const offset of [0, 300, 900]) {
+                const b = await at(place, { cause: 5 });
+                await b.pass(offset);
+                let shown = 0;
+                for (let count = 1; count <= 6; count += 1) {
+                    const { refused } = b.store.get();
+                    const before = b.writes().length;
+                    await press(b);
+                    const went = b.writes().length - before;
+                    if (went) assert.equal(refused === REFUSAL.CONFIRM, before > 0, `offset ${offset}, press ${count}`);
+                    shown += went;
+                    await b.pass(1500);
+                }
+                assert.equal(shown, 3, `offset ${offset}`);
+            }
+        });
+
+        test(`${name} opens its button 3 s after the press, with the answer`, async () => {
+            const b = await at(place, { cause: 5 });
+            await b.pass(300);
+            assert.equal(main(b).waits, false);
+            await press(b);
+            assert.equal(main(b).waits, true);
+            await b.pass(REFUSED_AFTER_MS - 1);
+            assert.equal(main(b).waits, true);
+            assert.equal(b.store.get().refused, null);
+            await b.pass(1);
+            assert.equal(main(b).waits, false);
+            assert.equal(b.store.get().refused, REFUSAL.CONFIRM);
+        });
+
+        test(`${name} waits for the time and never for the water tank`, async () => {
+            for (const cause of [0, 4, 5, 29]) {
+                const b = await at(place, { cause });
+                for (let count = 1; count <= 3; count += 1) {
+                    assert.equal(main(b).waits, false, `cause ${cause}`);
+                    await press(b);
+                    assert.equal(b.writes().length, count, `cause ${cause}`);
+                    await b.pass(REFUSED_AFTER_MS);
+                }
+            }
+        });
+
+        test(`${name} never holds its stop`, async () => {
+            const b = await at(place);
+            await press(b);
+            for (const button of b.store.screen().buttons.slice(1)) assert.equal(button.waits, false);
+            await b.pass(1500);
+            await b.store.press({ kind: COMMAND.STOP });
+            assert.equal(b.world.stops, 1);
+        });
+    }
+
+    test('the next prompt takes a press at once', async () => {
+        const b = await at(WAITING[0]);
+        await press(b);
+        b.world.status = { ...IDLE, step: 7, prompt: 8, promptNumber: 8, acidFlag: true };
+        await b.pass(1000);
+        assert.equal(main(b).waits, false);
+        await press(b);
+        assert.equal(b.writes().length, 2);
+        await b.pass(REFUSED_AFTER_MS - 1000);
+        assert.equal(main(b).waits, true, 'the time of the first press does not open the second one');
+        assert.equal(b.store.get().refused, null);
+    });
+
+    test('a request that the app refuses opens the button at once', async () => {
+        const b = await at(WAITING[0]);
+        b.world.commandAnswer = { ok: false, status: 409 };
+        await press(b);
+        assert.equal(main(b).waits, false);
+        assert.equal(b.store.get().refused, REFUSAL.COMMAND);
+        await press(b);
+        assert.equal(b.writes().length, 2);
+    });
+
+    test('a loss of the connection claims no refusal, and the next read gives the answer', async () => {
+        const b = await at(WAITING[0], { cause: 5 });
+        await press(b);
+        await b.pass(1000);
+        b.world.fail = true;
+        await b.pass(3000);
+        assert.equal(b.store.get().refused, null);
+        assert.equal(main(b).waits, false);
+        b.world.fail = false;
+        await b.pass(1000);
+        assert.equal(b.store.get().refused, REFUSAL.CONFIRM);
+    });
+
+    test('another machine does not wait for the press of the first one', async () => {
+        const b = await at(WAITING[0]);
+        await press(b);
+        b.store.forget();
+        await b.pass(1000);
+        assert.equal(b.store.get().waits, false);
+        await b.pass(REFUSED_AFTER_MS);
+        assert.equal(b.store.get().refused, null);
+    });
+});
+
+describe('the time left of a planned pause', () => {
+    const PUMPS = {
+        ...IDLE, step: 7, acidFlag: true, passes: 1, exposure: 1, plannedPause: false, plannedPauseSeconds: null,
+    };
+    const rounded = (ms) => Math.ceil(ms / 5000) * 5;
+    const soaking = async (status = PUMPS, state = 'waterPathRinse') => {
+        const b = bench({ status, state });
+        const close = b.store.open();
+        await b.pass(0);
+        await b.store.press(answer(ACTION.CONTINUE, 0));
+        await b.pass(1000);
+        return { b, close };
+    };
+    const time = (b) => b.store.screen().flow?.text.params?.time ?? null;
+    const word = (b) => b.store.screen().flow?.text.key ?? null;
+    const toSeconds = (text) => Number(text.split(':')[0]) * 60 + Number(text.split(':')[1]);
+
+    test('it counts each second down, and the reads never move it up or skip', async () => {
+        for (const late of [0, 1, 1700, 3400, 4999]) {
+            const { b } = await soaking();
+            let left = 120000 - late;
+            const pause = () => {
+                b.world.status = left > 0
+                    ? { ...PUMPS, plannedPause: true, plannedPauseSeconds: rounded(left) } : PUMPS;
+            };
+            pause();
+            await b.pass(1000);
+            left -= 1000;
+            let last = toSeconds(time(b));
+            while (left > 1000) {
+                pause();
+                await b.pass(1000);
+                left -= 1000;
+                const now = toSeconds(time(b));
+                assert.equal(last - now, 1, `late ${late}, ${left} ms left`);
+                assert.ok(now * 1000 >= left - 1000 && now * 1000 <= left + 6000, `late ${late}: ${now} s for ${left} ms`);
+                last = now;
+            }
+        }
+    });
+
+    test('it counts between two reads, stays at 0:00, and a read corrects it', async () => {
+        const { b } = await soaking();
+        b.world.status = { ...PUMPS, plannedPause: true, plannedPauseSeconds: 5 };
+        await b.pass(1000);
+        let release;
+        b.world.holdRead = new Promise((done) => { release = done; });
+        assert.equal(time(b), '0:05');
+        await b.pass(3000);
+        assert.equal(time(b), '0:02');
+        b.world.status = { ...PUMPS, plannedPause: true, plannedPauseSeconds: 60 };
+        b.world.holdRead = null;
+        release();
+        await b.pass(0);
+        assert.equal(time(b), '1:00');
+    });
+
+    test('it does not go below 0:00', async () => {
+        const { b } = await soaking();
+        b.world.status = { ...PUMPS, plannedPause: true, plannedPauseSeconds: 5 };
+        await b.pass(1000);
+        for (const wanted of ['0:04', '0:03', '0:02', '0:01', '0:00', '0:00']) {
+            await b.pass(1000);
+            assert.equal(time(b), wanted);
+        }
+    });
+
+    test('the soak that comes a second time starts at its full time', async () => {
+        const { b } = await soaking();
+        const soak = { ...PUMPS, plannedPause: true, plannedPauseSeconds: 600 };
+        for (const between of [
+            { ...PUMPS }, { ...PUMPS, prompt: 8, promptNumber: 4 }, { ...soak, plannedPauseSeconds: null },
+        ]) {
+            b.world.status = soak;
+            await b.pass(1000);
+            assert.equal(time(b), '10:00');
+            await b.pass(4000);
+            assert.equal(time(b), '9:56');
+            b.world.status = between;
+            await b.pass(1000);
+            assert.equal(time(b), null);
+        }
+    });
+
+    test('a pause with no time says Paused, and the pump that starts again says Pumping', async () => {
+        const { b } = await soaking();
+        assert.equal(word(b), 'Pumping');
+        b.world.status = { ...PUMPS, plannedPause: true };
+        await b.pass(1000);
+        assert.equal(word(b), 'Paused');
+        b.world.status = PUMPS;
+        await b.pass(1000);
+        assert.equal(word(b), 'Pumping');
+    });
+
+    test('a lost connection and an old status take the line away', async () => {
+        const { b } = await soaking();
+        b.world.fail = true;
+        await b.pass(1000);
+        assert.equal(word(b), null);
+        b.world.fail = false;
+        await b.pass(1000);
+        assert.equal(word(b), 'Pumping');
+        b.world.holdRead = new Promise(() => {});
+        await b.pass(4000);
+        assert.equal(word(b), 'Pumping');
+        await b.pass(3000);
+        assert.equal(word(b), null);
+        assert.equal(b.store.get().lost, false);
+    });
+
+    test('a page that opens again says nothing before its first read', async () => {
+        const { b, close } = await soaking({ ...PUMPS, plannedPause: true, plannedPauseSeconds: 300 });
+        assert.equal(time(b), '4:59');
+        close();
+        assert.equal(b.timers(), 0);
+        await b.pass(60000);
+        let release;
+        b.world.holdRead = new Promise((done) => { release = done; });
+        b.store.open();
+        await b.pass(500);
+        assert.equal(word(b), null);
+        b.world.holdRead = null;
+        release();
+        await b.pass(0);
+        assert.equal(time(b), '5:00');
+    });
+
+    test('another machine starts with no time', async () => {
+        const { b } = await soaking({ ...PUMPS, plannedPause: true, plannedPauseSeconds: 300 });
+        b.store.forget();
+        assert.equal(b.store.get().pauseLeft, null);
+        assert.equal(b.store.screen().flow, null);
+    });
+
+    test('a machine that does not report its pauses has no line and no countdown', async () => {
+        const { plannedPause: _, plannedPauseSeconds: __, ...older } = PUMPS;
+        const { b } = await soaking(older);
+        await b.pass(5000);
+        assert.equal(b.name(), SCREEN.RINSING);
+        assert.equal(b.store.screen().flow, null);
     });
 });

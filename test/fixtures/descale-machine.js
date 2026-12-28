@@ -7,7 +7,7 @@ const PROMPT = Object.freeze({
 const REST = Object.freeze({
     step: 0, prompt: 0, promptNumber: 0, mode: 0, passes: 0, acidFlag: false, exposure: 0, heatersLocked: false,
     recommendedLevel: 0, cause: 0, minutesLeft: null, progress: null, flowReference: null, flowFirst: null,
-    flowLast: null, lastFlow: null,
+    flowLast: null, lastFlow: null, plannedPause: false, plannedPauseSeconds: null,
 });
 const NO_RECORD = Object.freeze({
     result: 0, mode: null, passes: null, step: null, cause: null, exposure: null, acidMinutes: null, acidVolume: null,
@@ -27,14 +27,20 @@ const START_STATES = Object.freeze({
     cooldown: ['idle'], acid: ['idle', 'needsWater'], rinse: ['idle', 'needsWater', 'busy'],
 });
 
+const PAUSE_UNIT_MS = 5000;
+
 const answer = (status, data) => ({ ok: status < 400, status, data });
 const isByte = (value) => Number.isInteger(value) && value >= 0 && value <= 255;
 
-export function createDescaleMachine({ publish }) {
+export function createDescaleMachine({ publish, now = () => 0 }) {
     let status;
     let record;
     let refusals;
     let refuseNext;
+    let refuseCause;
+    let causeBefore;
+    let pauseEndsAt;
+    let reportsPauses;
     let acidFailure;
     let plan;
     let log;
@@ -58,6 +64,7 @@ export function createDescaleMachine({ publish }) {
         return lastNumber;
     };
     const go = (next, state) => {
+        pauseEndsAt = null;
         status = { ...status, prompt: 0, promptNumber: 0, progress: null, minutesLeft: null, ...next };
         show(state);
     };
@@ -72,11 +79,30 @@ export function createDescaleMachine({ publish }) {
         show('idle');
     };
 
+    const runningState = () => {
+        if (status.step <= 2) return 'cooldown';
+        return status.step <= 5 ? 'descaling' : 'waterPathRinse';
+    };
+    const served = () => {
+        const { plannedPause: _, plannedPauseSeconds: __, ...older } = status;
+        const all = { ...older, heatersLocked: active() };
+        if (!reportsPauses) return all;
+        const units = pauseEndsAt === null ? 0 : Math.ceil((pauseEndsAt - now()) / PAUSE_UNIT_MS);
+        const timed = Number.isFinite(units) && units > 0;
+        return {
+            ...all, plannedPause: timed || units === Infinity, plannedPauseSeconds: timed ? units * (PAUSE_UNIT_MS / 1000) : null,
+        };
+    };
+
     function reset() {
         status = { ...REST };
         record = { ...NO_RECORD };
         refusals = 0;
         refuseNext = 0;
+        refuseCause = 5;
+        causeBefore = 0;
+        pauseEndsAt = null;
+        reportsPauses = true;
         acidFailure = null;
         plan = NORMAL;
         lastNumber = 0;
@@ -131,11 +157,12 @@ export function createDescaleMachine({ publish }) {
         if (status.prompt === 0 || promptNumber !== status.promptNumber) return done;
         if (refuseNext > 0 && action === ACTION.CONFIRM) {
             refuseNext -= 1;
+            status = { ...status, cause: refuseCause };
+            if (status.prompt === PROMPT.TANK) return done;
             refusals += 1;
-            status = { ...status, cause: 5 };
             if (refusals === 3) {
                 failedRinses = 2;
-                ask(PROMPT.FAILED, { step: HOLD, cause: 29, recommendedLevel: 2 }, 'waterPathRinse');
+                ask(PROMPT.FAILED, { step: HOLD, recommendedLevel: 2 }, 'waterPathRinse');
             }
             return done;
         }
@@ -153,6 +180,7 @@ export function createDescaleMachine({ publish }) {
                 else go({ step: 7, cause: 0, progress: 70 }, 'waterPathRinse');
                 break;
             case `${PROMPT.FINAL}:${ACTION.CONFIRM}`: go({ step: 8, cause: 0, progress: 90 }, 'waterPathRinse'); break;
+            case `${PROMPT.TANK}:${ACTION.CONFIRM}`: go({ cause: causeBefore }, runningState()); break;
             case `${PROMPT.FAILED}:${ACTION.CONFIRM}`:
                 if (status.step === HOLD && !rinseAllowed) break;
                 rinseAllowed = false;
@@ -173,7 +201,16 @@ export function createDescaleMachine({ publish }) {
         reset,
         log: () => JSON.parse(JSON.stringify(log)),
         plan(next) { plan = { ...NORMAL, ...next }; },
-        refuse(times) { refusals = 0; refuseNext = times; },
+        refuse(times, cause = 5) {
+            refusals = 0;
+            refuseNext = times;
+            refuseCause = cause;
+        },
+        pause(seconds) {
+            if (seconds === null) pauseEndsAt = null;
+            else pauseEndsAt = seconds === 'open' ? Infinity : now() + seconds * 1000;
+        },
+        olderApp() { reportsPauses = false; },
         failAcidStart(cause) { acidFailure = cause; },
         failCooldown(cause) {
             status = { ...REST, cause };
@@ -185,7 +222,10 @@ export function createDescaleMachine({ publish }) {
             status = { ...status, ...next };
             show(state, substate);
         },
-        tankOut() { ask(PROMPT.TANK, {}, 'needsWater'); },
+        tankOut() {
+            causeBefore = status.cause;
+            ask(PROMPT.TANK, {}, 'needsWater');
+        },
         stop() {
             log.stops += 1;
             if (status.step === 7) {
@@ -215,7 +255,7 @@ export function createDescaleMachine({ publish }) {
             if (id === 'getMachineDescaleRecord') log.recordReads += 1;
             if (down) return { ok: false, status: null };
             switch (id) {
-                case 'getMachineDescale': return answer(200, { ...status, heatersLocked: active() });
+                case 'getMachineDescale': return answer(200, served());
                 case 'getMachineDescaleRecord': return answer(200, { ...record });
                 case 'postMachineDescaleStart': return start(body.phase);
                 case 'postMachineDescaleCommand': return command(body);
