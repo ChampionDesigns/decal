@@ -509,7 +509,10 @@ function promptScreen(status) {
         }
         case PROMPT.CLEAR_WARNING:
             return screen(SCREEN.CLEAR_WARNING, 'Unlock without a rinse?', {
-                before: ['Acid can dry in a hot heater and block it.', 'Do not drink the first water.'],
+                before: [
+                    'Acid can dry in a hot heater and block it.', 'Do not drink the first water.',
+                    'Put a jug under the steam wand.',
+                ],
                 after: ['Warning: After you press Unlock, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.'],
                 buttons: [
                     main('back', 'Go back'),
@@ -577,7 +580,7 @@ function endedScreen(status, acidSeen, record) {
     const done = [button('done', 'Done', { kind: COMMAND.DONE }, BUTTON.MAIN)];
     if (!acidSeen) {
         return screen(SCREEN.ENDED, 'The descale ended', {
-            cause: status.cause, before: ['No acid went into the machine.'], buttons: done,
+            cause: status.cause, before: ['No acid went into the machine.', HEATS], buttons: done,
         });
     }
     const words = recordWords(record);

@@ -158,7 +158,10 @@ const PROMPTS = [
     }]),
     ['the unlock question', { step: 10, prompt: 7, acidFlag: true }, {
         name: SCREEN.CLEAR_WARNING, stage: null, heading: 'Unlock without a rinse?',
-        before: ['Acid can dry in a hot heater and block it.', 'Do not drink the first water.'],
+        before: [
+            'Acid can dry in a hot heater and block it.', 'Do not drink the first water.',
+            'Put a jug under the steam wand.',
+        ],
         after: [HEATS_UP.replace('Finish', 'Unlock')],
         buttons: [['Go back', confirm(1)], ['Unlock', confirm(6)]],
     }],
@@ -652,7 +655,7 @@ describe('the record', () => {
         const got = words(screenOf({ cause: 31 }, { ended: true, acidSeen: false, record: record({ message: 1 }) }));
         assert.equal(got.heading, 'The descale ended');
         assert.equal(got.cause, CAUSE_WORDS[31]);
-        assert.deepEqual(got.before, ['No acid went into the machine.']);
+        assert.deepEqual(got.before, ['No acid went into the machine.', HEATS]);
     });
     test('an end without a readable record is still an end, and claims nothing about acid', () => {
         const got = words(screenOf({}, { ended: true, acidSeen: true, record: null }));
