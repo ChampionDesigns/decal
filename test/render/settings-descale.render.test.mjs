@@ -627,8 +627,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await tankAt(1, TANK_READY, 'tank-fresh-1');
             assert.deepEqual(await page.evalFn(() => {
                 const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
-                return ['text', 'level', 'minimum'].map((id) => root.getElementById(`descale-tank-${id}`).closest('[aria-live]') !== null);
-            }), [true, false, false]);
+                return ['text', 'level', 'minimum'].map((id) => root.getElementById(`descale-tank-${id}`).closest('[aria-live]').getAttribute('aria-live'));
+            }), ['polite', 'off', 'off']);
         });
 
         test('the mark stands at the minimum and the fill ends at the level, in the unit of the user', async () => {
@@ -675,6 +675,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await answerDialog('cancel');
             assert.equal(await sent(), 0);
             await press('not-seen');
+            await tankAt(5, 'Add water to the water tank.');
+            assert.equal((await view()).ask?.question, 'Is the water tank in the machine?');
+            await tankAt(3, TANK_OUT);
             await answerDialog('confirm');
             const failed = await on('rinse-failed', 'tank-not-seen');
             assert.equal(failed.heading, "The machine can't continue yet");

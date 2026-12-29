@@ -1445,6 +1445,18 @@ describe('the water tank at an open prompt', () => {
         }
     });
 
+    test('the way out stays while the user takes the water tank out and puts it back', async () => {
+        const b = await at({ tankCheck: 5 });
+        await b.pass(LONG_WAIT);
+        const seen = [Boolean(link(b))];
+        for (const tankCheck of [3, 4, 5, 1]) {
+            b.world.status = { ...FRESH, tankCheck };
+            await b.pass(1000);
+            seen.push(Boolean(link(b)));
+        }
+        assert.deepEqual(seen, [true, true, true, true, false]);
+    });
+
     test('a value that changes, another prompt and a page that opens again start the 60 s again', async () => {
         const waits = async (b) => {
             assert.equal(link(b), undefined);
@@ -1453,10 +1465,13 @@ describe('the water tank at an open prompt', () => {
             await b.pass(1000);
             assert.ok(link(b));
         };
-        for (const next of [{ tankCheck: 5 }, { step: 8, prompt: 5, promptNumber: 8, tankCheck: 3 }]) {
+        for (const [before, next] of [
+            [LONG_WAIT - 2000, { tankCheck: 5 }],
+            [LONG_WAIT, { step: 8, prompt: 5, promptNumber: 8, tankCheck: 3 }],
+        ]) {
             const b = await at({ tankCheck: 3 });
-            await b.pass(LONG_WAIT);
-            assert.ok(link(b));
+            await b.pass(before);
+            assert.equal(Boolean(link(b)), before === LONG_WAIT);
             b.world.status = { ...FRESH, ...next };
             await b.pass(1000);
             await waits(b);

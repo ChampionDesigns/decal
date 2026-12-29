@@ -89,7 +89,7 @@ const STAGE = Object.freeze({
     PLAIN_WATER: 1, COOLING: 2, ACID_IN: 3, DESCALING: 4, FRESH_WATER: 5, RINSING: 6, FINAL_WATER: 7,
 });
 
-const CAUSE = Object.freeze({ TOO_HOT: 2, NO_TANK: 4, LOW_LEVEL: 5 });
+const CAUSE = Object.freeze({ TOO_HOT: 2, NO_TANK: 4, LOW_LEVEL: 5, NO_TEMPERATURE: 23 });
 const CANNOT_GO_ON = new Set([CAUSE.NO_TANK, CAUSE.LOW_LEVEL, 6, 7, 8]);
 const TANK = Object.freeze({ READY: 1, TAKE_OUT: 2, OUT: 3, READS: 4, LOW: 5, NOT_FULL: 6 });
 const TANK_BLOCKS = new Set([TANK.TAKE_OUT, TANK.OUT, TANK.READS, TANK.LOW]);
@@ -492,7 +492,9 @@ function promptScreen(status) {
         case PROMPT.RINSE_FAILED: {
             const level = LEVEL_WORDS[status.recommendedLevel];
             const extra = status.recommendedLevel === LEVEL.SUPPORT && status.step === STEP.HOLD;
-            const heading = CANNOT_GO_ON.has(status.cause) ? "The machine can't continue yet" : 'The rinse did not finish';
+            const waits = CANNOT_GO_ON.has(status.cause)
+                || (status.cause === CAUSE.NO_TEMPERATURE && status.step !== STEP.HOLD);
+            const heading = waits ? "The machine can't continue yet" : 'The rinse did not finish';
             return screen(SCREEN.RINSE_FAILED, heading, {
                 cause: status.cause,
                 before: ['Acid can still be in the machine.', ...(level ? [level] : [])],

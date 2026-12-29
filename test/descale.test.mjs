@@ -143,6 +143,16 @@ const PROMPTS = [
         before: ['Acid can still be in the machine.'],
         buttons: [['Try again', confirm(1)], ['Unlock without a rinse', confirm(5)]],
     }])),
+    ...[
+        [6, 23, "The machine can't continue yet"], [8, 23, "The machine can't continue yet"],
+        [10, 23, 'The rinse did not finish'], [10, 24, 'The rinse did not finish'],
+    ].map(([step, cause, heading]) => [`the failed rinse at step ${step} with cause ${cause}`, {
+        step, prompt: 6, acidFlag: true, cause,
+    }, {
+        name: SCREEN.RINSE_FAILED, stage: null, heading, cause: CAUSE_WORDS[cause],
+        before: ['Acid can still be in the machine.'],
+        buttons: [['Try again', confirm(1)], ['Unlock without a rinse', confirm(5)]],
+    }]),
     ['the unlock question', { step: 10, prompt: 7, acidFlag: true }, {
         name: SCREEN.CLEAR_WARNING, stage: null, heading: 'Unlock without a rinse?',
         before: ['Acid can dry in a hot heater and block it.', 'Do not drink the first water.'],

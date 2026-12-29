@@ -172,10 +172,10 @@ export function createDescaleStore({
     function isTankStuck(status) {
         const { prompt, promptNumber, tankCheck } = status;
         if (!prompt || !isTankMissing(status)) tankSince = null;
-        else if (tankSince?.number !== promptNumber || tankSince.value !== tankCheck) {
-            tankSince = { number: promptNumber, value: tankCheck, at: now() };
-        }
-        return tankSince !== null && now() - tankSince.at >= TANK_STUCK_MS;
+        else if (tankSince?.number !== promptNumber || (tankSince.value !== tankCheck && !tankSince.stuck)) {
+            tankSince = { number: promptNumber, value: tankCheck, at: now(), stuck: false };
+        } else if (now() - tankSince.at >= TANK_STUCK_MS) tankSince.stuck = true;
+        return tankSince !== null && tankSince.stuck;
     }
 
     async function takeTankUnit() {

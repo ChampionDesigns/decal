@@ -265,8 +265,8 @@ export class SettingsDescalePage extends UiElement {
         const t = this.#i18n.t;
         const at = `--_ui-descale-at: ${mark * 100}%`;
         return html`<div id="descale-tank" data-state=${state ?? nothing}>
-            <p id="descale-tank-text" aria-live="polite">${t(text.key)}</p>
-            ${state === null ? nothing : html`<div id="descale-tank-bar">
+            <p id="descale-tank-text">${t(text.key)}</p>
+            ${state === null ? nothing : html`<div id="descale-tank-bar" aria-live="off">
                 <div class="scale">
                     <ui-progress-track
                         .value=${fill}
@@ -319,11 +319,9 @@ export class SettingsDescalePage extends UiElement {
                         ? html`<p>${t('You need:')}</p>
                             <ul>${screen.needs.map(({ key, params }) => html`<li>${t(key, params)}</li>`)}</ul>`
                         : nothing}
+                    ${screen.tank ? this.#tank(screen.tank) : nothing}
+                    ${screen.after.map((entry) => this.#line(entry))}
                 </div>
-                ${screen.tank ? this.#tank(screen.tank) : nothing}
-                ${screen.after.length === 0
-                    ? nothing
-                    : html`<div class="lines" aria-live="polite">${screen.after.map((entry) => this.#line(entry))}</div>`}
             </section>
             ${screen.progress === null ? nothing : html`<ui-progress-track
                 id="descale-progress"
