@@ -113,15 +113,18 @@ const PROMPTS = [
         ],
         buttons: [['Start the rinse', confirm(1)]],
     }],
-    ['fresh water before any acid', { step: 6, prompt: 4, acidFlag: true, exposure: 0, cause: 31 }, {
+    ...[null, 1].map((tankCheck) => [`fresh water before any acid with the tank state ${tankCheck}`, {
+        step: 6, prompt: 4, acidFlag: true, exposure: 0, cause: 31, tankCheck,
+    }, {
         name: SCREEN.FRESH_WATER, stage: null, heading: 'Fill the water tank with fresh water', cause: CAUSE_WORDS[31],
         before: ['No acid went into the machine. It needs no rinse.'],
         steps: [
             'Remove and empty the jug and the drip tray.', 'Take the water tank out and rinse it.',
-            TO_THE_TOP, 'Put the drip tray back.',
+            TO_THE_TOP, 'Put the drip tray back. Put a jug under the steam wand.',
         ],
+        after: [HEATS_UP],
         buttons: [['Finish', confirm(1)]],
-    }],
+    }]),
     ['the last water', { step: 8, prompt: 5, acidFlag: true }, {
         name: SCREEN.FINAL_WATER, stage: 7, heading: 'Change the water',
         steps: [
@@ -156,6 +159,7 @@ const PROMPTS = [
     ['the unlock question', { step: 10, prompt: 7, acidFlag: true }, {
         name: SCREEN.CLEAR_WARNING, stage: null, heading: 'Unlock without a rinse?',
         before: ['Acid can dry in a hot heater and block it.', 'Do not drink the first water.'],
+        after: [HEATS_UP.replace('Finish', 'Unlock')],
         buttons: [['Go back', confirm(1)], ['Unlock', confirm(6)]],
     }],
     ...[1, 2].map((step) => [`the tank at step ${step}`, { step, prompt: 8 }, {
@@ -624,7 +628,6 @@ describe('refusals', () => {
 
 describe('the record', () => {
     const record = (over) => readDescaleRecord({ result: 1, message: 0, ...over });
-    const READY = 'The machine is ready.';
     const HEATS = 'The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.';
     const LEFT = 'Some limescale is left. Contact support.';
     const UNLOCKED = 'Do not drink the first water.';
@@ -633,8 +636,8 @@ describe('the record', () => {
         [{ message: 1 }, 'Descale complete', [HEATS, 'Water flows better now.'], 'Water flows better now.'],
         [{ message: 2 }, 'Descale complete', [HEATS, 'Water flows normally.'], 'Water flows normally.'],
         [{ message: 3 }, 'Descale complete', [HEATS, LEFT], LEFT],
-        [{ result: 2, message: 3 }, 'The descale ended', [READY], null],
-        [{ result: 3 }, 'The machine is unlocked', [UNLOCKED], UNLOCKED],
+        [{ result: 2, message: 3 }, 'The descale ended', [HEATS], null],
+        [{ result: 3 }, 'The machine is unlocked', [HEATS, UNLOCKED], UNLOCKED],
         [{ result: 9 }, 'The descale ended', [], null],
     ]) {
         test(`${JSON.stringify(over)} reads ${heading}`, () => {

@@ -327,12 +327,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await answerDialog('confirm');
             const fresh = await on('fresh-water', 'fresh-water-no-acid');
             assert.deepEqual(fresh.lines,
-                ['You stopped the descale.', 'No acid went into the machine. It needs no rinse.']);
+                ['You stopped the descale.', 'No acid went into the machine. It needs no rinse.', HEATS_UP]);
             assert.deepEqual(fresh.buttons, ['Finish']);
             await press('fresh-in');
             const ended = await on('ended', 'ended-no-acid');
             assert.equal(ended.heading, 'The descale ended');
-            assert.deepEqual(ended.lines, ['The machine is ready.']);
+            assert.deepEqual(ended.lines, [HEATS]);
         });
 
         test('Cooling down goes to the acid with no screen between them', async () => {
@@ -410,13 +410,17 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 ['Try again', 'Unlock without a rinse', 'Extra rinse from support']);
             assert.equal((await machine('log')).commands.filter((sent) => sent.action === 1).length, 4);
             await press('clear');
-            assert.deepEqual((await on('clear-warning')).buttons, ['Go back', 'Unlock']);
+            const warning = await on('clear-warning', 'clear-warning');
+            assert.deepEqual(warning.buttons, ['Go back', 'Unlock']);
+            assert.equal(warning.lines.at(-1), HEATS_UP.replace('Finish', 'Unlock'));
             await press('back');
             await on('rinse-failed');
             await press('clear');
             await on('clear-warning');
             await press('clear-confirmed');
-            assert.equal((await on('ended', 'ended-unlocked')).heading, 'The machine is unlocked');
+            const unlocked = await on('ended', 'ended-unlocked');
+            assert.equal(unlocked.heading, 'The machine is unlocked');
+            assert.deepEqual(unlocked.lines, [HEATS, 'Do not drink the first water.']);
         });
 
         test('a reload in the middle offers Continue on this tablet, and sends nothing before that', async () => {
@@ -446,7 +450,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
             ]);
             assert.deepEqual(unfinished.buttons, ['Continue']);
             await press('rinse');
-            assert.deepEqual((await on('fresh-water', 'fresh-water-no-acid')).buttons, ['Finish']);
+            const fresh = await on('fresh-water', 'fresh-water-no-acid');
+            assert.deepEqual(fresh.buttons, ['Finish']);
+            assert.equal(fresh.steps.at(-1), 'Put the drip tray back. Put a jug under the steam wand.');
+            assert.equal(fresh.lines.at(-1), HEATS_UP);
+            await machine('tank', 2);
+            const waits = await until('the water tank box', (v) => v.tank !== null);
+            await fits('fresh-water-no-acid-tank');
+            assert.equal(waits.lines.at(-1), HEATS_UP);
             assert.deepEqual((await machine('log')).starts, ['rinse']);
         });
 

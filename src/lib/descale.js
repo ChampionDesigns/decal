@@ -133,7 +133,6 @@ const LEVEL_WORDS = Object.freeze({
     [LEVEL.SERVICE]: 'The machine needs service.',
 });
 
-const READY = 'The machine is ready.';
 const HEATS = 'The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.';
 const MESSAGES = Object.freeze({
     1: 'Water flows better now.',
@@ -211,10 +210,10 @@ function recordWords(record) {
             const message = MESSAGES[record.message] ?? null;
             return { heading: 'Descale complete', lines: message ? [HEATS, message] : [HEATS], last: message };
         }
-        case RESULT.NO_ACID: return { heading: 'The descale ended', lines: [READY], last: null };
+        case RESULT.NO_ACID: return { heading: 'The descale ended', lines: [HEATS], last: null };
         case RESULT.UNLOCKED: {
             const text = 'Do not drink the first water.';
-            return { heading: 'The machine is unlocked', lines: [text], last: text };
+            return { heading: 'The machine is unlocked', lines: [HEATS, text], last: text };
         }
         default: return { heading: 'The descale ended', lines: [], last: null };
     }
@@ -274,6 +273,8 @@ const RINSE_TANK = 'Take the water tank out and rinse it.';
 const PLAIN_IN = 'Fill the water tank with plain water. Put it back.';
 const FRESH_IN = 'Fill it to the top with fresh water. Push it back in all the way.';
 const TRAY_IN = 'Put the drip tray back.';
+const TRAY_AND_JUG = 'Put the drip tray back. Put a jug under the steam wand.';
+const FINISH_HEATS = 'Warning: After you press Finish, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.';
 const WAND_IN = 'Put the wand in the large jug.';
 const JUG_BACK = 'Put the drip tray and the jug back.';
 const JUGS_BACK = 'Put the drip tray and the jugs back.';
@@ -321,9 +322,9 @@ function freshWaterScreen(status, confirm) {
             dry ? EMPTY_JUG : RINSE_JUGS,
             RINSE_TANK,
             FRESH_IN,
-            TRAY_IN,
-            ...(dry ? [] : [WAND_IN, 'Put the small jug under the group.']),
+            ...(dry ? [TRAY_AND_JUG] : [TRAY_IN, WAND_IN, 'Put the small jug under the group.']),
         ],
+        after: dry ? [FINISH_HEATS] : [],
         buttons: [confirm('fresh-in', dry ? 'Finish' : 'Start the rinse')],
     });
 }
@@ -484,8 +485,8 @@ function promptScreen(status) {
         case PROMPT.FINAL_WATER:
             return screen(SCREEN.FINAL_WATER, 'Change the water', {
                 stage: STAGE.FINAL_WATER,
-                steps: [EMPTY_JUGS, EMPTY_TANK, FRESH_IN, 'Put the drip tray back. Put a jug under the steam wand.'],
-                after: ['Warning: After you press Finish, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.'],
+                steps: [EMPTY_JUGS, EMPTY_TANK, FRESH_IN, TRAY_AND_JUG],
+                after: [FINISH_HEATS],
                 buttons: [main('fresh-in', 'Finish')],
             });
         case PROMPT.CHECK_TANK: return tankScreen(status, main);
@@ -509,6 +510,7 @@ function promptScreen(status) {
         case PROMPT.CLEAR_WARNING:
             return screen(SCREEN.CLEAR_WARNING, 'Unlock without a rinse?', {
                 before: ['Acid can dry in a hot heater and block it.', 'Do not drink the first water.'],
+                after: ['Warning: After you press Unlock, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.'],
                 buttons: [
                     main('back', 'Go back'),
                     answer('clear-confirmed', 'Unlock', ACTION.CLEAR_CONFIRMED, BUTTON.DANGER),
