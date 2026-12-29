@@ -657,6 +657,11 @@ describe('the record', () => {
         assert.equal(got.cause, CAUSE_WORDS[31]);
         assert.deepEqual(got.before, ['No acid went into the machine.', HEATS]);
     });
+    test('an end with a heater that stays on asks only to turn the machine off', () => {
+        const got = words(screenOf({ cause: 27 }, { ended: true, acidSeen: false }));
+        assert.equal(got.cause, CAUSE_WORDS[27]);
+        assert.deepEqual(got.before, ['No acid went into the machine.']);
+    });
     test('an end without a readable record is still an end, and claims nothing about acid', () => {
         const got = words(screenOf({}, { ended: true, acidSeen: true, record: null }));
         assert.equal(got.heading, 'The descale ended');

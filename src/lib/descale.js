@@ -89,7 +89,7 @@ const STAGE = Object.freeze({
     PLAIN_WATER: 1, COOLING: 2, ACID_IN: 3, DESCALING: 4, FRESH_WATER: 5, RINSING: 6, FINAL_WATER: 7,
 });
 
-const CAUSE = Object.freeze({ TOO_HOT: 2, NO_TANK: 4, LOW_LEVEL: 5, NO_TEMPERATURE: 23 });
+const CAUSE = Object.freeze({ TOO_HOT: 2, NO_TANK: 4, LOW_LEVEL: 5, NO_TEMPERATURE: 23, HEATER_ON: 27 });
 const CANNOT_GO_ON = new Set([CAUSE.NO_TANK, CAUSE.LOW_LEVEL, 6, 7, 8]);
 const TANK = Object.freeze({ READY: 1, TAKE_OUT: 2, OUT: 3, READS: 4, LOW: 5, NOT_FULL: 6 });
 const TANK_BLOCKS = new Set([TANK.TAKE_OUT, TANK.OUT, TANK.READS, TANK.LOW]);
@@ -580,7 +580,9 @@ function endedScreen(status, acidSeen, record) {
     const done = [button('done', 'Done', { kind: COMMAND.DONE }, BUTTON.MAIN)];
     if (!acidSeen) {
         return screen(SCREEN.ENDED, 'The descale ended', {
-            cause: status.cause, before: ['No acid went into the machine.', HEATS], buttons: done,
+            cause: status.cause,
+            before: ['No acid went into the machine.', ...(status.cause === CAUSE.HEATER_ON ? [] : [HEATS])],
+            buttons: done,
         });
     }
     const words = recordWords(record);
