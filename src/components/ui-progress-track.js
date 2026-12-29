@@ -52,7 +52,7 @@ export class UiProgressTrack extends UiElement {
                 block-size: 100%;
                 inline-size: var(--_ui-progress-at, 0%);
 
-                background-color: var(--ui-steel);
+                background-color: var(--_ui-progress-fill, var(--ui-steel));
 
                 transition: inline-size var(--ui-dur-slow) var(--ui-ease);
             }

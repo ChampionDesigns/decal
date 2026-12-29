@@ -1,5 +1,5 @@
 const ACTION = Object.freeze({
-    CONFIRM: 1, ACID_IN: 2, ADD_ACID: 3, FINISH: 4, CLEAR: 5, CLEAR_CONFIRMED: 6, EXTRA_RINSE: 7, CONTINUE: 8,
+    CONFIRM: 1, ACID_IN: 2, ADD_ACID: 3, FINISH: 4, CLEAR: 5, CLEAR_CONFIRMED: 6, EXTRA_RINSE: 7, CONTINUE: 8, NO_TANK: 9,
 });
 const PROMPT = Object.freeze({
     PLAIN: 1, ACID: 2, OFFER: 3, FRESH: 4, FINAL: 5, FAILED: 6, WARNING: 7, TANK: 8,
@@ -22,6 +22,7 @@ const STAGES = Object.freeze([
     'idle', 'descalePrecheck', 'descaleCool', 'descaleAcidIn', 'descaleAcidCharge', 'descaleAcidPass',
     'descaleWaterIn', 'descaleRinse', 'descaleFinalWater', 'descaleDone', 'descaleServiceHold',
 ]);
+const TANK_PROMPTS = new Set([PROMPT.ACID, PROMPT.FRESH, PROMPT.FINAL, PROMPT.TANK]);
 const DESCALE_STATES = new Set(['cooldown', 'descaling', 'waterPathRinse']);
 const START_STATES = Object.freeze({
     cooldown: ['idle'], acid: ['idle', 'needsWater'], rinse: ['idle', 'needsWater', 'busy'],
@@ -41,6 +42,8 @@ export function createDescaleMachine({ publish, now = () => 0 }) {
     let causeBefore;
     let pauseEndsAt;
     let reportsPauses;
+    let tankCheck;
+    let failedAt;
     let acidFailure;
     let plan;
     let log;
@@ -85,7 +88,9 @@ export function createDescaleMachine({ publish, now = () => 0 }) {
     };
     const served = () => {
         const { plannedPause: _, plannedPauseSeconds: __, ...older } = status;
-        const all = { ...older, heatersLocked: active() };
+        const all = {
+            ...older, heatersLocked: active(), tankCheck: TANK_PROMPTS.has(status.prompt) ? tankCheck : null,
+        };
         if (!reportsPauses) return all;
         const units = pauseEndsAt === null ? 0 : Math.ceil((pauseEndsAt - now()) / PAUSE_UNIT_MS);
         const timed = Number.isFinite(units) && units > 0;
@@ -103,6 +108,8 @@ export function createDescaleMachine({ publish, now = () => 0 }) {
         causeBefore = 0;
         pauseEndsAt = null;
         reportsPauses = true;
+        tankCheck = null;
+        failedAt = PROMPT.FRESH;
         acidFailure = null;
         plan = NORMAL;
         lastNumber = 0;
@@ -141,8 +148,8 @@ export function createDescaleMachine({ publish, now = () => 0 }) {
 
     function command({ action, promptNumber }) {
         log.commands.push({ action, promptNumber });
-        if (!Number.isInteger(action) || action < 1 || action > 8) {
-            return answer(400, { error: 'action must be an integer from 1 to 8' });
+        if (!Number.isInteger(action) || action < 1 || action > 9) {
+            return answer(400, { error: 'action must be an integer from 1 to 9' });
         }
         if (!isByte(promptNumber)) return answer(400, { error: 'promptNumber must be an integer from 0 to 255' });
         const done = answer(202, { commandSent: true });
@@ -155,6 +162,18 @@ export function createDescaleMachine({ publish, now = () => 0 }) {
             return done;
         }
         if (status.prompt === 0 || promptNumber !== status.promptNumber) return done;
+        const missing = tankCheck >= 2 && tankCheck <= 5 && TANK_PROMPTS.has(status.prompt);
+        if (action === ACTION.NO_TANK) {
+            if (missing && (status.prompt === PROMPT.FRESH || status.prompt === PROMPT.FINAL)) {
+                failedAt = status.prompt;
+                ask(PROMPT.FAILED, { cause: tankCheck === 5 ? 5 : 4 }, 'waterPathRinse');
+            }
+            return done;
+        }
+        if (missing && action <= ACTION.ACID_IN) {
+            status = { ...status, cause: tankCheck === 5 ? 5 : 4 };
+            return done;
+        }
         if (refuseNext > 0 && action === ACTION.CONFIRM) {
             refuseNext -= 1;
             status = { ...status, cause: refuseCause };
@@ -185,6 +204,11 @@ export function createDescaleMachine({ publish, now = () => 0 }) {
                 if (status.step === HOLD && !rinseAllowed) break;
                 rinseAllowed = false;
                 refusals = 0;
+                if (failedAt === PROMPT.FINAL) {
+                    failedAt = PROMPT.FRESH;
+                    ask(PROMPT.FINAL, { cause: 0 }, 'waterPathRinse');
+                    break;
+                }
                 ask(PROMPT.FRESH, status.step === HOLD ? {} : { step: 6, cause: 0, recommendedLevel: 0 }, 'waterPathRinse');
                 break;
             case `${PROMPT.FAILED}:${ACTION.CLEAR}`: ask(PROMPT.WARNING, {}, 'waterPathRinse'); break;
@@ -210,6 +234,7 @@ export function createDescaleMachine({ publish, now = () => 0 }) {
             if (seconds === null) pauseEndsAt = null;
             else pauseEndsAt = seconds === 'open' ? Infinity : now() + seconds * 1000;
         },
+        tank(value) { tankCheck = value; },
         olderApp() { reportsPauses = false; },
         failAcidStart(cause) { acidFailure = cause; },
         failCooldown(cause) {

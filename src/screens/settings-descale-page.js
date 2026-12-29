@@ -2,13 +2,13 @@ import { css, html, nothing } from 'lit';
 
 import { UiElement } from 'src/components/base.js';
 import { I18nController } from 'src/lib/i18n.js';
-import { BUTTON, PROGRESS_FULL } from 'src/lib/descale.js';
+import { BUTTON, PROGRESS_FULL, TANK_BAR } from 'src/lib/descale.js';
 
 import 'src/components/ui-button.js';
 import 'src/components/ui-confirm-dialog.js';
 import 'src/components/ui-progress-track.js';
 
-const VARIANT = Object.freeze({ [BUTTON.MAIN]: 'primary', [BUTTON.DANGER]: 'danger' });
+const VARIANT = Object.freeze({ [BUTTON.MAIN]: 'primary', [BUTTON.DANGER]: 'danger', [BUTTON.LINK]: 'ghost' });
 
 export class SettingsDescalePage extends UiElement {
     static properties = {
@@ -72,6 +72,93 @@ export class SettingsDescalePage extends UiElement {
             min-inline-size: 0;
         }
 
+        li[data-mark="done"] {
+            color: var(--ui-muted);
+            list-style-type: "✓ ";
+        }
+
+        li[data-mark="done"]::marker {
+            color: var(--ui-status-ok);
+        }
+
+        li[data-mark="now"] {
+            font-weight: var(--ui-weight-medium);
+        }
+
+        #descale-tank {
+            display: grid;
+            gap: var(--ui-space-2);
+            padding: var(--ui-space-3);
+            border: var(--ui-hairline) solid var(--ui-line);
+            border-radius: var(--ui-radius);
+            background-color: var(--ui-surface);
+        }
+
+        #descale-tank-text {
+            font-weight: var(--ui-weight-medium);
+        }
+
+        #descale-tank-bar {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            column-gap: var(--ui-space-3);
+            font-size: var(--ui-text-2xl);
+            line-height: 1.2;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .scale {
+            position: relative;
+            overflow: clip;
+        }
+
+        .scale ui-progress-track {
+            --_ui-progress-h: var(--ui-space-4);
+        }
+
+        #descale-tank[data-state="ready"] ui-progress-track {
+            --_ui-progress-fill: var(--ui-status-ok);
+        }
+
+        .sweep {
+            position: absolute;
+            inset: 0;
+            inline-size: 25%;
+            background-color: var(--ui-steel);
+            animation: sweep 1.6s linear infinite;
+        }
+
+        @keyframes sweep {
+            from { transform: translateX(-100%); }
+            to { transform: translateX(400%); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .sweep {
+                inline-size: 100%;
+                opacity: 0.4;
+                animation: none;
+            }
+        }
+
+        .mark {
+            position: absolute;
+            inset-block: 0;
+            inset-inline-start: var(--_ui-descale-at);
+            border-inline-start: 3px solid var(--ui-text);
+        }
+
+        #descale-tank-level {
+            min-inline-size: 7ch;
+            text-align: end;
+        }
+
+        #descale-tank-minimum {
+            padding-inline-start: var(--_ui-descale-at);
+            color: var(--ui-muted);
+        }
+
         .buttons {
             display: flex;
             flex-wrap: wrap;
@@ -83,6 +170,14 @@ export class SettingsDescalePage extends UiElement {
             --_ui-confirm-detail: calc(var(--ui-text-lg) * 1.5);
             --_ui-confirm-question: calc(var(--ui-text-2xl) * 1.5);
             --_ui-confirm-press: calc(var(--ui-text-md) * 1.5);
+        }
+
+        [variant="ghost"] {
+            margin-inline-start: auto;
+        }
+
+        [variant="ghost"] .press {
+            text-decoration: underline;
         }
 
         .press {
@@ -166,6 +261,28 @@ export class SettingsDescalePage extends UiElement {
             ${note ? html`<p id="descale-flow-note">${t(note.key)}</p>` : nothing}`;
     }
 
+    #tank({ text, state, level, fill, minimum, mark }) {
+        const t = this.#i18n.t;
+        const at = `--_ui-descale-at: ${mark * 100}%`;
+        return html`<div id="descale-tank" data-state=${state ?? nothing}>
+            <p id="descale-tank-text">${t(text.key)}</p>
+            ${state === null ? nothing : html`<div id="descale-tank-bar" aria-live="off">
+                <div class="scale">
+                    <ui-progress-track
+                        .value=${fill}
+                        .max=${1}
+                        label=${t('Water level')}
+                        value-text=${level}
+                    ></ui-progress-track>
+                    ${state === TANK_BAR.READS ? html`<span class="sweep"></span>` : nothing}
+                    ${minimum === null ? nothing : html`<span class="mark" style=${at}></span>`}
+                </div>
+                <span id="descale-tank-level">${level}</span>
+                ${minimum === null ? nothing : html`<span id="descale-tank-minimum" style=${at}>${t('minimum {level}', { level: minimum })}</span>`}
+            </div>`}
+        </div>`;
+    }
+
     #last(last) {
         const t = this.#i18n.t;
         const result = [last.heading, last.text].filter(Boolean).map((key) => t(key)).join(' · ');
@@ -197,12 +314,13 @@ export class SettingsDescalePage extends UiElement {
                     ${screen.before.map((entry) => this.#line(entry))}
                     ${screen.steps.length === 0
                         ? nothing
-                        : html`<ol>${screen.steps.map(({ key, params }) => html`<li>${t(key, params)}</li>`)}</ol>`}
-                    ${screen.after.map((entry) => this.#line(entry))}
+                        : html`<ol>${screen.steps.map(({ key, params, mark }) => html`<li data-mark=${mark ?? nothing}>${t(key, params)}</li>`)}</ol>`}
                     ${screen.needs
                         ? html`<p>${t('You need:')}</p>
                             <ul>${screen.needs.map(({ key, params }) => html`<li>${t(key, params)}</li>`)}</ul>`
                         : nothing}
+                    ${screen.tank ? this.#tank(screen.tank) : nothing}
+                    ${screen.after.map((entry) => this.#line(entry))}
                 </div>
             </section>
             ${screen.progress === null ? nothing : html`<ui-progress-track
@@ -228,7 +346,7 @@ export class SettingsDescalePage extends UiElement {
                 detail=${ask?.detail ? t(ask.detail) : nothing}
                 confirm-label=${ask ? t(ask.confirm) : nothing}
                 cancel-label=${ask ? t(ask.cancel) : nothing}
-                tone="destructive"
+                tone=${ask?.danger === false ? 'affirmative' : 'destructive'}
                 @confirm=${this.#onConfirm}
                 @cancel=${() => { this._ask = null; }}
                 @open-change=${(event) => { if (event?.detail?.open === false) this._ask = null; }}
