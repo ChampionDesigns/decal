@@ -12,7 +12,7 @@ const IDLE = {
 const ok = (data, status = 200) => ({ ok: true, status, data });
 const turn = () => new Promise((done) => setImmediate(done));
 
-function bench({ status = IDLE, state = 'idle', idle = true } = {}) {
+function bench({ status = IDLE, state = 'idle', idle = true, water = null, unit = null } = {}) {
     const calls = [];
     const machine = createStore({ status: 'live', value: { state, substate: 'idle' }, receivedAt: 1 });
     let clock = 0;
@@ -24,6 +24,8 @@ function bench({ status = IDLE, state = 'idle', idle = true } = {}) {
     const store = createDescaleStore({
         transport: { request: async () => assert.fail('every request goes through the route call') },
         machine,
+        water,
+        readTankUnit: async () => unit,
         requestIdle: async () => { world.stops += 1; return world.idle; },
         now: () => clock,
         later: (fn, ms) => {
@@ -428,7 +430,7 @@ describe('the presses', () => {
     });
 
     test('the same prompt number after 3 s is a refusal, and a new press or number clears it', async () => {
-        const TANK = 'Take the water tank out and put it back. Then press again.';
+        const TANK = 'Take the water tank out, put it back and push it in all the way. Then press again.';
         const b = bench();
         b.store.open();
         await b.pass(0);
@@ -451,7 +453,7 @@ describe('the presses', () => {
     });
 
     const ALLOWED = 'One more rinse is allowed. Press Try again.';
-    const NO_MORE = 'No more tries now. Turn the machine off and on.';
+    const NO_MORE = 'No more tries now. Turn the machine off and on. The rinse goes on after the start.';
     const HELD_RINSE = { ...IDLE, step: 10, prompt: 6, promptNumber: 7, acidFlag: true, cause: 12, recommendedLevel: 2 };
     const ownedAt = async (status, options = {}) => {
         const b = bench({ status, ...options });
@@ -1391,5 +1393,134 @@ describe('the time left of a planned pause', () => {
         await b.pass(5000);
         assert.equal(b.name(), SCREEN.RINSING);
         assert.equal(b.store.screen().flow, null);
+    });
+});
+
+describe('the water tank at an open prompt', () => {
+    const FRESH = { ...IDLE, step: 6, prompt: 4, promptNumber: 7, acidFlag: true, exposure: 1 };
+    const levels = (currentLevel, refillLevel = 17) => ({
+        status: 'live', receivedAt: 1, value: { ok: true, currentLevel, refillLevel },
+    });
+    const at = async (over, more) => {
+        const b = bench({ status: { ...FRESH, ...over }, state: 'waterPathRinse', ...more });
+        const close = b.store.open();
+        await b.pass(0);
+        await b.store.press(answer(ACTION.CONTINUE, 0));
+        await b.pass(1000);
+        b.calls.length = 0;
+        return { ...b, close };
+    };
+    const main = (b) => b.store.screen().buttons[0];
+    const link = (b) => b.store.screen().buttons.find(({ id }) => id === 'not-seen');
+    const LONG_WAIT = 60000;
+
+    test('the button turns on by itself when the water tank is back, with no press', async () => {
+        const b = await at({ tankCheck: 3 });
+        const seen = [main(b).waits];
+        for (const tankCheck of [4, 1]) {
+            b.world.status = { ...FRESH, tankCheck };
+            await b.pass(READ_EVERY_MS);
+            seen.push(main(b).waits);
+        }
+        assert.deepEqual(seen, [true, true, false]);
+        assert.deepEqual(b.writes(), []);
+        await b.store.press(main(b).command);
+        assert.deepEqual(b.writes(), [['postMachineDescaleCommand', { action: ACTION.CONFIRM, promptNumber: 7 }]]);
+    });
+
+    test('the way out comes after 60 s with the same value and sends its action one time', async () => {
+        for (const over of [{}, { step: 8, prompt: 5 }]) {
+            const b = await at({ ...over, tankCheck: 3 });
+            await b.pass(LONG_WAIT - 2000);
+            assert.equal(link(b), undefined);
+            await b.pass(1000);
+            await b.store.press(link(b).command);
+            await b.store.press(link(b).command);
+            assert.equal(link(b).waits, true);
+            assert.deepEqual(b.writes(), [['postMachineDescaleCommand', { action: 9, promptNumber: 7 }]]);
+            b.world.status = { ...FRESH, step: 6, prompt: 6, promptNumber: 8, cause: 4 };
+            await b.pass(1000);
+            assert.equal(b.name(), SCREEN.RINSE_FAILED);
+            assert.equal(b.store.get().refused, null);
+        }
+    });
+
+    test('a value that changes, another prompt and a page that opens again start the 60 s again', async () => {
+        const waits = async (b) => {
+            assert.equal(link(b), undefined);
+            await b.pass(LONG_WAIT - 1000);
+            assert.equal(link(b), undefined);
+            await b.pass(1000);
+            assert.ok(link(b));
+        };
+        for (const next of [{ tankCheck: 5 }, { step: 8, prompt: 5, promptNumber: 8, tankCheck: 3 }]) {
+            const b = await at({ tankCheck: 3 });
+            await b.pass(LONG_WAIT);
+            assert.ok(link(b));
+            b.world.status = { ...FRESH, ...next };
+            await b.pass(1000);
+            await waits(b);
+        }
+        const b = await at({ tankCheck: 3 });
+        await b.pass(LONG_WAIT);
+        b.close();
+        await b.pass(5000);
+        b.store.open();
+        await b.pass(0);
+        await waits(b);
+    });
+
+    test('a rinse that stops at the last water shows the failed rinse, and Try again goes back there', async () => {
+        const FINAL = { ...FRESH, step: 8, prompt: 5, tankCheck: 1 };
+        const b = await at(FINAL);
+        await b.store.press(main(b).command);
+        for (const step of [6, 8, 10]) {
+            b.world.status = { ...FINAL, step, prompt: 6, promptNumber: 8, cause: 7, tankCheck: null };
+            await b.pass(1000);
+            assert.equal(b.name(), SCREEN.RINSE_FAILED, `step ${step}`);
+        }
+        await b.store.press(main(b).command);
+        b.world.status = { ...FINAL, promptNumber: 9 };
+        await b.pass(1000);
+        assert.equal(b.name(), SCREEN.FINAL_WATER);
+        assert.equal(main(b).waits, false);
+    });
+
+    test('an answer about the water tank as it was goes away when the water tank changes', async () => {
+        const b = await at({ tankCheck: 1 });
+        await b.store.press(main(b).command);
+        await b.pass(REFUSED_AFTER_MS);
+        assert.equal(b.store.screen().alerts.length, 1);
+        for (const tankCheck of [3, 4, 1]) {
+            b.world.status = { ...FRESH, tankCheck };
+            await b.pass(1000);
+            assert.deepEqual(b.store.screen().alerts, []);
+        }
+    });
+
+    test('the level and the minimum follow the water level channel in the unit of the user', async () => {
+        const NONE = { ok: false, reason: 'absent' };
+        for (const [unit, first, next] of [
+            [null, ['21 mm', '17 mm'], ['30 mm', '17 mm']],
+            ['mm', ['21 mm', '17 mm'], ['30 mm', '17 mm']],
+            ['ml', ['840 mL', '680 mL'], ['1200 mL', '680 mL']],
+        ]) {
+            const water = createStore(levels(21));
+            const b = await at({ tankCheck: 1 }, { water, unit });
+            const bar = () => {
+                const { level, minimum } = b.store.screen().tank;
+                return [level, minimum];
+            };
+            assert.deepEqual(bar(), first);
+            water.set(levels(30));
+            assert.deepEqual(bar(), next);
+            water.set(levels(30, NONE));
+            assert.equal(bar()[1], null);
+            water.set(levels(NONE));
+            assert.equal(b.store.screen().tank.state, null);
+            water.set(levels(21));
+            water.set({ ...levels(21), status: 'stale' });
+            assert.equal(b.store.screen().tank.state, null);
+        }
     });
 });
