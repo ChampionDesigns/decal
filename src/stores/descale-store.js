@@ -2,9 +2,10 @@ import { callRoute } from '../data/rea-routes.js';
 import { createStore } from './store.js';
 import { valueOf } from './feed-store.js';
 import { freshnessOf, READING_FRESHNESS } from '../lib/feed-freshness.js';
+import { TANK_UNIT } from '../lib/tank-volume.js';
 import {
     ACTION, COMMAND, DESCALE_STATE, PHASE, REFUSAL, descaleScreen, isAcidStep, isAfterCooldown, isBeforeAcid,
-    isAnswerFirst, isDescaleOver, isDescaleState, isWaterChanged, pauseSecondsOf, readDescaleRecord, readDescaleStatus,
+    isAnswerFirst, isDescaleOver, isDescaleState, isTankMissing, isWaterChanged, pauseSecondsOf, readDescaleRecord, readDescaleStatus,
 } from '../lib/descale.js';
 
 export const READ_EVERY_MS = 1000;
@@ -14,6 +15,7 @@ const CLOSES_WITHIN_MS = 3000;
 const RECORD_TRIES = 3;
 const SHORT_LOSS_MS = 10000;
 const STATUS_OLD_MS = 5000;
+const TANK_STUCK_MS = 60000;
 const PAUSE_UNIT_MS = 5000;
 const PAUSE_SLACK_MS = PAUSE_UNIT_MS + READ_EVERY_MS;
 
@@ -38,6 +40,10 @@ const EMPTY = Object.freeze({
     fresh: false,
     pauseLeft: null,
     waits: false,
+    tankStuck: false,
+    level: null,
+    minimum: null,
+    tankUnit: TANK_UNIT.MM,
 });
 
 export function readingOf(state) {
@@ -48,9 +54,17 @@ export function readingOf(state) {
     };
 }
 
+function levelsOf(state) {
+    const value = freshnessOf(state) === READING_FRESHNESS.FRESH ? valueOf(state) : null;
+    const levelOf = (reading) => (Number.isFinite(reading) ? reading : null);
+    return { level: levelOf(value?.currentLevel), minimum: levelOf(value?.refillLevel) };
+}
+
 export function createDescaleStore({
     transport,
     machine = null,
+    water = null,
+    readTankUnit = null,
     requestIdle = null,
     call = callRoute,
     now = () => Date.now(),
@@ -73,6 +87,8 @@ export function createDescaleStore({
     let recordTries = 0;
     let sent = null;
     let stopMachine = null;
+    let stopWater = null;
+    let tankSince = null;
     let latest = null;
     let lostSince = null;
     let closedAt = null;
@@ -153,6 +169,23 @@ export function createDescaleStore({
         patch({ waits: false, settling: false, refused: REFUSAL.CONFIRM, refusedAction: watched.action });
     }
 
+    function isTankStuck(status) {
+        const { prompt, promptNumber, tankCheck } = status;
+        if (!prompt || !isTankMissing(status)) tankSince = null;
+        else if (tankSince?.number !== promptNumber || (tankSince.value !== tankCheck && !tankSince.stuck)) {
+            tankSince = { number: promptNumber, value: tankCheck, at: now(), stuck: false };
+        } else if (now() - tankSince.at >= TANK_STUCK_MS) tankSince.stuck = true;
+        return tankSince !== null && tankSince.stuck;
+    }
+
+    async function takeTankUnit() {
+        try {
+            patch({ tankUnit: (await readTankUnit()) === 'ml' ? TANK_UNIT.ML : TANK_UNIT.MM });
+        } catch (error) {
+            if (log && log.warn) log.warn(`the unit of the water tank did not read: ${error && error.message}`);
+        }
+    }
+
     async function ask(id, options) {
         try {
             return await call(transport, id, options);
@@ -192,6 +225,7 @@ export function createDescaleStore({
             next.waits = false;
             waitsFor = null;
         }
+        if (current.status && current.status.tankCheck !== status.tankCheck) next.refused = null;
         if (sent?.kind === COMMAND.CONFIRM && !next.settling) {
             if (status.prompt === sent.prompt && status.promptNumber === sent.number) {
                 next.refused = REFUSAL.CONFIRM;
@@ -267,7 +301,7 @@ export function createDescaleStore({
         const due = here && rests && !status.cause && !stopAsked && !acidAsked;
         const waits = here && !due && (rests || still);
         patch({
-            ...next, ...takePause(status), status, lost: false, ended: over && sawSession, cooled: waits && (!next.settling || cooled),
+            ...next, ...takePause(status), tankStuck: isTankStuck(status), status, lost: false, ended: over && sawSession, cooled: waits && (!next.settling || cooled),
         });
         if (due && !endAsked) void press({ kind: COMMAND.START, phase: PHASE.ACID });
     }
@@ -373,16 +407,27 @@ export function createDescaleStore({
             };
             if (typeof machine.get === 'function') take(machine.get());
             stopMachine = machine.subscribe(take);
+            if (!water) return;
+            const takeLevels = (state) => {
+                const next = levelsOf(state);
+                const { level, minimum } = store.get();
+                if (next.level !== level || next.minimum !== minimum) patch(next);
+            };
+            takeLevels(water.get());
+            stopWater = water.subscribe(takeLevels);
         },
 
         detach() {
             if (typeof stopMachine === 'function') stopMachine();
             stopMachine = null;
+            stopWater?.();
+            stopWater = null;
         },
 
         open() {
             pages += 1;
             if (pages === 1) poll(++round);
+            if (readTankUnit) void takeTankUnit();
             let closed = false;
             return () => {
                 if (closed) return;
@@ -394,7 +439,8 @@ export function createDescaleStore({
                 cancelNext = null;
                 stopCount();
                 pauseEndsAt = null;
-                patch({ fresh: false, pauseLeft: null });
+                tankSince = null;
+                patch({ fresh: false, pauseLeft: null, tankStuck: false });
                 lostSince = null;
                 recordRead = false;
                 recordTries = 0;
@@ -418,10 +464,11 @@ export function createDescaleStore({
             waitsFor = null;
             stopCount();
             pauseEndsAt = null;
-            const { machineState, substate } = store.get();
+            tankSince = null;
+            const { machineState, substate, level, minimum, tankUnit } = store.get();
             restsSince = null;
             noteState(machineState);
-            store.set({ ...EMPTY, machineState, substate });
+            store.set({ ...EMPTY, machineState, substate, level, minimum, tankUnit });
         },
 
         press,

@@ -10,6 +10,9 @@ const GUIDED = ['scaleCalibration', 'guidedDescale'];
 const EVERY_PASS = 15;
 const NO_REFERENCE = { flowReference: null, offers: EVERY_PASS };
 const TWO_PROGRAMS = { mode: 2, modeAfterCheck: true, offers: 2 };
+const HEATS = 'The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.';
+const HEATS_UP = 'Warning: After you press Finish, the machine heats up. Hot water and steam can come out of the steam wand. '
+    + 'Do not touch it.';
 const UPDATE = 'Update the app and the machine firmware first.';
 
 let browser;
@@ -50,6 +53,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 steps: [...root?.querySelectorAll('ol li') ?? []].map(text),
                 last: text(root?.getElementById('descale-last')),
                 lost: text(root?.getElementById('descale-lost')),
+                tank: text(root?.getElementById('descale-tank-text')),
+                level: text(root?.getElementById('descale-tank-level')),
+                minimum: text(root?.getElementById('descale-tank-minimum')),
+                marks: [...root?.querySelectorAll('ol li') ?? []].map((el) => el.dataset.mark ?? '-').join(' '),
+                off: [...root?.querySelectorAll('.buttons ui-button[disabled]') ?? []].map((el) => el.id),
                 buttons: [...root?.querySelectorAll('.buttons ui-button') ?? []].map(text),
                 progress: root?.getElementById('descale-progress')?.getAttribute('value-text') ?? null,
                 fill: (() => {
@@ -82,7 +90,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const pane = document.querySelector('settings-screen').shadowRoot.getElementById('leaf-pane');
                 const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
                 const box = pane.getBoundingClientRect();
-                const parts = [...root.querySelectorAll('h3, p, li, ui-button, ui-progress-track')]
+                const parts = [...root.querySelectorAll('h3, p, li, ui-button, ui-progress-track, #descale-tank')]
                     .map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
                 return {
                     scroll: pane.scrollHeight - pane.clientHeight,
@@ -168,6 +176,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await show('maintenance-transport-mode');
             await page.evalFn(() => window.__settings.descaleForget());
             await machine('reset');
+            await page.evalFn(() => window.__settings.descaleWater(21));
             await serve(GUIDED);
             await show(LEAF);
         });
@@ -180,6 +189,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             ]);
             assert.equal(first.stage, null);
             assert.equal(first.caption, null);
+            assert.deepEqual(first.lines, ['About 1 hour, plus about 25 min for each extra pass.', 'Leave the steam tip on.']);
             assert.deepEqual(first.buttons, ['Start']);
             assert.equal(first.last, null);
             const acid = await toDescaling();
@@ -192,12 +202,13 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await press('fresh-in');
             await on('rinsing');
             await machine('finishStep');
-            await on('final-water');
+            assert.deepEqual((await on('final-water')).lines, [HEATS_UP]);
             await press('fresh-in');
             const finishing = await on('finishing');
             assert.equal(finishing.heading, 'Finishing');
             assert.equal(finishing.stage, null);
             assert.equal(finishing.progress, null);
+            assert.equal(finishing.tank, null);
             assert.deepEqual([...finishing.lines, ...finishing.steps, ...finishing.buttons], []);
             await machine('finishStep');
             await on('finishing');
@@ -206,7 +217,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await machine('finishStep');
             const ended = await on('ended', 'complete');
             assert.equal(ended.heading, 'Descale complete');
-            assert.deepEqual(ended.lines, ['The machine is ready.', 'Water flows better now.']);
+            assert.deepEqual(ended.lines, [HEATS, 'Water flows better now.']);
             await press('done');
             assert.equal((await on('start', 'start-last')).last, 'Last descale: Descale complete · Water flows better now.');
             assert.equal(await page.evalFn(() => {
@@ -316,12 +327,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await answerDialog('confirm');
             const fresh = await on('fresh-water', 'fresh-water-no-acid');
             assert.deepEqual(fresh.lines,
-                ['You stopped the descale.', 'No acid went into the machine. It needs no rinse.']);
+                ['You stopped the descale.', 'No acid went into the machine. It needs no rinse.', HEATS_UP]);
             assert.deepEqual(fresh.buttons, ['Finish']);
             await press('fresh-in');
             const ended = await on('ended', 'ended-no-acid');
             assert.equal(ended.heading, 'The descale ended');
-            assert.deepEqual(ended.lines, ['The machine is ready.']);
+            assert.deepEqual(ended.lines, [HEATS]);
         });
 
         test('Cooling down goes to the acid with no screen between them', async () => {
@@ -387,25 +398,29 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await machine('refuse', 3, 4);
             for (let count = 0; count < 2; count += 1) {
                 await press('fresh-in');
-                const refused = await until('the refusal', (v) => v.lines[0] === 'Take the water tank out and put it back. Then press again.');
+                const refused = await until('the refusal', (v) => v.lines[0] === 'Take the water tank out, put it back and push it in all the way. Then press again.');
                 assert.equal(refused.lines.length, 1);
                 await fits('fresh-water-refused');
             }
             await press('fresh-in');
             const failed = await on('rinse-failed', 'rinse-failed-cause-4');
-            assert.equal(failed.heading, 'The water tank was not ready');
+            assert.equal(failed.heading, "The machine can't continue yet");
             assert.deepEqual(failed.lines, ['The water tank is out.', 'Acid can still be in the machine.', 'Contact support.']);
             assert.deepEqual(failed.buttons,
                 ['Try again', 'Unlock without a rinse', 'Extra rinse from support']);
             assert.equal((await machine('log')).commands.filter((sent) => sent.action === 1).length, 4);
             await press('clear');
-            assert.deepEqual((await on('clear-warning')).buttons, ['Go back', 'Unlock']);
+            const warning = await on('clear-warning', 'clear-warning');
+            assert.deepEqual(warning.buttons, ['Go back', 'Unlock']);
+            assert.equal(warning.lines.at(-1), HEATS_UP.replace('Finish', 'Unlock'));
             await press('back');
             await on('rinse-failed');
             await press('clear');
             await on('clear-warning');
             await press('clear-confirmed');
-            assert.equal((await on('ended', 'ended-unlocked')).heading, 'The machine is unlocked');
+            const unlocked = await on('ended', 'ended-unlocked');
+            assert.equal(unlocked.heading, 'The machine is unlocked');
+            assert.deepEqual(unlocked.lines, [HEATS, 'Do not drink the first water.']);
         });
 
         test('a reload in the middle offers Continue on this tablet, and sends nothing before that', async () => {
@@ -435,7 +450,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
             ]);
             assert.deepEqual(unfinished.buttons, ['Continue']);
             await press('rinse');
-            assert.deepEqual((await on('fresh-water', 'fresh-water-no-acid')).buttons, ['Finish']);
+            const fresh = await on('fresh-water', 'fresh-water-no-acid');
+            assert.deepEqual(fresh.buttons, ['Finish']);
+            assert.equal(fresh.steps.at(-1), 'Put the drip tray back. Put a jug under the steam wand.');
+            assert.equal(fresh.lines.at(-1), HEATS_UP);
+            await machine('tank', 2);
+            const waits = await until('the water tank box', (v) => v.tank !== null);
+            await fits('fresh-water-no-acid-tank');
+            assert.equal(waits.lines.at(-1), HEATS_UP);
             assert.deepEqual((await machine('log')).starts, ['rinse']);
         });
 
@@ -457,7 +479,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             });
         }
 
-        const LOW = 'Add water to the water tank. Then press again.';
+        const LOW = 'Add water to the water tank and push it in all the way. Then press again.';
         const LOW_ACID = 'The water tank is low. Add acid mix. Then press again.';
         const OUT = 'The water tank is out. Put it back. Then press again.';
         const refusedAt = async (cause, words, name) => {
@@ -509,7 +531,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const check = await on('check-tank', 'check-tank-rinse');
             assert.deepEqual(check.steps, [
                 'Remove and empty the jugs and the drip tray.',
-                'Fill the water tank with fresh water (at least 1.5 L). Put it back.', 'Put the drip tray and the jugs back.',
+                'Fill the water tank to the top with fresh water. Push it back in all the way.', 'Put the drip tray and the jugs back.',
             ]);
             assert.deepEqual(check.lines, ['The rinse can start again from the beginning.']);
             assert.deepEqual(check.buttons, ['Continue', 'Stop the rinse']);
@@ -546,6 +568,134 @@ for (const geometry of GATE_A_GEOMETRIES) {
             });
             assert.deepEqual(at, { held: true, alert: LOW });
             assert.equal((await machine('log')).commands.filter((sent) => sent.action === 1).length, 2);
+        });
+
+        const toFreshWater = async () => {
+            await toDescaling();
+            await machine('finishStep');
+            return on('fresh-water');
+        };
+        const LEVEL_AT = { 1: 52, 2: 34, 3: 0, 4: 30, 5: 12, 6: 30 };
+        const tankAt = async (value, text, name, level = LEVEL_AT[value]) => {
+            if (level !== null) await page.evalFn((mm) => window.__settings.descaleWater(mm), level);
+            await machine('tank', value);
+            const got = await until(`the water tank ${name}`, (v) => v.tank === text);
+            await fits(name);
+            return got;
+        };
+        const READS = 'The machine reads the water level. This takes up to 15 seconds.';
+        const TANK_READY = 'The water tank is ready.';
+        const TANK_OUT = 'The water tank is out. Fill it to the top and put it back.';
+
+        test('the fresh water shows what the water tank needs, and its button follows it with no press', async () => {
+            await toFreshWater();
+            const seen = [];
+            for (const [value, text] of [
+                [2, 'Take the water tank out, also when it is full. The old water can have acid in it.'], [3, TANK_OUT],
+                [4, READS], [5, 'Add water to the water tank.'],
+                [6, 'Fill the water tank to the top, or the machine asks for water again later.'], [1, TANK_READY],
+            ]) {
+                const got = await tankAt(value, text, `tank-fresh-${value}`);
+                assert.equal(got.minimum, 'minimum 17 mm');
+                assert.deepEqual(got.lines, []);
+                seen.push([value, got.marks, got.level, got.off.length]);
+            }
+            assert.deepEqual(seen, [
+                [2, '- now - - - -', '–', 1], [3, '- done now - - -', '–', 1], [4, '- done done - - -', '…', 1],
+                [5, '- done now - - -', '12 mm', 1], [6, '- done done - - -', '30 mm', 0], [1, '- done done - - -', '52 mm', 0],
+            ]);
+            assert.equal((await machine('log')).commands.filter((sent) => sent.action === 1).length, 1);
+            await press('fresh-in');
+            await on('rinsing');
+        });
+
+        test('each other prompt with the water tank fits, and a stop stays on', async () => {
+            await toAcidIn();
+            const acid = await tankAt(3, 'The water tank is out. Pour the acid mix in and put it back.', 'tank-acid-3');
+            assert.deepEqual([acid.marks, acid.off], ['- done - now - - -', ['descale-acid-in']]);
+            await tankAt(1, TANK_READY, 'tank-acid-1');
+            await press('acid-in');
+            await on('descaling');
+            await machine('finishStep');
+            await machine('finishStep');
+            await on('fresh-water');
+            await press('fresh-in');
+            await on('rinsing');
+            await machine('tankOut');
+            const check = await tankAt(5, 'Add water to the water tank.', 'tank-check-5');
+            assert.deepEqual([check.marks, check.off, check.lines], ['- - -', ['descale-water-back'], []]);
+            await tankAt(1, TANK_READY, 'tank-check-1');
+            await press('water-back');
+            await on('rinsing');
+            await machine('finishStep');
+            await tankAt(2, 'Take the water tank out, also when it is full. The old water can have a little acid in it.', 'tank-final-2');
+            const ready = await tankAt(1, TANK_READY, 'tank-final-1');
+            assert.deepEqual([ready.lines, ready.off], [[HEATS_UP], []]);
+        });
+
+        test('the text of the water tank is in a live region and its number is not', async () => {
+            await toFreshWater();
+            await tankAt(1, TANK_READY, 'tank-fresh-1');
+            assert.deepEqual(await page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                return ['text', 'level', 'minimum'].map((id) => root.getElementById(`descale-tank-${id}`).closest('[aria-live]').getAttribute('aria-live'));
+            }), ['polite', 'off', 'off']);
+        });
+
+        test('the mark stands at the minimum and the fill ends at the level, in the unit of the user', async () => {
+            await page.evalFn(() => window.__settings.descaleWater(26, 13, 'ml'));
+            await show('maintenance-transport-mode');
+            await show(LEAF);
+            await toFreshWater();
+            const got = await tankAt(1, TANK_READY, 'tank-fresh-ml', null);
+            assert.deepEqual([got.level, got.minimum], ['1040 mL', 'minimum 520 mL']);
+            await new Promise((done) => { setTimeout(done, 600); });
+            const at = await page.evalFn(() => {
+                const root = window.__settings.bespokeEl().shadowRoot.querySelector('settings-descale-page').shadowRoot;
+                const scale = root.querySelector('.scale').getBoundingClientRect();
+                const track = root.querySelector('.scale ui-progress-track');
+                const fill = track.shadowRoot.querySelector('.fill').getBoundingClientRect();
+                const mark = root.querySelector('.mark').getBoundingClientRect();
+                return [(fill.right - scale.left) / scale.width, (mark.left - scale.left) / scale.width].map((n) => n.toFixed(2));
+            });
+            assert.deepEqual(at, ['0.40', '0.20']);
+        });
+
+        test('the way out asks first, sends one request, and Try again goes back to the last water', async () => {
+            await toRinsing();
+            await machine('finishStep');
+            await on('final-water');
+            await tankAt(3, TANK_OUT, 'tank-final-3');
+            const LINK = 'The page does not see the water tank';
+            const end = Date.now() + 9000;
+            while (!(await view()).buttons.includes(LINK) && Date.now() < end) {
+                await new Promise((done) => { setTimeout(done, 100); });
+            }
+            const got = await view();
+            assert.deepEqual([got.buttons, got.off], [['Finish', LINK], ['descale-fresh-in']]);
+            await fits('tank-final-link');
+            const sent = async () => (await machine('log')).commands.filter(({ action }) => action === 9).length;
+            await press('not-seen');
+            assert.deepEqual((await view()).ask, {
+                question: 'Is the water tank in the machine?',
+                detail: 'Take it out, fill it, and push it back in all the way. Wait 15 seconds. '
+                    + 'If this page still does not change, press Continue.',
+                confirm: 'Continue', cancel: 'Go back',
+            });
+            await questionFits(['question', 'detail', 'cancel', 'confirm'], [36, 30, 27, 27]);
+            await answerDialog('cancel');
+            assert.equal(await sent(), 0);
+            await press('not-seen');
+            await tankAt(5, 'Add water to the water tank.');
+            assert.equal((await view()).ask?.question, 'Is the water tank in the machine?');
+            await tankAt(3, TANK_OUT);
+            await answerDialog('confirm');
+            const failed = await on('rinse-failed', 'tank-not-seen');
+            assert.equal(failed.heading, "The machine can't continue yet");
+            assert.deepEqual(failed.lines, ['The water tank is out.', 'Acid can still be in the machine.']);
+            assert.equal(await sent(), 1);
+            await press('try-again');
+            await on('final-water');
         });
 
         const COMES_BACK = 'This is planned. The pump starts again by itself.';

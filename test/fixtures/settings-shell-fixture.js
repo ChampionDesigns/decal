@@ -118,6 +118,7 @@ const [
 const { createPistonPurgeStore, RESULT_WINDOW_MS } = await import('../../src/stores/piston-purge-store.js');
 const { createDescaleStore } = await import('../../src/stores/descale-store.js');
 const { createDescaleMachine } = await import('./descale-machine.js');
+const { createStore } = await import('../../src/stores/store.js');
 
 /** What the machine says its settings are. A recording, not a guess: the nine keys
  *  `GET /api/v1/machine/settings` returns, at values inside the declared ranges. */
@@ -207,6 +208,8 @@ const publishMachineFeed = () => {
 };
 
 const DESCALE_SPEED = 10;
+const descaleWater = createStore({ status: FEED_STATUS.LIVE, receivedAt: 1, value: null });
+let descaleTankUnit = 'mm';
 let descale = null;
 const descaleMachine = createDescaleMachine({
     now: () => performance.now() * DESCALE_SPEED,
@@ -444,6 +447,8 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
                 return () => machineFeedListeners.delete(listener);
             },
         },
+        water: descaleWater,
+        readTankUnit: async () => descaleTankUnit,
         requestIdle: async () => {
             const sent = (await machineState.request('idle')).status === 'sent';
             if (sent) descaleMachine.stop();
@@ -2103,6 +2108,12 @@ const api = {
 
     descale(name, ...args) {
         return descaleMachine[name](...args) ?? null;
+    },
+
+    descaleWater(currentLevel, refillLevel = 17, unit = 'mm') {
+        descaleTankUnit = unit;
+        descaleWater.set({ status: FEED_STATUS.LIVE, receivedAt: 1, value: { ok: true, currentLevel, refillLevel } });
+        return true;
     },
 
     descaleForget() {

@@ -372,6 +372,8 @@ export function createAppBoot({
     const descale = createDescaleStore({
         transport,
         machine: live.feed(FEED.MACHINE),
+        water: live.feed(FEED.WATER),
+        readTankUnit: () => storage.get('waterTankUnit'),
         requestIdle: async () => (await machineState.request(MACHINE_STATE.IDLE)).status === REQUEST_STATUS.SENT,
         later,
         logger,
