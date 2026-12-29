@@ -376,7 +376,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await toCooling();
             await machine('failCooldown', 13);
             const ended = await on('ended', 'ended-too-warm');
-            assert.deepEqual(ended.lines, ['The machine is still too warm. Start again.', 'No acid went into the machine.']);
+            assert.deepEqual(ended.lines, ['The machine is still too warm. Start again.', 'No acid went into the machine.', HEATS]);
             assert.deepEqual((await machine('log')).starts, ['cooldown']);
         });
 
@@ -412,7 +412,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await press('clear');
             const warning = await on('clear-warning', 'clear-warning');
             assert.deepEqual(warning.buttons, ['Go back', 'Unlock']);
-            assert.equal(warning.lines.at(-1), HEATS_UP.replace('Finish', 'Unlock'));
+            assert.deepEqual(warning.lines.slice(-2),
+                ['Put a jug under the steam wand.', HEATS_UP.replace('Finish', 'Unlock')]);
             await press('back');
             await on('rinse-failed');
             await press('clear');
@@ -791,7 +792,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await answerDialog('confirm');
             const ended = await on('ended', 'ended-early');
             assert.equal(ended.heading, 'The descale ended');
-            assert.deepEqual(ended.lines, ['You stopped the descale.', 'No acid went into the machine.']);
+            assert.deepEqual(ended.lines, ['You stopped the descale.', 'No acid went into the machine.', HEATS]);
             assert.equal((await machine('log')).stops, 1);
         });
 

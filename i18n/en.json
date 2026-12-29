@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "c0ab57be5af052b2729cd673d083f8d9118dd018783837606f59deac28f0ce4d",
+  "sourceSha256": "991cba840ef563a99554b8a877de4013a57d7a69dc92aacc6b07ef9ec641dc71",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1474,6 +1474,7 @@
     "Fill it to the top with fresh water. Push it back in all the way.": "Fill it to the top with fresh water. Push it back in all the way.",
     "Leave the steam tip on.": "Leave the steam tip on.",
     "Put the drip tray back. Put a jug under the steam wand.": "Put the drip tray back. Put a jug under the steam wand.",
+    "Put a jug under the steam wand.": "Put a jug under the steam wand.",
     "Warning: After you press Finish, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.": "Warning: After you press Finish, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.",
     "Warning: After you press Unlock, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.": "Warning: After you press Unlock, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.",
     "The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.": "The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.",
