@@ -230,6 +230,26 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual(log.commands.map((sent) => sent.action), [1, 2, 1, 1]);
         });
 
+        test('a refused Start gives the reason, stays on and clears when the machine is ready', async () => {
+            for (const [picture, substate, words] of [
+                ['start-heats-up', 'preparingForShot', 'The machine heats up. Wait until it is ready. Then press Start again.'],
+                ['start-front-switch-off', 'errorFrontSwitchOff', 'Press the switch on the front of the machine. The machine cannot heat or pour until it is on.'],
+            ]) {
+                await machine('set', { cause: 7 }, 'idle', substate);
+                const refused = await until(picture, (v) => v.lines.includes(words));
+                await fits(picture);
+                assert.equal(refused.screen, 'start');
+                assert.equal(refused.lines.includes('The pump is not ready.'), false);
+                assert.deepEqual(refused.off, []);
+                await machine('set', { cause: 7 }, 'idle', 'idle');
+                const ready = await until('the ready machine', (v) => !v.lines.includes(words));
+                assert.equal(ready.lines.includes('The pump is not ready.'), false);
+                assert.deepEqual(ready.off, []);
+            }
+            await press('start');
+            await on('plain-water');
+        });
+
         test('a second pass asks for fresh acid, then finishes', async () => {
             await toDescaling({ offers: 2 });
             await machine('finishStep');

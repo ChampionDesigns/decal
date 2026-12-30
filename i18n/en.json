@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "d5a30d209e2abb69c4675222df2f2d2afbfb8b79030e5c27ef9a79908bbcaf50",
+  "sourceSha256": "69799c565681dd33072f9f429330e6146a086b3dde5f201391ea6a55550a7d4b",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1481,6 +1481,7 @@
     "Warning: After you press Unlock, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.": "Warning: After you press Unlock, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.",
     "The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.": "The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.",
     "When the front switch is on, the machine heats up now. Some water and steam can come out of the steam wand. Put a jug under it.": "When the front switch is on, the machine heats up now. Some water and steam can come out of the steam wand. Put a jug under it.",
+    "The machine heats up. Wait until it is ready. Then press Start again.": "The machine heats up. Wait until it is ready. Then press Start again.",
     "The machine heats up after you press End. Put a jug under the steam wand first.": "The machine heats up after you press End. Put a jug under the steam wand first.",
     "The water tank is ready.": "The water tank is ready.",
     "The machine reads the water level. This takes up to 15 seconds.": "The machine reads the water level. This takes up to 15 seconds.",

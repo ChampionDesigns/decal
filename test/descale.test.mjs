@@ -626,6 +626,17 @@ describe('refusals', () => {
         assert.equal(got.cause.key, CAUSE_WORDS[9]);
         assert.equal(screenOf({}, { substate: 'errorTooHotForDescale' }).cause.key, CAUSE_WORDS[2]);
     });
+    test('a refused start names the pump only while the pump is not ready', () => {
+        for (const [machineState, substate] of [
+            ['busy', 'pumpZeroing'], ['busy', 'errorPumpNeedsCalibration'], ['idle', 'errorPumpZero'],
+            ['idle', 'errorTooHotForDescale'],
+        ]) {
+            assert.equal(screenOf({ cause: 7 }, { machineState, substate }).cause?.key, CAUSE_WORDS[7], `${machineState} ${substate}`);
+        }
+        for (const substate of ['idle', 'pumpPurgeNeeded']) {
+            assert.equal(screenOf({ cause: 7 }, { substate }).cause, null, substate);
+        }
+    });
     test('the lost connection keeps the screen and its buttons', () => {
         const over = { step: 6, prompt: 4, promptNumber: 3, acidFlag: true };
         const lost = screenOf(over, { lost: true });

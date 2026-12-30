@@ -58,7 +58,7 @@ function bench({ status = IDLE, state = 'idle', idle = true, water = null, unit 
             const { alerts, cause, before, after } = store.screen();
             return [...alerts, cause, ...before, ...after].some((l) => l?.key === key);
         },
-        is(value) { machine.set({ status: 'live', value: { state: value, substate: 'idle' }, receivedAt: 1 }); },
+        is(value, substate = 'idle') { machine.set({ status: 'live', value: { state: value, substate }, receivedAt: 1 }); },
         async pass(ms) {
             const end = clock + ms;
             await turn();
@@ -680,6 +680,38 @@ describe('the presses', () => {
         await b.pass(1000);
         assert.equal(b.name(), SCREEN.OPEN);
     });
+});
+
+describe('a start that the machine refused', () => {
+    const HEATS_UP = 'The machine heats up. Wait until it is ready. Then press Start again.';
+    const SWITCH_OFF = 'Press the switch on the front of the machine. The machine cannot heat or pour until it is on.';
+    const startWaits = (b) => b.store.screen().buttons.find(({ id }) => id === 'start').waits;
+
+    for (const [name, substate, words] of [
+        ['in the heat-up', 'preparingForShot', HEATS_UP],
+        ['with the front switch off', 'errorFrontSwitchOff', SWITCH_OFF],
+    ]) {
+        test(`${name}: the page gives the reason until the machine is ready, and Start stays on`, async () => {
+            const b = bench();
+            b.is('idle', substate);
+            b.store.open();
+            await b.pass(1000);
+            assert.equal(b.store.screen().cause, null);
+            assert.equal(startWaits(b), false);
+            await b.store.press(START);
+            assert.equal(b.writes().length, 1);
+            b.world.status = { ...IDLE, cause: 7 };
+            await b.pass(5000);
+            assert.equal(b.name(), SCREEN.START);
+            assert.equal(b.store.screen().cause.key, words);
+            assert.equal(startWaits(b), false);
+            b.is('idle');
+            await b.pass(1000);
+            assert.equal(b.store.screen().cause, null);
+            assert.equal(startWaits(b), false);
+            assert.equal(b.writes().length, 1);
+        });
+    }
 });
 
 describe('the start of the acid step after the cool-down', () => {
