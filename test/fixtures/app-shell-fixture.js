@@ -340,6 +340,36 @@ globalThis.__shell = {
         return frame;
     },
 
+    pushShotState(state, shotId) {
+        const socket = sockets.find((s) => s.url.endsWith('/ws/v1/machine/shotState'));
+        if (!socket) throw new Error('the shot state socket was never dialled');
+        socket.emit('open', {});
+        socket.emit('message', { data: JSON.stringify({
+            event: 'state', timestamp: '2026-08-24T00:00:00.000Z', shotId, state,
+            machineState: 'espresso', machineSubstate: 'pouring', profileFrame: 1,
+            scaleConnected: false, scaleLost: false, machineHasAutonomousSAW: false, decision: null,
+        }) });
+    },
+
+    async pressFavourite(index) {
+        const screen = root.shadowRoot.querySelector('live-screen');
+        await screen.updateComplete;
+        const bank = screen.shadowRoot.querySelector('ui-favourites-bank');
+        bank.shadowRoot.querySelector('ui-bank').shadowRoot.querySelectorAll('.item')[index].click();
+    },
+
+    liveHeader() {
+        const live = root.shadowRoot.querySelector('live-screen');
+        return {
+            name: live.shadowRoot.querySelector('#profile-name')?.textContent.trim() ?? null,
+            dose: live.shadowRoot.querySelector('#profile-dose')?.textContent.trim() ?? null,
+            slots: (live.favourites ?? []).map((slot) => slot?.name ?? null),
+            shown: live.liveShotProfile?.profileName ?? null,
+            written: boot.workflow.get().workflow?.profile?.title ?? null,
+            notices: [...root.shadowRoot.querySelectorAll('#shell-notice > *')].map((n) => n.textContent),
+        };
+    },
+
     /** Push one devices frame into the connection feed. */
     pushDevicesFrame(frame = DEVICES_FRAME) {
         const socket = sockets.find((s) => s.url.endsWith('/ws/v1/devices'));

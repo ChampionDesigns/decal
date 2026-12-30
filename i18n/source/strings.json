@@ -757,6 +757,7 @@
     {"key":"This machine's firmware doesn't support pre-warm"},
     {"key":"This machine's firmware doesn't support pre-warm — update the firmware to use it."},
     {"key":"This profile has no steps yet","note":"Preview chart refusal (profile-preview.js NO_STEPS)."},
+    {"key":"This profile starts with the next shot.","note":"Short notice on any page after a profile is chosen or saved while a shot runs. The shot keeps its own profile."},
     {"key":"This profile is {state}, which this switch cannot change.","note":"Editor, Settings panel: the visibility switch is unavailable because the record is in a state with no switch position — {state} is the server's own word for it, e.g. deleted. Names the state rather than greying out silently."},
     {"key":"Threshold","note":"Exit condition dialog: the value the channel is compared against."},
     {"key":"Thu"},

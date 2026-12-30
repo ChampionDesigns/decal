@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "dc7720f01c1cbbab6d210040c5dbe6b4727b3a33b2a10e8be50aa1f1c33d8b2b",
+  "sourceSha256": "d5a30d209e2abb69c4675222df2f2d2afbfb8b79030e5c27ef9a79908bbcaf50",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -762,6 +762,7 @@
     "This machine's firmware doesn't support pre-warm": "This machine's firmware doesn't support pre-warm",
     "This machine's firmware doesn't support pre-warm — update the firmware to use it.": "This machine's firmware doesn't support pre-warm — update the firmware to use it.",
     "This profile has no steps yet": "This profile has no steps yet",
+    "This profile starts with the next shot.": "This profile starts with the next shot.",
     "This profile is {state}, which this switch cannot change.": "This profile is {state}, which this switch cannot change.",
     "Threshold": "Threshold",
     "Thu": "Thu",
