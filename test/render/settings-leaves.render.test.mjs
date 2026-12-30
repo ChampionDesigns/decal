@@ -449,14 +449,17 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 }
             });
 
-            test('the steam-stop bank is the oracle\'s settings bank, and pressing a cell sets the mode', async () => {
+            test('the steam-stop bank is the oracle\'s settings bank, and pressing a cell sets the mode', async (t) => {
+                await page.evalFn(() => window.__settings.capabilities(['milkProbe']));
+                t.after(() => page.evalFn(() => window.__settings.capabilities(null)));
                 await showLeaf('machine', 'machine-steam');
                 const [bank] = (await bankWalk(page)).filter((b) => b.row === 'machine-steam-stop');
                 assert.ok(bank, 'the steam-stop row must carry a bank');
+                assert.deepEqual(bank.items.map((item) => item.label), ['Time', 'Milk Temp']);
 
                 near(bank.height, 64 - 2 * 1 + 2 * snapped(1, bank.scale), 'the bank floor is --ui-control-h', 0.03);
-                assert.ok(Math.abs(bank.width - 348) <= 6,
-                    `the steam-stop bank measured ${bank.width}, Slate's is 348`);
+                assert.ok(Math.abs(bank.width - 234) <= 6,
+                    `the steam-stop bank measured ${bank.width}, two cells of 116 and the edges are 234`);
                 assert.ok(bank.rowBox && bank.width < bank.rowBox.right - bank.rowBox.x,
                     'a bank that fills its whole row is not being sized by its content');
 
@@ -487,6 +490,16 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 const after = await stopValue();
                 assert.notEqual(after, before,
                     `pressing "${target.label}" changed nothing: still ${before}`);
+                const staged = await page.evalFn(() => ({
+                    patch: window.__settings.model().pendingPatch,
+                    caption: document.querySelector('settings-screen').shadowRoot.getElementById('leaf').shadowRoot
+                        .querySelector('ui-settings-row[data-row="machine-steam-stop"]')
+                        .shadowRoot.getElementById('caption').textContent.trim(),
+                }));
+                assert.equal(staged.patch.steamDuration, 120);
+                assert.equal(staged.caption,
+                    'Steam stops when the milk reaches the target temperature, or after 120 seconds.');
+                await page.evalFn(() => { window.__settings.model().discard(); return true; });
             });
         });
 

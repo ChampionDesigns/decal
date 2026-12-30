@@ -23,7 +23,7 @@ export const DEFAULT_MODE = MACHINE_STATE.ESPRESSO;
 
 const MACHINE_MODES = new Set(LIVE_MODES.map((mode) => mode.id));
 
-export const STEAM_STOP = Object.freeze({ OFF: 'off', TIME: 'time', MILK: 'milk' });
+export const STEAM_STOP = Object.freeze({ TIME: 'time', MILK: 'milk' });
 /** Hot water's two stop conditions — both arm `hotWaterVolume`. */
 export const WATER_STOP = Object.freeze({ VOLUME: 'volume', WEIGHT: 'weight' });
 
@@ -36,7 +36,7 @@ export function steamStopFrom(targets) {
         known = true;
         if (value > 0) return mode;
     }
-    return known ? STEAM_STOP.OFF : null;
+    return known ? STEAM_STOP.TIME : null;
 }
 
 export function waterStopFrom(stopAtWeight) {
@@ -149,11 +149,10 @@ export function machineKeyGate(machineState) {
 /* ═══════════════════════════════════════════════════════ the stop-mode toggles */
 
 /** Every state the caption may REPORT. Anything else is "not answered yet", never a mode. */
-const STEAM_STATES = new Set([STEAM_STOP.OFF, STEAM_STOP.TIME, STEAM_STOP.MILK]);
+const STEAM_STATES = new Set([STEAM_STOP.TIME, STEAM_STOP.MILK]);
 const WATER_STATES = new Set([WATER_STOP.VOLUME, WATER_STOP.WEIGHT]);
 
 const STEAM_NEXT = Object.freeze({
-    [STEAM_STOP.OFF]: STEAM_STOP.TIME,
     [STEAM_STOP.TIME]: STEAM_STOP.MILK,
     [STEAM_STOP.MILK]: STEAM_STOP.TIME,
 });
@@ -243,9 +242,6 @@ const STANDING_ROWS = Object.freeze([
 ]);
 
 const STOP_TARGET = Object.freeze({
-    [STEAM_STOP.OFF]: target('steam-stop-target', 'steamDuration', 'Steam', {
-        section: SECTION.STEAM,
-    }),
     [STEAM_STOP.TIME]: target('steam-stop-target', 'steamDuration', 'Steam', {
         section: SECTION.STEAM,
     }),

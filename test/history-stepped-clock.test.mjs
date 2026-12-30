@@ -196,6 +196,25 @@ function largestInterval(xs) {
     return most;
 }
 
+/** Volume is flow over time, so it can differ by the peak flow times the time difference. */
+function volumeLimit(got, clean) {
+    const late = Math.max(...got.axis.t.map((t, i) => Math.abs(t - clean.axis.t[i])));
+    return Math.max(...clean.series.flow.y) * late + 1e-9;
+}
+
+function assertSameReadings(got, clean, key) {
+    const ys = got.series[key].y;
+    const expected = clean.series[key].y;
+    if (key !== 'volume') {
+        assert.deepEqual(ys, expected, `${key} readings`);
+        return;
+    }
+    const limit = volumeLimit(got, clean);
+    assert.equal(ys.length, expected.length);
+    ys.forEach((y, i) => assert.ok(Math.abs(y - expected[i]) <= limit,
+        `volume ${i} is ${y} mL against ${expected[i]} mL`));
+}
+
 describe('a clock that steps back keeps every reading on the shot time', () => {
     const plain = load(SHOT_A);
     const clean = deriveFromRecord(plain);
@@ -227,9 +246,10 @@ describe('a clock that steps back keeps every reading on the shot time', () => {
         test(`back ${backMs} ms after ${afterPoured} samples: no trace gains a jump`, () => {
             for (const [key, series] of Object.entries(clean.series)) {
                 const ys = got.series[key].y;
-                assert.deepEqual(ys, series.y, `${key} readings`);
+                assertSameReadings(got, clean, key);
                 assert.equal(ascending(got.series[key].x), -1, `${key} goes back`);
-                assert.equal(largestJump(ys), largestJump(series.y), key);
+                if (key === 'volume') assert.ok(largestJump(ys) <= largestJump(series.y) + volumeLimit(got, clean));
+                else assert.equal(largestJump(ys), largestJump(series.y), key);
             }
         });
     }
@@ -358,8 +378,8 @@ describe('a step back inside the first pour interval keeps the shot time', () =>
             });
 
             test(`${label}: no trace gains a jump`, () => {
-                for (const [key, series] of Object.entries(clean.series)) {
-                    assert.deepEqual(got.series[key].y, series.y, `${key} readings`);
+                for (const key of Object.keys(clean.series)) {
+                    assertSameReadings(got, clean, key);
                     assert.equal(ascending(got.series[key].x), -1, `${key} goes back`);
                 }
             });

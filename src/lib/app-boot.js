@@ -23,6 +23,7 @@ import { createCapabilitiesStore } from '../stores/capabilities-store.js';
 import { shownProfileName } from './profile-name.js';
 import { createMachineInfoStore } from '../stores/machine-info-store.js';
 import { createWorkflowStore } from '../stores/workflow-store.js';
+import { STEAM_TIME_KEY, steamTimeRepair } from './steam-time.js';
 import { createMachineStateStore, REQUEST_STATUS } from '../stores/machine-state-store.js';
 import { createProfileArmStore } from '../stores/profile-arm-store.js';
 import { createProfileEditorStore, SAVE_STATUS } from '../stores/profile-editor-store.js';
@@ -340,10 +341,12 @@ export function createAppBoot({
         shotId: null,
         profileName: '',
         record: null,
+        held: false,
     }, { label: 'shotProfile', logger: log });
 
     let finishedShotId = null;
     let unwatchShotState = null;
+    let unwatchHeldProfile = null;
     let missedShotProbe = null;
     let missedShotProbedAt = null;
     let unwatchResume = null;
@@ -488,8 +491,21 @@ export function createAppBoot({
         return machineInfoRead;
     }
 
+    function repairSteamTime(state) {
+        const repair = destroyed ? null : steamTimeRepair(state?.targets);
+        if (repair) {
+            const kept = repair.remember === null
+                ? Promise.resolve()
+                : settings.set(STEAM_TIME_KEY, repair.remember);
+            kept.then(() => workflow.setTarget('steamDuration', repair.write))
+                .catch((error) => note('warn', `the steam time write threw: ${error && error.message}`));
+        }
+        return state;
+    }
+
     function askWorkflow() {
         workflowRead = workflow.load()
+            .then(repairSteamTime)
             .catch((error) => {
                 note('warn', `the workflow read threw: ${error && error.message}`);
                 return null;
@@ -499,6 +515,7 @@ export function createAppBoot({
 
     function refreshWorkflow() {
         workflowRead = workflow.refresh()
+            .then(repairSteamTime)
             .catch((error) => {
                 note('warn', `the workflow re-read threw: ${error && error.message}`);
                 return null;
@@ -590,6 +607,11 @@ export function createAppBoot({
      * behind it can be rearmed before the record for that shot ever arrives. */
     function watchShotState() {
         if (unwatchShotState) return;
+        unwatchHeldProfile = arm.subscribe((state) => {
+            const shot = shotProfile.get();
+            if (!state.held || shot.shotId === null || shot.shotId === finishedShotId) return;
+            shotProfile.set({ ...shot, held: true });
+        });
         const feed = live.feed(FEED.SHOT_STATE);
         unwatchShotState = feed.subscribe((state) => {
             const frame = state ? state.value : null;
@@ -605,9 +627,10 @@ export function createAppBoot({
                         name: typeof step?.name === 'string' ? step.name : '',
                     }))) : null,
                 }) }) });
-                shotProfile.set({ shotId: id, profileName: shownName, record });
+                shotProfile.set({ shotId: id, profileName: shownName, record, held: false });
             }
             if (frame.state !== SHOT_STATE.FINISHED) return;
+            if (shotProfile.get().held) shotProfile.set({ ...shotProfile.get(), held: false });
             if (id === null || id === finishedShotId) return;
             finishedShotId = id;
             collectSavedShot(id);
@@ -918,6 +941,8 @@ export function createAppBoot({
             unwatchConnection = null;
             if (unwatchShotState) unwatchShotState();
             unwatchShotState = null;
+            if (unwatchHeldProfile) unwatchHeldProfile();
+            unwatchHeldProfile = null;
             if (unwatchResume) unwatchResume();
             unwatchResume = null;
             if (unwatchStorage) unwatchStorage();

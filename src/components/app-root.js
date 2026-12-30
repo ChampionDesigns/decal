@@ -26,6 +26,7 @@ import { watchInput } from 'src/lib/input-modality.js';
 import 'src/components/ui-empty-state.js';
 import 'src/components/ui-alert-banner.js';
 import 'src/components/ui-screensaver.js';
+import 'src/components/ui-toast.js';
 import { attachScreensaver } from 'src/components/ui-screensaver.js';
 import { FEED } from 'src/stores/live-stores.js';
 import { MACHINE_STATE } from 'src/data/machine-state.js';
@@ -33,6 +34,8 @@ import { REQUEST_STATUS } from 'src/stores/machine-state-store.js';
 import { valueOf } from 'src/stores/feed-store.js';
 import { deriveSleepButtonAction } from 'src/lib/screensaver-policy.js';
 import { readInstallRuns, INSTALL_POLL_MS, INSTALL_READ_MISSES } from 'src/lib/firmware-install.js';
+
+const HELD_NOTICE_MS = 4000;
 
 const INSTALL_LINE_KEY = 'A firmware install is running.';
 
@@ -137,6 +140,8 @@ export class AppRoot extends UiElement {
     /** Unsubscribe from the boot store. Held so `disconnectedCallback` can undo it. */
     #unwatchBoot = null;
 
+    #unwatchArm = null;
+
     /** The hash listener, held for the same reason (bug S10: a duplicated listener). */
     #onHashChange = null;
 
@@ -214,6 +219,11 @@ export class AppRoot extends UiElement {
         void this.#followLanguage();
 
         this.#unwatchBoot = this.boot.subscribe((state) => this.#onBootState(state));
+        this.#unwatchArm = this.boot.arm?.subscribe((state) => {
+            if (!state.held) return;
+            this.renderRoot.querySelector('#shell-notice')
+                ?.show(this.#i18n.t('This profile starts with the next shot.'), { duration: HELD_NOTICE_MS });
+        }) ?? null;
 
         this.#unguardScreen = this.#leave.guard(
             (details) => this.#screen?.canLeaveRoute?.(details) ?? true,
@@ -273,6 +283,8 @@ export class AppRoot extends UiElement {
         this.#unguardScreen = null;
         this.#unwatchBoot?.();
         this.#unwatchBoot = null;
+        this.#unwatchArm?.();
+        this.#unwatchArm = null;
         this.#unwatchSaver?.();
         this.#unwatchSaver = null;
         this.#attachedSaver = null;
@@ -620,6 +632,7 @@ export class AppRoot extends UiElement {
 
         return html`
             <main class="app" @navigate=${this.#onNavigate}>${this.#screen}</main>
+            <ui-toast id="shell-notice" placement="top"></ui-toast>
         `;
     }
 

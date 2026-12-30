@@ -29,7 +29,9 @@ async function opened(served = STEAM, leaf = 'machine-steam', unit = null, store
         [LAYERS.kvNumpad]: memoryBackend(),
     };
     const storage = createStorageRouter({ backends });
-    const settings = createSettingsStore({ storage, capabilities: { capability: () => 'present' } });
+    const settings = createSettingsStore({ storage, capabilities: {
+        capability: () => 'present', sensorCapability: () => ({ capability: 'present' }),
+    } });
     if (unit) await settings.set('tempUnit', unit);
     for (const [key, value] of Object.entries(stored)) await settings.set(key, value);
     const written = [];
@@ -89,7 +91,7 @@ describe('the staged marks and the Save count agree', () => {
     test('a steam stop choice marks the choice row and counts one', async () => {
         const { model } = await opened();
         const stop = rowById(model, 'machine-steam', 'machine-steam-stop');
-        await model.set(stop.row, 'off');
+        await model.set(stop.row, 'milk-temp');
         assert.equal(model.changeCount, 1);
         assert.deepEqual(marked(model, 'machine-steam'), ['machine-steam-stop']);
     });

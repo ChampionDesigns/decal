@@ -439,9 +439,8 @@ describe('availability says WHY a channel is empty', () => {
             ...RECORD,
             measurements: MEASUREMENTS.map(({ volume, ...row }) => row),
         });
-        assert.equal(live.availability.volume, false);
         assert.equal(live.availability.sensors, false, 'and no sample carried a sensors map');
-        assert.equal(deriveFromRecord(RECORD).availability.volume, true);
+        assert.deepEqual([...live.series.volume.y], [...deriveFromRecord(RECORD).series.volume.y]);
     });
 });
 
@@ -449,20 +448,45 @@ describe('THE ONE DERIVATION: the buffer path and the record path agree', () => 
     const LIVE = MEASUREMENTS.map(({ volume, ...row }) => row);
     const LIVE_RECORD = { ...RECORD, measurements: LIVE };
 
-    test('the ONE channel the server does not send live is INTEGRATED, and says which it is', () => {
+    test('the ONE channel the server does not send live is INTEGRATED, live and stored', () => {
         const buffer = createShotBuffer();
         buffer.noteShotState(shotStateFrame(SHOT_STATE.PREHEATING));
-        for (const row of MEASUREMENTS) buffer.addSample(row);   // volume offered...
+        for (const row of MEASUREMENTS) buffer.addSample(row);
 
         const live = deriveFromBuffer(buffer, { record: RECORD });
-        assert.equal(live.availability.volume, false, '...and not stored: `volume` is a recorder field');
         assert.ok(live.series.volume.y.some((v) => typeof v === 'number'),
             'the live column is drawn from the integral, not left null');
         assert.ok(live.series.volume.y.every((v) => v === null || v >= 0),
             'a volume never goes backwards');
 
         const stored = deriveFromRecord(RECORD);
-        assert.equal(stored.availability.volume, true, 'the stored shot has the server\'s own');
+        assert.deepEqual([...stored.series.volume.y], [...live.series.volume.y],
+            'and the stored shot draws the same volume');
+    });
+
+    test('a stored volume that starts after preinfusion changes no volume row', () => {
+        const samples = [
+            sample(0, { substate: 'preinfusion', flow: 4, frame: 0 }),
+            sample(1000, { substate: 'preinfusion', flow: 4, frame: 0 }),
+            sample(2000, { substate: 'pouring', flow: 2, frame: 1 }),
+            sample(3000, { substate: 'pouring', flow: 2, frame: 2 }),
+            sample(4000, { substate: 'pouring', flow: 2, frame: 2 }),
+        ];
+        const stored = samples.map((row, i) => ({ ...row, volume: [0, 0, 0, 0, 2][i] }));
+        const rowsOf = (measurements) => {
+            const { preinfusion, extraction, total } = deriveFromRecord({ ...RECORD, measurements }).phases;
+            return [preinfusion.volume, extraction.volume, total.volume];
+        };
+        assert.deepEqual(rowsOf(samples), [4, 8, 12]);
+        assert.deepEqual(rowsOf(stored), rowsOf(samples));
+    });
+
+    test('a recorded shot that counts from a later step shows its preinfusion volume', () => {
+        const { body } = RECORDED.find(({ name }) => name.includes('d5139a1f'));
+        const { preinfusion, extraction, total } = deriveFromRecord(body).phases;
+        assert.ok(preinfusion.volume > 1, `preinfusion ${preinfusion.volume} mL`);
+        assert.ok(total.volume > body.measurements.at(-1).volume);
+        assert.ok(extraction.volume > 0);
     });
 
     test('same samples, same answer — series, axis and scalars', () => {
@@ -789,14 +813,12 @@ describe('A7, proved by behaviour: a dead name is never a fallback', () => {
         assert.deepEqual([...got.series.power.y], [5.5, 5.5, 5.5]);
     });
 
-    test('HYDRAULIC POWER is never computed here, and the volume that is says so', () => {
+    test('HYDRAULIC POWER is never computed here, and the volume is', () => {
         const bare = deriveFromRecord(recordOf([0, 1000].map((ms) => machineRow(ms))));
         assert.ok(bare.series.power.y.every((v) => v === null),
             'pressure 9 and flow 2 are both present and 0.1·P·F is still not computed here');
         assert.ok(bare.series.volume.y.some((v) => typeof v === 'number'),
             'flow IS integrated, because a served flow makes a volume');
-        assert.equal(bare.availability.volume, false,
-            'and the reader is told the server sent none');
     });
 });
 

@@ -870,6 +870,65 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 ]);
             }));
 
+        for (const held of [true, false]) {
+            test(held
+                ? 'a favourite pressed in a shot that the app holds says so, and the shot keeps its name'
+                : 'a favourite pressed in a shot that the app does not hold gives no notice',
+            () => browser.withPage({ geometry }, async (page) => {
+                await page.mount('', MODULES);
+                await page.evalFn(async () => {
+                    const rows = await (await fetch('/tools/rea-fixtures/api__v1__profiles~includeHidden=true.json')).json();
+                    window.__shell.answer('GET', '/api/v1/profiles', rows.slice(0, 2)
+                        .map((row) => ({ ...row, visibility: 'visible' })));
+                    const kv = '/api/v1/store/decal/favouriteProfiles';
+                    window.__shell.answer('GET', kv, { 0: rows[0].id, 1: rows[1].id });
+                    window.__shell.answer('GET', `${kv}Seeded`, true);
+                    await window.__shell.mount();
+                    await window.__shell.capabilitiesSettled();
+                });
+                const until = async (what, check) => {
+                    let last;
+                    for (let i = 0; i < 100; i += 1) {
+                        last = await page.evalFn(() => window.__shell.liveHeader());
+                        if (check(last)) return last;
+                        await new Promise((done) => { setTimeout(done, 30); });
+                    }
+                    assert.fail(`${what}: ${JSON.stringify(last)}`);
+                    return last;
+                };
+                const start = await until('the favourites', (v) => v.name && v.slots.filter(Boolean).length > 1);
+                const slot = start.slots.findIndex((name) => name && name !== start.name);
+                await page.evalFn(async (held, title) => {
+                    const profile = (await (await fetch('/tools/rea-fixtures/api__v1__profiles~includeHidden=true.json'))
+                        .json()).map((row) => row.profile).find((p) => p.title === title);
+                    const workflow = await (await fetch('/tools/rea-fixtures/api__v1__workflow.json')).json();
+                    window.__shell.answer('POST', '/api/v1/machine/profile', held ? { held: true } : null);
+                    window.__shell.answer('PUT', '/api/v1/workflow', { ...workflow, profile });
+                    window.__shell.pushMachineFrame('espresso', 'pouring');
+                    window.__shell.pushShotState('pouring', 'shot-now');
+                }, held, start.slots[slot]);
+                await until('the running shot', (v) => v.shown === start.name);
+
+                await page.evalFn((i) => window.__shell.pressFavourite(i), slot);
+                if (!held) {
+                    const got = await until('the new name', (v) => v.name === start.slots[slot]);
+                    assert.deepEqual(got.notices, []);
+                    return;
+                }
+                await until('the notice', (v) => v.notices.length === 1);
+                await until('the workflow write', (v) => v.written === start.slots[slot]);
+                await page.settle(6);
+                const during = await page.evalFn(() => window.__shell.liveHeader());
+                assert.deepEqual(during.notices, ['This profile starts with the next shot.']);
+                assert.equal(during.name, start.name);
+                assert.equal(during.shown, start.name);
+                assert.equal(during.dose, null);
+
+                await page.evalFn(() => window.__shell.pushShotState('finished', 'shot-now'));
+                await until('the next profile', (v) => v.name === start.slots[slot]);
+            }));
+        }
+
         test('the shell is exactly one viewport tall and hands the screen the whole of it',
             () => booted(async (page) => {
                 await page.evalFn(() => window.__shell.settled());

@@ -288,7 +288,8 @@ export class LiveWiring {
         this.host.tankUnit = this.tankUnit;
         this.host.tempUnit = this.tempUnit;
 
-        this.host.profileName = this.#profileTitle;
+        this.host.profileWaits = this.#profileWaits;
+        this.host.profileName = this.#profileWaits ? this.shotProfile.profileName : this.#profileTitle;
 
         this.host.favourites = this.#favourites;
         this.host.favourite = this.#loadedProfileId;
@@ -397,6 +398,11 @@ export class LiveWiring {
         const document_ = this.workflow ? this.workflow.workflow : null;
         const profile = document_ && document_.profile ? document_.profile : null;
         return shownProfileName(profile);
+    }
+
+    /** The loaded profile is for the next shot, and the running one keeps its own. */
+    get #profileWaits() {
+        return this.shotProfile?.held === true && this.machineState === 'espresso';
     }
 
     get #favourites() {

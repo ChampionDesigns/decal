@@ -165,6 +165,12 @@ const PROMPTS = [
         after: [HEATS_UP.replace('Finish', 'Unlock')],
         buttons: [['Go back', confirm(1)], ['Unlock', confirm(6)]],
     }],
+    ['the unlock question with a heater that stays on', { step: 10, prompt: 7, acidFlag: true, cause: 27 }, {
+        name: SCREEN.CLEAR_WARNING, stage: null, heading: 'Unlock without a rinse?', cause: CAUSE_WORDS[27],
+        before: ['Acid can dry in a hot heater and block it.', 'Do not drink the first water.'],
+        after: [HEATS_UP.replace('Finish', 'Unlock')],
+        buttons: [['Go back', confirm(1)], ['Unlock', confirm(6)]],
+    }],
     ...[1, 2].map((step) => [`the tank at step ${step}`, { step, prompt: 8 }, {
         name: SCREEN.CHECK_TANK, stage: 2, heading: 'Check the water tank',
         steps: [
@@ -283,7 +289,7 @@ describe('the screen for each status', () => {
 
     test('each stop asks the question of its own step', () => {
         const ask = (over, machineState = 'idle') => screenOf(over, { machineState }).buttons.at(-1).ask;
-        const end = { question: 'End the descale?', detail: null, confirm: 'End', cancel: 'Continue', danger: true };
+        const end = { question: 'End the descale?', detail: 'The machine heats up after you press End. Put a jug under the steam wand first.', confirm: 'End', cancel: 'Continue', danger: true };
         const first = { question: 'Stop the descale?', detail: null, confirm: 'Stop', cancel: 'Continue', danger: true };
         const stop = { question: 'Stop and rinse?', detail: null, confirm: 'Stop and rinse', cancel: 'Continue', danger: true };
         const rinse = {
@@ -655,7 +661,8 @@ describe('the record', () => {
         const got = words(screenOf({ cause: 31 }, { ended: true, acidSeen: false, record: record({ message: 1 }) }));
         assert.equal(got.heading, 'The descale ended');
         assert.equal(got.cause, CAUSE_WORDS[31]);
-        assert.deepEqual(got.before, ['No acid went into the machine.', HEATS]);
+        assert.deepEqual(got.before, ['No acid went into the machine.',
+            'When the front switch is on, the machine heats up now. Some water and steam can come out of the steam wand. Put a jug under it.']);
     });
     test('an end with a heater that stays on asks only to turn the machine off', () => {
         const got = words(screenOf({ cause: 27 }, { ended: true, acidSeen: false }));

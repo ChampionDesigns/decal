@@ -39,6 +39,7 @@ import {
     clearDensity,
     normaliseDensity,
 } from '../src/lib/density.js';
+import { steamTimeRepair } from '../src/lib/steam-time.js';
 import { createStorageRouter } from '../src/lib/storage-router.js';
 import { LAYERS, settingsKeys, routeFor } from '../src/lib/storage-routes.js';
 import { createSettingsStore } from '../src/stores/settings-store.js';
@@ -566,25 +567,51 @@ describe('a stop mode is read from the machine and written to it', () => {
         assert.equal(rowById(timed.model, 'machine-steam', 'machine-steam-stop').value, 'time');
 
         const neither = await steamStop({ document: { ...MACHINE_DOCUMENT, steamDuration: 0, milkStopTemp: 0 } });
-        assert.equal(rowById(neither.model, 'machine-steam', 'machine-steam-stop').value, 'off',
-            'all zero is a real state, not an absence');
+        assert.equal(rowById(neither.model, 'machine-steam', 'machine-steam-stop').value, 'time',
+            'a duration of zero is a time to put right, not a choice');
     });
 
-    test('Off stages a zero on BOTH fields, so the machine really stops stopping', async () => {
-        const { model } = await steamStop({
-            document: { ...MACHINE_DOCUMENT, steamDuration: 45, milkStopTemp: 62 },
+    test('no steam stop option lets steam run with no end', () => {
+        const row = SETTINGS_ROWS.find((candidate) => candidate.id === 'machine-steam-stop');
+        assert.deepEqual(row.items.map((item) => item.value), ['time', 'milk-temp']);
+        assert.deepEqual(Object.keys(row.stages), ['time', 'milk-temp']);
+        assert.deepEqual(Object.keys(row.captions), ['time', 'milk-temp']);
+        assert.match(row.captions['milk-temp'],
+            new RegExp(`or after ${limitsFor('bengle').steamDuration.max} seconds`));
+    });
+
+    test('Milk Temp writes the longest duration, and back to Time restores the time', async () => {
+        const { model, written } = await steamStop({
+            document: { ...MACHINE_DOCUMENT, steamDuration: 45, milkStopTemp: 0 },
             capabilities: withProbe,
         });
         const row = rowById(model, 'machine-steam', 'machine-steam-stop').row;
-        assert.equal((await model.set(row, 'off')).ok, true);
-        assert.deepEqual(model.pendingPatch, { steamDuration: 0, milkStopTemp: 0 });
-        assert.equal(rowById(model, 'machine-steam', 'machine-steam-stop').value, 'off',
-            'and the bank reads back what it just staged');
+        await model.set(row, 'milk-temp');
+        assert.equal(model.changeCount, 1);
+        assert.equal((await model.commit()).ok, true);
+        const { milkStopTemp, steamDuration } = limitsFor('bengle');
+        assert.deepEqual(written, [{ milkStopTemp: milkStopTemp.min, steamDuration: steamDuration.max }]);
+        model.observeMachine(written[0]);
+
+        await model.set(row, 'time');
+        assert.deepEqual(model.pendingPatch, { milkStopTemp: 0, steamDuration: 45 });
+    });
+
+    test('Milk Temp and back to Time before a save leaves nothing to save', async () => {
+        const { model } = await steamStop({
+            document: { ...MACHINE_DOCUMENT, steamDuration: 45, milkStopTemp: 0 },
+            capabilities: withProbe,
+        });
+        const row = rowById(model, 'machine-steam', 'machine-steam-stop').row;
+        await model.set(row, 'milk-temp');
+        await model.set(row, 'time');
+        assert.deepEqual(model.pendingPatch, {});
+        assert.equal(model.changeCount, 0);
     });
 
     test('Time disarms the probe and puts back the duration the machine already had', async () => {
         /* RESTORE MEANS "what the machine holds", not a shipped number: somebody who set a
-         * 90 s steam and switched to Off gets 90 s back, not the default. */
+         * 90 s steam gets 90 s back, not the default. */
         const { model } = await steamStop({
             document: { ...MACHINE_DOCUMENT, steamDuration: 90, milkStopTemp: 62 },
             capabilities: withProbe,
@@ -603,7 +630,10 @@ describe('a stop mode is read from the machine and written to it', () => {
         });
         const row = rowById(model, 'machine-steam', 'machine-steam-stop').row;
         await model.set(row, 'milk-temp');
-        assert.deepEqual(model.pendingPatch, { milkStopTemp: limitsFor('bengle').milkStopTemp.min });
+        assert.deepEqual(model.pendingPatch, {
+            milkStopTemp: limitsFor('bengle').milkStopTemp.min,
+            steamDuration: limitsFor('bengle').steamDuration.max,
+        });
         assert.equal(rowById(model, 'machine-steam', 'machine-steam-stop').value, 'milk-temp');
     });
 
@@ -613,8 +643,8 @@ describe('a stop mode is read from the machine and written to it', () => {
             document: { ...MACHINE_DOCUMENT, steamDuration: 45, milkStopTemp: 62 },
         });
         const view = rowById(model, 'machine-steam', 'machine-steam-stop');
-        assert.deepEqual(view.items.map((item) => Boolean(item.disabled)), [false, false, true],
-            'Off and Time live, Milk Temp greyed');
+        assert.deepEqual(view.items.map((item) => Boolean(item.disabled)), [false, true],
+            'Time live, Milk Temp greyed');
         assert.equal(view.value, 'time',
             'a machine with no probe cannot be in Milk Temp, so the bank falls back');
         const result = await model.set(view.row, 'milk-temp');
@@ -623,10 +653,26 @@ describe('a stop mode is read from the machine and written to it', () => {
         assert.equal(model.changeCount, 0, 'greying is the paint; refusing the write is what makes it true');
     });
 
+    test('a duration set while the probe is away stays, because the milk target goes with it', async () => {
+        const { model, written } = await steamStop({
+            capabilities: { capability: () => 'present', sensorCapability: () => ({ capability: 'absent' }) },
+            document: { ...MACHINE_DOCUMENT, steamTargetTemperature: 160, steamDuration: 120, milkStopTemp: 62 },
+        });
+        const { row, inert } = rowById(model, 'machine-steam', 'machine-steam-duration');
+        assert.equal(inert, false);
+        await model.set(row, 45);
+        assert.equal(model.changeCount, 1);
+        await model.set(row, 120);
+        assert.deepEqual(model.pendingPatch, {});
+        await model.set(row, 45);
+        assert.equal((await model.commit()).ok, true);
+        assert.deepEqual(written, [{ steamDuration: 45, milkStopTemp: 0 }]);
+        assert.equal(steamTimeRepair(written[0]), null);
+    });
+
     test('Duration is inert unless the mode is Time, and the milk target unless it is Milk Temp', async () => {
         /* TWO GATES ON ONE ROW, both required: the heater has to be ON and the mode has to
-         * be Time, because a duration under an Off or a Milk Temp stop is a number the
-         * machine will not use. */
+         * be Time, because the machine's duration under a Milk Temp stop is not the user's to set. */
         const { model } = await steamStop({
             capabilities: withProbe,
             document: { ...MACHINE_DOCUMENT, steamTargetTemperature: 160, steamDuration: 45, milkStopTemp: 0 },
@@ -751,12 +797,15 @@ describe('D11: the model supplies a number and never a sentence', () => {
     });
 
     test('one press on the steam-stop bank stages TWO fields and counts as one change', async () => {
-        const { model } = harness();
+        const { model } = harness({ capabilities: { capability: () => 'present', sensorCapability: () => ({ capability: 'present' }) } });
         await model.load('machine-steam');
         const view = rowById(model, 'machine-steam', 'machine-steam-stop');
-        const result = await model.set(view.row, 'off');
+        const result = await model.set(view.row, 'milk-temp');
         assert.equal(result.staged, true);
-        assert.deepEqual(model.pendingPatch, { steamDuration: 0, milkStopTemp: 0 });
+        assert.deepEqual(model.pendingPatch, {
+            steamDuration: limitsFor('bengle').steamDuration.max,
+            milkStopTemp: limitsFor('bengle').milkStopTemp.min,
+        });
         assert.equal(model.changeCount, 1);
         assert.equal(model.discard(), 1);
         assert.deepEqual(model.pendingPatch, {});

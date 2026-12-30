@@ -259,6 +259,7 @@ export class LiveScreen extends UiElement {
         favourites: { attribute: false },
         favourite: { type: String },
         profileName: { type: String, attribute: 'profile-name' },
+        profileWaits: { attribute: false },
 
         storedDerivation: { attribute: false },
 
@@ -863,6 +864,7 @@ export class LiveScreen extends UiElement {
         this.favourites = null;
         this.favourite = '';
         this.profileName = '';
+        this.profileWaits = false;
         this.storedDerivation = null;
         this.storedShot = null;
         this.shotId = '';
@@ -1066,6 +1068,7 @@ export class LiveScreen extends UiElement {
     get #machineStale() { return this.#wiring.machineStale; }
 
     get #doseNote() {
+        if (this.profileWaits) return '';
         const dose = this.#valueOf('dose');
         if (dose === undefined) return '';
         const unit = this.limits?.dose?.unit ?? '';
