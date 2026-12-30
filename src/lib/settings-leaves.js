@@ -171,6 +171,7 @@ export const SETTINGS_ROWS = Object.freeze([
         source: SOURCE.MACHINE,
         field: 'steamDuration',
         limit: 'steamDuration',
+        clears: 'milkStopTemp',
         heading: 'Duration',
         enabledBy: Object.freeze([
             'machine-steam-enabled',

@@ -133,6 +133,15 @@ export function createSettingsLeafModel({
         return true;
     }
 
+    /** With the sensor gone, the machine can still hold the target that this row replaces. */
+    function stageCleared(row, moved) {
+        if (moved && fieldNow(row.clears) > 0) stageField(row.clears, 0, row.id);
+        else if (!moved && stagedBy.get(row.clears) === row.id) {
+            staged.delete(row.clears);
+            stagedBy.delete(row.clears);
+        }
+    }
+
     function unstageAll() {
         staged.clear();
         stagedBy.clear();
@@ -809,6 +818,7 @@ export function createSettingsLeafModel({
                     return Object.freeze({ ok: false, staged: false, key: row.field, reason });
                 }
                 const moved = stageField(row.field, value, row.id);
+                if (row.clears) stageCleared(row, moved);
                 bump();
                 return Object.freeze({ ok: true, staged: moved, key: row.field });
             }

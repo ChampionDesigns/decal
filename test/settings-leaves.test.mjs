@@ -39,6 +39,7 @@ import {
     clearDensity,
     normaliseDensity,
 } from '../src/lib/density.js';
+import { steamTimeRepair } from '../src/lib/steam-time.js';
 import { createStorageRouter } from '../src/lib/storage-router.js';
 import { LAYERS, settingsKeys, routeFor } from '../src/lib/storage-routes.js';
 import { createSettingsStore } from '../src/stores/settings-store.js';
@@ -650,6 +651,23 @@ describe('a stop mode is read from the machine and written to it', () => {
         assert.equal(result.ok, false);
         assert.equal(result.reason, 'capability');
         assert.equal(model.changeCount, 0, 'greying is the paint; refusing the write is what makes it true');
+    });
+
+    test('a duration set while the probe is away stays, because the milk target goes with it', async () => {
+        const { model, written } = await steamStop({
+            capabilities: { capability: () => 'present', sensorCapability: () => ({ capability: 'absent' }) },
+            document: { ...MACHINE_DOCUMENT, steamTargetTemperature: 160, steamDuration: 120, milkStopTemp: 62 },
+        });
+        const { row, inert } = rowById(model, 'machine-steam', 'machine-steam-duration');
+        assert.equal(inert, false);
+        await model.set(row, 45);
+        assert.equal(model.changeCount, 1);
+        await model.set(row, 120);
+        assert.deepEqual(model.pendingPatch, {});
+        await model.set(row, 45);
+        assert.equal((await model.commit()).ok, true);
+        assert.deepEqual(written, [{ steamDuration: 45, milkStopTemp: 0 }]);
+        assert.equal(steamTimeRepair(written[0]), null);
     });
 
     test('Duration is inert unless the mode is Time, and the milk target unless it is Milk Temp', async () => {
