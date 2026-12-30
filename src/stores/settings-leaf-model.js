@@ -291,14 +291,37 @@ export function createSettingsLeafModel({
         return machineFallbackFor(field);
     }
 
+    function rememberedFor(row, field) {
+        const memory = row.remembers;
+        if (!memory || memory.field !== field) return undefined;
+        if (derivedValueFor(row) === memory.whenIs) return undefined;
+        return stagedMemory.has(memory.key)
+            ? stagedMemory.get(memory.key)
+            : settings.storedValue?.(memory.key);
+    }
+
     function restoreValueFor(row, field) {
         const range = fieldRangeFor(row.leaf, field);
+        const remembered = positiveNumber(rememberedFor(row, field));
+        if (remembered !== undefined && allowedIn(range, remembered)) return remembered;
         const held = Number(fieldNow(field));
         if (Number.isFinite(held) && held > 0 && allowedIn(range, held)) return held;
         const fallback = Number(machineFallbackFor(field));
         if (Number.isFinite(fallback) && fallback > 0 && allowedIn(range, fallback)) return fallback;
         const floor = Number(bandFloorFor(row, field));
         return Number.isFinite(floor) && floor > 0 ? floor : 0;
+    }
+
+    function stageLeavingMemory(row, next) {
+        const { key, field, whenIs } = row.remembers;
+        if (next === whenIs) {
+            unstageMemory(key);
+            return;
+        }
+        if (derivedValueFor(row) !== whenIs) return;
+        const held = positiveNumber(fieldNow(field));
+        if (held === undefined || !allowedIn(fieldRangeFor(row.leaf, field), held)) return;
+        if (settings.storedValue?.(key) !== held) stageMemory(key, held, row.id);
     }
 
     const UNKNOWN_RANGE = Symbol('unknown range');
@@ -645,6 +668,7 @@ export function createSettingsLeafModel({
             const rows = rowsHere(leafId);
             const keys = [...new Set(rows.filter((r) => r.source === SOURCE.ROUTE).map((r) => r.key))];
             const memoryKeys = [...new Set(rows.filter((r) => r.zeroSwitch).map((r) => r.zeroSwitch))];
+            for (const row of rows) if (row.remembers) memoryKeys.push(row.remembers.key);
             for (const key of memoryKeys) if (!keys.includes(key)) keys.push(key);
             if (rows.some(isTemperatureRow) && !keys.includes(TEMP_UNIT_KEY)) keys.push(TEMP_UNIT_KEY);
             const needsMachine = rows.some((r) => r.source === SOURCE.MACHINE)
@@ -738,10 +762,13 @@ export function createSettingsLeafModel({
                 if (!plan) {
                     return Object.freeze({ ok: false, staged: false, key: null, reason: 'not an option' });
                 }
+                const writes = Object.entries(plan).map(([field, wanted]) => [
+                    field, wanted === RESTORE ? restoreValueFor(row, field) : wanted,
+                ]);
+                if (row.remembers) stageLeavingMemory(row, value);
                 let any = false;
-                for (const [field, wanted] of Object.entries(plan)) {
-                    const value = wanted === RESTORE ? restoreValueFor(row, field) : wanted;
-                    if (stageField(field, value, row.id)) any = true;
+                for (const [field, wanted] of writes) {
+                    if (stageField(field, wanted, row.id)) any = true;
                 }
                 bump();
                 return Object.freeze({ ok: true, staged: any, key: Object.keys(plan)[0] });
@@ -901,6 +928,7 @@ export function createSettingsLeafModel({
                 if (result.ok) moved += 1;
             }
             for (const view of this.rows(leafId)) {
+                if (view.row.remembers) unstageMemory(view.row.remembers.key);
                 const key = view.row.zeroSwitch;
                 if (!key || stagedMemory.has(key)) continue;
                 if (typeof settings.storedValue !== 'function') continue;

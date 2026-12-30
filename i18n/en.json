@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "991cba840ef563a99554b8a877de4013a57d7a69dc92aacc6b07ef9ec641dc71",
+  "sourceSha256": "faa58e0f52bfcce4306a5cf07e330c934653408c7cfa8efd22cf74cf357c84bd",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -535,6 +535,7 @@
     "Replace with": "Replace with",
     "Requires a connected scale": "Requires a connected scale",
     "Milk Temp requires the Bengle milk temperature probe.": "Milk Temp requires the Bengle milk temperature probe.",
+    "Steam stops when the milk reaches the target temperature, or after 120 seconds.": "Steam stops when the milk reaches the target temperature, or after 120 seconds.",
     "Restore bundled profiles": "Restore bundled profiles",
     "Shot selection": "Shot selection",
     "Tap anywhere to wake": "Tap anywhere to wake",

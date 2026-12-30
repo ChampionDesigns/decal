@@ -530,6 +530,7 @@
     {"key":"Replace with"},
     {"key":"Requires a connected scale"},
     {"key":"Milk Temp requires the Bengle milk temperature probe."},
+    {"key":"Steam stops when the milk reaches the target temperature, or after 120 seconds.","note":"Settings, Machine, Steam: the line under the steam stop choice while Milk Temp is chosen."},
     {"key":"Restore bundled profiles","note":"Profiles: the toolbar button and the heading of the dialog that brings back hidden bundled profiles."},
     {"key":"Shot selection","note":"History data page: the heading of the shot list column with the A and B choices."},
     {"key":"Tap anywhere to wake","note":"Screensaver: the dim line at the foot of an image or clock screensaver. A tap anywhere on the screen wakes the machine."},

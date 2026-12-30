@@ -3,6 +3,7 @@
  */
 
 import { HOT_WATER_STOP } from './settings-defaults.js';
+import { STEAM_TIME_KEY, STEAM_TIME_MAX } from './steam-time.js';
 
 export const ARCHETYPE = Object.freeze({
     STEPPER: 'stepper',   // #4 ui-stepper
@@ -123,11 +124,11 @@ export const SETTINGS_ROWS = Object.freeze([
             Object.freeze({ field: 'milkStopTemp', is: 'milk-temp' }),
             Object.freeze({ field: 'steamDuration', is: 'time' }),
         ]),
-        whenNone: 'off',
+        whenNone: 'time',
+        remembers: Object.freeze({ key: STEAM_TIME_KEY, field: 'steamDuration', whenIs: 'time' }),
         stages: Object.freeze({
-            off: Object.freeze({ steamDuration: 0, milkStopTemp: 0 }),
             time: Object.freeze({ milkStopTemp: 0, steamDuration: RESTORE }),
-            'milk-temp': Object.freeze({ milkStopTemp: RESTORE }),
+            'milk-temp': Object.freeze({ milkStopTemp: RESTORE, steamDuration: STEAM_TIME_MAX }),
         }),
         /* THE OPTION TO FALL BACK TO when the chosen one is disabled — a machine with no
          * milk probe cannot be in Milk Temp, so it reads as Time. */
@@ -136,14 +137,11 @@ export const SETTINGS_ROWS = Object.freeze([
         caption: 'What ends a steam session.',
         enabledBy: 'machine-steam-enabled',
         captions: Object.freeze({
-            off: 'Steam runs until you stop it (subject to the machine safety timeout).',
             time: 'Steam stops automatically after the set duration.',
-            'milk-temp': 'Steam stops automatically when the milk reaches the target temperature.',
+            'milk-temp': 'Steam stops when the milk reaches the target temperature, or after 120 seconds.',
         }),
         items: Object.freeze([
-            Object.freeze({ value: 'off', label: 'Off' }),
             Object.freeze({ value: 'time', label: 'Time' }),
-
             Object.freeze({
                 value: 'milk-temp',
                 label: 'Milk Temp',

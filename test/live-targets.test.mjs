@@ -287,7 +287,6 @@ describe('L25: the steam and hot-water mode toggles are visible controls again',
 
 /** The bank's option id for the rail's switch position. One map, in one direction. */
 const BANK_ID_FOR = Object.freeze({
-    [STEAM_STOP.OFF]: 'off',
     [STEAM_STOP.TIME]: 'time',
     [STEAM_STOP.MILK]: 'milk-temp',
     [WATER_STOP.VOLUME]: 'volume',
@@ -320,7 +319,7 @@ async function bankValue(document_, rowId, leaf, capabilities = EVERYTHING_OFFER
 
 describe('the rail and the settings bank read ONE source per stop mode', () => {
     const STEAM_MACHINES = Object.freeze([
-        Object.freeze({ name: 'both zero', doc: { steamDuration: 0, milkStopTemp: 0 }, rail: STEAM_STOP.OFF }),
+        Object.freeze({ name: 'both zero', doc: { steamDuration: 0, milkStopTemp: 0 }, rail: STEAM_STOP.TIME }),
         Object.freeze({ name: 'a duration only', doc: { steamDuration: 45, milkStopTemp: 0 }, rail: STEAM_STOP.TIME }),
         Object.freeze({ name: 'a milk temperature only', doc: { steamDuration: 0, milkStopTemp: 62 }, rail: STEAM_STOP.MILK }),
         Object.freeze({ name: 'both positive', doc: { steamDuration: 45, milkStopTemp: 62 }, rail: STEAM_STOP.MILK }),
@@ -378,7 +377,7 @@ describe('the rail and the settings bank read ONE source per stop mode', () => {
         const steam = SETTINGS_ROWS.find((row) => row.id === 'machine-steam-stop');
         assert.deepEqual(steam.derivedFrom.map((entry) => entry.field), ['milkStopTemp', 'steamDuration'],
             'the bank derives the steam stop from two fields, in that order');
-        assert.equal(steam.whenNone, 'off', 'and both at zero is Off, which is a state');
+        assert.equal(steam.whenNone, 'time', 'and both at zero reads as a stop on time');
         /* The rail's own derivation, exercised through the two fields the registry names
          * one at a time, so a rail reading only one of them cannot pass. */
         for (const [index, { field, is }] of steam.derivedFrom.entries()) {
@@ -406,22 +405,17 @@ describe('the rail and the settings bank read ONE source per stop mode', () => {
         }
     });
 
-    test('the rail SHOWS three steam states and ARMS only two — Off is never written back', () => {
+    test('the rail knows a stop on time and a stop on milk, and nothing else', () => {
         const offered = new Set();
-        for (const value of [STEAM_STOP.OFF, STEAM_STOP.TIME, STEAM_STOP.MILK, null, undefined, 'nonsense']) {
+        for (const value of ['off', STEAM_STOP.TIME, STEAM_STOP.MILK, null, undefined, 'nonsense']) {
             const row = stopModeRow(MACHINE_STATE.STEAM, { steamStop: value, offers: { milkProbe: true } });
             if (row.next !== null) offered.add(row.next);
-            assert.notEqual(row.next, STEAM_STOP.OFF, `a press from ${value} would have written Off`);
-            assert.equal(row.items.some((item) => item.value === STEAM_STOP.OFF), false,
-                'Off is not one of the options the rail can arm');
+            assert.deepEqual(row.items.map((item) => item.value), [STEAM_STOP.TIME, STEAM_STOP.MILK]);
         }
         assert.deepEqual([...offered].sort(), [STEAM_STOP.MILK, STEAM_STOP.TIME].sort(),
             'the rail arms exactly the two working modes');
 
-        const off = stopModeRow(MACHINE_STATE.STEAM, { steamStop: STEAM_STOP.OFF, offers: { milkProbe: true } });
-        assert.equal(off.value, STEAM_STOP.OFF);
-        assert.equal(off.next, STEAM_STOP.TIME, 'a press from Off arms the stop the row below already shows');
-        const rows = railRows({ limits: BENGLE, steamStop: STEAM_STOP.OFF });
+        const rows = railRows({ limits: BENGLE, steamStop: steamStopFrom({ steamDuration: 0, milkStopTemp: 0 }) });
         assert.equal(rows.find((row) => row.id === 'steam-stop-target').limitKey, 'steamDuration');
     });
 
