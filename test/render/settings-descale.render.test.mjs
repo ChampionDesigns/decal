@@ -11,6 +11,7 @@ const EVERY_PASS = 15;
 const NO_REFERENCE = { flowReference: null, offers: EVERY_PASS };
 const TWO_PROGRAMS = { mode: 2, modeAfterCheck: true, offers: 2 };
 const HEATS = 'The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.';
+const HEATS_EARLY = 'When the front switch is on, the machine heats up now. Some water and steam can come out of the steam wand. Put a jug under it.';
 const HEATS_UP = 'Warning: After you press Finish, the machine heats up. Hot water and steam can come out of the steam wand. '
     + 'Do not touch it.';
 const UPDATE = 'Update the app and the machine firmware first.';
@@ -376,7 +377,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await toCooling();
             await machine('failCooldown', 13);
             const ended = await on('ended', 'ended-too-warm');
-            assert.deepEqual(ended.lines, ['The machine is still too warm. Start again.', 'No acid went into the machine.', HEATS]);
+            assert.deepEqual(ended.lines, ['The machine is still too warm. Start again.', 'No acid went into the machine.', HEATS_EARLY]);
             assert.deepEqual((await machine('log')).starts, ['cooldown']);
         });
 
@@ -788,11 +789,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual((await on('plain-water')).buttons, ['Start the cool-down', 'End the descale']);
             await press('end');
             assert.deepEqual((await view()).ask,
-                { question: 'End the descale?', detail: null, confirm: 'End', cancel: 'Continue' });
+                { question: 'End the descale?', detail: 'The machine heats up after you press End. Put a jug under the steam wand first.', confirm: 'End', cancel: 'Continue' });
             await answerDialog('confirm');
             const ended = await on('ended', 'ended-early');
             assert.equal(ended.heading, 'The descale ended');
-            assert.deepEqual(ended.lines, ['You stopped the descale.', 'No acid went into the machine.', HEATS]);
+            assert.deepEqual(ended.lines, ['You stopped the descale.', 'No acid went into the machine.', HEATS_EARLY]);
             assert.equal((await machine('log')).stops, 1);
         });
 

@@ -134,6 +134,7 @@ const LEVEL_WORDS = Object.freeze({
 });
 
 const HEATS = 'The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.';
+const HEATS_EARLY = 'When the front switch is on, the machine heats up now. Some water and steam can come out of the steam wand. Put a jug under it.';
 const MESSAGES = Object.freeze({
     1: 'Water flows better now.',
     2: 'Water flows normally.',
@@ -246,7 +247,8 @@ const start = (phase) => ({ kind: COMMAND.START, phase });
 const stop = (id, label, question, confirm, detail = null) => ({
     ...button(id, label, { kind: COMMAND.STOP }), ask: { question, detail, confirm, cancel: 'Continue', danger: true },
 });
-const endButton = () => stop('end', 'End the descale', 'End the descale?', 'End');
+const END_HEATS = 'The machine heats up after you press End. Put a jug under the steam wand first.';
+const endButton = () => stop('end', 'End the descale', 'End the descale?', 'End', END_HEATS);
 const stopFirstButton = () => stop('stop', 'Stop the descale', 'Stop the descale?', 'Stop');
 const stopButton = () => stop('stop', 'Stop and rinse', 'Stop and rinse?', 'Stop and rinse');
 const stopRinseButton = () => stop('stop', 'Stop the rinse', 'Stop the rinse?', 'Stop', 'You must start the rinse again.');
@@ -507,11 +509,13 @@ function promptScreen(status) {
                 ],
             });
         }
-        case PROMPT.CLEAR_WARNING:
+        case PROMPT.CLEAR_WARNING: {
+            const heaterOn = status.cause === CAUSE.HEATER_ON;
             return screen(SCREEN.CLEAR_WARNING, 'Unlock without a rinse?', {
+                cause: heaterOn ? status.cause : 0,
                 before: [
                     'Acid can dry in a hot heater and block it.', 'Do not drink the first water.',
-                    'Put a jug under the steam wand.',
+                    ...(heaterOn ? [] : ['Put a jug under the steam wand.']),
                 ],
                 after: ['Warning: After you press Unlock, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.'],
                 buttons: [
@@ -519,6 +523,7 @@ function promptScreen(status) {
                     answer('clear-confirmed', 'Unlock', ACTION.CLEAR_CONFIRMED, BUTTON.DANGER),
                 ],
             });
+        }
         default: return unknownScreen(status);
     }
 }
@@ -581,7 +586,7 @@ function endedScreen(status, acidSeen, record) {
     if (!acidSeen) {
         return screen(SCREEN.ENDED, 'The descale ended', {
             cause: status.cause,
-            before: ['No acid went into the machine.', ...(status.cause === CAUSE.HEATER_ON ? [] : [HEATS])],
+            before: ['No acid went into the machine.', ...(status.cause === CAUSE.HEATER_ON ? [] : [HEATS_EARLY])],
             buttons: done,
         });
     }

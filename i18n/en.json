@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "faa58e0f52bfcce4306a5cf07e330c934653408c7cfa8efd22cf74cf357c84bd",
+  "sourceSha256": "dc7720f01c1cbbab6d210040c5dbe6b4727b3a33b2a10e8be50aa1f1c33d8b2b",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1479,6 +1479,8 @@
     "Warning: After you press Finish, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.": "Warning: After you press Finish, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.",
     "Warning: After you press Unlock, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.": "Warning: After you press Unlock, the machine heats up. Hot water and steam can come out of the steam wand. Do not touch it.",
     "The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.": "The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.",
+    "When the front switch is on, the machine heats up now. Some water and steam can come out of the steam wand. Put a jug under it.": "When the front switch is on, the machine heats up now. Some water and steam can come out of the steam wand. Put a jug under it.",
+    "The machine heats up after you press End. Put a jug under the steam wand first.": "The machine heats up after you press End. Put a jug under the steam wand first.",
     "The water tank is ready.": "The water tank is ready.",
     "The machine reads the water level. This takes up to 15 seconds.": "The machine reads the water level. This takes up to 15 seconds.",
     "Take the water tank out.": "Take the water tank out.",
