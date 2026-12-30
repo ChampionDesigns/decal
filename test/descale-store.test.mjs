@@ -58,7 +58,7 @@ function bench({ status = IDLE, state = 'idle', idle = true, water = null, unit 
             const { alerts, cause, before, after } = store.screen();
             return [...alerts, cause, ...before, ...after].some((l) => l?.key === key);
         },
-        is(value) { machine.set({ status: 'live', value: { state: value, substate: 'idle' }, receivedAt: 1 }); },
+        is(value, substate = 'idle') { machine.set({ status: 'live', value: { state: value, substate }, receivedAt: 1 }); },
         async pass(ms) {
             const end = clock + ms;
             await turn();
@@ -679,6 +679,53 @@ describe('the presses', () => {
         assert.equal(b.name(), SCREEN.WAITING);
         await b.pass(1000);
         assert.equal(b.name(), SCREEN.OPEN);
+    });
+});
+
+describe('a start that the machine refused', () => {
+    const HEATS_UP = 'The machine heats up. Wait until it is ready. Then press Start again.';
+    const SWITCH_OFF = 'Press the switch on the front of the machine. The machine cannot heat or pour until it is on.';
+    const startWaits = (b) => b.store.screen().buttons.find(({ id }) => id === 'start').waits;
+
+    for (const [name, substate, words, cause] of [
+        ['in the heat-up', 'preparingForShot', HEATS_UP, 7],
+        ['with the front switch off', 'errorFrontSwitchOff', SWITCH_OFF, 7],
+        ['with the front switch off and the cause for no power', 'errorFrontSwitchOff', SWITCH_OFF, 6],
+        ['with the front switch off and no cause', 'errorFrontSwitchOff', SWITCH_OFF, 0],
+    ]) {
+        test(`${name}: the page gives the reason until the machine is ready, and Start stays on`, async () => {
+            const b = bench();
+            b.is('idle', substate);
+            b.store.open();
+            await b.pass(1000);
+            assert.equal(b.store.screen().cause, null);
+            assert.equal(startWaits(b), false);
+            await b.store.press(START);
+            assert.equal(b.writes().length, 1);
+            b.world.status = { ...IDLE, cause };
+            await b.pass(5000);
+            assert.equal(b.name(), SCREEN.START);
+            assert.equal(b.store.screen().cause?.key, words);
+            assert.equal(startWaits(b), false);
+            b.is('idle');
+            await b.pass(1000);
+            assert.equal(b.store.screen().cause, null);
+            assert.equal(startWaits(b), false);
+            assert.equal(b.writes().length, 1);
+        });
+    }
+
+    test('a request that fails with the front switch off names the switch, not the machine', async () => {
+        const b = bench();
+        b.is('idle', 'errorFrontSwitchOff');
+        b.store.open();
+        await b.pass(1000);
+        b.world.startAnswer = { ok: false, status: 409 };
+        await b.store.press(START);
+        assert.equal(b.store.screen().cause?.key, SWITCH_OFF);
+        assert.equal(b.says('The machine did not accept this.'), false);
+        b.is('idle');
+        assert.equal(b.store.screen().cause, null);
     });
 });
 

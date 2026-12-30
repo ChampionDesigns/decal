@@ -1,4 +1,5 @@
 import { MACHINE_STATE, MACHINE_SUBSTATE } from '../data/machine-state.js';
+import { NOTICE, MACHINE_NOTICE_WORDS, isFrontSwitchOff } from '../screens/live-notices.js';
 import { formatCeilingDuration } from './profile-totals.js';
 import { TANK_UNIT, tankDecimals, toDisplayLevel } from './tank-volume.js';
 
@@ -28,7 +29,7 @@ export const ACTION = Object.freeze({
 });
 
 export const COMMAND = Object.freeze({ START: 'start', CONFIRM: 'confirm', STOP: 'stop', DONE: 'done' });
-export const REFUSAL = Object.freeze({ CONFIRM: 'confirm', COMMAND: 'command' });
+export const REFUSAL = Object.freeze({ CONFIRM: 'confirm', COMMAND: 'command', FRONT_SWITCH: 'frontSwitch' });
 export const BUTTON = Object.freeze({ MAIN: 'main', PLAIN: 'plain', DANGER: 'danger', LINK: 'link' });
 
 export const TANK_BAR = Object.freeze({ EMPTY: 'empty', READS: 'reads', LEVEL: 'level', READY: 'ready' });
@@ -89,8 +90,8 @@ const STAGE = Object.freeze({
     PLAIN_WATER: 1, COOLING: 2, ACID_IN: 3, DESCALING: 4, FRESH_WATER: 5, RINSING: 6, FINAL_WATER: 7,
 });
 
-const CAUSE = Object.freeze({ TOO_HOT: 2, NO_TANK: 4, LOW_LEVEL: 5, NO_TEMPERATURE: 23, HEATER_ON: 27 });
-const CANNOT_GO_ON = new Set([CAUSE.NO_TANK, CAUSE.LOW_LEVEL, 6, 7, 8]);
+const CAUSE = Object.freeze({ TOO_HOT: 2, NO_TANK: 4, LOW_LEVEL: 5, NO_POWER: 6, NOT_READY: 7, NO_TEMPERATURE: 23, HEATER_ON: 27 });
+const CANNOT_GO_ON = new Set([CAUSE.NO_TANK, CAUSE.LOW_LEVEL, CAUSE.NO_POWER, CAUSE.NOT_READY, 8]);
 const TANK = Object.freeze({ READY: 1, TAKE_OUT: 2, OUT: 3, READS: 4, LOW: 5, NOT_FULL: 6 });
 const TANK_BLOCKS = new Set([TANK.TAKE_OUT, TANK.OUT, TANK.READS, TANK.LOW]);
 const TANK_FULL_MM = 65;
@@ -133,6 +134,7 @@ const LEVEL_WORDS = Object.freeze({
     [LEVEL.SERVICE]: 'The machine needs service.',
 });
 
+const HEATS_NOW = 'The machine heats up. Wait until it is ready. Then press Start again.';
 const HEATS = 'The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.';
 const HEATS_EARLY = 'When the front switch is on, the machine heats up now. Some water and steam can come out of the steam wand. Put a jug under it.';
 const MESSAGES = Object.freeze({
@@ -561,13 +563,30 @@ function runningScreen(status, machineState, rinseAsked) {
     return machineState === DESCALE_STATE.RINSE || rinseAsked ? rinsingScreen() : descalingScreen();
 }
 
-function startScreen(status, substate, record) {
+const READY_SUBSTATES = new Set([MACHINE_SUBSTATE.IDLE, MACHINE_SUBSTATE.PUMP_PURGE_NEEDED]);
+
+const frontSwitchWords = () => line(MACHINE_NOTICE_WORDS[NOTICE.FRONT_SWITCH].remedy);
+
+function notReadyWords(cause, reading) {
+    const { state, substate } = reading;
+    if (isFrontSwitchOff(reading)) return frontSwitchWords();
+    if (state === MACHINE_STATE.IDLE && substate === MACHINE_SUBSTATE.PREPARING_FOR_SHOT) return line(HEATS_NOW);
+    if (state === MACHINE_STATE.IDLE && READY_SUBSTATES.has(substate)) return null;
+    return causeWords(cause);
+}
+
+function startCause({ cause }, machineState, substate) {
+    if (cause === CAUSE.NO_POWER || cause === CAUSE.NOT_READY) return notReadyWords(cause, { state: machineState, substate });
+    return causeWords(cause || (substate === DESCALE_TOO_HOT ? CAUSE.TOO_HOT : 0));
+}
+
+function startScreen(status, machineState, substate, record) {
     const got = screen(SCREEN.START, 'Descale the machine', {
-        cause: status.cause || (substate === DESCALE_TOO_HOT ? CAUSE.TOO_HOT : 0),
         before: ['About 1 hour, plus about 25 min for each extra pass.'],
         after: ['Leave the steam tip on.'],
         buttons: [button('start', 'Start', start(PHASE.COOLDOWN), BUTTON.MAIN)],
     });
+    got.cause = startCause(status, machineState, substate);
     got.needs = [
         mixLine('{grams} g of citric acid for each pass'),
         line('A large jug, 1 to 2 L'),
@@ -599,7 +618,7 @@ function pickScreen({
 }) {
     if (!status) return screen(SCREEN.WAITING, null, { before: ['The machine has not answered yet.'] });
     if (isDescaleOver(status)) {
-        return ended ? endedScreen(status, acidSeen, record) : startScreen(status, substate, record);
+        return ended ? endedScreen(status, acidSeen, record) : startScreen(status, machineState, substate, record);
     }
     const finishing = closing || waterChanged || status.step === STEP.DONE;
     if (!status.prompt && finishing) return finishingScreen();
@@ -683,7 +702,9 @@ export function descaleScreen({
     const measured = Boolean(status) && !isDescaleOver(status)
         && got.name !== SCREEN.OPEN && got.name !== SCREEN.FINISHING;
     const allowed = rinseAllowed && got.name === SCREEN.RINSE_FAILED ? { ...got, alerts: [line(RINSE_ALLOWED)] } : got;
-    const shown = refused ? withRefusal(got, status, refused, refusedAction) : allowed;
+    const switchOff = isFrontSwitchOff({ state: machineState, substate });
+    const shown = refused === REFUSAL.FRONT_SWITCH ? { ...got, cause: switchOff ? frontSwitchWords() : got.cause }
+        : refused ? withRefusal(got, status, refused, refusedAction) : allowed;
     const running = fresh && !lost && RUNNING_SCREENS.has(got.name);
     return {
         needs: null,

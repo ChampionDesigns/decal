@@ -3,6 +3,7 @@ import { createStore } from './store.js';
 import { valueOf } from './feed-store.js';
 import { freshnessOf, READING_FRESHNESS } from '../lib/feed-freshness.js';
 import { TANK_UNIT } from '../lib/tank-volume.js';
+import { isFrontSwitchOff } from '../screens/live-notices.js';
 import {
     ACTION, COMMAND, DESCALE_STATE, PHASE, REFUSAL, descaleScreen, isAcidStep, isAfterCooldown, isBeforeAcid,
     isAnswerFirst, isDescaleOver, isDescaleState, isTankMissing, isWaterChanged, pauseSecondsOf, readDescaleRecord, readDescaleStatus,
@@ -205,6 +206,11 @@ export function createDescaleStore({
         patch({ record, ended: sawSession });
     }
 
+    const startMeetsSwitchOff = (command) => {
+        const { machineState: state, substate } = store.get();
+        return command?.kind === COMMAND.START && command.phase === PHASE.COOLDOWN && isFrontSwitchOff({ state, substate });
+    };
+
     function judge(status) {
         const current = store.get();
         const age = sent ? now() - sent.at : Infinity;
@@ -235,6 +241,7 @@ export function createDescaleStore({
             waitsFor = null;
             sent = null;
         }
+        if (over && !next.settling && !status.cause && startMeetsSwitchOff(sent)) next.refused = REFUSAL.FRONT_SWITCH;
         if (!over) {
             sawSession = true;
             next.acidSeen = isAcidStep(status);
@@ -377,8 +384,9 @@ export function createDescaleStore({
             const { status: at, cooled } = store.get();
             const acid = command.phase === PHASE.ACID && Boolean(at);
             const waits = acid ? isAfterCooldown(at) : cooled;
+            const refused = startMeetsSwitchOff(command) ? REFUSAL.FRONT_SWITCH : REFUSAL.COMMAND;
             return patch({
-                sending: false, settling: false, cooled: waits, refused: acid && !waits ? null : REFUSAL.COMMAND,
+                sending: false, settling: false, cooled: waits, refused: acid && !waits ? null : refused,
             });
         }
         const extra = command.action === ACTION.EXTRA_RINSE;
