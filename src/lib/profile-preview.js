@@ -39,7 +39,7 @@ function previewFrame(reason) {
         sources: Object.freeze({}),
         sourcesHeldBy: null,
         counts: Object.freeze({ samples: 0, inShot: 0, unplaceable: 0, beforeOrigin: 0 }),
-        availability: Object.freeze({ scale: false, volume: false, sensors: false, weightRebased: false }),
+        availability: Object.freeze({ scale: false, sensors: false, weightRebased: false }),
         phases: Object.freeze({ preinfusion: null, extraction: null, total: null }),
         scalars: Object.freeze({
             durationSeconds: null, dose: null, doseSource: null, yield: null, yieldSource: null,
