@@ -13,6 +13,8 @@ export const BOARD_MARKERS = Object.freeze({
     bengle: 0xBE100001,
 });
 
+const BENGLE_SIGNED_MARKER = 0xBE200001;
+
 export const BENGLE_COMPRESSED_MARKER_FLAG = 0x000C0000;
 
 export const DE1_MODELS = Object.freeze(['DE1Pro', 'DE1XL', 'DE1XXL', 'DE1XXXL']);
@@ -61,7 +63,8 @@ export function imageMachineClass(bytes) {
     /* THE DE1 COMPARISON IS EXACT AND THE BENGLE ONE IS MASKED. Not an inconsistency —
      * each matches the bootloader that owns it. See the module header. */
     if (marker === BOARD_MARKERS.de1) return 'de1';
-    if (((marker & ~BENGLE_COMPRESSED_MARKER_FLAG) >>> 0) === BOARD_MARKERS.bengle) return 'bengle';
+    const board = (marker & ~BENGLE_COMPRESSED_MARKER_FLAG) >>> 0;
+    if (board === BOARD_MARKERS.bengle || board === BENGLE_SIGNED_MARKER) return 'bengle';
     return null;
 }
 
