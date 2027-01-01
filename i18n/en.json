@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "9e8cc4c7e8e0801a76b9312a07e85ee2804abd50f3f4b1c773a10064e32a6604",
+  "sourceSha256": "1c128ac59461ab296e3bdd209e8e97d2942ecc79691e8c794df70712fd3e5d7d",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -477,7 +477,6 @@
     "Pre-warm lead updated": "Pre-warm lead updated",
     "Pre-warming now for a scheduled wake.": "Pre-warming now for a scheduled wake.",
     "Preferred": "Preferred",
-    "Preheat water tank at": "Preheat water tank at",
     "Preinfusion": "Preinfusion",
     "Preinfusion ends after": "Preinfusion ends after",
     "Prepare your espresso machine for transport": "Prepare your espresso machine for transport",
@@ -1607,6 +1606,16 @@
     "The group cleaning runs": "The group cleaning runs",
     "The group needs a rinse": "The group needs a rinse",
     "Rinse needed": "Rinse needed",
-    "Open Group Cleaning": "Open Group Cleaning"
+    "Open Group Cleaning": "Open Group Cleaning",
+    "The pump is busy. Wait a few seconds. Then press Start again.": "The pump is busy. Wait a few seconds. Then press Start again.",
+    "The machine does not heat up.": "The machine does not heat up.",
+    "Start a drink or wake the machine to try again.": "Start a drink or wake the machine to try again.",
+    "The profile did not reach the machine completely. Load the profile again.": "The profile did not reach the machine completely. Load the profile again.",
+    "A temperature sensor is faulty. Contact Decent support.": "A temperature sensor is faulty. Contact Decent support.",
+    "The profile did not reach the machine. The app sends it again.": "The profile did not reach the machine. The app sends it again.",
+    "This machine cannot use this profile.": "This machine cannot use this profile.",
+    "Used only when no volume is set.": "Used only when no volume is set.",
+    "To set a charge limit, open the battery settings of the tablet.": "To set a charge limit, open the battery settings of the tablet.",
+    "When the machine warns about low water, and how the tank level is shown.": "When the machine warns about low water, and how the tank level is shown."
   }
 }

@@ -416,5 +416,15 @@
   "The group cleaning runs": "冲煮头清洁正在进行",
   "The group needs a rinse": "冲煮头需要漂洗",
   "Rinse needed": "需要漂洗",
-  "Open Group Cleaning": "打开冲煮头清洁"
+  "Open Group Cleaning": "打开冲煮头清洁",
+  "The pump is busy. Wait a few seconds. Then press Start again.": "泵正忙。请等待几秒钟。然后再次按“开始”。",
+  "The machine does not heat up.": "机器无法加热。",
+  "Start a drink or wake the machine to try again.": "请开始制作饮品或唤醒机器以重试。",
+  "The profile did not reach the machine completely. Load the profile again.": "曲线未完整传送到机器。请重新加载曲线。",
+  "A temperature sensor is faulty. Contact Decent support.": "温度传感器有故障。请联系 Decent 支持。",
+  "The profile did not reach the machine. The app sends it again.": "曲线未传送到机器。应用会重新发送。",
+  "This machine cannot use this profile.": "此机器无法使用此曲线。",
+  "Used only when no volume is set.": "仅在未设置容量时使用。",
+  "To set a charge limit, open the battery settings of the tablet.": "如需设置充电上限，请打开平板电脑的电池设置。",
+  "When the machine warns about low water, and how the tank level is shown.": "机器何时提醒水量不足，以及如何显示水箱水位。"
 }

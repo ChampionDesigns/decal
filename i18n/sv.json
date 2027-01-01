@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/sv.json"
   ],
-  "sourceSha256": "f39026ef3eab8d215a62823a653dc3e18d00818ea70944dbc1bb0be2be6596f7",
+  "sourceSha256": "0edab308bf419f86f01d7a10a52854ff2228e60a5cb4dae6e7a29b479d03fbd2",
   "strings": {
     "Actions": "Åtgärder",
     "Active skin": "Aktivt tema",
@@ -424,6 +424,16 @@
     "The group cleaning runs": "Rengöringen av gruppen pågår",
     "The group needs a rinse": "Gruppen behöver sköljas",
     "Rinse needed": "Sköljning krävs",
-    "Open Group Cleaning": "Öppna rengöring av gruppen"
+    "Open Group Cleaning": "Öppna rengöring av gruppen",
+    "The pump is busy. Wait a few seconds. Then press Start again.": "Pumpen är upptagen. Vänta några sekunder. Tryck sedan på Starta igen.",
+    "The machine does not heat up.": "Maskinen värms inte upp.",
+    "Start a drink or wake the machine to try again.": "Starta en dryck eller väck maskinen för att försöka igen.",
+    "The profile did not reach the machine completely. Load the profile again.": "Profilen kom inte fram helt till maskinen. Ladda profilen igen.",
+    "A temperature sensor is faulty. Contact Decent support.": "En temperatursensor är trasig. Kontakta Decents support.",
+    "The profile did not reach the machine. The app sends it again.": "Profilen kom inte fram till maskinen. Appen skickar den igen.",
+    "This machine cannot use this profile.": "Den här maskinen kan inte använda den här profilen.",
+    "Used only when no volume is set.": "Används bara när ingen volym är inställd.",
+    "To set a charge limit, open the battery settings of the tablet.": "Öppna surfplattans batteriinställningar för att ställa in en laddningsgräns.",
+    "When the machine warns about low water, and how the tank level is shown.": "När maskinen varnar för låg vattennivå och hur tankens nivå visas."
   }
 }

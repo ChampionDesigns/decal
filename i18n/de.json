@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/de.json"
   ],
-  "sourceSha256": "8c03f69c44e6466134a5fbb809f813df7964432bc3e1ab1f11a7dc47f670d0f1",
+  "sourceSha256": "6ae8b4c07c761551700a9e36d7b8da9efb783e95147ff6e155290b202b9ce538",
   "strings": {
     "Actions": "Aktionen",
     "Active skin": "Aktive Oberfläche",
@@ -423,6 +423,16 @@
     "The group cleaning runs": "Die Gruppenreinigung läuft",
     "The group needs a rinse": "Die Gruppe muss gespült werden",
     "Rinse needed": "Spülung nötig",
-    "Open Group Cleaning": "Gruppenreinigung öffnen"
+    "Open Group Cleaning": "Gruppenreinigung öffnen",
+    "The pump is busy. Wait a few seconds. Then press Start again.": "Die Pumpe ist beschäftigt. Warten Sie einige Sekunden. Drücken Sie dann erneut auf Starten.",
+    "The machine does not heat up.": "Die Maschine heizt nicht auf.",
+    "Start a drink or wake the machine to try again.": "Starten Sie ein Getränk oder wecken Sie die Maschine, um es erneut zu versuchen.",
+    "The profile did not reach the machine completely. Load the profile again.": "Das Profil ist nicht vollständig bei der Maschine angekommen. Laden Sie das Profil erneut.",
+    "A temperature sensor is faulty. Contact Decent support.": "Ein Temperatursensor ist defekt. Wenden Sie sich an den Decent-Support.",
+    "The profile did not reach the machine. The app sends it again.": "Das Profil ist nicht bei der Maschine angekommen. Die App sendet es erneut.",
+    "This machine cannot use this profile.": "Diese Maschine kann dieses Profil nicht verwenden.",
+    "Used only when no volume is set.": "Wird nur verwendet, wenn kein Volumen eingestellt ist.",
+    "To set a charge limit, open the battery settings of the tablet.": "Um eine Ladegrenze festzulegen, öffnen Sie die Akkueinstellungen des Tablets.",
+    "When the machine warns about low water, and how the tank level is shown.": "Wann die Maschine vor niedrigem Wasserstand warnt und wie der Tankfüllstand angezeigt wird."
   }
 }

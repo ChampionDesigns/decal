@@ -472,7 +472,6 @@
     {"key":"Pre-warm lead updated"},
     {"key":"Pre-warming now for a scheduled wake."},
     {"key":"Preferred"},
-    {"key":"Preheat water tank at"},
     {"key":"Preinfusion"},
     {"key":"Preinfusion ends after"},
     {"key":"Prepare your espresso machine for transport"},
@@ -1602,6 +1601,16 @@
     {"key":"The group cleaning runs","note":"Live screen: headline of the message while the group cleaning runs."},
     {"key":"The group needs a rinse","note":"Live screen: headline of the message when cleaner can still be in the group."},
     {"key":"Rinse needed","note":"Live screen: the state of the machine in the status chip when cleaner can still be in the group. Keep it short."},
-    {"key":"Open Group Cleaning","note":"Live screen: button on the message. It opens the Group Cleaning page."}
+    {"key":"Open Group Cleaning","note":"Live screen: button on the message. It opens the Group Cleaning page."},
+    {"key":"The pump is busy. Wait a few seconds. Then press Start again.","note":"Settings, Maintenance, Machine Descaling page: cause text. Start is the name of the button on the same page."},
+    {"key":"The machine does not heat up.","note":"Live screen: machine error banner, what the error means. One plain sentence or two."},
+    {"key":"Start a drink or wake the machine to try again.","note":"Live screen: machine error banner, what to do first about the error."},
+    {"key":"The profile did not reach the machine completely. Load the profile again.","note":"Why the machine did not start. One plain sentence or two."},
+    {"key":"A temperature sensor is faulty. Contact Decent support.","note":"Why the machine did not start. One plain sentence or two."},
+    {"key":"The profile did not reach the machine. The app sends it again.","note":"Live screen: one line while the app sends a profile again."},
+    {"key":"This machine cannot use this profile.","note":"Live screen: one line while the loaded profile does not fit the machine."},
+    {"key":"Used only when no volume is set.","note":"Settings, Machine, Hot Water page: caption of the duration."},
+    {"key":"To set a charge limit, open the battery settings of the tablet.","note":"Settings, Accessories, USB Charger page: how to limit the charge of the tablet."},
+    {"key":"When the machine warns about low water, and how the tank level is shown.","note":"Settings, Machine, Water Tank page: the line under the heading."}
   ]
 }
