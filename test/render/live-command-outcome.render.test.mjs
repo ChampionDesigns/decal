@@ -305,3 +305,81 @@ describe('a dialog owns the keyboard @ bench', () => {
             'a shot is running behind that dialog and the abort must not need it dismissed first');
     }));
 });
+
+describe('a key obeys the same gate as its button @ bench', () => {
+    test('E, W, S and F send nothing while a drink runs, and Stop and Sleep still go out',
+        () => staged(async (page) => {
+            const sent = await page.evalFn(async () => {
+                await window.__command.pushMachine('espresso', { pressure: 6 });
+                for (const key of ['e', 'w', 's', 'f']) await window.__command.typeKey(key);
+                const drinks = window.__command.commandsSeen();
+                await window.__command.typeKey('p');
+                await window.__command.typeKey(' ');
+                return { drinks, all: window.__command.commandsSeen() };
+            });
+            assert.deepEqual(sent, { drinks: [], all: ['sleeping', 'idle'] });
+        }));
+
+    test('Space stops a drink while the weight tile has the focus, and tares when no drink runs',
+        () => staged(async (page) => {
+            const seen = () => page.evalFn(() => ({
+                commands: window.__command.commandsSeen(), tares: window.__command.taresSeen(),
+            }));
+            await page.evalFn((tile) => window.__h.need(tile).focus(),
+                'live-screen >>> .gauges ui-stat-tile[data-press="tare"]');
+            await page.press('e');
+            await page.evalFn(() => window.__command.pushMachine('espresso', { pressure: 6 }));
+            await page.press(' ');
+            assert.deepEqual(await seen(), { commands: ['espresso', 'idle'], tares: 0 });
+            await page.evalFn(() => window.__command.pushMachine('idle'));
+            await page.press(' ');
+            assert.deepEqual(await seen(), { commands: ['espresso', 'idle'], tares: 1 });
+        }));
+});
+
+describe('Sleep while a drink runs @ bench', () => {
+    const SENDING = 'Sending Sleep';
+    const STOPS = 'The drink stops.';
+
+    test('the message says that the drink stops only after the request is answered',
+        () => staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                window.__command.holdCommands();
+                await window.__command.pushMachine('espresso', { pressure: 6 });
+                const sending = (await window.__command.typeKey('p')).notices;
+                const answered = await window.__command.answerHeld();
+                return [sending.note, answered.note];
+            });
+            assert.deepEqual(seen, [SENDING, STOPS]);
+        }));
+
+    test('the message says that the drink stops, and nothing about Sleep until the machine sleeps',
+        () => staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                await window.__command.pushMachine('espresso', { pressure: 6 });
+                const pressed = (await window.__command.typeKey('p')).notices;
+                const stopped = (await window.__command.pushMachine('idle')).notices;
+                const asleep = (await window.__command.pushMachine('sleeping')).notices;
+                return [pressed.note, stopped.note, asleep.note];
+            });
+            assert.deepEqual(seen, [STOPS, null, null]);
+        }));
+
+    test('a drink that stops before the request is answered leaves no message behind',
+        () => staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                window.__command.holdCommands();
+                await window.__command.pushMachine('steam');
+                const sending = (await window.__command.typeKey('p')).notices;
+                const stopped = (await window.__command.pushMachine('idle')).notices;
+                const answered = await window.__command.answerHeld();
+                return [sending.note, stopped.note, answered.note];
+            });
+            assert.deepEqual(seen, [SENDING, SENDING, null]);
+        }));
+
+    test('Sleep with no drink keeps its message', () => staged(async (page) => {
+        const note = await page.evalFn(async () => (await window.__command.typeKey('p')).notices.note);
+        assert.equal(note, 'Sleep sent — waiting for the machine');
+    }));
+});

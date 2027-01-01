@@ -325,5 +325,17 @@
   "finer": "finere",
   "Grind": "Malegrad",
   "Chart": "Diagram",
-  "Default": "Standard"
+  "Default": "Standard",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "Det kommer ikke ut nok vann. Kontroller at vanntanken er full og skjøvet helt inn. Kontroller at ingenting blokkerer dampdysen.",
+  "The drink stops.": "Drikken stopper.",
+  "Take the water tank out, also when it is full. Empty it and rinse it.": "Ta ut vanntanken, også når den er full. Tøm den og skyll den.",
+  "The old water can have acid in it. Do not add fresh water to it.": "Det kan være syre i det gamle vannet. Ikke fyll friskt vann i det.",
+  "Leave the water tank, the drip tray and the jug in place.": "La vanntanken, dryppbrettet og muggen stå på plass.",
+  "The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.": "Maskinen måler nok vann. Trykk først når det friske vannet er fylt i og vanntanken er skjøvet helt inn.",
+  "The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.": "Maskinen måler nok væske. Trykk først når syreblandingen er fylt i og vanntanken er skjøvet helt inn.",
+  "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "Maskinen måler nok væske. Trykk først når vanntanken er skjøvet helt inn.",
+  "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "Vanntanken er ute. Tøm den og skyll den. Fyll den deretter helt opp med friskt vann og sett den på plass igjen.",
+  "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "Vannstanden er lav. Tøm vanntanken. Fyll den deretter helt opp med friskt vann.",
+  "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "Nivået er lavt. Hell først ut det gamle vannet. Hell deretter i hele syreblandingen.",
+  "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "Ta den ut og tøm den. Fyll den med friskt vann og skyv den helt inn. Vent 15 sekunder. Hvis siden fortsatt ikke endrer seg, trykk på Continue."
 }

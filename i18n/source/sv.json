@@ -325,5 +325,17 @@
   "finer": "finare",
   "Grind": "Malningsgrad",
   "Chart": "Diagram",
-  "Default": "Standard"
+  "Default": "Standard",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "Det kommer inte ut tillräckligt med vatten. Kontrollera att vattentanken är full och helt inskjuten. Kontrollera att inget blockerar ångröret.",
+  "The drink stops.": "Drycken stoppas.",
+  "Take the water tank out, also when it is full. Empty it and rinse it.": "Ta ut vattentanken, även när den är full. Töm den och skölj den.",
+  "The old water can have acid in it. Do not add fresh water to it.": "Det gamla vattnet kan innehålla syra. Fyll inte på med färskt vatten.",
+  "Leave the water tank, the drip tray and the jug in place.": "Låt vattentanken, droppbrickan och kannan stå kvar.",
+  "The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.": "Maskinen känner av tillräckligt med vatten. Tryck först när det färska vattnet är i och vattentanken är helt inskjuten.",
+  "The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.": "Maskinen känner av tillräckligt med vätska. Tryck först när syrablandningen är i och vattentanken är helt inskjuten.",
+  "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "Maskinen känner av tillräckligt med vätska. Tryck först när vattentanken är helt inskjuten.",
+  "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "Vattentanken är ute. Töm den och skölj den. Fyll den sedan till kanten med färskt vatten och sätt tillbaka den.",
+  "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "Vattennivån är låg. Töm vattentanken. Fyll den sedan till kanten med färskt vatten.",
+  "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "Nivån är låg. Häll först ut det gamla vattnet. Häll sedan i all syrablandning.",
+  "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "Ta ut den och töm den. Fyll den med färskt vatten och skjut in den helt. Vänta 15 sekunder. Om sidan fortfarande inte ändras, tryck på Continue."
 }

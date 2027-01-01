@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/es.json"
   ],
-  "sourceSha256": "624fb2efd1bf7f659ce69690705128a173f6a060aad93e39dd8c25c2b8578e6c",
+  "sourceSha256": "14d075849f830b5d407b861d84b1689585a86cfb4f93cadcb26d5c720d08c207",
   "strings": {
     "Actions": "Acciones",
     "Active skin": "Apariencia activa",
@@ -333,6 +333,18 @@
     "finer": "más fino",
     "Grind": "Molienda",
     "Chart": "Gráfico",
-    "Default": "Por defecto"
+    "Default": "Por defecto",
+    "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "No sale suficiente agua. Compruebe que el depósito de agua está lleno y encajado hasta el fondo. Compruebe que nada obstruye la lanza de vapor.",
+    "The drink stops.": "La bebida se detiene.",
+    "Take the water tank out, also when it is full. Empty it and rinse it.": "Retire el depósito de agua, aunque esté lleno. Vacíelo y enjuáguelo.",
+    "The old water can have acid in it. Do not add fresh water to it.": "El agua usada puede contener ácido. No le añada agua limpia.",
+    "Leave the water tank, the drip tray and the jug in place.": "Deje en su sitio el depósito de agua, la bandeja de goteo y la jarra.",
+    "The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.": "La máquina detecta suficiente agua. Pulse solo cuando haya echado el agua limpia y el depósito de agua esté encajado hasta el fondo.",
+    "The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.": "La máquina detecta suficiente líquido. Pulse solo cuando haya echado la mezcla ácida y el depósito de agua esté encajado hasta el fondo.",
+    "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "La máquina detecta suficiente líquido. Pulse solo cuando el depósito de agua esté encajado hasta el fondo.",
+    "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "El nivel de agua es bajo. Vacíe el depósito de agua. Después llénelo hasta arriba con agua limpia.",
+    "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "El nivel es bajo. Vacíe primero el agua usada. Después eche toda la mezcla ácida.",
+    "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "El depósito de agua está fuera. Vacíelo y enjuáguelo. Después llénelo hasta arriba con agua limpia y vuelva a colocarlo.",
+    "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "Retírelo y vacíelo. Llénelo con agua limpia y encájelo hasta el fondo. Espere 15 segundos. Si esta página sigue sin cambiar, pulse Continue."
   }
 }

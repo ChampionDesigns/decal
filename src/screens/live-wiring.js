@@ -14,7 +14,7 @@ import { isDrinkRequestLocked } from 'src/screens/live-notices.js';
 import { dimStateFor, liveDim } from 'src/screens/live-dimming.js';
 import { machineClassFromServedSet, r2MachineLimits } from 'src/data/adapters-r.js';
 import {
-    isRunning, stateForKey, DEFAULT_PRESETS, MACHINE_KEYS, STOP_STATE,
+    isRunning, machineKeyGate, stateForKey, DEFAULT_PRESETS, MACHINE_KEYS, STOP_STATE,
     steamStopFrom, waterStopFrom, armValueFor,
 } from 'src/lib/live-targets.js';
 import { resolveBindings } from 'src/lib/key-bindings.js';
@@ -579,10 +579,13 @@ export class LiveWiring {
         }
         const key = `${record.at}:${asked}:${record.status}`;
         if (this.#command === null || this.#command.key !== key) {
+            const sent = this.#command;
+            const answered = record.status !== REQUEST_STATUS.SENDING
+                && sent !== null && sent.outcome === COMMAND_OUTCOME.SENDING && sent.state === asked;
             this.#command = {
                 key,
                 ...this.#commandEnding(record, asked),
-                from: this.machineState,
+                from: answered ? sent.from : this.machineState,
                 at,
             };
         }
@@ -646,13 +649,14 @@ export class LiveWiring {
             state: held.state,
             kind: held.kind,
             alert,
-            headline: alert ? held.error : this.#commandProgress(held.outcome, command),
+            headline: alert ? held.error : this.#commandProgress(held, command),
             detail: alert ? held.message : '',
         });
     }
-    #commandProgress(outcome, command) {
+    #commandProgress({ outcome, state, from }, command) {
         if (outcome === COMMAND_OUTCOME.SENDING) return t('Sending {command}', { command });
         if (outcome === COMMAND_OUTCOME.CONFIRMED) return t('{command} confirmed', { command });
+        if (state === MACHINE_STATE.SLEEPING && isRunning(from)) return t('The drink stops.');
         return t('{command} sent — waiting for the machine', { command });
     }
     #foldTare(at) {
@@ -1123,7 +1127,8 @@ export class LiveWiring {
     #keyAllowed(state) {
         if (state === STOP_STATE) return true;
         if (this.host.modalOpen === true) return false;
-        if (state === MACHINE_STATE.SLEEPING && this.host.sleepLock) return false;
+        if (state === MACHINE_STATE.SLEEPING) return !this.host.sleepLock;
+        if (!machineKeyGate(this.host.machineState).actions) return false;
         return !isDrinkRequestLocked(state, this.host.pistonPurge, this.host.machineState, this.host.descaleLock ?? null);
     }
 

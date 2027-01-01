@@ -252,6 +252,18 @@ const api = {
         return true;
     },
 
+    /** Hold each answer until `answerHeld`. */
+    holdCommands() {
+        stateAnswer = () => new Promise((answer) => { queued.push(answer); });
+        return true;
+    },
+
+    async answerHeld({ wait = 220 } = {}) {
+        for (const answer of queued.splice(0)) answer(json(null));
+        await settled(wait);
+        return notices();
+    },
+
     async supersedeQueued({ wait = 220 } = {}) {
         for (const answer of queued.splice(0)) answer(json(SUPERSEDED, 409));
         await settled(wait);

@@ -1662,6 +1662,7 @@ export class LiveScreen extends UiElement {
 
     #onGaugeKey = (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.key === ' ' && this.#running) return;
         event.preventDefault();
         this.#onGaugePress();
     };

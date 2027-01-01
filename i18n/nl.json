@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/nl.json"
   ],
-  "sourceSha256": "11e0da4692fa3ed07f82a0c64d74be1521cc3c2cb9bc499039d59e9825e03f71",
+  "sourceSha256": "f2ef116a201d395ff81dbe394442bfd4e0541b6e5c968b50ee4e45c575515584",
   "strings": {
     "Actions": "Acties",
     "Active skin": "Actieve skin",
@@ -333,6 +333,18 @@
     "finer": "fijner",
     "Grind": "Maalgraad",
     "Chart": "Grafiek",
-    "Default": "Standaard"
+    "Default": "Standaard",
+    "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "Er komt niet genoeg water uit. Controleer of de watertank vol is en helemaal is ingeschoven. Controleer of niets het stoompijpje blokkeert.",
+    "The drink stops.": "De bereiding stopt.",
+    "Take the water tank out, also when it is full. Empty it and rinse it.": "Haal de watertank eruit, ook als hij vol is. Leeg hem en spoel hem om.",
+    "The old water can have acid in it. Do not add fresh water to it.": "In het oude water kan zuur zitten. Voeg er geen vers water aan toe.",
+    "Leave the water tank, the drip tray and the jug in place.": "Laat de watertank, de lekbak en de kan op hun plaats.",
+    "The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.": "De machine meet genoeg water. Druk pas als het verse water erin zit en de watertank helemaal is ingeschoven.",
+    "The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.": "De machine meet genoeg vloeistof. Druk pas als het zuurmengsel erin zit en de watertank helemaal is ingeschoven.",
+    "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "De machine meet genoeg vloeistof. Druk pas als de watertank helemaal is ingeschoven.",
+    "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "Het waterniveau is laag. Leeg de watertank. Vul hem daarna tot de rand met vers water.",
+    "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "Het niveau is laag. Giet eerst het oude water weg. Giet daarna al het zuurmengsel erin.",
+    "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "De watertank is eruit. Leeg hem en spoel hem om. Vul hem daarna tot de rand met vers water en zet hem terug.",
+    "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "Haal hem eruit en leeg hem. Vul hem met vers water en schuif hem helemaal in. Wacht 15 seconden. Als deze pagina dan nog niet verandert, druk op Continue."
   }
 }

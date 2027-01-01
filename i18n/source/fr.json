@@ -325,5 +325,17 @@
   "finer": "plus fin",
   "Grind": "Mouture",
   "Chart": "Graphique",
-  "Default": "Par défaut"
+  "Default": "Par défaut",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "Il ne sort pas assez d'eau. Vérifiez que le réservoir d'eau est plein et poussé à fond. Vérifiez que rien ne bouche la buse vapeur.",
+  "The drink stops.": "La boisson s'arrête.",
+  "Take the water tank out, also when it is full. Empty it and rinse it.": "Retirez le réservoir d'eau, même s'il est plein. Videz-le et rincez-le.",
+  "The old water can have acid in it. Do not add fresh water to it.": "L'ancienne eau peut contenir de l'acide. N'y ajoutez pas d'eau fraîche.",
+  "Leave the water tank, the drip tray and the jug in place.": "Laissez le réservoir d'eau, le bac d'égouttage et le pichet en place.",
+  "The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.": "La machine détecte assez d'eau. Appuyez seulement quand l'eau fraîche est versée et que le réservoir d'eau est poussé à fond.",
+  "The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.": "La machine détecte assez de liquide. Appuyez seulement quand le mélange acide est versé et que le réservoir d'eau est poussé à fond.",
+  "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "La machine détecte assez de liquide. Appuyez seulement quand le réservoir d'eau est poussé à fond.",
+  "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "Le réservoir d'eau est retiré. Videz-le et rincez-le. Remplissez-le ensuite d'eau fraîche jusqu'en haut et remettez-le en place.",
+  "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "Le niveau d'eau est bas. Videz le réservoir d'eau. Remplissez-le ensuite d'eau fraîche jusqu'en haut.",
+  "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "Le niveau est bas. Videz d'abord l'ancienne eau. Versez ensuite tout le mélange acide.",
+  "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "Retirez-le et videz-le. Remplissez-le d'eau fraîche et poussez-le à fond. Attendez 15 secondes. Si cette page ne change toujours pas, appuyez sur Continue."
 }

@@ -72,15 +72,6 @@ export class SettingsDescalePage extends UiElement {
             min-inline-size: 0;
         }
 
-        li[data-mark="done"] {
-            color: var(--ui-muted);
-            list-style-type: "✓ ";
-        }
-
-        li[data-mark="done"]::marker {
-            color: var(--ui-status-ok);
-        }
-
         li[data-mark="now"] {
             font-weight: var(--ui-weight-medium);
         }
@@ -115,10 +106,6 @@ export class SettingsDescalePage extends UiElement {
 
         .scale ui-progress-track {
             --_ui-progress-h: var(--ui-space-4);
-        }
-
-        #descale-tank[data-state="ready"] ui-progress-track {
-            --_ui-progress-fill: var(--ui-status-ok);
         }
 
         .sweep {

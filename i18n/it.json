@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/it.json"
   ],
-  "sourceSha256": "a56b286039670b9fec058107ba5e7d2aa386c1b8c855eb2cef236213ce666f6f",
+  "sourceSha256": "ec8de8c59f902544af6339009b4e7d1be902f2a99fbaaf057d1f8597830d8777",
   "strings": {
     "Actions": "Azioni",
     "Active skin": "Tema attivo",
@@ -332,6 +332,18 @@
     "finer": "più fine",
     "Grind": "Macinatura",
     "Chart": "Grafico",
-    "Default": "Standard"
+    "Default": "Standard",
+    "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "Non esce abbastanza acqua. Controlla che il serbatoio dell'acqua sia pieno e inserito fino in fondo. Controlla che nulla ostruisca la lancia vapore.",
+    "The drink stops.": "La bevanda si ferma.",
+    "Take the water tank out, also when it is full. Empty it and rinse it.": "Togli il serbatoio dell'acqua, anche quando è pieno. Svuotalo e risciacqualo.",
+    "The old water can have acid in it. Do not add fresh water to it.": "L'acqua vecchia può contenere acido. Non aggiungervi acqua fresca.",
+    "Leave the water tank, the drip tray and the jug in place.": "Lascia al loro posto il serbatoio dell'acqua, la vaschetta raccogligocce e la caraffa.",
+    "The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.": "La macchina rileva abbastanza acqua. Premi solo quando hai versato l'acqua fresca e il serbatoio dell'acqua è inserito fino in fondo.",
+    "The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.": "La macchina rileva abbastanza liquido. Premi solo quando hai versato la miscela acida e il serbatoio dell'acqua è inserito fino in fondo.",
+    "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "La macchina rileva abbastanza liquido. Premi solo quando il serbatoio dell'acqua è inserito fino in fondo.",
+    "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "Il livello dell'acqua è basso. Svuota il serbatoio dell'acqua. Poi riempilo fino all'orlo con acqua fresca.",
+    "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "Il livello è basso. Svuota prima l'acqua vecchia. Poi versa tutta la miscela acida.",
+    "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "Il serbatoio dell'acqua è fuori. Svuotalo e risciacqualo. Poi riempilo fino all'orlo con acqua fresca e rimettilo al suo posto.",
+    "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "Toglilo e svuotalo. Riempilo con acqua fresca e inseriscilo fino in fondo. Attendi 15 secondi. Se questa pagina non cambia ancora, premi Continue."
   }
 }
