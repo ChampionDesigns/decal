@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createGroupCleaningStore } from '../src/stores/group-cleaning-store.js';
+import { callRoute } from '../src/data/rea-routes.js';
 import { createStore } from '../src/stores/store.js';
 import { createCleaningMachine } from './fixtures/cleaning-machine.js';
 
@@ -18,12 +19,11 @@ function bench() {
     let clock = 0;
     let timers = [];
     const store = createGroupCleaningStore({
-        transport: { request: async () => assert.fail('every request goes through the route call') },
+        transport: machine.transport,
         machine: feed,
         supported: () => true,
         canFlush: () => true,
         requestState: machine.request,
-        call: machine.call,
         now: () => clock,
         later: (fn, ms) => {
             const timer = { fn, at: clock + ms };
@@ -81,6 +81,19 @@ async function inRun(b, run = 'clean') {
     assert.equal(b.name(), 'working');
     return close;
 }
+
+test('the route table knows the three routes of the page', async () => {
+    const sent = [];
+    const transport = { request: async (path, { method, body }) => sent.push([method, path, body]) };
+    await callRoute(transport, 'getMachineCleaning');
+    await callRoute(transport, 'getMachineStartRefusal');
+    await callRoute(transport, 'postMachineCleaningStart', { body: { run: 'rinse' } });
+    assert.deepEqual(sent, [
+        ['GET', '/machine/cleaning', undefined],
+        ['GET', '/machine/start-refusal', undefined],
+        ['POST', '/machine/cleaning/start', { run: 'rinse' }],
+    ]);
+});
 
 test('a full cleaning goes from Choose to Done', async () => {
     const b = bench();

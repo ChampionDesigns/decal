@@ -5,16 +5,16 @@ const PROMPT = Object.freeze({
     PLAIN: 1, ACID: 2, OFFER: 3, FRESH: 4, FINAL: 5, FAILED: 6, WARNING: 7, TANK: 8,
 });
 const REST = Object.freeze({
-    step: 0, prompt: 0, promptNumber: 0, mode: 0, passes: 0, acidFlag: false, exposure: 0, heatersLocked: false,
+    step: 0, prompt: 0, promptNumber: 0, passes: 0, acidFlag: false, exposure: 0, heatersLocked: false,
     recommendedLevel: 0, cause: 0, minutesLeft: null, progress: null, flowReference: null, flowFirst: null,
     flowLast: null, lastFlow: null, plannedPause: false, plannedPauseSeconds: null,
 });
 const NO_RECORD = Object.freeze({
-    result: 0, mode: null, passes: null, step: null, cause: null, exposure: null, acidMinutes: null, acidVolume: null,
+    result: 0, passes: null, step: null, cause: null, exposure: null, acidMinutes: null, acidVolume: null,
     rinseVolume: null, restrictionBefore: null, restrictionAfter: null, flowBefore: null, flowAfter: null,
     message: null, sessionCount: null,
 });
-const NORMAL = Object.freeze({ mode: 1, modeAfterCheck: false, flowReference: 900, flowLast: 1200, offers: 0 });
+const NORMAL = Object.freeze({ flowReference: 900, flowLast: 1200, offers: 0 });
 const VOLUMES = Object.freeze({ steam: 600, group: 40, spigot: 20, return: 300 });
 const EXPOSURE = Object.freeze({ NONE: 0, POSSIBLE: 1 });
 const HOLD = 10;
@@ -74,7 +74,7 @@ export function createDescaleMachine({ publish, now = () => 0 }) {
     const ask = (prompt, next, state) => go({ ...next, prompt, promptNumber: nextNumber() }, state);
     const end = (result, message = 0) => {
         record = {
-            ...NO_RECORD, result, mode: status.mode, passes: status.passes, step: status.step, cause: status.cause,
+            ...NO_RECORD, result, passes: status.passes, step: status.step, cause: status.cause,
             exposure: status.exposure, acidMinutes: 24, acidVolume: VOLUMES, rinseVolume: VOLUMES, message,
             sessionCount: 1,
         };
@@ -138,7 +138,7 @@ export function createDescaleMachine({ publish, now = () => 0 }) {
         }
         if (phase === 'cooldown' && !active()) {
             ask(PROMPT.PLAIN, {
-                ...REST, step: 1, mode: plan.modeAfterCheck ? 0 : plan.mode, flowReference: plan.flowReference,
+                ...REST, step: 1, flowReference: plan.flowReference,
             }, 'cooldown');
         }
         if (phase === 'acid' && status.step === 2) ask(PROMPT.ACID, { step: 3, acidFlag: true, cause: 0 }, 'descaling');
@@ -265,7 +265,7 @@ export function createDescaleMachine({ publish, now = () => 0 }) {
         finishStep() {
             const { step, passes, prompt, acidFlag } = status;
             if (prompt !== 0) return;
-            if (step === 2) go({ mode: plan.mode }, 'idle');
+            if (step === 2) go({}, 'idle');
             else if (step === 4) go({ step: 5, progress: 40, minutesLeft: 140 }, 'descaling');
             else if (step === 5 && passes <= plan.offers) {
                 ask(PROMPT.OFFER, { minutesLeft: 120, flowLast: plan.flowLast }, 'descaling');

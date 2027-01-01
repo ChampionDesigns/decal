@@ -2,7 +2,14 @@ const REST = Object.freeze({
     run: 0, stage: 0, block: 0, repeat: 0, secondsLeft: 0, result: 0, safeToOpen: false, rinseNecessary: false,
 });
 const RUNS = Object.freeze({ clean: 1, rinse: 2 });
-const SENT = Object.freeze({ ok: true, status: 202, data: { requestSent: true } });
+const REQUEST = Object.freeze({ clean: 18, rinse: 26, flush: 15 });
+const ROUTES = Object.freeze({
+    'GET /machine/cleaning': 'getMachineCleaning',
+    'POST /machine/cleaning/start': 'postMachineCleaningStart',
+    'GET /machine/start-refusal': 'getMachineStartRefusal',
+});
+
+const answer = (status, data) => (status < 400 ? { ok: true, status, data } : { ok: false, status, problem: data });
 
 export function createCleaningMachine({ publish }) {
     let status = { ...REST };
@@ -13,13 +20,13 @@ export function createCleaningMachine({ publish }) {
     let held = null;
     const calls = [];
 
-    const begin = (state) => {
+    const begin = (state, requestedState) => {
         if (ignoreNext) {
             ignoreNext = false;
             return false;
         }
         if (refuseNext !== null) {
-            refusal = { count: refusal.count + 1, requestedState: 0, reason: refuseNext };
+            refusal = { count: refusal.count + 1, requestedState, reason: refuseNext };
             refuseNext = null;
             return false;
         }
@@ -30,23 +37,32 @@ export function createCleaningMachine({ publish }) {
 
     return {
         calls,
-        async call(transport, id, options = {}) {
-            calls.push([id, options.body ?? null]);
-            if (!linked) return { ok: false, status: 503 };
-            if (held) await held;
-            if (id === 'getMachineCleaning') return { ok: true, status: 200, data: { ...status } };
-            if (id === 'getMachineStartRefusal') return { ok: true, status: 200, data: { ...refusal } };
-            if (id !== 'postMachineCleaningStart') throw new Error(`no route ${id}`);
-            const { run } = options.body;
-            if (begin('cleaning')) {
-                status = { ...REST, run: RUNS[run], stage: 1, secondsLeft: null, rinseNecessary: status.rinseNecessary };
-            }
-            return SENT;
+        serves: (method, path) => `${method} ${path}` in ROUTES,
+        transport: {
+            async request(path, { method, body = null }) {
+                const id = ROUTES[`${method} ${path}`];
+                if (!id) throw new Error(`no route ${method} ${path}`);
+                calls.push([id, body]);
+                if (!linked) {
+                    return id === 'getMachineStartRefusal'
+                        ? answer(404, { error: 'startRefusal not supported' })
+                        : answer(500, { error: 'DeviceNotConnectedException: no machine connected' });
+                }
+                if (held) await held;
+                if (id === 'getMachineCleaning') return answer(200, { ...status });
+                if (id === 'getMachineStartRefusal') return answer(200, { ...refusal });
+                const run = body?.run;
+                if (!Object.hasOwn(RUNS, run ?? '')) return answer(400, { error: 'run must be clean or rinse' });
+                if (begin('cleaning', REQUEST[run])) {
+                    status = { ...REST, run: RUNS[run], stage: 1, secondsLeft: null, rinseNecessary: status.rinseNecessary };
+                }
+                return answer(202, { requestSent: true });
+            },
         },
         async request(state) {
             calls.push([state, null]);
             if (!linked) return false;
-            if (state === 'flush') begin('flush');
+            if (state === 'flush') begin('flush', REQUEST.flush);
             else if (status.stage !== 0) status = { ...status, stage: 6, block: 0, secondsLeft: 8 };
             else publish('idle');
             return true;

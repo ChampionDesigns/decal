@@ -484,10 +484,9 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
                 return () => machineFeedListeners.delete(listener);
             },
         },
-        supported: () => true,
+        supported: () => capabilities.offers('groupCleaning'),
         canFlush: () => canFlush,
         requestState: cleaningMachine.request,
-        call: cleaningMachine.call,
         now: () => performance.now() * DESCALE_SPEED,
         later: (fn, ms) => {
             const id = setTimeout(fn, ms / DESCALE_SPEED);
@@ -1281,6 +1280,7 @@ function createFixtureTransport() {
                 if (answer) return fail(answer.status, answer.body ?? null);
                 return fail(503, { outcome: 'failed', error: 'the fixture was told to refuse this' });
             }
+            if (cleaningMachine.serves(method, path)) return cleaningMachine.transport.request(path, { method, body });
             switch (key) {
                 case 'GET /machine/info':
                     return ok({ ...SERVER.machineInfo });

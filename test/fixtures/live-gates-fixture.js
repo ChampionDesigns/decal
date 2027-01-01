@@ -254,8 +254,6 @@ const wakeProfile = {
 
 const machineRequests = [];
 
-let cleaningStatus = null;
-
 const pistonPurge = createPistonPurgeStore({
     transport,
     machine: feeds[FEED.MACHINE],
@@ -274,10 +272,6 @@ const groupCleaning = createGroupCleaningStore({
     transport,
     machine: feeds[FEED.MACHINE],
     supported: () => capabilities.offers('groupCleaning'),
-    call: async (wire, id) => {
-        calls.push({ method: 'GET', path: id });
-        return cleaningStatus ? { ok: true, status: 200, data: cleaningStatus } : { ok: false, status: 404 };
-    },
     later: () => () => {},
 });
 groupCleaning.attach();
@@ -321,7 +315,7 @@ const api = {
     connects,
 
     cleaning(status) {
-        cleaningStatus = status;
+        answers.set('/machine/cleaning', () => served(status));
         groupCleaning.check();
     },
 
