@@ -8,11 +8,16 @@ export function createCleaningMachine({ publish }) {
     let status = { ...REST };
     let refusal = { count: 0, requestedState: 0, reason: 0 };
     let refuseNext = null;
+    let ignoreNext = false;
     let linked = true;
     let held = null;
     const calls = [];
 
     const begin = (state) => {
+        if (ignoreNext) {
+            ignoreNext = false;
+            return false;
+        }
         if (refuseNext !== null) {
             refusal = { count: refusal.count + 1, requestedState: 0, reason: refuseNext };
             refuseNext = null;
@@ -55,6 +60,7 @@ export function createCleaningMachine({ publish }) {
             };
         },
         refuse(reason) { refuseNext = reason; },
+        ignore() { ignoreNext = true; },
         serve(next) { status = { ...status, ...next }; },
         at(stage, block, secondsLeft = 100) {
             status = { ...status, stage, block, secondsLeft, rinseNecessary: status.rinseNecessary || stage > 1 };

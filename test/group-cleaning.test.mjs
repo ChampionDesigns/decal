@@ -95,11 +95,22 @@ describe('a run that did not finish', () => {
         assert.ok(screenOf({ run: 1, result: 2 }, { lostInRun: true }).alerts.includes(PRESSURE));
     });
 
-    test('a shut drain keeps the portafilter on and offers only Back', () => {
+    test('a shut drain keeps the portafilter on and offers no button, whatever the user opened', () => {
         const shut = screenOf({ run: 1, result: 4, rinseNecessary: true });
         assert.deepEqual(shut.alerts, ['Do not take the portafilter off. It is under pressure.', RINSE_FIRST]);
         assert.deepEqual(shut.lines, ['The drain did not open.', 'Empty the water tank and rinse it.', 'Ask for help.']);
-        assert.equal(ids(shut), 'back');
+        assert.equal(ids(shut), '');
+        for (const view of ['choose', 'prepare']) {
+            assert.deepEqual(screenOf({ run: 1, result: 4, rinseNecessary: true }, { view, run: 'rinse' }), shut);
+        }
+    });
+
+    test('a slow drain that let the pressure go down lets the portafilter off and keeps the usual buttons', () => {
+        const slow = screenOf({ run: 1, result: 4, safeToOpen: true, rinseNecessary: true });
+        assert.deepEqual(slow.alerts, ['The basket can be full of hot water with cleaner.', RINSE_FIRST]);
+        assert.deepEqual(slow.lines, ['The drain did not open.', TAKE_OFF]);
+        assert.equal(ids(slow), 'rinse back');
+        assert.equal(ids(screenOf({ run: 2, result: 4, safeToOpen: true })), 'retry back');
     });
 
     test('the main button is the rinse when cleaner can be in the group, else Try again', () => {

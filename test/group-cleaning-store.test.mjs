@@ -73,12 +73,13 @@ function bench() {
 const says = (b, text) => b.words().some((words) => words.startsWith(text));
 
 async function inRun(b, run = 'clean') {
-    await b.open();
+    const close = await b.open();
     await b.press(run);
     await b.press('start');
     b.machine.at(3, run === 'clean' ? 2 : 4, 184);
     await b.pass(1000);
     assert.equal(b.name(), 'working');
+    return close;
 }
 
 test('a full cleaning goes from Choose to Done', async () => {
@@ -164,6 +165,21 @@ test('a start that the machine refuses stays on its screen and shows the reason'
     assert.equal(b.store.get().refused, null);
 });
 
+test('an old refusal is not the reason of a new press', async () => {
+    const b = bench();
+    await b.open();
+    await b.press('clean');
+    b.machine.refuse(25);
+    await b.press('start');
+    await b.pass(1000);
+    assert.equal(b.store.get().refused, 'Fill the water tank first.');
+    b.machine.ignore();
+    await b.press('start');
+    await b.pass(10000);
+    assert.equal(b.name(), 'prepare');
+    assert.equal(b.store.get().refused, 'The machine cannot do this now.');
+});
+
 test('a start that the app cannot send shows that the machine cannot do this now', async () => {
     const b = bench();
     await b.open();
@@ -182,16 +198,58 @@ test('a run with no blind basket names the basket', async () => {
     assert.ok(says(b, 'The pressure did not go up. Check that the blind basket is in.'));
 });
 
-test('a drain that did not open never asks for the portafilter off', async () => {
+test('a drain that did not open keeps its page until the machine says something else', async () => {
     const b = bench();
-    await inRun(b);
+    const close = await inRun(b);
     b.machine.end(4, false);
     await b.pass(1000);
     assert.ok(!says(b, TAKE_OFF));
     assert.ok(says(b, 'Do not take the portafilter off. It is under pressure.'));
-    await b.press('back');
-    assert.equal(b.name(), 'choose');
+    assert.deepEqual(b.store.screen().buttons, []);
+    close();
+    await b.pass(5000);
+    await b.open();
+    assert.ok(says(b, 'Do not take the portafilter off. It is under pressure.'));
+    assert.deepEqual(b.store.screen().buttons, []);
+    b.machine.serve({ safeToOpen: true });
+    await b.pass(1000);
+    assert.ok(says(b, TAKE_OFF));
+    assert.deepEqual(b.store.screen().buttons.map(({ id }) => id), ['rinse', 'back']);
 });
+
+for (const [name, end] of [
+    ['the front switch ended', async (b) => b.machine.end(7, false)],
+    ['a power cut ended', async (b) => b.machine.plug({ rinseNecessary: true })],
+    ['the page lost', async (b) => {
+        b.machine.unplug();
+        await b.pass(1000);
+        b.machine.plug({ run: 1, result: 2, rinseNecessary: true });
+    }],
+]) {
+    test(`the pressure warning of a run that ${name} stays until a new run starts`, async () => {
+        const b = bench();
+        const close = await inRun(b);
+        const warns = (screen) => {
+            assert.equal(b.name(), screen);
+            assert.ok(says(b, PRESSURE), screen);
+            assert.ok(says(b, 'Empty the water tank and rinse it.'), screen);
+        };
+        await end(b);
+        await b.pass(1000);
+        warns('ended');
+        await b.press('back');
+        warns('choose');
+        close();
+        await b.open();
+        warns('choose');
+        await b.press('rinse');
+        warns('prepare');
+        await b.press('start');
+        await b.pass(1000);
+        assert.equal(b.name(), 'working');
+        assert.ok(!says(b, PRESSURE));
+    });
+}
 
 test('a connection that ends in a run shows the loss, and the true state when it is back', async () => {
     const b = bench();

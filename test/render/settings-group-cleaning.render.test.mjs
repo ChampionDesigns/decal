@@ -177,9 +177,26 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const shut = await until('the drain', (v) => v.screen === 'ended');
             assert.ok(!shut.lines.includes(TAKE_OFF));
             assert.equal(shut.alerts[0], 'Do not take the portafilter off. It is under pressure.');
-            assert.deepEqual(shut.buttons, ['Back']);
+            assert.deepEqual(shut.buttons, []);
             await shoot('8-drain');
+            await page.evalFn(async (leaf) => {
+                await window.__settings.selectLeaf('maintenance-transport-mode');
+                await window.__settings.selectLeaf(leaf);
+                return true;
+            }, LEAF);
+            const again = await until('the drain again', (v) => v.screen === 'ended');
+            assert.deepEqual([again.alerts, again.buttons], [shut.alerts, []]);
 
+            await machine('plug', { rinseNecessary: true });
+            await until('the restart', (v) => v.buttons.includes('Back'));
+            await press('back');
+            await shoot('1-choose-pressure');
+            await press('clean');
+            const held = await view();
+            assert.deepEqual(held.alerts,
+                ['The portafilter can be under pressure. Do not force it.', 'Never put cleaner in the water tank.']);
+            assert.deepEqual(held.lines, ['Empty the water tank and rinse it.']);
+            await shoot('2-prepare-pressure');
             await press('back');
             await start('rinse');
             await machine('unplug');
@@ -252,6 +269,15 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await machine('end', 3);
             await until('the end', (v) => v.screen === 'ended');
             await inEach('ended');
+            await machine('serve', { result: 4, safeToOpen: false });
+            await until('the drain', (v) => v.buttons.length === 0);
+            await inEach('drain');
+            await machine('serve', { result: 7 });
+            await until('the front switch', (v) => v.buttons.length === 2);
+            await press('back');
+            await inEach('choose-pressure');
+            await press('clean');
+            await inEach('prepare-pressure');
         });
 
         test('a refused start keeps the screen and shows the reason', async () => {

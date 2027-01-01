@@ -106,11 +106,12 @@ function flushButtons({ canFlush, machineState }) {
         : [button('flush', 'Flush', BUTTON.PLAIN, { kind: COMMAND.FLUSH })];
 }
 
+const isDrainShut = (status) => status.result === RESULT.DRAIN_SHUT && !status.safeToOpen;
 const isCut = (status) => status.run === RUN_CODE.NONE && status.rinseNecessary;
 
 function pressure({ status, lostInRun }) {
     if (status.safeToOpen) return { alerts: [], lines: [] };
-    if (status.result === RESULT.DRAIN_SHUT) {
+    if (isDrainShut(status)) {
         return {
             alerts: ['Do not take the portafilter off. It is under pressure.'], lines: [EMPTY_TANK, 'Ask for help.'],
         };
@@ -122,9 +123,8 @@ function pressure({ status, lostInRun }) {
 }
 
 function chooseScreen(state) {
-    const { status, view } = state;
-    const rinse = status.rinseNecessary;
-    const held = view === null ? pressure(state) : { alerts: [], lines: [] };
+    const rinse = state.status.rinseNecessary;
+    const held = pressure(state);
     return screen(SCREEN.CHOOSE, {
         heading: 'Clean the group',
         alerts: [...held.alerts, ...(rinse ? [RINSE_FIRST] : [])],
@@ -140,11 +140,14 @@ function chooseScreen(state) {
     });
 }
 
-function prepareScreen({ run }) {
+function prepareScreen(state) {
+    const { run } = state;
     const clean = run === RUN.CLEAN;
+    const held = pressure(state);
     return screen(SCREEN.PREPARE, {
         heading: 'Prepare the machine',
-        alerts: clean ? ['Never put cleaner in the water tank.'] : [],
+        alerts: [...held.alerts, ...(clean ? ['Never put cleaner in the water tank.'] : [])],
+        lines: held.lines,
         steps: [
             'Fill the water tank with fresh water.',
             EMPTY_TRAY,
@@ -232,7 +235,7 @@ function endedScreen(state) {
             ...(status.rinseNecessary ? [RINSE_FIRST] : []),
         ],
         lines: [cause, ...(status.safeToOpen ? [TAKE_OFF] : []), ...held.lines],
-        buttons: status.result === RESULT.DRAIN_SHUT ? [backButton()] : [next, backButton()],
+        buttons: isDrainShut(status) ? [] : [next, backButton()],
     });
 }
 
@@ -245,6 +248,7 @@ export function cleaningScreen(state) {
     }
     if (isWorking(state)) return workingScreen(state);
     if (!status) return screen(SCREEN.WAITING, { lines: ['The machine has not answered yet.'] });
+    if (isDrainShut(status)) return endedScreen(state);
     switch (view) {
         case SCREEN.CHOOSE: return chooseScreen(state);
         case SCREEN.PREPARE: return prepareScreen(state);
