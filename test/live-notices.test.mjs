@@ -155,6 +155,14 @@ describe('the notice order', () => {
         assert.equal(noticeFor({ scaleSilent, machine: NOTICE.PURGE_NEEDED }), NOTICE.PURGE_NEEDED);
     });
 
+    test('the line about a silent scale wins over a tare that did not zero, and over no other tare alert', () => {
+        const tare = (status) => ({ alert: true, status });
+        assert.equal(noticeFor({ scaleSilent: true, tare: tare('unconfirmed') }), NOTICE.SCALE_SILENT);
+        assert.equal(noticeFor({ scaleSilent: false, tare: tare('unconfirmed') }), NOTICE.TARE);
+        assert.equal(noticeFor({ scaleSilent: true, tare: tare('refused') }), NOTICE.TARE);
+        assert.equal(noticeFor({ scaleSilent: true, tare: tare('error') }), NOTICE.TARE);
+    });
+
     test('a connection alert wins over both machine notices', () => {
         for (const machine of [NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER]) {
             assert.equal(noticeFor({ connection: 'alert', machine }), NOTICE.CONNECTION);

@@ -2,6 +2,7 @@ import { MACHINE_STATE, MACHINE_SUBSTATE } from '../data/machine-state.js';
 import { MACHINE_ERROR_WORDS, machineErrorFor } from '../data/machine-errors.js';
 import { isCleaningOn } from '../lib/group-cleaning.js';
 import { isRunning } from '../lib/live-targets.js';
+import { TARE_STATUS } from '../stores/scale-tare-store.js';
 
 export const NOTICE = Object.freeze({
     CONNECTION: 'connection',
@@ -174,6 +175,8 @@ export function isDrinkRequestLocked(state, purge, machineState, descale = null)
 
 const isAlert = (outcome) => Boolean(outcome) && Boolean(outcome.alert);
 
+const isScaleOverTare = (s) => s.scaleSilent === true && s.tare?.status === TARE_STATUS.UNCONFIRMED;
+
 export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'alert' }),
     Object.freeze({ notice: NOTICE.MACHINE_ERROR, when: (s) => s.machine === NOTICE.MACHINE_ERROR }),
@@ -181,7 +184,7 @@ export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.OUT_OF_WATER, when: (s) => s.machine === NOTICE.OUT_OF_WATER }),
     Object.freeze({ notice: NOTICE.REFUSAL, when: (s) => s.refusal === true }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => isAlert(s.command) }),
-    Object.freeze({ notice: NOTICE.TARE, when: (s) => isAlert(s.tare) }),
+    Object.freeze({ notice: NOTICE.TARE, when: (s) => isAlert(s.tare) && !isScaleOverTare(s) }),
     Object.freeze({ notice: NOTICE.DESCALE_PENDING, when: (s) => s.machine === NOTICE.DESCALE_PENDING }),
     Object.freeze({ notice: NOTICE.DESCALE_RUNNING, when: (s) => s.machine === NOTICE.DESCALE_RUNNING }),
     Object.freeze({ notice: NOTICE.CLEANING_RUNNING, when: (s) => s.machine === NOTICE.CLEANING_RUNNING }),
@@ -189,7 +192,7 @@ export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.RINSE_NEEDED, when: (s) => s.machine === NOTICE.RINSE_NEEDED }),
     Object.freeze({
         notice: NOTICE.SCALE_SILENT,
-        when: (s) => s.scaleSilent === true && !s.command && !s.tare,
+        when: (s) => s.scaleSilent === true && !s.command && (!s.tare || isScaleOverTare(s)),
     }),
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'status' }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => Boolean(s.command) }),

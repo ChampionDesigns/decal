@@ -505,6 +505,33 @@ describe('a scale that gives no weight @ bench', () => {
         assert.doesNotMatch(seen.text, /no scale/i);
     }));
 
+    test('a tare on a silent scale does not keep the line away, before the start and in the pour', () => staged(async (page) => {
+        await onBengle(page);
+        const seen = await page.evalFn(async () => {
+            const command = window.__command;
+            let at = 0;
+            const silent = async (ms, machine) => {
+                for (const end = at + ms; at < end;) {
+                    at += 200;
+                    await command.pushMachine(...machine);
+                    await command.pushScaleFrames([{ at, stale: true }], { wait: 80 });
+                }
+                return command.scaleLine();
+            };
+            const before = await silent(1600, ['idle']);
+            await command.pressTare();
+            const pressed = command.scaleLine();
+            for (let i = 0; i < 40 && command.tareRecord().status === 'working'; i += 1) await silent(200, ['idle']);
+            const { status } = command.tareRecord();
+            const ended = await silent(200, ['idle']);
+            await command.pushShot('preheating');
+            await silent(200, ['espresso', { pressure: 6 }]);
+            const pour = await command.pushShot('pouring', { scaleLost: true });
+            return { before, pressed, status, ended, pour };
+        });
+        assert.deepEqual(seen, { before: LINE, pressed: null, status: 'unconfirmed', ended: LINE, pour: LINE });
+    }));
+
     test('the line leaves the time, the pressure and the flow in view', () => staged(async (page) => {
         await shots(page, [['pouring', { scaleLost: true }]]);
         const covers = await page.evalFn(() => {
