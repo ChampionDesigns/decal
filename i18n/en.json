@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "d8255196d137e3a3dc0d1001814892b51471f01750e6091261db2a09be06d661",
+  "sourceSha256": "3ffacd775ceb5cb3e8dcbeed0a243bba33c46c980da6439d93064dc04a13ac9c",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1619,7 +1619,7 @@
     "When the machine warns about low water, and how the tank level is shown.": "When the machine warns about low water, and how the tank level is shown.",
     "The group is still cold. Wait until it is warm. Then try again.": "The group is still cold. Wait until it is warm. Then try again.",
     "The app still sends the profile. Wait a moment. Then try again.": "The app still sends the profile. Wait a moment. Then try again.",
-    "The scale stopped. The drink will not stop at its weight.": "The scale stopped. The drink will not stop at its weight.",
+    "The scale gives no correct weight. The drink will not stop at its weight.": "The scale gives no correct weight. The drink will not stop at its weight.",
     "The drink stopped because the scale did not zero.": "The drink stopped because the scale did not zero."
   }
 }

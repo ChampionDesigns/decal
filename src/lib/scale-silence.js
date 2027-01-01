@@ -10,7 +10,7 @@ const hasTarget = (weight) => typeof weight === 'number' && weight > 0;
 export const initialScaleSilence = () => Object.freeze({ since: null, silent: false });
 
 export const initialShotScale = () => Object.freeze({
-    shotId: null, target: null, lost: false, tareUnconfirmed: false,
+    shotId: null, target: null, lost: false, stale: false, tareUnconfirmed: false,
 });
 
 export function scaleSilenceAfter(held, { frame, machineState }) {
@@ -23,15 +23,22 @@ export function scaleSilenceAfter(held, { frame, machineState }) {
 export function shotScaleAfter(held, reading, drinkWeight) {
     if (!reading || reading.ok !== true) return held;
     if (reading.decision?.reason === 'tareUnconfirmed') {
-        return Object.freeze({ ...held, lost: false, tareUnconfirmed: true });
+        return Object.freeze({ ...held, lost: false, stale: false, tareUnconfirmed: true });
     }
-    if (!isShotRunning(reading)) return held.lost ? Object.freeze({ ...held, lost: false }) : held;
+    if (!isShotRunning(reading)) {
+        return held.lost || held.stale ? Object.freeze({ ...held, lost: false, stale: false }) : held;
+    }
     const shot = held.shotId === reading.shotId
         ? held : { ...initialShotScale(), shotId: reading.shotId };
     return Object.freeze({ ...shot, target: shot.target ?? drinkWeight, lost: reading.scaleLost === true });
 }
 
-export function showsScaleSilent({ silence, shot, machineState, drinkWeight }) {
-    if (shot.lost) return hasTarget(shot.target);
+export function shotScaleAfterFrame(held, reading, frame) {
+    return frame?.stale === true && !held.stale && isShotRunning(reading)
+        ? Object.freeze({ ...held, stale: true }) : held;
+}
+
+export function showsScaleSilent({ silence, shot, machineStops, machineState, drinkWeight }) {
+    if (machineStops ? shot.stale : shot.lost) return hasTarget(shot.target);
     return silence.silent && SHOWN_IN.has(machineState) && hasTarget(drinkWeight);
 }

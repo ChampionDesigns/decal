@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/de.json"
   ],
-  "sourceSha256": "c1da4b21655c91c944602bbbfd88d4b6e6d05fab2bd116847e12da0c09d4e6a2",
+  "sourceSha256": "d9d6924c1fcc78a7dd0de2041f02c41596f8777a979ec2aee47ef68c79fb0aba",
   "strings": {
     "Actions": "Aktionen",
     "Active skin": "Aktive Oberfläche",
@@ -436,7 +436,7 @@
     "When the machine warns about low water, and how the tank level is shown.": "Wann die Maschine vor niedrigem Wasserstand warnt und wie der Tankfüllstand angezeigt wird.",
     "The group is still cold. Wait until it is warm. Then try again.": "Die Gruppe ist noch kalt. Warten Sie, bis sie warm ist. Versuchen Sie es dann erneut.",
     "The app still sends the profile. Wait a moment. Then try again.": "Die App sendet das Profil noch. Warten Sie einen Moment. Versuchen Sie es dann erneut.",
-    "The scale stopped. The drink will not stop at its weight.": "Die Waage ist ausgefallen. Der Bezug stoppt nicht bei seinem Gewicht.",
+    "The scale gives no correct weight. The drink will not stop at its weight.": "Die Waage liefert kein korrektes Gewicht. Der Bezug stoppt nicht bei seinem Gewicht.",
     "The drink stopped because the scale did not zero.": "Der Bezug wurde gestoppt, weil die Waage nicht auf null ging."
   }
 }

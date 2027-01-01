@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/ar.json"
   ],
-  "sourceSha256": "b78006a33aefd69828af223993f51034c48bf10bc8ecc97833eea5596f2ba661",
+  "sourceSha256": "6a98118bc71bf1db227d10e3a75b461068e2d20aa7c7b67db9dc5d8d40ddb229",
   "strings": {
     "Actions": "الإجراءات",
     "Active skin": "الواجهة النشطة",
@@ -428,7 +428,7 @@
     "When the machine warns about low water, and how the tank level is shown.": "متى تنبّه الماكينة إلى انخفاض الماء، وكيف يُعرض مستوى الخزان.",
     "The group is still cold. Wait until it is warm. Then try again.": "ما زالت المجموعة باردة. انتظر حتى تسخن. ثم حاول مرة أخرى.",
     "The app still sends the profile. Wait a moment. Then try again.": "ما زال التطبيق يرسل البروفايل. انتظر لحظة. ثم حاول مرة أخرى.",
-    "The scale stopped. The drink will not stop at its weight.": "توقف الميزان عن العمل. لن يتوقف المشروب عند الوزن المحدد.",
+    "The scale gives no correct weight. The drink will not stop at its weight.": "لا يعطي الميزان وزنًا صحيحًا. لن يتوقف المشروب عند الوزن المحدد.",
     "The drink stopped because the scale did not zero.": "توقف المشروب لأن الميزان لم يُصفَّر."
   }
 }

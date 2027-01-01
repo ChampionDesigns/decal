@@ -429,6 +429,6 @@
   "When the machine warns about low water, and how the tank level is shown.": "Wanneer de machine waarschuwt voor weinig water, en hoe het tankniveau wordt getoond.",
   "The group is still cold. Wait until it is warm. Then try again.": "De zetgroep is nog koud. Wacht tot die warm is. Probeer het dan opnieuw.",
   "The app still sends the profile. Wait a moment. Then try again.": "De app verstuurt het profiel nog. Wacht even. Probeer het dan opnieuw.",
-  "The scale stopped. The drink will not stop at its weight.": "De weegschaal is gestopt. De bereiding stopt niet bij het ingestelde gewicht.",
+  "The scale gives no correct weight. The drink will not stop at its weight.": "De weegschaal geeft geen juist gewicht. De bereiding stopt niet bij het ingestelde gewicht.",
   "The drink stopped because the scale did not zero.": "De bereiding is gestopt omdat de weegschaal niet op nul kwam."
 }

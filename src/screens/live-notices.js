@@ -79,7 +79,7 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
     }),
 });
 
-export const SCALE_SILENT_WORDS = 'The scale stopped. The drink will not stop at its weight.';
+export const SCALE_SILENT_WORDS = 'The scale gives no correct weight. The drink will not stop at its weight.';
 
 export const DRINK_LOCK_WORDS = Object.freeze({
     pistonPurgeRunning: 'Off while the Piston Purge runs.',

@@ -429,6 +429,6 @@
   "When the machine warns about low water, and how the tank level is shown.": "Quando a máquina avisa que há pouca água e como o nível do reservatório é mostrado.",
   "The group is still cold. Wait until it is warm. Then try again.": "O grupo ainda está frio. Espere até ficar quente. Depois tente novamente.",
   "The app still sends the profile. Wait a moment. Then try again.": "O app ainda está enviando o perfil. Espere um momento. Depois tente novamente.",
-  "The scale stopped. The drink will not stop at its weight.": "A balança parou. A bebida não vai parar no peso definido.",
+  "The scale gives no correct weight. The drink will not stop at its weight.": "A balança não dá um peso correto. A bebida não vai parar no peso definido.",
   "The drink stopped because the scale did not zero.": "A bebida parou porque a balança não zerou."
 }

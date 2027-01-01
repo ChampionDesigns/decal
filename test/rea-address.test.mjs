@@ -166,6 +166,14 @@ describe('the scale — the one gravimetric source', () => {
         assert.equal(readScaleSnapshot(null).stale, false);
     });
 
+    test('a frame of a silent scale has no weight and no weight flow, and keeps its time stamp', () => {
+        const silent = readScaleSnapshot({ ...frame(), stale: true });
+        assert.equal(silent.ok, true);
+        assert.equal(hasReading(silent.weight), false);
+        assert.equal(hasReading(silent.weightFlow), false);
+        assert.equal(silent.timestamp, frame().timestamp);
+    });
+
     test('a shot pulled with no scale is a gap for the whole shot, not a zero', () => {
         // Stored measurements serialise `scale: null` on every sample.
         const s = readScaleSnapshot(null);

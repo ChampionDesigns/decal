@@ -35,7 +35,8 @@ import { GROUP_CLEANING } from 'src/lib/group-cleaning.js';
 import { refusalWords } from 'src/lib/start-refusal.js';
 import { shownProfileName } from 'src/lib/profile-name.js';
 import {
-    initialScaleSilence, initialShotScale, scaleSilenceAfter, shotScaleAfter, showsScaleSilent,
+    initialScaleSilence, initialShotScale, scaleSilenceAfter, shotScaleAfter, shotScaleAfterFrame,
+    showsScaleSilent,
 } from 'src/lib/scale-silence.js';
 import { DYE2_PLUGIN_ID } from 'src/lib/plugin-pages.js';
 import { MACHINE_STATE } from 'src/data/machine-state.js';
@@ -586,10 +587,9 @@ export class LiveWiring {
     }
 
     #foldScaleSilence() {
-        this.scaleSilence = scaleSilenceAfter(this.scaleSilence, {
-            frame: freshnessOf(this.scale) === READING_FRESHNESS.FRESH ? valueOf(this.scale) : null,
-            machineState: this.machineState,
-        });
+        const frame = freshnessOf(this.scale) === READING_FRESHNESS.FRESH ? valueOf(this.scale) : null;
+        this.scaleSilence = scaleSilenceAfter(this.scaleSilence, { frame, machineState: this.machineState });
+        this.shotScale = shotScaleAfterFrame(this.shotScale, valueOf(this.shotState), frame);
     }
 
     #foldShotScale() {
@@ -600,6 +600,7 @@ export class LiveWiring {
         return showsScaleSilent({
             silence: this.scaleSilence,
             shot: this.shotScale,
+            machineStops: this.boot?.capabilities?.capability?.('stopAtWeight') === CAPABILITY.PRESENT,
             machineState: this.machineStale ? null : this.machineState,
             drinkWeight: this.#drinkWeight,
         });

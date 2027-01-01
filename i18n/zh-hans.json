@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/zh-hans.json"
   ],
-  "sourceSha256": "ed9981aecd799e02253db61fc4a131d810c458f0199058d67273a9ffbc0f9b58",
+  "sourceSha256": "4e867d67e8e1299aef5e11fc1acf5d964fc6bc5e47c256fb573f1177e41c2068",
   "strings": {
     "Actions": "操作",
     "Active skin": "当前皮肤",
@@ -437,7 +437,7 @@
     "When the machine warns about low water, and how the tank level is shown.": "机器何时提醒水量不足，以及如何显示水箱水位。",
     "The group is still cold. Wait until it is warm. Then try again.": "冲煮头仍然是冷的。请等待其变热。然后重试。",
     "The app still sends the profile. Wait a moment. Then try again.": "应用仍在发送曲线。请稍候。然后重试。",
-    "The scale stopped. The drink will not stop at its weight.": "秤已停止工作。饮品不会在设定重量时停止。",
+    "The scale gives no correct weight. The drink will not stop at its weight.": "秤没有给出正确的重量。饮品不会在设定重量时停止。",
     "The drink stopped because the scale did not zero.": "饮品已停止制作，因为秤没有归零。"
   }
 }

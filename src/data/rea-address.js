@@ -84,13 +84,17 @@ export function readWaterLevels(payload) {
     });
 }
 
+const UNMEASURED_WEIGHT = allAbsent(['weight', 'weightFlow'], ABSENCE.NO_SOURCE);
+
 export function readScaleSnapshot(payload) {
     const frame = frameOrNull(payload);
+    const stale = frame !== null && frame.stale === true;
     return Object.freeze({
         ok: frame !== null,
         envelope: envelopeKindOf(payload),
         ...readChannels(frame, SCALE_KEYS, { textKeys: ['timestamp'] }),
-        stale: frame !== null && frame.stale === true,
+        ...(stale ? UNMEASURED_WEIGHT : null),
+        stale,
     });
 }
 

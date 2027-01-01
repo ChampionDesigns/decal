@@ -439,7 +439,7 @@ describe('Sleep while a drink runs @ bench', () => {
 });
 
 describe('a scale that gives no weight @ bench', () => {
-    const LINE = 'The scale stopped. The drink will not stop at its weight.';
+    const LINE = 'The scale gives no correct weight. The drink will not stop at its weight.';
     const SILENT = [{ at: 0, stale: true }, { at: 600, stale: true }, { at: 1200, stale: true }];
 
     const shots = (page, steps) => page.evalFn(async (steps) => {
@@ -465,6 +465,44 @@ describe('a scale that gives no weight @ bench', () => {
         assert.deepEqual(await shots(page, [['preheating'], ['preheating', { scaleLost: true }]]), [null, LINE]);
         const after_ = await page.evalFn(() => window.__command.pushScaleFrames([{ at: 0, stale: true }, { at: 200, stale: false }]));
         assert.equal(after_, LINE);
+    }));
+
+    const onBengle = (page) => page.evalFn(async () => {
+        window.__command.reset();
+        window.__command.setCapabilities(['integratedScale', 'stopAtWeight']);
+        await window.__command.mount();
+    });
+
+    test('a Bengle with good frames shows nothing when the app lost the scale', () => staged(async (page) => {
+        await onBengle(page);
+        assert.deepEqual(await shots(page, [['preheating'], ['pouring', { scaleLost: true }]]), [null, null]);
+        assert.equal(await page.evalFn(() => window.__command.pushScaleFrames([{ at: 0, stale: false }])), null);
+    }));
+
+    test('a Bengle with one silent frame in a shot shows the line until the shot ends', () => staged(async (page) => {
+        await onBengle(page);
+        assert.deepEqual(await shots(page, [['preheating'], ['pouring']]), [null, null]);
+        const seen = await page.evalFn(async () => [
+            await window.__command.pushScaleFrames([{ at: 0, stale: true }, { at: 100, stale: false }]),
+            await window.__command.pushShot('stopping', { scaleLost: true }),
+            await window.__command.pushShot('finished', { scaleLost: true }),
+        ]);
+        assert.deepEqual(seen, [LINE, LINE, null]);
+    }));
+
+    test('the weight tile shows no weight for a silent frame, and no other text about the scale', () => staged(async (page) => {
+        await onBengle(page);
+        const seen = await page.evalFn(async () => {
+            const weight = () => window.__command.readings().find((tile) => tile.label === 'Weight')?.value;
+            await window.__command.pushMachine('idle');
+            await window.__command.pushScaleFrames([{ at: 0, weight: 12.3, stale: false }], { wait: 400 });
+            const good = weight();
+            await window.__command.pushScaleFrames([{ at: 100, weight: 12.3, stale: true }], { wait: 400 });
+            return { good, silent: weight(), text: window.__command.shownText() };
+        });
+        assert.match(seen.good, /12\.3/);
+        assert.doesNotMatch(seen.silent ?? '', /\d/);
+        assert.doesNotMatch(seen.text, /no scale/i);
     }));
 
     test('the line leaves the time, the pressure and the flow in view', () => staged(async (page) => {

@@ -56,6 +56,8 @@ let refusal = null;
 
 let targetYield = 36;
 
+let capabilities = [];
+
 /** Every command the server was asked for, as `{state}`, in order. */
 const commands = [];
 const tares = [];
@@ -110,7 +112,7 @@ const scriptedFetch = async (input, init = {}) => {
 
     if (method === 'GET' && url.pathname === '/api/v1/machine/start-refusal' && refusal) return json(refusal);
     if (method === 'GET' && url.pathname === '/api/v1/machine/info') return json(MACHINE_INFO);
-    if (method === 'GET' && url.pathname === '/api/v1/machine/capabilities') return json([]);
+    if (method === 'GET' && url.pathname === '/api/v1/machine/capabilities') return json({ capabilities });
     if (method === 'GET' && url.pathname === '/api/v1/profiles') return json([]);
     if (method === 'GET' && url.pathname === '/api/v1/plugins') return json([]);
     if (method === 'GET' && url.pathname === '/api/v1/settings') return json({ stopHotWaterAtWeight: false });
@@ -209,6 +211,7 @@ const api = {
         tareAnswer = null;
         refusal = null;
         targetYield = 36;
+        capabilities = [];
         commands.length = 0;
         tares.length = 0;
         queued.length = 0;
@@ -454,6 +457,8 @@ const api = {
         await settled(120);
         return api.scaleLine();
     },
+
+    setCapabilities(served) { capabilities = served; return true; },
 
     setTargetYield(grams) { targetYield = grams; return true; },
 

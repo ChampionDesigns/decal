@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/zh-hant.json"
   ],
-  "sourceSha256": "1909a42d4de764e2dfe0691b7ab5cebb4c5a33ec1b214d8646041f8abce7e39c",
+  "sourceSha256": "235fa1ae99d5044d9acf9c888b48b1692ef45e85f8d5009a8ad74de44336aafd",
   "strings": {
     "Actions": "操作",
     "Active skin": "目前皮膚",
@@ -437,7 +437,7 @@
     "When the machine warns about low water, and how the tank level is shown.": "機器何時提醒水量不足，以及如何顯示水箱水位。",
     "The group is still cold. Wait until it is warm. Then try again.": "沖煮頭仍然是冷的。請等待其變熱。然後重試。",
     "The app still sends the profile. Wait a moment. Then try again.": "應用程式仍在傳送曲線。請稍候。然後重試。",
-    "The scale stopped. The drink will not stop at its weight.": "秤已停止運作。飲品不會在設定重量時停止。",
+    "The scale gives no correct weight. The drink will not stop at its weight.": "秤沒有給出正確的重量。飲品不會在設定重量時停止。",
     "The drink stopped because the scale did not zero.": "飲品已停止製作，因為秤沒有歸零。"
   }
 }
