@@ -251,8 +251,9 @@ const api = {
     acceptCommands() { stateAnswer = null; return true; },
 
     /** Take every start, and count it as refused by the machine, for this reason. */
-    refuseInMachine(reason) {
+    async refuseInMachine(reason) {
         refusal = { count: 3, requestedState: 0, reason: 0 };
+        await api.pushConnectionError(null);
         stateAnswer = () => {
             refusal = { count: refusal.count + 1, requestedState: 4, reason };
             return json(null);

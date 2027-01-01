@@ -2,7 +2,6 @@
 
 import { callRoute } from '../data/rea-routes.js';
 import { MACHINE_STATE } from '../data/machine-state.js';
-import { createStartRefusalWatch } from './start-refusal-watch.js';
 import { createStore } from './store.js';
 
 /**
@@ -41,17 +40,23 @@ const EMPTY_STATE = Object.freeze({
     at: null,
 });
 
-export function createMachineStateStore({ transport, logger = null, now = () => Date.now(), later = null } = {}) {
+export function createMachineStateStore({ transport, logger = null, now = () => Date.now(), refusals = null } = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createMachineStateStore: a transport must be injected (see createReaTransport)');
     }
     const log = logger && logger.scope ? logger.scope('machineState') : logger;
     const store = createStore({ ...EMPTY_STATE }, { label: 'machineState', logger: log });
-    const refusals = createStartRefusalWatch({ transport, later, logger: log });
     let latest = 0;
 
-    async function watchStart(state, before, ticket) {
-        const reason = await refusals.reasonAfter(before, () => ticket === latest);
+    function watchOf(state, explain) {
+        if (!refusals) return null;
+        if (STARTS.has(state)) return explain ? refusals.begin(state) : null;
+        refusals.end();
+        return null;
+    }
+
+    async function showRefusal(state, watch) {
+        const reason = await watch.reason();
         if (reason === null) return;
         store.set({ ...EMPTY_STATE, status: REQUEST_STATUS.REFUSED, requested: state, reason, at: now() });
     }
@@ -64,8 +69,7 @@ export function createMachineStateStore({ transport, logger = null, now = () => 
             if (typeof state !== 'string' || state === '') return store.get();
             const ticket = ++latest;
             store.set({ ...EMPTY_STATE, status: REQUEST_STATUS.SENDING, requested: state, at: now() });
-            const before = explain && later && STARTS.has(state) ? await refusals.read() : null;
-            if (ticket !== latest) return store.get();
+            const watch = watchOf(state, explain);
             const result = await callRoute(transport, 'putMachineStateByNewState', {
                 params: { newState: state },
             });
@@ -78,7 +82,7 @@ export function createMachineStateStore({ transport, logger = null, now = () => 
                 return store.set({ ...EMPTY_STATE, at: now() });
             }
             if (result.ok) {
-                void watchStart(state, before, ticket);
+                if (watch) void showRefusal(state, watch);
                 return store.set({ ...EMPTY_STATE, status: REQUEST_STATUS.SENT, requested: state, at: now() });
             }
             if (result.status === 400) {

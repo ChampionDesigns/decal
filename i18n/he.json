@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/he.json"
   ],
-  "sourceSha256": "6e428eedef14077819e7e24f0bd9a5bbb75c3ec5427c2e436e1afbbef19a699b",
+  "sourceSha256": "46babd3599f4a0225ac316581e331d78d8cc0c01fa836c96ae493d4daf8ef58b",
   "strings": {
     "Actions": "פעולות",
     "Active skin": "הסקין הפעיל",
@@ -432,6 +432,8 @@
     "This machine cannot use this profile.": "מכונה זו אינה יכולה להשתמש בפרופיל זה.",
     "Used only when no volume is set.": "בשימוש רק כאשר לא הוגדר נפח.",
     "To set a charge limit, open the battery settings of the tablet.": "כדי להגדיר מגבלת טעינה, פתחו את הגדרות הסוללה של הטאבלט.",
-    "When the machine warns about low water, and how the tank level is shown.": "מתי המכונה מתריעה על מפלס מים נמוך, וכיצד מוצג מפלס המכל."
+    "When the machine warns about low water, and how the tank level is shown.": "מתי המכונה מתריעה על מפלס מים נמוך, וכיצד מוצג מפלס המכל.",
+    "The group is still cold. Wait until it is warm. Then try again.": "ראש החליטה עדיין קר. המתינו עד שיתחמם. לאחר מכן נסו שוב.",
+    "The app still sends the profile. Wait a moment. Then try again.": "האפליקציה עדיין שולחת את הפרופיל. המתינו רגע. לאחר מכן נסו שוב."
   }
 }

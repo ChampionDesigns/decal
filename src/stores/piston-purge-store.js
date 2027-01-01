@@ -1,5 +1,4 @@
 import { callRoute } from '../data/rea-routes.js';
-import { createStartRefusalWatch } from './start-refusal-watch.js';
 import { createStore } from './store.js';
 import { MACHINE_STATE } from '../data/machine-state.js';
 import { valueOf } from './feed-store.js';
@@ -68,6 +67,7 @@ export function createPistonPurgeStore({
     transport,
     machine = null,
     requestIdle = null,
+    refusals = null,
     setTimer = (fn, ms) => setTimeout(fn, ms),
     endTimer = (id) => clearTimeout(id),
     later = (fn, ms) => {
@@ -81,8 +81,6 @@ export function createPistonPurgeStore({
     }
     const log = logger && logger.scope ? logger.scope('pistonPurge') : logger;
     const store = createStore({ ...EMPTY }, { label: 'pistonPurge', logger: log });
-
-    const refusals = createStartRefusalWatch({ transport, later, logger: log });
 
     let epoch = 0;
     let form = null;
@@ -186,10 +184,10 @@ export function createPistonPurgeStore({
         patch({ phase: PURGE_PHASE.REFUSED, refusal: refusalReason(before, reading), ...extra });
     };
 
-    async function watchStart(known, mine) {
-        const waits = () => mine === epoch && [PURGE_PHASE.WAITING, PURGE_PHASE.QUEUED].includes(store.get().phase);
-        const reason = await refusals.reasonAfter(known, waits);
-        if (reason !== null) refuse({ reason });
+    async function showRefusal(watch, mine) {
+        const reason = await watch.reason();
+        if (reason === null || mine !== epoch) return;
+        if ([PURGE_PHASE.WAITING, PURGE_PHASE.QUEUED].includes(store.get().phase)) refuse({ reason });
     }
 
     const finish = () => {
@@ -380,8 +378,7 @@ export function createPistonPurgeStore({
             patch({
                 phase: PURGE_PHASE.SENDING, step: -1, refusal: null, reason: null, outcome: null, error: null, stopFailed: false,
             });
-            const known = await refusals.read();
-            if (mine !== epoch || store.get().phase !== PURGE_PHASE.SENDING) return store.get();
+            const watch = refusals?.begin(MACHINE_STATE.PISTON_PURGE);
             let result;
             const flat = form === FORM.FLAT;
             try {
@@ -415,7 +412,7 @@ export function createPistonPurgeStore({
             }
             patch({ phase: PURGE_PHASE.WAITING });
             arm(START_WINDOW_MS, refuse);
-            void watchStart(known, mine);
+            if (watch) void showRefusal(watch, mine);
             if (reading) observe(reading);
             if (flat) await refresh();
             return store.get();

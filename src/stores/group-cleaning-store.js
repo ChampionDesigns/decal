@@ -5,7 +5,7 @@ import { READ_EVERY_MS, REFUSED_AFTER_MS, readingOf } from './descale-store.js';
 import {
     COMMAND, SCREEN, cleaningScreen, isCleaningOn, isWorking, readCleaningStatus, userScreenOf,
 } from '../lib/group-cleaning.js';
-import { isNewRefusal, readRefusal, refusalWords } from '../lib/start-refusal.js';
+import { refusalWords } from '../lib/start-refusal.js';
 
 const NOT_ACCEPTED = 'The machine did not accept this.';
 const COMMAND_SCREEN = Object.freeze({
@@ -30,6 +30,7 @@ export function createGroupCleaningStore({
     supported = () => false,
     canFlush = () => false,
     requestState = null,
+    refusals = null,
     call = callRoute,
     now = () => Date.now(),
     later,
@@ -70,16 +71,13 @@ export function createGroupCleaningStore({
         }
     }
 
-    const refusals = async () => readRefusal(await ask('getMachineStartRefusal'));
-
     async function judgeStart() {
         const watched = start;
-        const after = await refusals();
+        const reason = (await watched.watch?.check()) ?? null;
         if (start !== watched) return;
-        const isNew = isNewRefusal(watched.before, after);
-        if (!isNew && now() - watched.at < REFUSED_AFTER_MS) return;
+        if (reason === null && now() - watched.at < REFUSED_AFTER_MS) return;
         start = null;
-        patch({ starting: false, refused: refusalWords(isNew ? after.reason : null) });
+        patch({ starting: false, refused: refusalWords(reason) });
     }
 
     async function read() {
@@ -139,11 +137,10 @@ export function createGroupCleaningStore({
 
     async function begin(command) {
         const flush = command.kind === COMMAND.FLUSH;
-        const watched = { awaits: flush ? MACHINE_STATE.FLUSH : MACHINE_STATE.CLEANING, before: null, at: null };
+        const awaits = flush ? MACHINE_STATE.FLUSH : MACHINE_STATE.CLEANING;
+        const watched = { awaits, watch: refusals?.begin(flush ? awaits : command.run, awaits), at: null };
         start = watched;
         patch({ starting: true, refused: null });
-        watched.before = await refusals();
-        if (start !== watched) return;
         const sent = flush
             ? await request(MACHINE_STATE.FLUSH)
             : (await ask('postMachineCleaningStart', { body: { run: command.run } })).ok;

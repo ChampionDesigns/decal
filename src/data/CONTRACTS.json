@@ -1204,13 +1204,13 @@
       "checkedCommit": "00e0a43dc0afad8d29ce1e41b4594fe4c81ebcf6",
       "status": "consumed",
       "consumedBy": [
-        "src/stores/group-cleaning-store.js (callRoute(transport, 'getMachineStartRefusal'))"
+        "src/stores/start-refusal-watch.js (callRoute(transport, 'getMachineStartRefusal'))"
       ],
       "gates": [
         {
           "kind": "no-report-is-all-zero",
           "meaning": "firmware without this report answers 200 with 0 in every field",
-          "action": "compare count before and after a start. The same count is not a proof that the machine took the start."
+          "action": "keep the count of the read after the connect, and compare it after a start. The same count is not a proof that the machine took the start."
         }
       ],
       "retires": [],

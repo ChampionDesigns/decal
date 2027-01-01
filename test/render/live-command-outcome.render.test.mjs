@@ -348,8 +348,8 @@ describe('Space on the live chart @ bench', () => {
 
 describe('a start that the machine refuses @ bench', () => {
     const pressed = (page, reason) => page.evalFn(async (given) => {
-        if (given !== null) window.__command.refuseInMachine(given);
-        return window.__command.pressKey('espresso', { wait: 400 });
+        if (given !== null) await window.__command.refuseInMachine(given);
+        return window.__command.pressKey('espresso', { wait: 900 });
     }, reason);
 
     test('the page shows the reason of the machine', () => staged(async (page) => {

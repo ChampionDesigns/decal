@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/zh-hans.json"
   ],
-  "sourceSha256": "39e2dbcce4cf3e0dc86a3a00122cd28b7a57bbb70752dafb005b545b1f6ea833",
+  "sourceSha256": "adc7989276e148c02e23f1639e3d1c8c1867799aea8ddffdd1c0bb733b5da7f5",
   "strings": {
     "Actions": "操作",
     "Active skin": "当前皮肤",
@@ -434,6 +434,8 @@
     "This machine cannot use this profile.": "此机器无法使用此曲线。",
     "Used only when no volume is set.": "仅在未设置容量时使用。",
     "To set a charge limit, open the battery settings of the tablet.": "如需设置充电上限，请打开平板电脑的电池设置。",
-    "When the machine warns about low water, and how the tank level is shown.": "机器何时提醒水量不足，以及如何显示水箱水位。"
+    "When the machine warns about low water, and how the tank level is shown.": "机器何时提醒水量不足，以及如何显示水箱水位。",
+    "The group is still cold. Wait until it is warm. Then try again.": "冲煮头仍然是冷的。请等待其变热。然后重试。",
+    "The app still sends the profile. Wait a moment. Then try again.": "应用仍在发送曲线。请稍候。然后重试。"
   }
 }

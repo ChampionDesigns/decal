@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/de-ch.json"
   ],
-  "sourceSha256": "b3fcad05a04380707f2f3e48e1b99137c586bbcd77a35afa8f8d27d943f5c623",
+  "sourceSha256": "99d81b74580620f9c3c90ba2cbb70e59afefd006852a088aaf040456b2e3f5f7",
   "strings": {
     "Actions": "Aktionen",
     "Active skin": "Aktive Oberfläche",
@@ -433,6 +433,8 @@
     "This machine cannot use this profile.": "Diese Maschine kann dieses Profil nicht verwenden.",
     "Used only when no volume is set.": "Wird nur verwendet, wenn kein Volumen eingestellt ist.",
     "To set a charge limit, open the battery settings of the tablet.": "Um eine Ladegrenze festzulegen, öffnen Sie die Akkueinstellungen des Tablets.",
-    "When the machine warns about low water, and how the tank level is shown.": "Wann die Maschine vor niedrigem Wasserstand warnt und wie der Tankfüllstand angezeigt wird."
+    "When the machine warns about low water, and how the tank level is shown.": "Wann die Maschine vor niedrigem Wasserstand warnt und wie der Tankfüllstand angezeigt wird.",
+    "The group is still cold. Wait until it is warm. Then try again.": "Die Gruppe ist noch kalt. Warten Sie, bis sie warm ist. Versuchen Sie es dann erneut.",
+    "The app still sends the profile. Wait a moment. Then try again.": "Die App sendet das Profil noch. Warten Sie einen Moment. Versuchen Sie es dann erneut."
   }
 }

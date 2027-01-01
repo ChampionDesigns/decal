@@ -27,6 +27,7 @@ import { shownProfileName } from './profile-name.js';
 import { createMachineInfoStore } from '../stores/machine-info-store.js';
 import { createWorkflowStore } from '../stores/workflow-store.js';
 import { STEAM_TIME_KEY, steamTimeRepair } from './steam-time.js';
+import { createStartRefusalWatch } from '../stores/start-refusal-watch.js';
 import { createMachineStateStore, REQUEST_STATUS } from '../stores/machine-state-store.js';
 import { createProfileArmStore } from '../stores/profile-arm-store.js';
 import { createProfileEditorStore, SAVE_STATUS } from '../stores/profile-editor-store.js';
@@ -157,7 +158,8 @@ export function createAppBoot({
     const appSettings = createAppSettingsStore({ transport, logger });
     const arm = createProfileArmStore({ transport, logger, now: clock });
     /* THE WAKE. `<ui-screensaver>` reports the intent and the shell asks; see the store. */
-    const machineState = createMachineStateStore({ transport, logger, now: clock, later });
+    const refusals = createStartRefusalWatch({ transport, machine: live.feed(FEED.MACHINE), later, logger });
+    const machineState = createMachineStateStore({ transport, logger, now: clock, refusals });
 
     const profileEditor = createProfileEditorStore({ transport, logger, now: clock });
 
@@ -372,6 +374,7 @@ export function createAppBoot({
         transport,
         machine: live.feed(FEED.MACHINE),
         requestIdle: async () => (await machineState.request(MACHINE_STATE.IDLE)).status === REQUEST_STATUS.SENT,
+        refusals,
         later,
         logger,
     });
@@ -396,6 +399,7 @@ export function createAppBoot({
         supported: () => capabilities.offers(GROUP_CLEANING),
         canFlush: () => ghcStripGate(capabilities.groupHeadController()).render,
         requestState: async (state) => (await machineState.request(state, { explain: false })).status === REQUEST_STATUS.SENT,
+        refusals,
         later,
         logger,
     });
@@ -455,6 +459,7 @@ export function createAppBoot({
                 if (!destroyed) {
                     patch({ capabilities: state && state.status ? state.status : null });
                     groupCleaning.check();
+                    if (machineId !== null && round === capabilityRound) void refusals.read();
                 }
                 return state;
             })
@@ -713,6 +718,7 @@ export function createAppBoot({
         workflow.forget();
         cupWarmer.invalidate();
         pistonPurge.forget();
+        refusals.forget();
         descaleWatch.forget();
         if (id !== null && id !== servicedMachine) {
             servicedMachine = id;

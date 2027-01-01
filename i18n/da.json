@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/da.json"
   ],
-  "sourceSha256": "fc6035f9e42eb43b606e67e47cd937334ecb778d2cf8e77576965084c478aa61",
+  "sourceSha256": "a7f1e476d959f2991be8cd20e01c676fa366f8f63e9404e2f0d737ab493edde9",
   "strings": {
     "Actions": "Handlinger",
     "Active skin": "Aktivt tema",
@@ -434,6 +434,8 @@
     "This machine cannot use this profile.": "Denne maskine kan ikke bruge denne profil.",
     "Used only when no volume is set.": "Bruges kun, når der ikke er angivet en volumen.",
     "To set a charge limit, open the battery settings of the tablet.": "Åbn tablettens batteriindstillinger for at sætte en grænse for opladningen.",
-    "When the machine warns about low water, and how the tank level is shown.": "Hvornår maskinen advarer om lav vandstand, og hvordan tankens niveau vises."
+    "When the machine warns about low water, and how the tank level is shown.": "Hvornår maskinen advarer om lav vandstand, og hvordan tankens niveau vises.",
+    "The group is still cold. Wait until it is warm. Then try again.": "Gruppehovedet er stadig koldt. Vent, til det er varmt. Prøv derefter igen.",
+    "The app still sends the profile. Wait a moment. Then try again.": "Appen sender stadig profilen. Vent et øjeblik. Prøv derefter igen."
   }
 }

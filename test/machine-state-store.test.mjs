@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createMachineStateStore, REQUEST_STATUS } from '../src/stores/machine-state-store.js';
+import { createStartRefusalWatch } from '../src/stores/start-refusal-watch.js';
+import { createStore } from '../src/stores/store.js';
 import { MACHINE_STATE } from '../src/data/machine-state.js';
 
 /** A transport whose one answer a test scripts, recording what was asked. */
@@ -216,71 +218,140 @@ for (const [name, late] of [
     });
 }
 
-/** An app whose machine counts the refused starts; `reason` is what it gives for the next one. */
-function refusingTransport({ reason = null, served = true, after = 0 } = {}) {
+const quiet = async () => { for (let i = 0; i < 20; i += 1) await new Promise((done) => { setImmediate(done); }); };
+
+/** A connected app whose machine counts the refused starts. */
+async function startBench({ served = true, hangs = false } = {}) {
     const calls = [];
-    let count = 4;
-    let last = 0;
-    let reads = 0;
-    let due = null;
-    return {
+    const bench = {
         calls,
+        refusal: { count: 4, requestedState: 0, reason: 0 },
+        onStart: () => {},
+        refuse: (reason, requestedState = 4) => {
+            bench.refusal = { count: bench.refusal.count + 1, requestedState, reason };
+        },
+        puts: () => calls.filter((call) => call.startsWith('PUT')),
+    };
+    const transport = {
         request: async (path, { method = 'GET' } = {}) => {
             calls.push(`${method} ${path.split('/').pop()}`);
             if (method === 'PUT') {
-                if (reason !== null) due = reads + after;
+                bench.onStart();
                 return OK;
             }
-            if (!served) return { ok: false, kind: 'http', status: 404, message: 'nf', problem: null };
-            if (due !== null && reads >= due) { due = null; count += 1; last = reason; }
-            reads += 1;
-            return { ...OK, data: { count, requestedState: 4, reason: last } };
+            if (hangs) return new Promise(() => {});
+            return served ? { ...OK, data: bench.refusal } : { ok: false, kind: 'http', status: 404, message: 'nf', problem: null };
         },
     };
+    const frame = (state) => ({ status: 'live', value: { state, substate: 'idle' }, receivedAt: 1 });
+    const feed = createStore(frame(MACHINE_STATE.IDLE));
+    bench.show = (state) => feed.set(frame(state));
+    let clock = 0;
+    let timers = [];
+    bench.refusals = createStartRefusalWatch({
+        transport, machine: feed, later: (fn, ms) => { timers.push({ fn, at: clock + ms }); },
+    });
+    bench.pass = async (ms) => {
+        const end = clock + ms;
+        await quiet();
+        for (;;) {
+            const next = timers.filter((timer) => timer.at <= end).sort((a, b) => a.at - b.at)[0];
+            if (!next) break;
+            timers = timers.filter((timer) => timer !== next);
+            clock = next.at;
+            next.fn();
+            await quiet();
+        }
+        clock = end;
+    };
+    const read = bench.refusals.read();
+    if (!hangs) await read;
+    bench.store = createMachineStateStore({ transport, refusals: bench.refusals });
+    return bench;
 }
-
-const atOnce = (fn) => { setImmediate(fn); return () => {}; };
-const quiet = async () => { for (let i = 0; i < 20; i += 1) await new Promise((done) => { setImmediate(done); }); };
 
 test('a start that the machine refuses carries the reason of the machine', async () => {
     for (const reason of [25, 777]) {
-        for (const after of [0, 2]) {
-            const store = createMachineStateStore({ transport: refusingTransport({ reason, after }), later: atOnce });
-            const sent = await store.request(MACHINE_STATE.ESPRESSO);
-            assert.equal(sent.status, REQUEST_STATUS.SENT);
-            await quiet();
-            assert.equal(store.get().status, REQUEST_STATUS.REFUSED, `${reason} after ${after}`);
-            assert.equal(store.get().reason, reason);
-            assert.equal(store.get().requested, MACHINE_STATE.ESPRESSO);
+        for (const after of [0, 800, 2500]) {
+            const bench = await startBench();
+            assert.equal((await bench.store.request(MACHINE_STATE.ESPRESSO)).status, REQUEST_STATUS.SENT);
+            if (after > 0) await bench.pass(after);
+            bench.refuse(reason);
+            await bench.pass(4000);
+            assert.equal(bench.store.get().status, REQUEST_STATUS.REFUSED, `${reason} after ${after}`);
+            assert.equal(bench.store.get().reason, reason);
+            assert.equal(bench.store.get().requested, MACHINE_STATE.ESPRESSO);
         }
     }
 });
 
-test('a start that the machine accepts stays sent, and the watch ends', async () => {
-    const transport = refusingTransport();
-    const store = createMachineStateStore({ transport, later: atOnce });
-    await store.request(MACHINE_STATE.STEAM);
-    await quiet();
-    assert.equal(store.get().status, REQUEST_STATUS.SENT);
-    assert.equal(transport.calls.filter((call) => call.startsWith('GET')).length, 4);
+test('a start goes out when the read of the reason never answers', async () => {
+    const bench = await startBench({ hangs: true });
+    void bench.store.request(MACHINE_STATE.ESPRESSO);
+    assert.deepEqual(bench.calls, ['GET start-refusal', 'PUT espresso']);
+    await bench.pass(4000);
+    assert.equal(bench.store.get().status, REQUEST_STATUS.SENT);
 });
 
-test('an app without the reason sends the start and reads nothing after it', async () => {
-    const transport = refusingTransport({ reason: 25, served: false });
-    const store = createMachineStateStore({ transport, later: atOnce });
-    await store.request(MACHINE_STATE.ESPRESSO);
-    await quiet();
-    assert.equal(store.get().status, REQUEST_STATUS.SENT);
-    assert.deepEqual(transport.calls, ['GET start-refusal', 'PUT espresso']);
+test('a start that the machine takes stays sent after three reads', async () => {
+    const bench = await startBench();
+    await bench.store.request(MACHINE_STATE.STEAM);
+    await bench.pass(10000);
+    assert.equal(bench.store.get().status, REQUEST_STATUS.SENT);
+    assert.deepEqual(bench.calls, ['GET start-refusal', 'PUT steam', ...Array(3).fill('GET start-refusal')]);
 });
 
-test('a Stop waits for no reason, and a start that it overtakes is not sent', async () => {
-    const transport = refusingTransport();
-    const store = createMachineStateStore({ transport, later: atOnce });
-    const start = store.request(MACHINE_STATE.ESPRESSO);
-    await store.request(MACHINE_STATE.IDLE);
-    await start;
-    await quiet();
-    assert.deepEqual(transport.calls.filter((call) => call.startsWith('PUT')), ['PUT idle']);
-    assert.equal(store.get().requested, MACHINE_STATE.IDLE);
+test('a refusal from before the press is not the reason of a drink that runs', async () => {
+    const bench = await startBench();
+    bench.refuse(25);
+    await bench.store.request(MACHINE_STATE.ESPRESSO);
+    await bench.pass(200);
+    bench.show(MACHINE_STATE.ESPRESSO);
+    await bench.pass(4000);
+    assert.equal(bench.store.get().status, REQUEST_STATUS.SENT);
+});
+
+test('a refusal after the machine reached the state is not the reason of that start', async () => {
+    const bench = await startBench();
+    await bench.store.request(MACHINE_STATE.ESPRESSO);
+    bench.show(MACHINE_STATE.ESPRESSO);
+    bench.show(MACHINE_STATE.IDLE);
+    bench.refuse(25);
+    await bench.pass(4000);
+    assert.equal(bench.store.get().status, REQUEST_STATUS.SENT);
+});
+
+test('a refusal of another drink is not the reason of this start', async () => {
+    const bench = await startBench();
+    bench.onStart = () => bench.refuse(25, 5);
+    await bench.store.request(MACHINE_STATE.ESPRESSO);
+    await bench.pass(4000);
+    assert.equal(bench.store.get().status, REQUEST_STATUS.SENT);
+});
+
+test('a Stop ends the watch of the start', async () => {
+    const bench = await startBench();
+    bench.onStart = () => bench.refuse(25);
+    await bench.store.request(MACHINE_STATE.ESPRESSO);
+    await bench.store.request(MACHINE_STATE.IDLE);
+    await bench.pass(4000);
+    assert.equal(bench.store.get().status, REQUEST_STATUS.SENT);
+    assert.equal(bench.store.get().requested, MACHINE_STATE.IDLE);
+});
+
+test('an app without the reason gets one read after a start and shows no refusal', async () => {
+    const bench = await startBench({ served: false });
+    await bench.store.request(MACHINE_STATE.ESPRESSO);
+    await bench.pass(4000);
+    assert.equal(bench.store.get().status, REQUEST_STATUS.SENT);
+    assert.deepEqual(bench.calls, ['GET start-refusal', 'PUT espresso', 'GET start-refusal']);
+});
+
+test('the count of a machine that left is not the count of the next machine', async () => {
+    const bench = await startBench();
+    bench.refusals.forget();
+    bench.refuse(25);
+    await bench.store.request(MACHINE_STATE.ESPRESSO);
+    await bench.pass(4000);
+    assert.equal(bench.store.get().status, REQUEST_STATUS.SENT);
 });
