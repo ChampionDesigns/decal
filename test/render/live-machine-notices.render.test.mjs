@@ -637,6 +637,38 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 }));
         }
 
+        test('a cleaning run and a rinse that is necessary each show a message that opens the page', () =>
+            mounted(async (page) => {
+                const opens = () => page.evalFn(() => {
+                    const seen = [];
+                    window.addEventListener('navigate', (event) => seen.push(event.detail), { once: true });
+                    window.__h.q('live-screen').shadowRoot.querySelector('#cleaning-open').click();
+                    return seen;
+                });
+                const PAGE = [{ route: 'settings', page: 'maintenance-group-cleaning' }];
+                await page.evalFn(() => window.__live.loadCapabilities(['scaleCalibration', 'groupCleaning']));
+                const running = await push(page, 'cleaning');
+                assert.equal(running.notice, 'cleaningRunning');
+                assert.equal(running.slotted, 'The group cleaning runs');
+                assert.deepEqual(await opens(), PAGE);
+
+                await page.evalFn(() => window.__live.cleaning({
+                    run: 0, stage: 0, block: 0, result: 2, secondsLeft: null, rinseNecessary: true, safeToOpen: true,
+                }));
+                const rinse = await push(page, 'idle');
+                assert.equal(rinse.notice, 'rinseNeeded');
+                assert.equal(rinse.slotted, 'The group needs a rinse');
+                assert.equal(rinse.disabled, 0);
+                assert.deepEqual(await opens(), PAGE);
+            }));
+
+        test('a machine without the group cleaning shows no cleaning message', () =>
+            mounted(async (page) => {
+                await page.evalFn(() => window.__live.loadCapabilities(['scaleCalibration']));
+                assert.equal((await push(page, 'cleaning')).notice, null);
+                assert.equal((await push(page, 'idle')).notice, null);
+            }));
+
         test('a DE1, which the app reports as unsupported, shows no prompt and no lock', () =>
             mounted(async (page) => {
                 assert.equal(await page.evalFn(() => window.__live.loadPistonPurge()), false);

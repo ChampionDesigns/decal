@@ -31,6 +31,7 @@ import {
 import { createSteamBuffer } from 'src/stores/steam-buffer.js';
 import { CAPABILITY } from 'src/stores/capabilities-store.js';
 import { GUIDED_DESCALE } from 'src/lib/descale.js';
+import { GROUP_CLEANING } from 'src/lib/group-cleaning.js';
 import { shownProfileName } from 'src/lib/profile-name.js';
 import { DYE2_PLUGIN_ID } from 'src/lib/plugin-pages.js';
 import { MACHINE_STATE } from 'src/data/machine-state.js';
@@ -130,7 +131,7 @@ function bank(held, rowName = 'preset bank') {
 const WATCHED_STORES = Object.freeze([
     'capabilities', 'machineInfo', 'arm', 'workflow', 'library', 'shotHistory', 'cupWarmer',
     'appSettings', 'plugins', 'savedShot', 'shotProfile', 'scaleTare',
-    'weather', 'wakeProfile', 'pistonPurge', 'descaleWatch',
+    'weather', 'wakeProfile', 'pistonPurge', 'descaleWatch', 'groupCleaning',
 ]);
 
 export const STALENESS_TICK_MS = 500;
@@ -334,6 +335,8 @@ export class LiveWiring {
         if (this.host.guidedDescale) this.boot.descaleWatch?.open();
         else this.boot?.descaleWatch?.close();
         this.host.descaleTankCheck = this.boot?.descaleWatch?.get().tankCheck === true;
+        this.host.groupCleaning = this.boot?.capabilities?.capability?.(GROUP_CLEANING) === CAPABILITY.PRESENT;
+        this.host.cleaningStatus = this.boot?.groupCleaning?.get().status ?? null;
         this.host.pistonPurge = this.boot && this.boot.pistonPurge ? this.boot.pistonPurge.get() : null;
 
         this.host.compliance = this.#compliance;

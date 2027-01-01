@@ -50,6 +50,7 @@ export const BESPOKE_LEAVES = Object.freeze({
     'updates-firmware-update': 'catalog + install — a Latest button over `recommendedArtifactId`, a file picker, and the flash progress',
 
     'maintenance-machine-descaling': 'an irreversible action behind a confirmation, over `PUT /machine/state/descaling` — the preparation list is the surface, not a control; on a Bengle, the guided descale, one screen for each step of the machine',
+    'maintenance-group-cleaning': 'one screen for each step of the cleaning that the machine runs, with Start, the time left and Stop',
     'maintenance-transport-mode': 'as descaling, over `PUT /machine/state/airPurge`',
     'maintenance-piston-purge': 'as descaling, over `POST /machine/pistonPurge`, with the progress, Stop and the result of the purge',
     'extensions-plugins': 'the installed-plugin list — one row per manifest, each with its own generated settings form',

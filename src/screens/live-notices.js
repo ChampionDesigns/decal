@@ -1,5 +1,6 @@
 import { MACHINE_STATE, MACHINE_SUBSTATE } from '../data/machine-state.js';
 import { MACHINE_ERROR_WORDS, machineErrorFor } from '../data/machine-errors.js';
+import { isCleaningOn } from '../lib/group-cleaning.js';
 import { isRunning } from '../lib/live-targets.js';
 
 export const NOTICE = Object.freeze({
@@ -10,6 +11,8 @@ export const NOTICE = Object.freeze({
     DESCALE_PENDING: 'descalePending',
     DESCALE_RUNNING: 'descaleRunning',
     PURGE_NEEDED: 'purgeNeeded',
+    CLEANING_RUNNING: 'cleaningRunning',
+    RINSE_NEEDED: 'rinseNeeded',
     REFUSAL: 'refusal',
     COMMAND: 'command',
     TARE: 'tare',
@@ -55,6 +58,20 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
         headline: 'The pump needs a Piston Purge',
         remedy: 'Run the Piston Purge in Settings, under Maintenance.',
         status: 'Piston Purge needed',
+        chipTone: 'attention',
+        bannerTone: null,
+    }),
+    [NOTICE.CLEANING_RUNNING]: Object.freeze({
+        headline: 'The group cleaning runs',
+        remedy: 'Do not touch the portafilter.',
+        status: 'Group Cleaning',
+        chipTone: 'active',
+        bannerTone: null,
+    }),
+    [NOTICE.RINSE_NEEDED]: Object.freeze({
+        headline: 'The group needs a rinse',
+        remedy: 'Cleaner can still be in the group. Rinse the group before the next drink.',
+        status: 'Rinse needed',
         chipTone: 'attention',
         bannerTone: null,
     }),
@@ -131,6 +148,13 @@ export function isPistonPurgeNeeded(purge, machineState = null) {
         && machineState !== MACHINE_STATE.PISTON_PURGE && !isRunning(machineState);
 }
 
+export function groupCleaningNotice(supported, reading, status) {
+    if (!supported || !believable(reading)) return null;
+    if (reading.state === MACHINE_STATE.CLEANING) return NOTICE.CLEANING_RUNNING;
+    return status?.rinseNecessary === true && !isCleaningOn(status) && !isRunning(reading.state)
+        ? NOTICE.RINSE_NEEDED : null;
+}
+
 export function drinkLock(purge, machineState) {
     if (!purge || purge.supported !== true) return null;
     return machineState === MACHINE_STATE.PISTON_PURGE ? 'pistonPurgeRunning' : null;
@@ -156,7 +180,9 @@ export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.TARE, when: (s) => isAlert(s.tare) }),
     Object.freeze({ notice: NOTICE.DESCALE_PENDING, when: (s) => s.machine === NOTICE.DESCALE_PENDING }),
     Object.freeze({ notice: NOTICE.DESCALE_RUNNING, when: (s) => s.machine === NOTICE.DESCALE_RUNNING }),
+    Object.freeze({ notice: NOTICE.CLEANING_RUNNING, when: (s) => s.machine === NOTICE.CLEANING_RUNNING }),
     Object.freeze({ notice: NOTICE.PURGE_NEEDED, when: (s) => s.machine === NOTICE.PURGE_NEEDED }),
+    Object.freeze({ notice: NOTICE.RINSE_NEEDED, when: (s) => s.machine === NOTICE.RINSE_NEEDED }),
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'status' }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => Boolean(s.command) }),
     Object.freeze({ notice: NOTICE.TARE, when: (s) => Boolean(s.tare) }),

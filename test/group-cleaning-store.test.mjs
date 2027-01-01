@@ -1,0 +1,253 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createGroupCleaningStore } from '../src/stores/group-cleaning-store.js';
+import { createStore } from '../src/stores/store.js';
+import { createCleaningMachine } from './fixtures/cleaning-machine.js';
+
+const turn = () => new Promise((done) => setImmediate(done));
+const TAKE_OFF = 'Take the portafilter off';
+const PRESSURE = 'The portafilter can be under pressure. Do not force it.';
+
+function bench() {
+    const frame = (state) => ({
+        status: state === null ? 'stale' : 'live', value: { state: state ?? 'idle', substate: 'idle' }, receivedAt: 1,
+    });
+    const feed = createStore(frame('idle'));
+    const machine = createCleaningMachine({ publish: (state) => feed.set(frame(state)) });
+    let clock = 0;
+    let timers = [];
+    const store = createGroupCleaningStore({
+        transport: { request: async () => assert.fail('every request goes through the route call') },
+        machine: feed,
+        supported: () => true,
+        canFlush: () => true,
+        requestState: machine.request,
+        call: machine.call,
+        now: () => clock,
+        later: (fn, ms) => {
+            const timer = { fn, at: clock + ms };
+            timers.push(timer);
+            return () => { timers = timers.filter((t) => t !== timer); };
+        },
+    });
+    store.attach();
+    const settle = async () => { for (let i = 0; i < 6; i += 1) await turn(); };
+    return {
+        store,
+        machine,
+        settle,
+        reads: () => machine.calls.filter(([id]) => id === 'getMachineCleaning').length,
+        name: () => store.screen().name,
+        words: () => {
+            const { heading, alerts, lines, steps } = store.screen();
+            return [heading, ...alerts, ...lines, ...steps].filter(Boolean);
+        },
+        async open() {
+            const close = store.open();
+            await settle();
+            return close;
+        },
+        async press(id) {
+            const button = store.screen().buttons.find((entry) => entry.id === id);
+            assert.ok(button, `no ${id} on ${store.screen().name}`);
+            void store.press(button.command);
+            await settle();
+        },
+        async pass(ms) {
+            const end = clock + ms;
+            await settle();
+            for (;;) {
+                const next = timers.filter((t) => t.at <= end).sort((a, b) => a.at - b.at)[0];
+                if (!next) break;
+                timers = timers.filter((t) => t !== next);
+                clock = next.at;
+                next.fn();
+                await settle();
+            }
+            clock = end;
+        },
+    };
+}
+
+const says = (b, text) => b.words().some((words) => words.startsWith(text));
+
+async function inRun(b, run = 'clean') {
+    await b.open();
+    await b.press(run);
+    await b.press('start');
+    b.machine.at(3, run === 'clean' ? 2 : 4, 184);
+    await b.pass(1000);
+    assert.equal(b.name(), 'working');
+}
+
+test('a full cleaning goes from Choose to Done', async () => {
+    const b = bench();
+    await b.open();
+    assert.equal(b.name(), 'choose');
+    await b.press('clean');
+    assert.equal(b.name(), 'prepare');
+    await b.press('start');
+    await b.pass(1000);
+    assert.equal(b.store.screen().heading, 'The machine heats the water.');
+    b.machine.at(3, 2, 184);
+    await b.pass(1000);
+    assert.equal(b.store.screen().heading, 'The cleaner soaks.');
+    assert.equal(b.store.screen().time, '3:04');
+    b.machine.end(1);
+    await b.pass(1000);
+    assert.equal(b.name(), 'empty');
+    assert.ok(says(b, TAKE_OFF));
+    await b.press('flush');
+    b.machine.end(1, false);
+    await b.pass(1000);
+    assert.equal(b.name(), 'empty');
+    assert.ok(!says(b, TAKE_OFF));
+    await b.press('next');
+    assert.equal(b.name(), 'again');
+    await b.press('start');
+    b.machine.at(3, 4, 60);
+    await b.pass(1000);
+    assert.equal(b.store.screen().heading, 'The machine rinses the group.');
+    b.machine.end(1);
+    await b.pass(1000);
+    assert.equal(b.name(), 'finish');
+    await b.press('done');
+    assert.equal(b.name(), 'choose');
+    assert.equal(b.store.screen().buttons[0].kind, 'main');
+    assert.deepEqual(b.machine.calls.filter(([, body]) => body).map(([, body]) => body.run), ['clean', 'rinse']);
+});
+
+test('the time left counts on while an answer is late, and the answer corrects it', async () => {
+    const b = bench();
+    await inRun(b);
+    assert.equal(b.store.get().left, 184);
+    const answer = b.machine.hold();
+    await b.pass(4000);
+    assert.equal(b.store.get().left, 180);
+    b.machine.serve({ secondsLeft: 178 });
+    answer();
+    await b.settle();
+    assert.equal(b.store.get().left, 178);
+});
+
+test('a Stop in the soak shows the safe end, and then that the user stopped it', async () => {
+    const b = bench();
+    await inRun(b);
+    await b.press('stop');
+    await b.pass(1000);
+    assert.equal(b.store.screen().heading, 'The pressure goes down.');
+    assert.deepEqual(b.store.screen().buttons, []);
+    b.machine.end(2);
+    await b.pass(1000);
+    assert.equal(b.name(), 'ended');
+    assert.ok(says(b, 'You stopped it.'));
+    assert.ok(says(b, TAKE_OFF));
+    await b.press('rinse');
+    assert.equal(b.store.screen().buttons[0].label, 'Start the rinse');
+});
+
+test('a start that the machine refuses stays on its screen and shows the reason', async () => {
+    const b = bench();
+    await b.open();
+    await b.press('clean');
+    b.machine.refuse(25);
+    await b.press('start');
+    assert.equal(b.store.get().starting, true);
+    await b.pass(1000);
+    assert.equal(b.name(), 'prepare');
+    assert.equal(b.store.get().refused, 'Fill the water tank first.');
+    assert.equal(b.store.get().starting, false);
+    await b.press('start');
+    await b.pass(1000);
+    assert.equal(b.name(), 'working');
+    assert.equal(b.store.get().refused, null);
+});
+
+test('a start that the app cannot send shows that the machine cannot do this now', async () => {
+    const b = bench();
+    await b.open();
+    await b.press('clean');
+    b.machine.unplug();
+    await b.press('start');
+    assert.equal(b.store.get().refused, 'The machine cannot do this now.');
+    assert.equal(b.store.get().starting, false);
+});
+
+test('a run with no blind basket names the basket', async () => {
+    const b = bench();
+    await inRun(b);
+    b.machine.end(3);
+    await b.pass(1000);
+    assert.ok(says(b, 'The pressure did not go up. Check that the blind basket is in.'));
+});
+
+test('a drain that did not open never asks for the portafilter off', async () => {
+    const b = bench();
+    await inRun(b);
+    b.machine.end(4, false);
+    await b.pass(1000);
+    assert.ok(!says(b, TAKE_OFF));
+    assert.ok(says(b, 'Do not take the portafilter off. It is under pressure.'));
+    await b.press('back');
+    assert.equal(b.name(), 'choose');
+});
+
+test('a connection that ends in a run shows the loss, and the true state when it is back', async () => {
+    const b = bench();
+    await inRun(b);
+    b.machine.unplug();
+    await b.pass(1000);
+    assert.equal(b.name(), 'lost');
+    assert.deepEqual(b.store.screen().alerts, [PRESSURE]);
+    assert.equal(b.store.screen().buttons[0].id, 'stop');
+    b.machine.plug();
+    await b.pass(1000);
+    assert.equal(b.store.screen().heading, 'The cleaner soaks.');
+    b.machine.unplug();
+    await b.pass(1000);
+    b.machine.plug({ run: 1, result: 2, rinseNecessary: true });
+    await b.pass(1000);
+    assert.equal(b.name(), 'ended');
+    assert.ok(says(b, PRESSURE));
+});
+
+test('a power cut in a run warns about the pressure and asks for the rinse', async () => {
+    const b = bench();
+    await inRun(b);
+    b.machine.unplug();
+    await b.pass(1000);
+    b.machine.plug({ rinseNecessary: true });
+    await b.pass(1000);
+    assert.equal(b.name(), 'ended');
+    assert.ok(says(b, PRESSURE));
+    assert.ok(!says(b, TAKE_OFF));
+    await b.press('back');
+    assert.equal(b.name(), 'choose');
+    assert.equal(b.store.screen().buttons.find(({ kind }) => kind === 'main').id, 'rinse');
+});
+
+test('a page that opens in a run shows the step of the machine', async () => {
+    const b = bench();
+    b.machine.serve({ run: 2 });
+    b.machine.at(3, 4, 75);
+    await b.open();
+    assert.equal(b.store.screen().heading, 'The machine rinses the group.');
+    assert.equal(b.store.screen().time, '1:15');
+});
+
+test('with the page closed one read follows the end of a run, and nothing polls', async () => {
+    const b = bench();
+    await b.pass(5000);
+    assert.equal(b.reads(), 0);
+    b.machine.at(3, 2);
+    await b.pass(5000);
+    assert.equal(b.reads(), 0);
+    b.machine.end(2);
+    await b.pass(5000);
+    assert.equal(b.reads(), 1);
+    assert.equal(b.store.get().status.rinseNecessary, true);
+    b.store.check();
+    await b.pass(5000);
+    assert.equal(b.reads(), 2);
+});

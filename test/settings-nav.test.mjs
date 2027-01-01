@@ -26,10 +26,10 @@ const SOURCE = readFileSync(
 );
 
 describe('the settings tree', () => {
-    test('ten categories and thirty-four leaves', () => {
+    test('ten categories and thirty-five leaves', () => {
         assert.equal(SETTINGS_TREE.length, 10);
-        assert.equal(allLeaves().length, 34,
-            '37 before three merges took it to 32, the Sensors page took it to 33, and the Piston Purge page to 34');
+        assert.equal(allLeaves().length, 35,
+            '37 before three merges took it to 32, the Sensors page took it to 33, the Piston Purge page to 34, and the Group Cleaning page to 35');
     });
 
     test('every id is unique and every leaf is reachable from exactly one category', () => {
@@ -272,9 +272,17 @@ describe('the Piston Purge leaf while the capability list is not known', () => {
     });
 
     test('the other leaves that need a capability still show while the list is not known', () => {
-        for (const id of Object.keys(LEAF_CAPABILITIES).filter((leafId) => leafId !== PURGE.id)) {
+        for (const id of Object.keys(LEAF_CAPABILITIES).filter((leafId) => ![PURGE.id, 'maintenance-group-cleaning'].includes(leafId))) {
             assert.equal(leafShownOn(leafFor(id), 'bengle', answer('unknown')), true, id);
             assert.equal(leafShownOn(leafFor(id), 'bengle', answer('absent')), false, id);
         }
     });
+});
+
+test('the Group Cleaning leaf shows only when the capability list names it', () => {
+    const leaf = leafFor('maintenance-group-cleaning');
+    for (const [answer, shows] of [['present', true], ['unknown', false], ['absent', false]]) {
+        assert.equal(leafShownOn(leaf, 'bengle', () => answer), shows, answer);
+    }
+    assert.ok(!searchSettings('Group Cleaning', SETTINGS_TREE, 'de1', () => 'absent').some((hit) => hit.node === leaf));
 });

@@ -43,6 +43,7 @@ const { FEED_STATUS } = await import('../../src/stores/feed-store.js');
 const { readDevicesFrame } = await import('../../src/data/rea-devices.js');
 const { readMachineSnapshot } = await import('../../src/data/rea-address.js');
 const { createDescaleWatch } = await import('../../src/stores/descale-watch.js');
+const { createGroupCleaningStore } = await import('../../src/stores/group-cleaning-store.js');
 const { createPistonPurgeStore } = await import('../../src/stores/piston-purge-store.js');
 await import('../../src/screens/live-screen.js');
 
@@ -253,6 +254,8 @@ const wakeProfile = {
 
 const machineRequests = [];
 
+let cleaningStatus = null;
+
 const pistonPurge = createPistonPurgeStore({
     transport,
     machine: feeds[FEED.MACHINE],
@@ -266,6 +269,18 @@ const descaleWatch = createDescaleWatch({
     machine: feeds[FEED.MACHINE],
     later: (fn, ms) => { const id = setTimeout(fn, ms / 10); return () => clearTimeout(id); },
 });
+
+const groupCleaning = createGroupCleaningStore({
+    transport,
+    machine: feeds[FEED.MACHINE],
+    supported: () => capabilities.offers('groupCleaning'),
+    call: async (wire, id) => {
+        calls.push({ method: 'GET', path: id });
+        return cleaningStatus ? { ok: true, status: 200, data: cleaningStatus } : { ok: false, status: 404 };
+    },
+    later: () => () => {},
+});
+groupCleaning.attach();
 
 const boot = {
     live: { feed: (name) => feeds[name] },
@@ -290,6 +305,7 @@ const boot = {
     wakeProfile,
     pistonPurge,
     descaleWatch,
+    groupCleaning,
     machineState: {
         request: async (state) => { machineRequests.push(state); return true; },
     },
@@ -303,6 +319,11 @@ const api = {
     boot,
     calls,
     connects,
+
+    cleaning(status) {
+        cleaningStatus = status;
+        groupCleaning.check();
+    },
 
     descale(status) { answers.set('/machine/descale', () => served(status)); },
 

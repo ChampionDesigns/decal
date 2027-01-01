@@ -41,7 +41,7 @@ test('known unsupported leaves disappear from browsing and every search path whi
         assert.ok(!searchSettings(leafFor(leafId).name, SETTINGS_TREE, 'de1', capability).some((hit) => hit.node.id === leafId));
         assert.ok(!searchSettingControls(leafFor(leafId).name, { machineClass: 'de1', capability }).some((hit) => hit.leaf?.id === leafId));
         assert.equal(leavesFor(category, null, () => 'unknown').some((leaf) => leaf.id === leafId),
-            required !== 'pistonPurge', leafId);
+            !['pistonPurge', 'groupCleaning'].includes(required), leafId);
     }
     const onlyLighting = [{ id: 'accessories', name: 'Accessories', leaves: [leafFor('accessories-lighting')] }];
     assert.deepEqual(categoriesFor(onlyLighting, 'de1', () => 'absent'), []);
