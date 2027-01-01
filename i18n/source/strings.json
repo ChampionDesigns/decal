@@ -1415,6 +1415,7 @@
     {"key":"Turn the front button on.","note":"Live screen: machine error banner on a DE1, what to do first about the error."},
     {"key":"A pump board reported a fault.","note":"Live screen: machine error banner, what the error means. One plain sentence or two."},
     {"key":"A pump board stopped answering.","note":"Live screen: machine error banner, what the error means. One plain sentence or two."},
+    {"key":"The drink stops.","note":"Live screen: the line after a press of Sleep while a drink runs. The machine stops the drink first."},
     {"key":"This app is too old. Update it.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},
     {"key":"The machine is too hot. Let it cool down.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},
     {"key":"The water tank is out.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},

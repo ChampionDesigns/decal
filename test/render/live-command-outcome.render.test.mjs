@@ -320,3 +320,37 @@ describe('a key obeys the same gate as its button @ bench', () => {
             assert.deepEqual(sent, { drinks: [], all: ['sleeping', 'idle'] });
         }));
 });
+
+describe('Sleep while a drink runs @ bench', () => {
+    const STOPS = 'The drink stops.';
+
+    test('the message says that the drink stops, and nothing about Sleep until the machine sleeps',
+        () => staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                await window.__command.pushMachine('espresso', { pressure: 6 });
+                const pressed = (await window.__command.typeKey('p')).notices;
+                const stopped = (await window.__command.pushMachine('idle')).notices;
+                const asleep = (await window.__command.pushMachine('sleeping')).notices;
+                return [pressed.note, stopped.note, asleep.note];
+            });
+            assert.deepEqual(seen, [STOPS, null, null]);
+        }));
+
+    test('a drink that stops before the request is answered leaves no message behind',
+        () => staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                window.__command.holdCommands();
+                await window.__command.pushMachine('steam');
+                const sending = (await window.__command.typeKey('p')).notices;
+                const stopped = (await window.__command.pushMachine('idle')).notices;
+                const answered = await window.__command.answerHeld();
+                return [sending.note, stopped.note, answered.note];
+            });
+            assert.deepEqual(seen, [STOPS, STOPS, null]);
+        }));
+
+    test('Sleep with no drink keeps its message', () => staged(async (page) => {
+        const note = await page.evalFn(async () => (await window.__command.typeKey('p')).notices.note);
+        assert.equal(note, 'Sleep sent — waiting for the machine');
+    }));
+});

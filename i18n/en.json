@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "b9808b89da0a6b6d4bdce44d5064f8b93ce63997b58d6ca360cb4a3f5949885e",
+  "sourceSha256": "2c913945ecbc24c0438eb12a31d69ee77cb2f12959069a4699570e444ee67fa6",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1420,6 +1420,7 @@
     "Turn the front button on.": "Turn the front button on.",
     "A pump board reported a fault.": "A pump board reported a fault.",
     "A pump board stopped answering.": "A pump board stopped answering.",
+    "The drink stops.": "The drink stops.",
     "This app is too old. Update it.": "This app is too old. Update it.",
     "The machine is too hot. Let it cool down.": "The machine is too hot. Let it cool down.",
     "The water tank is out.": "The water tank is out.",
