@@ -159,6 +159,13 @@ describe('the scale — the one gravimetric source', () => {
         assert.equal(s.timerValue, 12500);
     });
 
+    test('a frame of a silent scale says so, and a frame without the key does not', () => {
+        assert.equal(readScaleSnapshot({ ...frame(), stale: true }).stale, true);
+        assert.equal(readScaleSnapshot({ ...frame(), stale: false }).stale, false);
+        assert.equal(readScaleSnapshot(frame()).stale, false);
+        assert.equal(readScaleSnapshot(null).stale, false);
+    });
+
     test('a shot pulled with no scale is a gap for the whole shot, not a zero', () => {
         // Stored measurements serialise `scale: null` on every sample.
         const s = readScaleSnapshot(null);

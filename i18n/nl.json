@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/nl.json"
   ],
-  "sourceSha256": "b135b92c34c0b63dae97086c1eca2d5a4fe3020ad31ca092bf83f71076fc5cee",
+  "sourceSha256": "87f31f6c50b51145d0df549f83cbbeef27322e484332d05848bfc56919380833",
   "strings": {
     "Actions": "Acties",
     "Active skin": "Actieve skin",
@@ -436,6 +436,8 @@
     "To set a charge limit, open the battery settings of the tablet.": "Open de batterij-instellingen van de tablet om een laadlimiet in te stellen.",
     "When the machine warns about low water, and how the tank level is shown.": "Wanneer de machine waarschuwt voor weinig water, en hoe het tankniveau wordt getoond.",
     "The group is still cold. Wait until it is warm. Then try again.": "De zetgroep is nog koud. Wacht tot die warm is. Probeer het dan opnieuw.",
-    "The app still sends the profile. Wait a moment. Then try again.": "De app verstuurt het profiel nog. Wacht even. Probeer het dan opnieuw."
+    "The app still sends the profile. Wait a moment. Then try again.": "De app verstuurt het profiel nog. Wacht even. Probeer het dan opnieuw.",
+    "The scale stopped. The drink will not stop at its weight.": "De weegschaal is gestopt. De bereiding stopt niet bij het ingestelde gewicht.",
+    "The drink stopped because the scale did not zero.": "De bereiding is gestopt omdat de weegschaal niet op nul kwam."
   }
 }

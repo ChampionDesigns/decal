@@ -1613,6 +1613,8 @@
     {"key":"To set a charge limit, open the battery settings of the tablet.","note":"Settings, Accessories, USB Charger page: how to limit the charge of the tablet."},
     {"key":"When the machine warns about low water, and how the tank level is shown.","note":"Settings, Machine, Water Tank page: the line under the heading."},
     {"key":"The group is still cold. Wait until it is warm. Then try again.","note":"Why the machine did not start. One plain sentence or two."},
-    {"key":"The app still sends the profile. Wait a moment. Then try again.","note":"Why the machine did not start. One plain sentence or two."}
+    {"key":"The app still sends the profile. Wait a moment. Then try again.","note":"Why the machine did not start. One plain sentence or two."},
+    {"key":"The scale stopped. The drink will not stop at its weight.","note":"Live screen: one line while the scale gives no weight and the drink has a target weight."},
+    {"key":"The drink stopped because the scale did not zero.","note":"Live screen: why the app stopped a drink before the flow."}
   ]
 }

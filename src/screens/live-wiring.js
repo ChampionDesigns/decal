@@ -34,6 +34,9 @@ import { GUIDED_DESCALE } from 'src/lib/descale.js';
 import { GROUP_CLEANING } from 'src/lib/group-cleaning.js';
 import { refusalWords } from 'src/lib/start-refusal.js';
 import { shownProfileName } from 'src/lib/profile-name.js';
+import {
+    initialScaleSilence, initialShotScale, scaleSilenceAfter, shotScaleAfter, showsScaleSilent,
+} from 'src/lib/scale-silence.js';
 import { DYE2_PLUGIN_ID } from 'src/lib/plugin-pages.js';
 import { MACHINE_STATE } from 'src/data/machine-state.js';
 import { ARM_STATUS } from 'src/stores/profile-arm-store.js';
@@ -54,6 +57,7 @@ const WATCHED_FEEDS = Object.freeze([
     Object.freeze([FEED.CONNECTION, 'connection']),
     Object.freeze([FEED.MACHINE, 'machine']),
     Object.freeze([FEED.SCALE, 'scale']),
+    Object.freeze([FEED.SHOT_STATE, 'shotState']),
     Object.freeze([FEED.WATER, 'water']),
     Object.freeze([FEED.MILK_PROBE, 'milk']),
     Object.freeze([FEED.ESTIMATOR, 'estimator']),
@@ -93,6 +97,8 @@ function sensorChannel(state, channel) {
     const value = frame.channels[channel];
     return hasReading(value) ? value : null;
 }
+
+const TARE_ENDED_SHOT = 'The drink stopped because the scale did not zero.';
 
 const ARM_UNDELIVERED = 'The machine has not been given this profile yet';
 
@@ -188,6 +194,9 @@ export class LiveWiring {
         this.dismissedSavedShotId = null;
         /** The scale feed's published state — the gauge cluster's weight channel. */
         this.scale = null;
+        this.shotState = null;
+        this.scaleSilence = initialScaleSilence();
+        this.shotScale = initialShotScale();
         this.scaleTare = null;
         /** The tank's level and refill threshold, in millimetres — the TANK tile. */
         this.water = null;
@@ -549,6 +558,9 @@ export class LiveWiring {
                     { name: wake.title || wake.profileId || '', count: wake.attempts }),
             });
         }
+        if (this.shotScale.tareUnconfirmed) {
+            return Object.freeze({ kind: 'tareUnconfirmed', error: t(TARE_ENDED_SHOT), message: '' });
+        }
         const write = this.workflow ? this.workflow.writeError : null;
         if (write) {
             const problem = write.problem && typeof write.problem === 'object' ? write.problem : null;
@@ -567,6 +579,30 @@ export class LiveWiring {
             });
         }
         return null;
+    }
+
+    get #drinkWeight() {
+        return this.workflow?.targets?.drinkWeight ?? null;
+    }
+
+    #foldScaleSilence() {
+        this.scaleSilence = scaleSilenceAfter(this.scaleSilence, {
+            frame: freshnessOf(this.scale) === READING_FRESHNESS.FRESH ? valueOf(this.scale) : null,
+            machineState: this.machineState,
+        });
+    }
+
+    #foldShotScale() {
+        this.shotScale = shotScaleAfter(this.shotScale, valueOf(this.shotState), this.#drinkWeight);
+    }
+
+    get scaleSilent() {
+        return showsScaleSilent({
+            silence: this.scaleSilence,
+            shot: this.shotScale,
+            machineState: this.machineStale ? null : this.machineState,
+            drinkWeight: this.#drinkWeight,
+        });
     }
 
     get profileUpload() {
@@ -1091,8 +1127,9 @@ export class LiveWiring {
         if (arm && typeof arm.clear === 'function') arm.clear();
         const workflow = this.boot?.workflow;
         if (workflow && typeof workflow.clearWriteError === 'function') workflow.clearWriteError();
-        if (this.#favouriteRefusal) {
+        if (this.#favouriteRefusal || this.shotScale.tareUnconfirmed) {
             this.#favouriteRefusal = null;
+            this.shotScale = Object.freeze({ ...this.shotScale, tareUnconfirmed: false });
             this.host.requestUpdate();
         }
     };
@@ -1170,6 +1207,8 @@ export class LiveWiring {
                     /* THE CHART MODE IS A FOLD OVER MACHINE FRAMES, so it advances here
                      * rather than on a timer of its own — one frame, one answer. */
                     if (field === 'machine') this.#foldChartMode();
+                    if (field === 'machine' || field === 'scale') this.#foldScaleSilence();
+                    if (field === 'shotState') this.#foldShotScale();
                     redraw();
                 }));
             }
@@ -1181,6 +1220,7 @@ export class LiveWiring {
             this.subscriptions.push(store.subscribe((state) => {
                 this[name] = state;
                 if (name === 'savedShot') this.#releaseDismissal(state);
+                if (name === 'workflow') this.#foldShotScale();
                 redraw();
             }));
         }
@@ -1249,6 +1289,9 @@ export class LiveWiring {
         this.appSettings = null;
         this.plugins = null;
         this.scale = null;
+        this.shotState = null;
+        this.scaleSilence = initialScaleSilence();
+        this.shotScale = initialShotScale();
         this.scaleTare = null;
         this.#command = null;
         this.#tare = null;

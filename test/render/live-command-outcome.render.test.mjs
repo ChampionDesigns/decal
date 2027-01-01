@@ -437,3 +437,93 @@ describe('Sleep while a drink runs @ bench', () => {
         assert.equal(note, 'Sleep sent — waiting for the machine');
     }));
 });
+
+describe('a scale that gives no weight @ bench', () => {
+    const LINE = 'The scale stopped. The drink will not stop at its weight.';
+    const SILENT = [{ at: 0, stale: true }, { at: 600, stale: true }, { at: 1200, stale: true }];
+
+    const shots = (page, steps) => page.evalFn(async (steps) => {
+        await window.__command.pushMachine('espresso', { pressure: 6 });
+        const out = [];
+        for (const [state, fields] of steps) out.push(await window.__command.pushShot(state, fields));
+        return out;
+    }, steps);
+
+    const before = (page, frames, state = 'idle') => page.evalFn(async (frames, state) => {
+        await window.__command.pushMachine(state);
+        return window.__command.pushScaleFrames(frames);
+    }, frames, state);
+
+    test('silent in a shot: the line shows until the shot ends', () => staged(async (page) => {
+        assert.deepEqual(await shots(page, [
+            ['preheating'], ['pouring', { scaleLost: true }], ['stopping', { scaleLost: true }],
+            ['finished', { scaleLost: true }],
+        ]), [null, LINE, LINE, null]);
+    }));
+
+    test('silent and then good again in the same shot: the line stays', () => staged(async (page) => {
+        assert.deepEqual(await shots(page, [['preheating'], ['preheating', { scaleLost: true }]]), [null, LINE]);
+        const after_ = await page.evalFn(() => window.__command.pushScaleFrames([{ at: 0, stale: true }, { at: 200, stale: false }]));
+        assert.equal(after_, LINE);
+    }));
+
+    test('the line leaves the time, the pressure and the flow in view', () => staged(async (page) => {
+        await shots(page, [['pouring', { scaleLost: true }]]);
+        const covers = await page.evalFn(() => {
+            const root = document.querySelector('live-screen').shadowRoot;
+            const line = root.querySelector('#scale-silent').getBoundingClientRect();
+            return [...root.querySelectorAll('.gauges ui-stat-tile')].some((tile) => {
+                const box = tile.getBoundingClientRect();
+                return line.bottom > box.top + 4 && line.top < box.bottom;
+            });
+        });
+        assert.equal(covers, false);
+    }));
+
+    test('silent before a start: the line shows after more than one second', () => staged(async (page) => {
+        assert.equal(await before(page, SILENT.slice(0, 2)), null);
+        assert.equal(await before(page, SILENT.slice(2)), LINE);
+        assert.equal(await before(page, [{ at: 1400, stale: false }]), null);
+    }));
+
+    test('silent for less than one second at a time shows nothing', () => staged(async (page) => {
+        assert.equal(await before(page, [
+            { at: 0, stale: true }, { at: 900, stale: true }, { at: 1000, stale: false },
+            { at: 1100, stale: true }, { at: 2000, stale: true },
+        ]), null);
+    }));
+
+    test('a machine that starts up shows nothing, and the time counts from the end of the start', () => staged(async (page) => {
+        assert.equal(await before(page, SILENT, 'booting'), null);
+        assert.equal(await before(page, [{ at: 1300, stale: true }]), null);
+        assert.equal(await before(page, [{ at: 2400, stale: true }]), LINE);
+    }));
+
+    test('a drink with no target weight shows nothing, before a start and in a shot', () => staged(async (page) => {
+        await page.evalFn(async () => {
+            window.__command.reset();
+            window.__command.setTargetYield(0);
+            await window.__command.mount();
+        });
+        assert.equal(await before(page, SILENT), null);
+        assert.deepEqual(await shots(page, [['pouring', { scaleLost: true }]]), [null]);
+    }));
+
+    test('an app that does not send the field shows nothing', () => staged(async (page) => {
+        assert.equal(await before(page, SILENT.map(({ at }) => ({ at }))), null);
+    }));
+
+    test('a shot that ends because the scale did not zero says why, until it is dismissed', () => staged(async (page) => {
+        const WHY = 'The drink stopped because the scale did not zero.';
+        await shots(page, [['preheating'], ['preheating', {
+            event: 'decision',
+            decision: { kind: 'abort', reason: 'tareUnconfirmed', details: '', data: {} },
+        }], ['idle', { shotId: null }]]);
+        const seen = await page.evalFn(async () => {
+            await window.__command.pushMachine('idle');
+            return [await window.__command.refusalLine(), await window.__command.dismissRefusal()];
+        });
+        assert.match(seen[0] ?? '', new RegExp(WHY));
+        assert.equal(seen[1], null);
+    }));
+});

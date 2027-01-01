@@ -419,5 +419,7 @@
   "To set a charge limit, open the battery settings of the tablet.": "لضبط حد للشحن، افتح إعدادات البطارية في الجهاز اللوحي.",
   "When the machine warns about low water, and how the tank level is shown.": "متى تنبّه الماكينة إلى انخفاض الماء، وكيف يُعرض مستوى الخزان.",
   "The group is still cold. Wait until it is warm. Then try again.": "ما زالت المجموعة باردة. انتظر حتى تسخن. ثم حاول مرة أخرى.",
-  "The app still sends the profile. Wait a moment. Then try again.": "ما زال التطبيق يرسل البروفايل. انتظر لحظة. ثم حاول مرة أخرى."
+  "The app still sends the profile. Wait a moment. Then try again.": "ما زال التطبيق يرسل البروفايل. انتظر لحظة. ثم حاول مرة أخرى.",
+  "The scale stopped. The drink will not stop at its weight.": "توقف الميزان عن العمل. لن يتوقف المشروب عند الوزن المحدد.",
+  "The drink stopped because the scale did not zero.": "توقف المشروب لأن الميزان لم يُصفَّر."
 }

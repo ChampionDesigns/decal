@@ -113,7 +113,7 @@ describe('the notice order', () => {
             NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.REFUSAL,
             NOTICE.COMMAND, NOTICE.TARE, NOTICE.DESCALE_PENDING,
             NOTICE.DESCALE_RUNNING, NOTICE.CLEANING_RUNNING, NOTICE.PURGE_NEEDED, NOTICE.RINSE_NEEDED,
-            NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE, NOTICE.PROFILE_UPLOAD,
+            NOTICE.SCALE_SILENT, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE, NOTICE.PROFILE_UPLOAD,
         ]);
     });
 
@@ -143,6 +143,16 @@ describe('the notice order', () => {
         assert.equal(noticeFor({ profileUpload, command: { alert: true } }), NOTICE.COMMAND);
         assert.equal(noticeFor({ profileUpload, command: {} }), NOTICE.COMMAND);
         assert.equal(noticeFor({ profileUpload, tare: {} }), NOTICE.TARE);
+    });
+
+    test('the line about a silent scale shows over a scale that connects, and lets the result of a press show', () => {
+        const scaleSilent = true;
+        assert.equal(noticeFor({ scaleSilent, connection: 'status', profileUpload: 'The line' }), NOTICE.SCALE_SILENT);
+        assert.equal(noticeFor({ scaleSilent, command: { alert: true } }), NOTICE.COMMAND);
+        assert.equal(noticeFor({ scaleSilent, command: {} }), NOTICE.COMMAND);
+        assert.equal(noticeFor({ scaleSilent, tare: {} }), NOTICE.TARE);
+        assert.equal(noticeFor({ scaleSilent, refusal: true }), NOTICE.REFUSAL);
+        assert.equal(noticeFor({ scaleSilent, machine: NOTICE.PURGE_NEEDED }), NOTICE.PURGE_NEEDED);
     });
 
     test('a connection alert wins over both machine notices', () => {

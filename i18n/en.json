@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "95fc9deeb60cbd0c26e0cb7f0d663fb15c6fd595ce91eb5076d87c2ad4ff6c40",
+  "sourceSha256": "d8255196d137e3a3dc0d1001814892b51471f01750e6091261db2a09be06d661",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1618,6 +1618,8 @@
     "To set a charge limit, open the battery settings of the tablet.": "To set a charge limit, open the battery settings of the tablet.",
     "When the machine warns about low water, and how the tank level is shown.": "When the machine warns about low water, and how the tank level is shown.",
     "The group is still cold. Wait until it is warm. Then try again.": "The group is still cold. Wait until it is warm. Then try again.",
-    "The app still sends the profile. Wait a moment. Then try again.": "The app still sends the profile. Wait a moment. Then try again."
+    "The app still sends the profile. Wait a moment. Then try again.": "The app still sends the profile. Wait a moment. Then try again.",
+    "The scale stopped. The drink will not stop at its weight.": "The scale stopped. The drink will not stop at its weight.",
+    "The drink stopped because the scale did not zero.": "The drink stopped because the scale did not zero."
   }
 }

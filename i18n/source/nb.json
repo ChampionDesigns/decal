@@ -428,5 +428,7 @@
   "To set a charge limit, open the battery settings of the tablet.": "Åpne batteriinnstillingene på nettbrettet for å sette en ladegrense.",
   "When the machine warns about low water, and how the tank level is shown.": "Når maskinen varsler om lite vann, og hvordan nivået i tanken vises.",
   "The group is still cold. Wait until it is warm. Then try again.": "Gruppen er fortsatt kald. Vent til den er varm. Prøv deretter igjen.",
-  "The app still sends the profile. Wait a moment. Then try again.": "Appen sender fortsatt profilen. Vent litt. Prøv deretter igjen."
+  "The app still sends the profile. Wait a moment. Then try again.": "Appen sender fortsatt profilen. Vent litt. Prøv deretter igjen.",
+  "The scale stopped. The drink will not stop at its weight.": "Vekten har stoppet. Drikken stopper ikke ved den angitte vekten.",
+  "The drink stopped because the scale did not zero.": "Drikken stoppet fordi vekten ikke ble nullstilt."
 }

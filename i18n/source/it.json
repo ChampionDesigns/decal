@@ -427,5 +427,7 @@
   "To set a charge limit, open the battery settings of the tablet.": "Per impostare un limite di carica, apri le impostazioni della batteria del tablet.",
   "When the machine warns about low water, and how the tank level is shown.": "Quando la macchina avvisa che l'acqua è poca e come viene mostrato il livello del serbatoio.",
   "The group is still cold. Wait until it is warm. Then try again.": "Il gruppo è ancora freddo. Attendi che sia caldo. Poi riprova.",
-  "The app still sends the profile. Wait a moment. Then try again.": "L'app sta ancora inviando il profilo. Attendi un momento. Poi riprova."
+  "The app still sends the profile. Wait a moment. Then try again.": "L'app sta ancora inviando il profilo. Attendi un momento. Poi riprova.",
+  "The scale stopped. The drink will not stop at its weight.": "La bilancia si è fermata. La bevanda non si fermerà al suo peso.",
+  "The drink stopped because the scale did not zero.": "La bevanda si è fermata perché la bilancia non si è azzerata."
 }

@@ -90,6 +90,7 @@ export function readScaleSnapshot(payload) {
         ok: frame !== null,
         envelope: envelopeKindOf(payload),
         ...readChannels(frame, SCALE_KEYS, { textKeys: ['timestamp'] }),
+        stale: frame !== null && frame.stale === true,
     });
 }
 

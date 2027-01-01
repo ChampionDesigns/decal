@@ -13,6 +13,7 @@ export const NOTICE = Object.freeze({
     PURGE_NEEDED: 'purgeNeeded',
     CLEANING_RUNNING: 'cleaningRunning',
     RINSE_NEEDED: 'rinseNeeded',
+    SCALE_SILENT: 'scaleSilent',
     REFUSAL: 'refusal',
     COMMAND: 'command',
     TARE: 'tare',
@@ -77,6 +78,8 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
         bannerTone: null,
     }),
 });
+
+export const SCALE_SILENT_WORDS = 'The scale stopped. The drink will not stop at its weight.';
 
 export const DRINK_LOCK_WORDS = Object.freeze({
     pistonPurgeRunning: 'Off while the Piston Purge runs.',
@@ -184,6 +187,10 @@ export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.CLEANING_RUNNING, when: (s) => s.machine === NOTICE.CLEANING_RUNNING }),
     Object.freeze({ notice: NOTICE.PURGE_NEEDED, when: (s) => s.machine === NOTICE.PURGE_NEEDED }),
     Object.freeze({ notice: NOTICE.RINSE_NEEDED, when: (s) => s.machine === NOTICE.RINSE_NEEDED }),
+    Object.freeze({
+        notice: NOTICE.SCALE_SILENT,
+        when: (s) => s.scaleSilent === true && !s.command && !s.tare,
+    }),
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'status' }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => Boolean(s.command) }),
     Object.freeze({ notice: NOTICE.TARE, when: (s) => Boolean(s.tare) }),
