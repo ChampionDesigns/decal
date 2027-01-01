@@ -338,7 +338,20 @@ describe('a key obeys the same gate as its button @ bench', () => {
 });
 
 describe('Sleep while a drink runs @ bench', () => {
+    const SENDING = 'Sending Sleep';
     const STOPS = 'The drink stops.';
+
+    test('the message says that the drink stops only after the request is answered',
+        () => staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                window.__command.holdCommands();
+                await window.__command.pushMachine('espresso', { pressure: 6 });
+                const sending = (await window.__command.typeKey('p')).notices;
+                const answered = await window.__command.answerHeld();
+                return [sending.note, answered.note];
+            });
+            assert.deepEqual(seen, [SENDING, STOPS]);
+        }));
 
     test('the message says that the drink stops, and nothing about Sleep until the machine sleeps',
         () => staged(async (page) => {
@@ -362,7 +375,7 @@ describe('Sleep while a drink runs @ bench', () => {
                 const answered = await window.__command.answerHeld();
                 return [sending.note, stopped.note, answered.note];
             });
-            assert.deepEqual(seen, [STOPS, STOPS, null]);
+            assert.deepEqual(seen, [SENDING, SENDING, null]);
         }));
 
     test('Sleep with no drink keeps its message', () => staged(async (page) => {

@@ -654,11 +654,9 @@ export class LiveWiring {
         });
     }
     #commandProgress({ outcome, state, from }, command) {
-        if (state === MACHINE_STATE.SLEEPING && isRunning(from) && outcome !== COMMAND_OUTCOME.CONFIRMED) {
-            return t('The drink stops.');
-        }
         if (outcome === COMMAND_OUTCOME.SENDING) return t('Sending {command}', { command });
         if (outcome === COMMAND_OUTCOME.CONFIRMED) return t('{command} confirmed', { command });
+        if (state === MACHINE_STATE.SLEEPING && isRunning(from)) return t('The drink stops.');
         return t('{command} sent — waiting for the machine', { command });
     }
     #foldTare(at) {
