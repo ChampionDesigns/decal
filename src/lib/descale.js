@@ -32,7 +32,7 @@ export const COMMAND = Object.freeze({ START: 'start', CONFIRM: 'confirm', STOP:
 export const REFUSAL = Object.freeze({ CONFIRM: 'confirm', COMMAND: 'command', FRONT_SWITCH: 'frontSwitch' });
 export const BUTTON = Object.freeze({ MAIN: 'main', PLAIN: 'plain', DANGER: 'danger', LINK: 'link' });
 
-export const TANK_BAR = Object.freeze({ EMPTY: 'empty', READS: 'reads', LEVEL: 'level', READY: 'ready' });
+export const TANK_BAR = Object.freeze({ EMPTY: 'empty', READS: 'reads', LEVEL: 'level' });
 export const STEP_MARK = Object.freeze({ DONE: 'done', NOW: 'now' });
 
 export const SCREEN = Object.freeze({
@@ -273,7 +273,8 @@ const RINSE_JUGS = 'Remove and rinse the jugs and the drip tray.';
 const TAKE_JUG = 'Remove the jug and the drip tray.';
 const TAKE_JUGS = 'Remove the jugs and the drip tray.';
 const EMPTY_TANK = 'Take the water tank out and empty it.';
-const RINSE_TANK = 'Take the water tank out and rinse it.';
+const RINSE_TANK = 'Take the water tank out, also when it is full. Empty it and rinse it.';
+const OLD_WATER = 'The old water can have acid in it. Do not add fresh water to it.';
 const PLAIN_IN = 'Fill the water tank with plain water. Put it back.';
 const FRESH_IN = 'Fill it to the top with fresh water. Push it back in all the way.';
 const TRAY_IN = 'Put the drip tray back.';
@@ -283,6 +284,7 @@ const WAND_IN = 'Put the wand in the large jug.';
 const JUG_BACK = 'Put the drip tray and the jug back.';
 const JUGS_BACK = 'Put the drip tray and the jugs back.';
 const LEAVE_IN = 'Leave the water tank, the drip tray and the jugs in place.';
+const LEAVE_IN_COOLING = 'Leave the water tank, the drip tray and the jug in place.';
 
 const isPlainWater = ({ step, acidFlag }) => step <= STEP.CHECK && !acidFlag;
 const isAcidTank = (status) => !isPlainWater(status) && status.step <= STEP.ACID_LAST;
@@ -321,7 +323,7 @@ function freshWaterScreen(status, confirm) {
     return screen(SCREEN.FRESH_WATER, 'Fill the water tank with fresh water', {
         stage: dry ? null : STAGE.FRESH_WATER,
         cause: status.cause,
-        before: dry ? ['No acid went into the machine. It needs no rinse.'] : [],
+        before: dry ? ['No acid went into the machine. It needs no rinse.', OLD_WATER] : [OLD_WATER],
         steps: [
             dry ? EMPTY_JUG : RINSE_JUGS,
             RINSE_TANK,
@@ -335,9 +337,10 @@ function freshWaterScreen(status, confirm) {
 
 const ADD_WATER = 'Add water to the water tank.';
 const ADD_ACID = 'Add acid mix to the water tank.';
+const CHANGE_WATER = 'The water level is low. Empty the water tank. Then fill it to the top with fresh water.';
+const WATER_READS = 'The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.';
 const FILL_AGAIN = 'The water tank is out. Fill it to the top and put it back.';
 const TANK_WORDS = Object.freeze({
-    [TANK.READY]: 'The water tank is ready.',
     [TANK.READS]: 'The machine reads the water level. This takes up to 15 seconds.',
 });
 const TANK_STEPS = Object.freeze({
@@ -346,7 +349,8 @@ const TANK_STEPS = Object.freeze({
         words: {
             [TANK.TAKE_OUT]: 'Take the water tank out.',
             [TANK.OUT]: 'The water tank is out. Pour the acid mix in and put it back.',
-            [TANK.LOW]: ADD_ACID,
+            [TANK.LOW]: 'The level is low. Empty the old water out first. Then pour in all of the acid mix.',
+            [TANK.READY]: 'The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.',
         },
     },
     [PROMPT.FRESH_WATER]: {
@@ -354,8 +358,9 @@ const TANK_STEPS = Object.freeze({
         words: {
             [TANK.TAKE_OUT]: 'Take the water tank out, also when it is full. The old water can have acid in it.',
             [TANK.OUT]: FILL_AGAIN,
-            [TANK.LOW]: ADD_WATER,
-            [TANK.NOT_FULL]: 'Fill the water tank to the top, or the machine asks for water again later.',
+            [TANK.LOW]: CHANGE_WATER,
+            [TANK.NOT_FULL]: CHANGE_WATER,
+            [TANK.READY]: WATER_READS,
         },
     },
     [PROMPT.FINAL_WATER]: {
@@ -363,13 +368,19 @@ const TANK_STEPS = Object.freeze({
         words: {
             [TANK.TAKE_OUT]: 'Take the water tank out, also when it is full. The old water can have a little acid in it.',
             [TANK.OUT]: FILL_AGAIN,
-            [TANK.LOW]: ADD_WATER,
+            [TANK.LOW]: CHANGE_WATER,
+            [TANK.READY]: WATER_READS,
         },
     },
-    [PROMPT.CHECK_TANK]: { words: { [TANK.OUT]: 'The water tank is out. Put it back.' } },
+    [PROMPT.CHECK_TANK]: {
+        words: {
+            [TANK.OUT]: 'The water tank is out. Put it back.',
+            [TANK.READY]: 'The machine reads enough liquid. Press only when the water tank is pushed in all the way.',
+        },
+    },
 });
 const BAR_OF = Object.freeze({
-    [TANK.READY]: TANK_BAR.READY, [TANK.TAKE_OUT]: TANK_BAR.EMPTY, [TANK.OUT]: TANK_BAR.EMPTY, [TANK.READS]: TANK_BAR.READS,
+    [TANK.TAKE_OUT]: TANK_BAR.EMPTY, [TANK.OUT]: TANK_BAR.EMPTY, [TANK.READS]: TANK_BAR.READS,
 });
 const NO_NUMBER = Object.freeze({ [TANK_BAR.EMPTY]: '–', [TANK_BAR.READS]: '…' });
 
@@ -399,9 +410,10 @@ function tankBox(status, { level, minimum, tankUnit }) {
 }
 
 function markOf({ out, fill }, tankCheck, index) {
-    if (index === out) return tankCheck === TANK.TAKE_OUT ? STEP_MARK.NOW : STEP_MARK.DONE;
-    if (index !== fill || tankCheck === TANK.TAKE_OUT) return null;
-    return TANK_BLOCKS.has(tankCheck) && tankCheck !== TANK.READS ? STEP_MARK.NOW : STEP_MARK.DONE;
+    if (tankCheck === TANK.TAKE_OUT) return index === out ? STEP_MARK.NOW : null;
+    if (tankCheck !== TANK.OUT) return null;
+    if (index === out) return STEP_MARK.DONE;
+    return index === fill ? STEP_MARK.NOW : null;
 }
 
 function wayOut({ promptNumber }) {
@@ -410,7 +422,7 @@ function wayOut({ promptNumber }) {
             { kind: COMMAND.CONFIRM, action: ACTION.NO_TANK, promptNumber }, BUTTON.LINK),
         ask: {
             question: 'Is the water tank in the machine?',
-            detail: 'Take it out, fill it, and push it back in all the way. Wait 15 seconds. If this page still does not change, press Continue.',
+            detail: 'Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.',
             confirm: 'Continue', cancel: 'Go back', danger: false,
         },
     };
@@ -489,7 +501,8 @@ function promptScreen(status) {
         case PROMPT.FINAL_WATER:
             return screen(SCREEN.FINAL_WATER, 'Change the water', {
                 stage: STAGE.FINAL_WATER,
-                steps: [EMPTY_JUGS, EMPTY_TANK, FRESH_IN, TRAY_AND_JUG],
+                before: [OLD_WATER],
+                steps: [EMPTY_JUGS, RINSE_TANK, FRESH_IN, TRAY_AND_JUG],
                 after: [FINISH_HEATS],
                 buttons: [main('fresh-in', 'Finish')],
             });
@@ -553,7 +566,10 @@ function runningScreen(status, machineState, rinseAsked) {
     if (step === STEP.COOL || step === STEP.CHECK || (step === STEP.ACID_IN && status.passes === 0)) {
         return screen(SCREEN.COOLING, 'Cooling down', {
             stage: STAGE.COOLING,
-            before: ['Up to 20 min. A cold machine takes less.', 'Hot water and steam come out of the wand and the group.'],
+            before: [
+                'Up to 20 min. A cold machine takes less.', 'Hot water and steam come out of the wand and the group.',
+                LEAVE_IN_COOLING,
+            ],
             buttons: [endButton()],
         });
     }

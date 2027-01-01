@@ -117,10 +117,6 @@ export class SettingsDescalePage extends UiElement {
             --_ui-progress-h: var(--ui-space-4);
         }
 
-        #descale-tank[data-state="ready"] ui-progress-track {
-            --_ui-progress-fill: var(--ui-status-ok);
-        }
-
         .sweep {
             position: absolute;
             inset: 0;
