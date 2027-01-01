@@ -186,7 +186,6 @@ function emptyScreen(state) {
             'Rinse the basket and the portafilter with water.',
             'Flush the group for about 15 seconds. If the flush stops sooner, start it again.',
             'Wipe the shower screen with a wet cloth. Be careful, it is hot.',
-            EMPTY_TRAY,
         ],
         buttons: [...flushButtons(state), button('next', 'Next', BUTTON.MAIN, { kind: COMMAND.AGAIN })],
     });

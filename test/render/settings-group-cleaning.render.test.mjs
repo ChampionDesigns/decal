@@ -132,6 +132,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await machine('end', 1);
             const empty = await until('Empty', (v) => v.screen === 'empty');
             assert.equal(empty.steps[0], TAKE_OFF);
+            assert.equal(empty.steps.length, 4);
             assert.deepEqual(empty.buttons, ['Flush', 'Next']);
             await shoot('4-empty');
             await page.evalFn(() => window.__settings.cleaningFlush(false));
