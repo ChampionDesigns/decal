@@ -142,7 +142,7 @@ export function createPistonPurgeStore({
 
     const isParkRead = (status) => status.lastResult === 'done' && status.purgeRequired !== false;
 
-    const resultOf = (status) => (status !== null && status.raw !== startRaw && !status.stageCode
+    const resultOf = (status) => (status !== null && (form === FORM.FLAT || status.raw !== startRaw) && !status.stageCode
         && !isParkRead(status) ? purgeOutcome(status) : null);
 
     const settleResult = (read) => {
