@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/nl.json"
   ],
-  "sourceSha256": "5a0752508f00be13032828656eee0184ce1a862bdbc1aafdac14e79c06015161",
+  "sourceSha256": "bd1c44c846946af76a73587dfad2bf389b32754ee84379f1c2e8168469cc2de9",
   "strings": {
     "Actions": "Acties",
     "Active skin": "Actieve skin",
@@ -370,6 +370,7 @@
     "The water tank is empty.": "De watertank is leeg.",
     "The machine stopped. Check the front switch and the power.": "De machine is gestopt. Controleer de schakelaar aan de voorkant en de stroom.",
     "The water did not get hot in time.": "Het water werd niet op tijd heet.",
+    "The drain opened late.": "De afvoer ging pas laat open.",
     "The pump is not ready. Wait a moment, then try again.": "De pomp is niet klaar. Wacht even en probeer het dan opnieuw.",
     "Fill the water tank first.": "Vul eerst de watertank.",
     "A descale is not finished. Finish it first.": "Een ontkalking is niet voltooid. Voltooi die eerst.",

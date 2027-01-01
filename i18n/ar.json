@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/ar.json"
   ],
-  "sourceSha256": "a3b930d68f0820ceac11552233873237fbc14def4556adebf6ac3c70f5864dcd",
+  "sourceSha256": "5d784e24a2ae95b087ddb6d4c4770f5fe83b47b7260b54b9d05a8c0455beb3ed",
   "strings": {
     "Actions": "الإجراءات",
     "Active skin": "الواجهة النشطة",
@@ -361,6 +361,7 @@
     "The water tank is empty.": "خزان الماء فارغ.",
     "The machine stopped. Check the front switch and the power.": "توقفت الماكينة. افحص المفتاح الأمامي والكهرباء.",
     "The water did not get hot in time.": "لم يسخن الماء في الوقت المحدد.",
+    "The drain opened late.": "فُتح التصريف متأخرًا.",
     "The pump is not ready. Wait a moment, then try again.": "المضخة غير جاهزة. انتظر لحظة ثم حاول مرة أخرى.",
     "Fill the water tank first.": "املأ خزان الماء أولاً.",
     "A descale is not finished. Finish it first.": "لم تكتمل إزالة الترسبات. أكملها أولاً.",

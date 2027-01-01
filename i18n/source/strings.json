@@ -1548,6 +1548,7 @@
     {"key":"The water tank is empty.","note":"Settings, Maintenance, Group Cleaning page: text of one step or result. One plain sentence or two."},
     {"key":"The machine stopped. Check the front switch and the power.","note":"Settings, Maintenance, Group Cleaning page: text of one step or result. One plain sentence or two."},
     {"key":"The water did not get hot in time.","note":"Settings, Maintenance, Group Cleaning page: text of one step or result. One plain sentence or two."},
+    {"key":"The drain opened late.","note":"Settings, Maintenance, Group Cleaning page: text of one step or result. One plain sentence or two."},
     {"key":"The pump is not ready. Wait a moment, then try again.","note":"Settings, Maintenance, Group Cleaning page: why the machine did not start. One plain sentence or two."},
     {"key":"Fill the water tank first.","note":"Settings, Maintenance, Group Cleaning page: why the machine did not start. One plain sentence or two."},
     {"key":"A descale is not finished. Finish it first.","note":"Settings, Maintenance, Group Cleaning page: why the machine did not start. One plain sentence or two."},

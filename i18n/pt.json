@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/pt.json"
   ],
-  "sourceSha256": "dd7c3d8280cacf5f5e0c52345280b64ee657d07e1cce1b2eea3ae2eb6873b467",
+  "sourceSha256": "ce9ecfa57af92e3e2b9a3916084d83c569dfcab6bce96b38e16c07929de04589",
   "strings": {
     "Actions": "Ações",
     "Active skin": "Skin Ativa",
@@ -370,6 +370,7 @@
     "The water tank is empty.": "O tanque de água está vazio.",
     "The machine stopped. Check the front switch and the power.": "A máquina parou. Verifique o interruptor frontal e a energia.",
     "The water did not get hot in time.": "A água não esquentou a tempo.",
+    "The drain opened late.": "O dreno abriu com atraso.",
     "The pump is not ready. Wait a moment, then try again.": "A bomba não está pronta. Espere um momento e tente novamente.",
     "Fill the water tank first.": "Encha primeiro o tanque de água.",
     "A descale is not finished. Finish it first.": "Uma descalcificação não foi concluída. Conclua-a primeiro.",

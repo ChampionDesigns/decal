@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/da.json"
   ],
-  "sourceSha256": "a9735502f7250c14a48a0049af58c44a518ae560ab19b3be2127ccca462b226b",
+  "sourceSha256": "78a0d7b0784985a5b67efdaa6515a56aa525e4be3dad6821949e17e5728b8ca5",
   "strings": {
     "Actions": "Handlinger",
     "Active skin": "Aktivt tema",
@@ -370,6 +370,7 @@
     "The water tank is empty.": "Vandtanken er tom.",
     "The machine stopped. Check the front switch and the power.": "Maskinen stoppede. Kontrollér kontakten på forsiden og strømmen.",
     "The water did not get hot in time.": "Vandet blev ikke varmt i tide.",
+    "The drain opened late.": "Afløbet åbnede sent.",
     "The pump is not ready. Wait a moment, then try again.": "Pumpen er ikke klar. Vent et øjeblik, og prøv igen.",
     "Fill the water tank first.": "Fyld vandtanken først.",
     "A descale is not finished. Finish it first.": "En afkalkning er ikke færdig. Gør den færdig først.",

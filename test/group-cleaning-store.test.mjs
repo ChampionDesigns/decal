@@ -211,10 +211,32 @@ test('a drain that did not open keeps its page until the machine says something 
     await b.open();
     assert.ok(says(b, 'Do not take the portafilter off. It is under pressure.'));
     assert.deepEqual(b.store.screen().buttons, []);
-    b.machine.serve({ safeToOpen: true });
+    b.machine.unplug();
     await b.pass(1000);
-    assert.ok(says(b, TAKE_OFF));
+    b.machine.plug({ rinseNecessary: true });
+    await b.pass(1000);
+    assert.ok(says(b, PRESSURE));
     assert.deepEqual(b.store.screen().buttons.map(({ id }) => id), ['rinse', 'back']);
+});
+
+test('a flush after a slow drain ends the take-off line and keeps the rinse', async () => {
+    const b = bench();
+    await inRun(b);
+    b.machine.end(9);
+    await b.pass(1000);
+    assert.ok(says(b, 'The drain opened late.'));
+    assert.ok(says(b, TAKE_OFF));
+    await b.machine.request('flush');
+    await b.pass(1000);
+    await b.machine.request('idle');
+    await b.pass(1000);
+    assert.equal(b.store.get().status.safeToOpen, false);
+    assert.equal(b.name(), 'ended');
+    assert.deepEqual(b.store.screen().lines, ['The drain opened late.']);
+    assert.ok(!b.words().some((words) => words.includes('pressure')));
+    assert.deepEqual(b.store.screen().buttons.map(({ id }) => id), ['rinse', 'back']);
+    await b.press('rinse');
+    assert.equal(b.store.screen().buttons[0].label, 'Start the rinse');
 });
 
 for (const [name, end] of [

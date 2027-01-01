@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/zh-hant.json"
   ],
-  "sourceSha256": "ae0d62bb24dae1f8a6f00da30f63bfc09fa2e9b0c5846d06a5ec2894db2539d5",
+  "sourceSha256": "9ebd811a6dfab3c05fb04694e41435ba272367a7372aed6af62e13e7a1d81a37",
   "strings": {
     "Actions": "操作",
     "Active skin": "目前皮膚",
@@ -370,6 +370,7 @@
     "The water tank is empty.": "水箱是空的。",
     "The machine stopped. Check the front switch and the power.": "機器已停止。請檢查前方開關和電源。",
     "The water did not get hot in time.": "水沒有及時加熱。",
+    "The drain opened late.": "排水閥較晚才打開。",
     "The pump is not ready. Wait a moment, then try again.": "泵浦尚未就緒。請稍候，然後重試。",
     "Fill the water tank first.": "請先為水箱加水。",
     "A descale is not finished. Finish it first.": "除垢尚未完成。請先完成除垢。",

@@ -66,6 +66,7 @@ describe('a run that did not finish', () => {
         [6, 'The pressure was too high.'],
         [7, 'The machine stopped. Check the front switch and the power.'],
         [8, 'The water did not get hot in time.'],
+        [9, 'The drain opened late.'],
         [99, 'The machine gave no reason.'],
     ]) {
         test(`result ${result} names its cause`, () => {
@@ -106,11 +107,11 @@ describe('a run that did not finish', () => {
     });
 
     test('a slow drain that let the pressure go down lets the portafilter off and keeps the usual buttons', () => {
-        const slow = screenOf({ run: 1, result: 4, safeToOpen: true, rinseNecessary: true });
+        const slow = screenOf({ run: 1, result: 9, safeToOpen: true, rinseNecessary: true });
         assert.deepEqual(slow.alerts, ['The basket can be full of hot water with cleaner.', RINSE_FIRST]);
-        assert.deepEqual(slow.lines, ['The drain did not open.', TAKE_OFF]);
+        assert.deepEqual(slow.lines, ['The drain opened late.', TAKE_OFF]);
         assert.equal(ids(slow), 'rinse back');
-        assert.equal(ids(screenOf({ run: 2, result: 4, safeToOpen: true })), 'retry back');
+        assert.equal(ids(screenOf({ run: 2, result: 9, safeToOpen: true })), 'retry back');
     });
 
     test('the main button is the rinse when cleaner can be in the group, else Try again', () => {

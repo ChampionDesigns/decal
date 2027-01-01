@@ -173,6 +173,14 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
             await start('rinse');
             await machine('at', 3, 4, 60);
+            await machine('end', 9);
+            const slow = await until('the slow drain', (v) => v.screen === 'ended');
+            assert.deepEqual(slow.lines, ['The drain opened late.', TAKE_OFF]);
+            assert.deepEqual(slow.buttons, ['Rinse with water only', 'Back']);
+            await shoot('8-slow-drain');
+
+            await start('rinse');
+            await machine('at', 3, 4, 60);
             await machine('end', 4, false);
             const shut = await until('the drain', (v) => v.screen === 'ended');
             assert.ok(!shut.lines.includes(TAKE_OFF));

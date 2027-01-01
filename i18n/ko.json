@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/ko.json"
   ],
-  "sourceSha256": "e3ccc346660ae38b0c3d41180994b6153f4fad85ef7aec75a2ea2ba2b6d6facb",
+  "sourceSha256": "d0283582706ae3ea4e17789c9eb83ac0213e54ab0518ca26faa9c3d0cb3ad663",
   "strings": {
     "Actions": "작업",
     "Active skin": "활성화된 스킨",
@@ -366,6 +366,7 @@
     "The water tank is empty.": "물탱크가 비어 있습니다.",
     "The machine stopped. Check the front switch and the power.": "머신이 멈췄습니다. 앞쪽 스위치와 전원을 확인하세요.",
     "The water did not get hot in time.": "물이 제시간에 뜨거워지지 않았습니다.",
+    "The drain opened late.": "배수구가 늦게 열렸습니다.",
     "The pump is not ready. Wait a moment, then try again.": "펌프가 준비되지 않았습니다. 잠시 기다린 후 다시 시도하세요.",
     "Fill the water tank first.": "먼저 물탱크를 채우세요.",
     "A descale is not finished. Finish it first.": "디스케일이 끝나지 않았습니다. 먼저 디스케일을 끝내세요.",

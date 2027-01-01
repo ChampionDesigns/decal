@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "8e0ccc34676f88434bc980d6b1f3ead07a25c8db8fb2961d13cb9d068cef2db6",
+  "sourceSha256": "9e8cc4c7e8e0801a76b9312a07e85ee2804abd50f3f4b1c773a10064e32a6604",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1553,6 +1553,7 @@
     "The water tank is empty.": "The water tank is empty.",
     "The machine stopped. Check the front switch and the power.": "The machine stopped. Check the front switch and the power.",
     "The water did not get hot in time.": "The water did not get hot in time.",
+    "The drain opened late.": "The drain opened late.",
     "The pump is not ready. Wait a moment, then try again.": "The pump is not ready. Wait a moment, then try again.",
     "Fill the water tank first.": "Fill the water tank first.",
     "A descale is not finished. Finish it first.": "A descale is not finished. Finish it first.",

@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/de.json"
   ],
-  "sourceSha256": "6f666d3db71bad29d155a3bdf3b17f5ad87af52fa8d93c541967d7fa97804ee8",
+  "sourceSha256": "8c03f69c44e6466134a5fbb809f813df7964432bc3e1ab1f11a7dc47f670d0f1",
   "strings": {
     "Actions": "Aktionen",
     "Active skin": "Aktive Oberfläche",
@@ -369,6 +369,7 @@
     "The water tank is empty.": "Der Wassertank ist leer.",
     "The machine stopped. Check the front switch and the power.": "Die Maschine hat angehalten. Prüfen Sie den vorderen Schalter und die Stromversorgung.",
     "The water did not get hot in time.": "Das Wasser wurde nicht rechtzeitig heiß.",
+    "The drain opened late.": "Der Ablauf hat sich erst spät geöffnet.",
     "The pump is not ready. Wait a moment, then try again.": "Die Pumpe ist nicht bereit. Warten Sie einen Moment und versuchen Sie es dann erneut.",
     "Fill the water tank first.": "Füllen Sie zuerst den Wassertank.",
     "A descale is not finished. Finish it first.": "Eine Entkalkung ist nicht abgeschlossen. Schließen Sie sie zuerst ab.",

@@ -39,6 +39,7 @@ const RESULT_WORDS = Object.freeze({
     6: 'The pressure was too high.',
     7: 'The machine stopped. Check the front switch and the power.',
     8: 'The water did not get hot in time.',
+    9: 'The drain opened late.',
 });
 
 const REFUSAL_WORDS = Object.freeze({
@@ -106,7 +107,7 @@ function flushButtons({ canFlush, machineState }) {
         : [button('flush', 'Flush', BUTTON.PLAIN, { kind: COMMAND.FLUSH })];
 }
 
-const isDrainShut = (status) => status.result === RESULT.DRAIN_SHUT && !status.safeToOpen;
+const isDrainShut = (status) => status.result === RESULT.DRAIN_SHUT;
 const isCut = (status) => status.run === RUN_CODE.NONE && status.rinseNecessary;
 
 function pressure({ status, lostInRun }) {

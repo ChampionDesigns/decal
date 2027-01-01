@@ -362,6 +362,7 @@
   "The water tank is empty.": "Vanntanken er tom.",
   "The machine stopped. Check the front switch and the power.": "Maskinen stoppet. Kontroller bryteren foran og strømmen.",
   "The water did not get hot in time.": "Vannet ble ikke varmt i tide.",
+  "The drain opened late.": "Avløpet åpnet seg sent.",
   "The pump is not ready. Wait a moment, then try again.": "Pumpen er ikke klar. Vent litt, og prøv igjen.",
   "Fill the water tank first.": "Fyll vanntanken først.",
   "A descale is not finished. Finish it first.": "En avkalking er ikke fullført. Fullfør den først.",

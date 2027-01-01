@@ -362,6 +362,7 @@
   "The water tank is empty.": "Le réservoir d'eau est vide.",
   "The machine stopped. Check the front switch and the power.": "La machine s'est arrêtée. Vérifiez l'interrupteur avant et l'alimentation.",
   "The water did not get hot in time.": "L'eau n'a pas chauffé à temps.",
+  "The drain opened late.": "La vidange s'est ouverte en retard.",
   "The pump is not ready. Wait a moment, then try again.": "La pompe n'est pas prête. Attendez un moment, puis réessayez.",
   "Fill the water tank first.": "Remplissez d'abord le réservoir d'eau.",
   "A descale is not finished. Finish it first.": "Un détartrage n'est pas terminé. Terminez-le d'abord.",
