@@ -416,5 +416,17 @@
   "The group cleaning runs": "Rengjøringen av gruppen pågår",
   "The group needs a rinse": "Gruppen må skylles",
   "Rinse needed": "Skylling nødvendig",
-  "Open Group Cleaning": "Åpne rengjøring av gruppen"
+  "Open Group Cleaning": "Åpne rengjøring av gruppen",
+  "The pump is busy. Wait a few seconds. Then press Start again.": "Pumpen er opptatt. Vent noen sekunder. Trykk deretter på Start igjen.",
+  "The machine does not heat up.": "Maskinen varmes ikke opp.",
+  "Start a drink or wake the machine to try again.": "Start en drikk eller vekk maskinen for å prøve igjen.",
+  "The profile did not reach the machine completely. Load the profile again.": "Profilen kom ikke helt fram til maskinen. Last inn profilen på nytt.",
+  "A temperature sensor is faulty. Contact Decent support.": "En temperatursensor er defekt. Kontakt Decent support.",
+  "The profile did not reach the machine. The app sends it again.": "Profilen kom ikke fram til maskinen. Appen sender den på nytt.",
+  "This machine cannot use this profile.": "Denne maskinen kan ikke bruke denne profilen.",
+  "Used only when no volume is set.": "Brukes bare når det ikke er angitt et volum.",
+  "To set a charge limit, open the battery settings of the tablet.": "Åpne batteriinnstillingene på nettbrettet for å sette en ladegrense.",
+  "When the machine warns about low water, and how the tank level is shown.": "Når maskinen varsler om lite vann, og hvordan nivået i tanken vises.",
+  "The group is still cold. Wait until it is warm. Then try again.": "Gruppen er fortsatt kald. Vent til den er varm. Prøv deretter igjen.",
+  "The app still sends the profile. Wait a moment. Then try again.": "Appen sender fortsatt profilen. Vent litt. Prøv deretter igjen."
 }

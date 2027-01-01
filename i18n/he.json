@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/he.json"
   ],
-  "sourceSha256": "993d8b63c81c83b01b9ae580ebca9a7199c63a3ec1cc168bd1a05870a7caf375",
+  "sourceSha256": "46babd3599f4a0225ac316581e331d78d8cc0c01fa836c96ae493d4daf8ef58b",
   "strings": {
     "Actions": "פעולות",
     "Active skin": "הסקין הפעיל",
@@ -422,6 +422,18 @@
     "The group cleaning runs": "ניקוי ראש החליטה מתבצע",
     "The group needs a rinse": "יש לשטוף את ראש החליטה",
     "Rinse needed": "נדרשת שטיפה",
-    "Open Group Cleaning": "פתיחת ניקוי ראש החליטה"
+    "Open Group Cleaning": "פתיחת ניקוי ראש החליטה",
+    "The pump is busy. Wait a few seconds. Then press Start again.": "המשאבה עסוקה. המתינו כמה שניות. לאחר מכן לחצו שוב על התחל.",
+    "The machine does not heat up.": "המכונה אינה מתחממת.",
+    "Start a drink or wake the machine to try again.": "התחילו משקה או העירו את המכונה כדי לנסות שוב.",
+    "The profile did not reach the machine completely. Load the profile again.": "הפרופיל לא הגיע במלואו למכונה. טענו את הפרופיל שוב.",
+    "A temperature sensor is faulty. Contact Decent support.": "חיישן טמפרטורה תקול. פנו לתמיכה של Decent.",
+    "The profile did not reach the machine. The app sends it again.": "הפרופיל לא הגיע למכונה. האפליקציה שולחת אותו שוב.",
+    "This machine cannot use this profile.": "מכונה זו אינה יכולה להשתמש בפרופיל זה.",
+    "Used only when no volume is set.": "בשימוש רק כאשר לא הוגדר נפח.",
+    "To set a charge limit, open the battery settings of the tablet.": "כדי להגדיר מגבלת טעינה, פתחו את הגדרות הסוללה של הטאבלט.",
+    "When the machine warns about low water, and how the tank level is shown.": "מתי המכונה מתריעה על מפלס מים נמוך, וכיצד מוצג מפלס המכל.",
+    "The group is still cold. Wait until it is warm. Then try again.": "ראש החליטה עדיין קר. המתינו עד שיתחמם. לאחר מכן נסו שוב.",
+    "The app still sends the profile. Wait a moment. Then try again.": "האפליקציה עדיין שולחת את הפרופיל. המתינו רגע. לאחר מכן נסו שוב."
   }
 }

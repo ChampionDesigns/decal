@@ -416,5 +416,17 @@
   "The group cleaning runs": "A limpeza do grupo está em andamento",
   "The group needs a rinse": "O grupo precisa de um enxágue",
   "Rinse needed": "Enxágue necessário",
-  "Open Group Cleaning": "Abrir a Limpeza do Grupo"
+  "Open Group Cleaning": "Abrir a Limpeza do Grupo",
+  "The pump is busy. Wait a few seconds. Then press Start again.": "A bomba está ocupada. Espere alguns segundos. Depois, pressione Iniciar novamente.",
+  "The machine does not heat up.": "A máquina não aquece.",
+  "Start a drink or wake the machine to try again.": "Inicie uma bebida ou ative a máquina para tentar novamente.",
+  "The profile did not reach the machine completely. Load the profile again.": "O perfil não chegou completo à máquina. Carregue o perfil novamente.",
+  "A temperature sensor is faulty. Contact Decent support.": "Um sensor de temperatura está com defeito. Entre em contato com o suporte da Decent.",
+  "The profile did not reach the machine. The app sends it again.": "O perfil não chegou à máquina. O aplicativo o envia novamente.",
+  "This machine cannot use this profile.": "Esta máquina não pode usar este perfil.",
+  "Used only when no volume is set.": "Usada somente quando nenhum volume está definido.",
+  "To set a charge limit, open the battery settings of the tablet.": "Para definir um limite de carga, abra as configurações de bateria do tablet.",
+  "When the machine warns about low water, and how the tank level is shown.": "Quando a máquina avisa que há pouca água e como o nível do reservatório é mostrado.",
+  "The group is still cold. Wait until it is warm. Then try again.": "O grupo ainda está frio. Espere até ficar quente. Depois tente novamente.",
+  "The app still sends the profile. Wait a moment. Then try again.": "O app ainda está enviando o perfil. Espere um momento. Depois tente novamente."
 }

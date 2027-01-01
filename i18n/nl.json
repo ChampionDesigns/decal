@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/nl.json"
   ],
-  "sourceSha256": "bd1c44c846946af76a73587dfad2bf389b32754ee84379f1c2e8168469cc2de9",
+  "sourceSha256": "b135b92c34c0b63dae97086c1eca2d5a4fe3020ad31ca092bf83f71076fc5cee",
   "strings": {
     "Actions": "Acties",
     "Active skin": "Actieve skin",
@@ -424,6 +424,18 @@
     "The group cleaning runs": "De zetgroep wordt gereinigd",
     "The group needs a rinse": "De zetgroep moet worden gespoeld",
     "Rinse needed": "Spoelen nodig",
-    "Open Group Cleaning": "Zetgroep reinigen openen"
+    "Open Group Cleaning": "Zetgroep reinigen openen",
+    "The pump is busy. Wait a few seconds. Then press Start again.": "De pomp is bezig. Wacht enkele seconden. Druk daarna opnieuw op Starten.",
+    "The machine does not heat up.": "De machine warmt niet op.",
+    "Start a drink or wake the machine to try again.": "Start een drank of wek de machine om het opnieuw te proberen.",
+    "The profile did not reach the machine completely. Load the profile again.": "Het profiel is niet volledig bij de machine aangekomen. Laad het profiel opnieuw.",
+    "A temperature sensor is faulty. Contact Decent support.": "Een temperatuursensor is defect. Neem contact op met Decent-support.",
+    "The profile did not reach the machine. The app sends it again.": "Het profiel is niet bij de machine aangekomen. De app stuurt het opnieuw.",
+    "This machine cannot use this profile.": "Deze machine kan dit profiel niet gebruiken.",
+    "Used only when no volume is set.": "Wordt alleen gebruikt als er geen volume is ingesteld.",
+    "To set a charge limit, open the battery settings of the tablet.": "Open de batterij-instellingen van de tablet om een laadlimiet in te stellen.",
+    "When the machine warns about low water, and how the tank level is shown.": "Wanneer de machine waarschuwt voor weinig water, en hoe het tankniveau wordt getoond.",
+    "The group is still cold. Wait until it is warm. Then try again.": "De zetgroep is nog koud. Wacht tot die warm is. Probeer het dan opnieuw.",
+    "The app still sends the profile. Wait a moment. Then try again.": "De app verstuurt het profiel nog. Wacht even. Probeer het dan opnieuw."
   }
 }

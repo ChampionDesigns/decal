@@ -1,7 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cleaningScreen, readCleaningStatus, refusalWords } from '../src/lib/group-cleaning.js';
+import { cleaningScreen, readCleaningStatus } from '../src/lib/group-cleaning.js';
+import { refusalWords } from '../src/lib/start-refusal.js';
 
 const REST = {
     run: 0, stage: 0, block: 0, repeat: 0, secondsLeft: 0, result: 0, safeToOpen: false, rinseNecessary: false,
@@ -143,6 +144,17 @@ describe('the screens for the user', () => {
         }
     });
 
+    test('a cleaning that ended does not say to take the portafilter off while the group flushes', () => {
+        const served = { run: 1, result: 2, safeToOpen: true };
+        const ready = screenOf(served);
+        assert.equal(ready.name, 'ended');
+        assert.ok(wordsOf(ready).includes(TAKE_OFF));
+        const flush = screenOf(served, { machineState: 'flush' });
+        assert.equal(flush.name, 'ended');
+        assert.ok(!wordsOf(flush).includes(TAKE_OFF));
+        assert.notDeepEqual(flush.alerts, ready.alerts);
+    });
+
     test('the page says to take the portafilter off only while the machine says it is safe', () => {
         for (const view of ['empty', 'finish']) {
             assert.ok(wordsOf(screenOf({ run: 1, result: 1, safeToOpen: true }, { view })).includes(TAKE_OFF));
@@ -154,16 +166,20 @@ describe('the screens for the user', () => {
 
 test('each reason of a refused start has its words', () => {
     for (const [reason, words] of [
+        [1, 'The group is still cold. Wait until it is warm. Then try again.'],
         [21, 'The pump is not ready. Wait a moment, then try again.'],
         [25, 'Fill the water tank first.'],
         [27, 'A descale is not finished. Finish it first.'],
         [101, 'A firmware update runs. Wait until it ends.'],
         [102, 'The machine still works. Wait until it stops.'],
+        [103, 'The app still sends the profile. Wait a moment. Then try again.'],
+        [106, 'The profile did not reach the machine completely. Load the profile again.'],
+        [204, 'A temperature sensor is faulty. Contact Decent support.'],
         [217, 'The machine has no mains power.'],
         [218, 'The pump needs service.'],
         [219, 'The pump needs service.'],
         [220, 'The front switch is off. Turn it on.'],
-        [3, 'The machine cannot do this now.'],
+        ...[3, 104, 105, 223].map((other) => [other, 'The machine cannot do this now.']),
         [null, 'The machine cannot do this now.'],
     ]) assert.equal(refusalWords(reason), words, `${reason}`);
 });

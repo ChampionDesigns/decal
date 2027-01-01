@@ -127,6 +127,21 @@ describe('the editor Settings tab composes bound fields (F-031)', () => {
             assert.equal((await report(page)).tank, after, 'an unparseable value writes nothing');
         }));
 
+    test('on a Bengle, a stored tank temperature above the range shows as stored, and one press of minus brings it into the range',
+        () => staged(async (page) => {
+            const shown = () => page.evalFn((sel) => {
+                const host = window.__h.need(sel);
+                return { value: host.value, max: host.max, plusOff: host.renderRoot.querySelector('#increment').getAttribute('aria-disabled') === 'true' };
+            }, field('tank-temperature'));
+            assert.deepEqual(await shown(), { value: 50, max: 40, plusOff: true });
+            assert.equal((await report(page)).count, 0, 'opening the profile changes nothing');
+            await page.evalFn((sel) => {
+                window.__h.need(sel).renderRoot.querySelector('#decrement').click();
+            }, field('tank-temperature'));
+            await page.settle(2);
+            assert.equal((await report(page)).tank, 40);
+        }, { ...editingProfile(), tank_temperature: 50 }));
+
     test('Start measuring the drink at lists the draft\'s OWN steps, and writes the frame index',
         () => staged(async (page) => {
             const options = await page.evalFn(

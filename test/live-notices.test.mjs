@@ -113,7 +113,7 @@ describe('the notice order', () => {
             NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.REFUSAL,
             NOTICE.COMMAND, NOTICE.TARE, NOTICE.DESCALE_PENDING,
             NOTICE.DESCALE_RUNNING, NOTICE.CLEANING_RUNNING, NOTICE.PURGE_NEEDED, NOTICE.RINSE_NEEDED,
-            NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
+            NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE, NOTICE.PROFILE_UPLOAD,
         ]);
     });
 
@@ -134,6 +134,15 @@ describe('the notice order', () => {
         for (const state of [MACHINE_STATE.IDLE, MACHINE_STATE.SLEEPING]) {
             assert.equal(isDrinkRequestLocked(state, null, MACHINE_STATE.IDLE, 'descale'), false, state);
         }
+    });
+
+    test('a refused load and the result of a press hide the line about the upload', () => {
+        const profileUpload = 'The line';
+        assert.equal(noticeFor({ profileUpload }), NOTICE.PROFILE_UPLOAD);
+        assert.equal(noticeFor({ profileUpload, refusal: true }), NOTICE.REFUSAL);
+        assert.equal(noticeFor({ profileUpload, command: { alert: true } }), NOTICE.COMMAND);
+        assert.equal(noticeFor({ profileUpload, command: {} }), NOTICE.COMMAND);
+        assert.equal(noticeFor({ profileUpload, tare: {} }), NOTICE.TARE);
     });
 
     test('a connection alert wins over both machine notices', () => {
@@ -466,7 +475,7 @@ describe('the machine error banner on each machine', () => {
 
     test('on a DE1, every other substate shows the Bengle banner', () => {
         for (const substate of SUBSTATES) {
-            if (DE1_ONLY.has(substate)) continue;
+            if (DE1_ONLY.has(substate) || substate === 'errorLoCurrent') continue;
             assert.deepEqual(machineErrorBanner(substate, 'de1'), machineErrorBanner(substate, 'bengle'),
                 String(substate));
         }

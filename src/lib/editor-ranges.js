@@ -122,10 +122,9 @@ export const EDITOR_RANGE_FIELDS = Object.freeze([
         source: 'machine',
         limitKey: 'tankTemp',
         why: 'the profile\u2019s own tank_temperature, and it is the same physical quantity as '
-            + 'the machine row it reads: same water, same sensor, same degrees. Whether the '
-            + 'profile should carry it at all is a separate question this entry does not '
-            + 'answer \u2014 every profile load writes it to the machine, so it overwrites '
-            + 'whatever the settings page holds',
+            + 'the machine row it reads: same water, same sensor, same degrees. The '
+            + 'profile is the only place that sets it, and every profile load writes it '
+            + 'to the machine',
     }),
     Object.freeze({
         field: 'targetVolume',

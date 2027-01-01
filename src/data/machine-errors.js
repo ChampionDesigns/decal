@@ -25,7 +25,8 @@ export const MACHINE_ERRORS = Object.freeze([
     row(S.ERROR_OOM, 212, 'Error_OOM', 'The machine ran out of memory.', null, true),
     row(S.ERROR_DEADLINE, 213, 'Error_Deadline', 'An internal timing check failed.', null, true),
     row(S.ERROR_HI_CURRENT, 214, 'Error_HiCurrent', 'The current is too high.', null, false),
-    row(S.ERROR_LO_CURRENT, 215, 'Error_LoCurrent', 'There is no current when a load is on.', null, false),
+    row(S.ERROR_LO_CURRENT, 215, 'Error_LoCurrent',
+        'The machine does not heat up.', 'Start a drink or wake the machine to try again.', false),
     row(S.ERROR_BOOT_FILL, 216, 'Error_BootFill',
         'The start-up water test found no pressure. There may be no water, or a leak.',
         'Check that the water tank is full, and look for leaks.', false),
@@ -57,6 +58,7 @@ const DE1_ROWS = new Map([
     row(S.ERROR_DIP, 207, 'Error_DIP',
         'A switch setting inside the machine holds it in the error state.',
         BY_SUBSTATE.get(S.ERROR_DIP).action, false),
+    row(S.ERROR_LO_CURRENT, 215, 'Error_LoCurrent', 'There is no current when a load is on.', null, false),
     row(S.ERROR_NO_AC, 217, 'Error_NoAC', 'The front button is off.', 'Turn the front button on.', false, false),
 ].map((entry) => [entry.substate, entry]));
 

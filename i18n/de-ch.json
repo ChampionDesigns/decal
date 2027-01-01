@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/de-ch.json"
   ],
-  "sourceSha256": "2e3ffc04fce6a99f7218f07f895f90e22d14cd33ca64dd9455d85e3482cf213a",
+  "sourceSha256": "99d81b74580620f9c3c90ba2cbb70e59afefd006852a088aaf040456b2e3f5f7",
   "strings": {
     "Actions": "Aktionen",
     "Active skin": "Aktive Oberfläche",
@@ -423,6 +423,18 @@
     "The group cleaning runs": "Die Gruppenreinigung läuft",
     "The group needs a rinse": "Die Gruppe muss gespült werden",
     "Rinse needed": "Spülung nötig",
-    "Open Group Cleaning": "Gruppenreinigung öffnen"
+    "Open Group Cleaning": "Gruppenreinigung öffnen",
+    "The pump is busy. Wait a few seconds. Then press Start again.": "Die Pumpe ist beschäftigt. Warten Sie einige Sekunden. Drücken Sie dann erneut auf Starten.",
+    "The machine does not heat up.": "Die Maschine heizt nicht auf.",
+    "Start a drink or wake the machine to try again.": "Starten Sie ein Getränk oder wecken Sie die Maschine, um es erneut zu versuchen.",
+    "The profile did not reach the machine completely. Load the profile again.": "Das Profil ist nicht vollständig bei der Maschine angekommen. Laden Sie das Profil erneut.",
+    "A temperature sensor is faulty. Contact Decent support.": "Ein Temperatursensor ist defekt. Wenden Sie sich an den Decent-Support.",
+    "The profile did not reach the machine. The app sends it again.": "Das Profil ist nicht bei der Maschine angekommen. Die App sendet es erneut.",
+    "This machine cannot use this profile.": "Diese Maschine kann dieses Profil nicht verwenden.",
+    "Used only when no volume is set.": "Wird nur verwendet, wenn kein Volumen eingestellt ist.",
+    "To set a charge limit, open the battery settings of the tablet.": "Um eine Ladegrenze festzulegen, öffnen Sie die Akkueinstellungen des Tablets.",
+    "When the machine warns about low water, and how the tank level is shown.": "Wann die Maschine vor niedrigem Wasserstand warnt und wie der Tankfüllstand angezeigt wird.",
+    "The group is still cold. Wait until it is warm. Then try again.": "Die Gruppe ist noch kalt. Warten Sie, bis sie warm ist. Versuchen Sie es dann erneut.",
+    "The app still sends the profile. Wait a moment. Then try again.": "Die App sendet das Profil noch. Warten Sie einen Moment. Versuchen Sie es dann erneut."
   }
 }

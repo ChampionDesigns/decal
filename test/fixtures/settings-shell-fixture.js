@@ -116,6 +116,7 @@ const [
     import('../../src/data/rea-ws-channels.js'),
 ]);
 const { createPistonPurgeStore, RESULT_WINDOW_MS } = await import('../../src/stores/piston-purge-store.js');
+const { createStartRefusalWatch } = await import('../../src/stores/start-refusal-watch.js');
 const { createDescaleStore } = await import('../../src/stores/descale-store.js');
 const { createDescaleMachine } = await import('./descale-machine.js');
 const { createGroupCleaningStore } = await import('../../src/stores/group-cleaning-store.js');
@@ -432,7 +433,19 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
     const support = createDecentSupportStore({ transport, token: SERVER.proxyToken });
     const feedback = createFeedbackStore({ transport });
     const scaleConnect = createScaleConnectStore({ transport });
-    const machineState = createMachineStateStore({ transport });
+    const refusals = createStartRefusalWatch({
+        transport,
+        machine: {
+            get: () => machineFeedState(),
+            subscribe: (listener) => {
+                machineFeedListeners.add(listener);
+                return () => machineFeedListeners.delete(listener);
+            },
+        },
+        later: (fn, ms) => { setTimeout(fn, ms / DESCALE_SPEED); },
+    });
+    void refusals.read();
+    const machineState = createMachineStateStore({ transport, refusals });
     pistonPurge = createPistonPurgeStore({
         transport,
         machine: {
@@ -443,6 +456,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
             },
         },
         requestIdle: async () => (await machineState.request('idle')).status === 'sent',
+        refusals,
         later: (fn, ms) => {
             const timer = { fn, ms, id: null };
             timer.id = setTimeout(() => { pistonPurgeTimers.delete(timer); fn(); }, ms);
@@ -487,6 +501,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         supported: () => capabilities.offers('groupCleaning'),
         canFlush: () => canFlush,
         requestState: cleaningMachine.request,
+        refusals,
         now: () => performance.now() * DESCALE_SPEED,
         later: (fn, ms) => {
             const id = setTimeout(fn, ms / DESCALE_SPEED);
@@ -731,6 +746,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
             machineInfo: machineInfoDoorFor(machineInfo),
         }),
         limits: limitsNow,
+        machineClass: () => capabilities.machineClass(),
         /* THE PANEL, which the row model reads for a served value and commands on a write.
          *
          * IT WAS ABSENT UNTIL 28 AUGUST 2026 and nothing missed it, because the only two

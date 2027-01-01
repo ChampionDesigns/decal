@@ -1,6 +1,7 @@
 
 
 import { callRoute } from '../data/rea-routes.js';
+import { MACHINE_STATE } from '../data/machine-state.js';
 import { createStore } from './store.js';
 
 /**
@@ -11,11 +12,16 @@ export const REQUEST_STATUS = Object.freeze({
     SENDING: 'sending',
     /** 200. The request reached the machine. NOT "the machine is in that state". */
     SENT: 'sent',
-    /** A typed 400 — today only `block_no_scale`. `problem` carries the server's own body. */
+    /** A typed 400, with the server's own body in `problem`, or a start that the machine
+     *  refused, with its code in `reason`. */
     REFUSED: 'refused',
     /** Anything else. */
     FAILED: 'failed',
 });
+
+const STARTS = new Set([
+    MACHINE_STATE.ESPRESSO, MACHINE_STATE.HOT_WATER, MACHINE_STATE.STEAM, MACHINE_STATE.FLUSH, MACHINE_STATE.AIR_PURGE,
+]);
 
 const SUPERSEDED_ERROR = 'Machine write was superseded';
 
@@ -29,11 +35,12 @@ const EMPTY_STATE = Object.freeze({
     requested: null,
     /** The server's own refusal body, verbatim, or null. */
     problem: null,
+    reason: null,
     error: null,
     at: null,
 });
 
-export function createMachineStateStore({ transport, logger = null, now = () => Date.now() } = {}) {
+export function createMachineStateStore({ transport, logger = null, now = () => Date.now(), refusals = null } = {}) {
     if (!transport || typeof transport.request !== 'function') {
         throw new Error('createMachineStateStore: a transport must be injected (see createReaTransport)');
     }
@@ -41,14 +48,28 @@ export function createMachineStateStore({ transport, logger = null, now = () => 
     const store = createStore({ ...EMPTY_STATE }, { label: 'machineState', logger: log });
     let latest = 0;
 
+    function watchOf(state, explain) {
+        if (!refusals) return null;
+        if (STARTS.has(state)) return explain ? refusals.begin(state) : null;
+        refusals.end();
+        return null;
+    }
+
+    async function showRefusal(state, watch) {
+        const reason = await watch.reason();
+        if (reason === null) return;
+        store.set({ ...EMPTY_STATE, status: REQUEST_STATUS.REFUSED, requested: state, reason, at: now() });
+    }
+
     return {
         subscribe(listener) { return store.subscribe(listener); },
         get() { return store.get(); },
 
-        async request(state) {
+        async request(state, { explain = true } = {}) {
             if (typeof state !== 'string' || state === '') return store.get();
             const ticket = ++latest;
             store.set({ ...EMPTY_STATE, status: REQUEST_STATUS.SENDING, requested: state, at: now() });
+            const watch = watchOf(state, explain);
             const result = await callRoute(transport, 'putMachineStateByNewState', {
                 params: { newState: state },
             });
@@ -61,6 +82,7 @@ export function createMachineStateStore({ transport, logger = null, now = () => 
                 return store.set({ ...EMPTY_STATE, at: now() });
             }
             if (result.ok) {
+                if (watch) void showRefusal(state, watch);
                 return store.set({ ...EMPTY_STATE, status: REQUEST_STATUS.SENT, requested: state, at: now() });
             }
             if (result.status === 400) {

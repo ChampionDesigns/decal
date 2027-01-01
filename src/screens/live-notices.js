@@ -16,6 +16,7 @@ export const NOTICE = Object.freeze({
     REFUSAL: 'refusal',
     COMMAND: 'command',
     TARE: 'tare',
+    PROFILE_UPLOAD: 'profileUpload',
 });
 
 export const MACHINE_NOTICE_WORDS = Object.freeze({
@@ -186,6 +187,7 @@ export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'status' }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => Boolean(s.command) }),
     Object.freeze({ notice: NOTICE.TARE, when: (s) => Boolean(s.tare) }),
+    Object.freeze({ notice: NOTICE.PROFILE_UPLOAD, when: (s) => Boolean(s.profileUpload) }),
 ]);
 
 export function noticeFor(signals) {

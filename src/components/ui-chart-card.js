@@ -71,6 +71,8 @@ export class UiChartCard extends PlotSurfaceElement {
 
         activate: { type: Boolean, reflect: true },
 
+        leaveSpace: { type: Boolean, attribute: 'leave-space' },
+
         /** The activation control's accessible name. Already translated. */
         activateLabel: { type: String, attribute: 'activate-label' },
 
@@ -633,6 +635,7 @@ export class UiChartCard extends PlotSurfaceElement {
         well.addEventListener('click', () => this.#activate('pointer'));
         well.addEventListener('keydown', (event) => {
             if (event.key !== 'Enter' && event.key !== ' ') return;
+            if (event.key === ' ' && this.leaveSpace) return;
             event.preventDefault();
             this.#activate('keyboard');
         });

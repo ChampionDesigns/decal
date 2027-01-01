@@ -73,6 +73,11 @@ stops." on the live screen, are not in the sheet. They are machine translations,
 direct into each `<lang>.json`, and no native speaker checked them. They name the button
 "Continue" in English, because that button has no translation. Change both together.
 
+The reasons why a start did not work, the line about a profile that did not reach the
+machine, the caption of the hot water duration, the line about the charge limit and the
+line under Water Tank are not in the sheet. They are machine translations, written direct
+into each `<lang>.json`, and no native speaker checked them.
+
 ## Corrections
 
 A file in `corrections/` holds the corrected texts for one language:

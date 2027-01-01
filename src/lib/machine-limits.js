@@ -7,6 +7,10 @@ export const MACHINE_CLASSES = Object.freeze(['bengle', 'de1']);
 
 const STEAM_FLOOR = 135;
 const STEAM_CEILING_BY_MACHINE_CLASS = Object.freeze({ bengle: 170, de1: 160 });
+const TANK_TEMP_BY_MACHINE_CLASS = Object.freeze({
+    bengle: Object.freeze({ min: 0, max: 40, step: 1, unit: '°C' }),
+    de1: Object.freeze({ min: 0, max: 60, step: 1, unit: '°C' }),
+});
 
 export const REAPRIME_FAN_MMR_CEILING = 50;
 
@@ -88,6 +92,7 @@ export function limitsFor(machineClass) {
     return Object.freeze({
         ...BASE_LIMITS,
         fanThreshold: FAN_THRESHOLD_BY_MACHINE_CLASS[machineClass],
+        tankTemp: TANK_TEMP_BY_MACHINE_CLASS[machineClass],
         steamTemp: Object.freeze({
             min: 0,
             max: STEAM_CEILING_BY_MACHINE_CLASS[machineClass],

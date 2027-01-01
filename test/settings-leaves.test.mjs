@@ -133,7 +133,7 @@ describe('the registry accounts for every leaf exactly once', () => {
 
     test('eighteen leaves compose the settings row — twelve of them primitive', () => {
         const composing = leavesWithRows();
-        assert.equal(SETTINGS_ROWS.length, 59, '59 live rows');
+        assert.equal(SETTINGS_ROWS.length, 57, '57 live rows');
         assert.equal(composing.length, 18, 'spread over 18 DISTINCT leaves');
 
         const bespokeComposing = composing.filter((id) => leafKind(id) === LEAF_KIND.BESPOKE);
@@ -224,7 +224,7 @@ describe('the registry accounts for every leaf exactly once', () => {
 
     test('the headline arithmetic, reported so the digest cannot drift from the tree', () => {
 
-        assert.equal(SETTINGS_ROWS.length, 59, 'live rows');
+        assert.equal(SETTINGS_ROWS.length, 57, 'live rows');
         assert.equal(leavesWithRows().length, 18, 'leaves carrying at least one live row');
     });
 });
@@ -1219,9 +1219,12 @@ describe('the Flow Multiplier page is gated per ROW, not per page', () => {
         assert.equal(rows.filter((row) => rowShownOn(row, null)).length, 3);
     });
 
-    test('no OTHER row in the registry carries a machines gate', () => {
+    test('the registry gates only the DE1 flow and charger rows by machine', () => {
         const gated = SETTINGS_ROWS.filter((row) => row.machines).map((row) => row.id);
         assert.deepEqual(gated.sort(), [
+            'accessories-usb-charger-mode',
+            'accessories-usb-charger-night',
+            'accessories-usb-charger-power',
             'calibration-flow-multiplier-factor',
             'calibration-flow-multiplier-volume',
         ]);
@@ -1364,9 +1367,9 @@ describe('a tablet preference says that it is saved immediately', () => {
         const unit = rowById(model, 'machine-water-tank', 'machine-water-tank-unit');
         assert.equal(unit.savesAtOnce, true);
         assert.ok(unit.notes.includes(SAVED_IMMEDIATELY_NOTE), 'the stored unit says so');
-        const temp = rowById(model, 'machine-water-tank', 'machine-water-tank-temp');
-        assert.equal(temp.savesAtOnce, false);
-        assert.ok(!temp.notes.includes(SAVED_IMMEDIATELY_NOTE), 'a staged machine field waits for Save');
+        const alert = rowById(model, 'machine-water-tank', 'machine-water-tank-alert');
+        assert.equal(alert.savesAtOnce, false);
+        assert.ok(!alert.notes.includes(SAVED_IMMEDIATELY_NOTE), 'a staged machine field waits for Save');
         for (const view of model.allRows('display-screen-saver')) {
             assert.equal(view.savesAtOnce, true, view.id);
             assert.ok(view.notes.includes(SAVED_IMMEDIATELY_NOTE), view.id);
@@ -1378,7 +1381,7 @@ describe('a tablet preference says that it is saved immediately', () => {
         await model.load('machine-water-tank');
         await model.set(rowById(model, 'machine-water-tank', 'machine-water-tank-unit').row, 'ml');
         assert.equal(model.changeCount, 0);
-        await model.set(rowById(model, 'machine-water-tank', 'machine-water-tank-temp').row, 30);
+        await model.set(rowById(model, 'machine-water-tank', 'machine-water-tank-alert').row, 15);
         assert.equal(model.changeCount, 1);
         for (const leaf of allLeaves()) {
             for (const view of model.allRows(leaf.id)) {
@@ -1386,5 +1389,19 @@ describe('a tablet preference says that it is saved immediately', () => {
                     && view.archetype !== ARCHETYPE.READING, view.id);
             }
         }
+    });
+});
+
+describe('the water settings', () => {
+    test('no machine has a setting for the tank temperature, and the tank page keeps its other rows', () => {
+        for (const machineClass of ['bengle', 'de1', null]) {
+            assert.deepEqual(rowsForLeaf('machine-water-tank').filter((row) => rowShownOn(row, machineClass)).map((row) => row.id),
+                ['machine-water-tank-alert', 'machine-water-tank-unit'], String(machineClass));
+        }
+    });
+
+    test('the hot water duration says when the machine uses it', () => {
+        const row = rowsForLeaf('machine-hot-water').find((entry) => entry.field === 'hotWaterDuration');
+        assert.equal(row.caption, 'Used only when no volume is set.');
     });
 });

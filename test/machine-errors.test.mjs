@@ -58,10 +58,23 @@ describe('the machine error table', () => {
         assert.equal(by(208).meaning, by(210).meaning);
     });
 
-    test('a DE1 row differs from the Bengle row only for codes 207 and 217', () => {
+    test('no heat on a Bengle says what to do, and a DE1 keeps its own words', () => {
+        const bengle = machineErrorFor('errorLoCurrent', 'bengle');
+        assert.equal(bengle.meaning, 'The machine does not heat up.');
+        assert.equal(bengle.action, 'Start a drink or wake the machine to try again.');
+        assert.equal(bengle.powerCycle, false);
+        assert.equal(bengle.report, true);
+        const de1 = machineErrorFor('errorLoCurrent', 'de1');
+        assert.equal(de1.meaning, 'There is no current when a load is on.');
+        assert.equal(de1.action, null);
+        assert.equal(de1.powerCycle, false);
+        assert.equal(de1.report, true);
+    });
+
+    test('a DE1 row differs from the Bengle row only for codes 207, 215 and 217', () => {
         for (const row of MACHINE_ERRORS) {
             const de1 = machineErrorFor(row.substate, 'de1');
-            if (row.code === 207 || row.code === 217) continue;
+            if ([207, 215, 217].includes(row.code)) continue;
             assert.deepEqual(de1, row, row.name);
             assert.equal(row.report, true, row.name);
         }

@@ -51,6 +51,9 @@ const MACHINE_INFO = { name: 'Fixture DE1', GHC: false, firmware: '1.0', serial:
 let stateAnswer = null;
 let tareAnswer = null;
 
+/** The refused starts that the machine counts, or null for an app without the route. */
+let refusal = null;
+
 /** Every command the server was asked for, as `{state}`, in order. */
 const commands = [];
 const tares = [];
@@ -103,6 +106,7 @@ const scriptedFetch = async (input, init = {}) => {
         return tareAnswer ? tareAnswer() : json(null);
     }
 
+    if (method === 'GET' && url.pathname === '/api/v1/machine/start-refusal' && refusal) return json(refusal);
     if (method === 'GET' && url.pathname === '/api/v1/machine/info') return json(MACHINE_INFO);
     if (method === 'GET' && url.pathname === '/api/v1/machine/capabilities') return json([]);
     if (method === 'GET' && url.pathname === '/api/v1/profiles') return json([]);
@@ -199,6 +203,7 @@ const api = {
     reset() {
         stateAnswer = null;
         tareAnswer = null;
+        refusal = null;
         commands.length = 0;
         tares.length = 0;
         queued.length = 0;
@@ -244,6 +249,28 @@ const api = {
     hangCommands() { stateAnswer = () => new Promise(() => {}); return true; },
 
     acceptCommands() { stateAnswer = null; return true; },
+
+    /** Take every start, and count it as refused by the machine, for this reason. */
+    async refuseInMachine(reason) {
+        refusal = { count: 3, requestedState: 0, reason: 0 };
+        await api.pushConnectionError(null);
+        stateAnswer = () => {
+            refusal = { count: refusal.count + 1, requestedState: 4, reason };
+            return json(null);
+        };
+        return true;
+    },
+
+    async pushConnectionError(error, { wait = 160 } = {}) {
+        push('devices', {
+            timestamp: new Date().toISOString(),
+            devices: [{ name: 'Fixture', id: 'usb:1', state: 'connected', type: 'machine', available: true }],
+            scanning: false,
+            connectionStatus: { phase: 'ready', foundMachines: [], foundScales: [], pendingAmbiguity: null, error },
+        });
+        await settled(wait);
+        return { line: text('#profile-upload'), notices: notices() };
+    },
 
     queueCommands() {
         stateAnswer = (state) => (state === 'idle'

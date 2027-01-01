@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/es.json"
   ],
-  "sourceSha256": "b1ac6d7dbf64e421d7e748a0836acbf2d239869f073396d6c41ce76ba2b40df4",
+  "sourceSha256": "9389b243338e1cea6d358e02d79e3c947432900c6dae7a2d17f56d5c393babf7",
   "strings": {
     "Actions": "Acciones",
     "Active skin": "Apariencia activa",
@@ -424,6 +424,18 @@
     "The group cleaning runs": "La limpieza del grupo está en curso",
     "The group needs a rinse": "El grupo necesita un enjuague",
     "Rinse needed": "Enjuague necesario",
-    "Open Group Cleaning": "Abrir la limpieza del grupo"
+    "Open Group Cleaning": "Abrir la limpieza del grupo",
+    "The pump is busy. Wait a few seconds. Then press Start again.": "La bomba está ocupada. Espere unos segundos. Después pulse Iniciar de nuevo.",
+    "The machine does not heat up.": "La máquina no se calienta.",
+    "Start a drink or wake the machine to try again.": "Inicie una bebida o active la máquina para volver a intentarlo.",
+    "The profile did not reach the machine completely. Load the profile again.": "El perfil no llegó completo a la máquina. Cargue el perfil de nuevo.",
+    "A temperature sensor is faulty. Contact Decent support.": "Un sensor de temperatura está averiado. Contacte con el soporte de Decent.",
+    "The profile did not reach the machine. The app sends it again.": "El perfil no llegó a la máquina. La aplicación lo envía de nuevo.",
+    "This machine cannot use this profile.": "Esta máquina no puede usar este perfil.",
+    "Used only when no volume is set.": "Se usa solo cuando no hay un volumen establecido.",
+    "To set a charge limit, open the battery settings of the tablet.": "Para establecer un límite de carga, abra los ajustes de batería de la tableta.",
+    "When the machine warns about low water, and how the tank level is shown.": "Cuándo avisa la máquina de que queda poca agua y cómo se muestra el nivel del depósito.",
+    "The group is still cold. Wait until it is warm. Then try again.": "El grupo todavía está frío. Espere a que se caliente. Después, inténtelo de nuevo.",
+    "The app still sends the profile. Wait a moment. Then try again.": "La aplicación todavía está enviando el perfil. Espere un momento. Después, inténtelo de nuevo."
   }
 }

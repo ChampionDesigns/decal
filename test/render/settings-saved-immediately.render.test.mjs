@@ -69,10 +69,8 @@ for (const geometry of [BENCH, FLOOR]) {
             await show('machine', 'machine-water-tank');
             const notes = await rowNotes();
             assert.ok(notes['machine-water-tank-unit'].text.includes(NOTE));
-            for (const id of ['machine-water-tank-temp', 'machine-water-tank-alert', 'machine-water-tank-preheat']) {
-                assert.ok(notes[id], `${id} is drawn on this page`);
-                assert.ok(!notes[id].text.includes(NOTE), `${id} waits for Save, so it has no note`);
-            }
+            assert.deepEqual(Object.keys(notes).sort(), ['machine-water-tank-alert', 'machine-water-tank-unit']);
+            assert.ok(!notes['machine-water-tank-alert'].text.includes(NOTE), 'the alert waits for Save, so it has no note');
         });
 
         test('the theme bank is marked beside its heading', async () => {

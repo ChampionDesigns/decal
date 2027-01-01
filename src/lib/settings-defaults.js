@@ -7,7 +7,6 @@ export const STORED_DEFAULTS = Object.freeze({
     waterTankUnit: 'mm',            // "Tank units: mm"
 
     steamTempWhenOn: 160,           // "Steam temperature: 160"
-    tankTempWhenOn: 40,             // "Tank heater temperature: 40"
 
     // ── Accessories ──────────────────────────────────────────────────────────
     cupWarmerTarget: 60,            // "Cup warmer target: 60" — the restore point, as above
@@ -48,7 +47,6 @@ export const MACHINE_FALLBACKS = Object.freeze({
     hotWaterTargetTemperature: 75,   // "Hot water temperature: 75"
     hotWaterDuration: 60,            // "Hot water duration: 60"
     flushTimeout: 5,                 // "Flush duration: 5"
-    tankTemp: 40,                    // "Tank heater temperature: 40"
     fan: 50,
     refillKitSetting: 2,             // "Refill kit mode: 2" — Auto-Detect
     usb: true,                       // "USB power: on"

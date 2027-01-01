@@ -8,16 +8,17 @@ const ids = (query, options = available) => searchSettingControls(query, options
 test('search finds setting headings, synonyms, units and bespoke controls with exact targets', () => {
     for (const [query, id] of [
         ['brightness', 'display-screen-brightness'], ['milk', 'machine-steam-milk-target'],
-        ['night', 'accessories-usb-charger-night'], ['temperature', 'machine-steam-temp'],
+        ['temperature', 'machine-steam-temp'],
         ['scale', 'connection-scale-required'], ['font size', 'display-display-size-density'],
         ['°F', 'units-language-temperature-unit'], ['milliliters', 'machine-hot-water-volume'],
         ['mL/s', 'machine-steam-flow'], ['mm', 'machine-water-tank-unit'],
     ]) assert.ok(ids(query).includes(id), query);
     assert.equal(ids('brightness')[0], 'display-screen-brightness');
-    const result = searchSettingControls('morning time', available).find((hit) => hit.target === 'night-morning');
+    const de1 = { ...available, machineClass: 'de1' };
+    assert.ok(ids('night', de1).includes('accessories-usb-charger-night'));
+    const result = searchSettingControls('morning time', de1).find((hit) => hit.target === 'night-morning');
     assert.equal(result.leaf.id, 'accessories-usb-charger');
     assert.equal(result.primitive, false);
-    assert.ok(!ids('mm').includes('machine-water-tank-preheat'));
     const update = searchSettingControls('update all skins', available).find((hit) => hit.target === 'skins-update');
     assert.equal(update.heading, 'Update all skins');
     assert.ok(!searchSettingControls('check for updates', available).some((hit) => hit.target === 'skins-update'));
@@ -70,4 +71,14 @@ test('a page match names its category, a control match its category and page, a 
         assert.deepEqual(searchContextOf(hit), [hit.category.name], hit.node.id);
     }
     assert.deepEqual(searchContextOf(null), []);
+});
+
+test('a Bengle search offers no charger setting and no tank temperature', () => {
+    for (const query of ['usb power', 'battery saver', 'night', 'sleep time', 'morning time', 'preheat water tank']) {
+        for (const id of ids(query)) {
+            assert.ok(!/^(accessories-usb-charger-(power|mode|night)|machine-water-tank-(preheat|temp))$/.test(id), `${query}: ${id}`);
+        }
+        assert.ok(!searchSettingControls(query, available).some((hit) => hit.target?.startsWith('night-')), query);
+    }
+    assert.ok(ids('dim the screen').includes('accessories-usb-charger-dim'));
 });

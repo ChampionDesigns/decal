@@ -7,6 +7,8 @@ import {
 import { PURGE_PHASE, PURGE_STEPS, REFUSAL, OUTCOME } from '../src/lib/piston-purge.js';
 import { MACHINE_STATE, MACHINE_SUBSTATE as S } from '../src/data/machine-state.js';
 import { createStore } from '../src/stores/store.js';
+import { createMachineStateStore } from '../src/stores/machine-state-store.js';
+import { createStartRefusalWatch } from '../src/stores/start-refusal-watch.js';
 
 const status = (over = {}) => ({
     purgeRequired: true, cause: 'transport', causeCode: 1, stage: null, stageCode: 0,
@@ -323,6 +325,89 @@ describe('the request', () => {
         await store.start();
         await store.start();
         assert.equal(transport.calls.filter((c) => c.method === 'POST').length, 1);
+    });
+});
+
+describe('the reason of a refused purge', () => {
+    async function bench({ hangs = false } = {}) {
+        let refusal = { count: 4, requestedState: 0, reason: 0 };
+        const sent = [];
+        const clock = fakeLater();
+        const machine = machineFeed();
+        const transport = {
+            request: async (path, { method = 'GET' } = {}) => {
+                if (method !== 'GET') {
+                    sent.push(path.split('/').pop());
+                    return ok({ requestSent: true }, 202);
+                }
+                if (!path.endsWith('/start-refusal')) return ok(BENGLE);
+                return hangs ? new Promise(() => {}) : ok(refusal);
+            },
+        };
+        const refusals = createStartRefusalWatch({
+            transport, machine, later: (fn, ms) => { if (ms < 1000) setImmediate(fn); },
+        });
+        const read = refusals.read();
+        if (!hangs) await read;
+        const machineState = createMachineStateStore({ transport, refusals });
+        const store = createPistonPurgeStore({
+            transport, machine, refusals, later: clock.later,
+            requestIdle: async () => (await machineState.request(MACHINE_STATE.IDLE)).status === 'sent',
+        });
+        store.attach();
+        await store.load();
+        machine.show(MACHINE_STATE.IDLE);
+        return {
+            store, machine, sent,
+            refuse: (reason) => { refusal = { count: refusal.count + 1, requestedState: 23, reason }; },
+            settle: async () => { for (let i = 0; i < 10; i += 1) await tick(); },
+        };
+    }
+
+    test('a refused purge shows the reason of the machine', async () => {
+        for (const reason of [25, 777]) {
+            const { store, refuse, settle } = await bench();
+            const started = store.start();
+            refuse(reason);
+            await started;
+            await settle();
+            assert.equal(store.get().phase, PURGE_PHASE.REFUSED);
+            assert.equal(store.get().reason, reason);
+        }
+    });
+
+    test('a purge that is not refused waits for the machine', async () => {
+        const { store, settle } = await bench();
+        await store.start();
+        await settle();
+        assert.equal(store.get().phase, PURGE_PHASE.WAITING);
+        assert.equal(store.get().reason, null);
+    });
+
+    test('a refusal from before the press is not the reason of a purge that runs', async () => {
+        const { store, machine, refuse, settle } = await bench();
+        refuse(25);
+        await store.start();
+        machine.show(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_CHECK);
+        await settle();
+        assert.equal(store.get().phase, PURGE_PHASE.RUNNING);
+        assert.equal(store.get().reason, null);
+    });
+
+    test('a purge goes out when the read of the reason never answers', async () => {
+        const { store, sent } = await bench({ hangs: true });
+        await store.start();
+        assert.deepEqual(sent, ['pistonPurge']);
+        assert.equal(store.get().phase, PURGE_PHASE.WAITING);
+    });
+
+    test('no purge goes out after the idle of a Stop directly after the press', async () => {
+        const { store, sent, settle } = await bench();
+        const started = store.start();
+        await store.stop();
+        await started;
+        await settle();
+        assert.deepEqual(sent, ['pistonPurge', 'idle']);
     });
 });
 

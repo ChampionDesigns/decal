@@ -134,6 +134,7 @@ const LEVEL_WORDS = Object.freeze({
     [LEVEL.SERVICE]: 'The machine needs service.',
 });
 
+const PUMP_BUSY = 'The pump is busy. Wait a few seconds. Then press Start again.';
 const HEATS_NOW = 'The machine heats up. Wait until it is ready. Then press Start again.';
 const HEATS = 'The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.';
 const HEATS_EARLY = 'When the front switch is on, the machine heats up now. Some water and steam can come out of the steam wand. Put a jug under it.';
@@ -586,6 +587,7 @@ function notReadyWords(cause, reading) {
     if (isFrontSwitchOff(reading)) return frontSwitchWords();
     if (state === MACHINE_STATE.IDLE && substate === MACHINE_SUBSTATE.PREPARING_FOR_SHOT) return line(HEATS_NOW);
     if (state === MACHINE_STATE.IDLE && READY_SUBSTATES.has(substate)) return null;
+    if (cause === CAUSE.NOT_READY && state === MACHINE_STATE.BUSY) return line(PUMP_BUSY);
     return causeWords(cause);
 }
 

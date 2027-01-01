@@ -416,5 +416,17 @@
   "The group cleaning runs": "沖煮頭清潔正在進行",
   "The group needs a rinse": "沖煮頭需要漂洗",
   "Rinse needed": "需要漂洗",
-  "Open Group Cleaning": "開啟沖煮頭清潔"
+  "Open Group Cleaning": "開啟沖煮頭清潔",
+  "The pump is busy. Wait a few seconds. Then press Start again.": "泵浦忙碌中。請等待幾秒鐘。然後再次按「開始」。",
+  "The machine does not heat up.": "機器無法加熱。",
+  "Start a drink or wake the machine to try again.": "請開始製作飲品或喚醒機器以重試。",
+  "The profile did not reach the machine completely. Load the profile again.": "曲線未完整傳送到機器。請重新載入曲線。",
+  "A temperature sensor is faulty. Contact Decent support.": "溫度感測器故障。請聯絡 Decent 支援。",
+  "The profile did not reach the machine. The app sends it again.": "曲線未傳送到機器。應用程式會重新傳送。",
+  "This machine cannot use this profile.": "此機器無法使用此曲線。",
+  "Used only when no volume is set.": "僅在未設定容量時使用。",
+  "To set a charge limit, open the battery settings of the tablet.": "如需設定充電上限，請開啟平板電腦的電池設定。",
+  "When the machine warns about low water, and how the tank level is shown.": "機器何時提醒水量不足，以及如何顯示水箱水位。",
+  "The group is still cold. Wait until it is warm. Then try again.": "沖煮頭仍然是冷的。請等待其變熱。然後重試。",
+  "The app still sends the profile. Wait a moment. Then try again.": "應用程式仍在傳送曲線。請稍候。然後重試。"
 }

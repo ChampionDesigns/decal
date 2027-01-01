@@ -33,8 +33,8 @@ export const BESPOKE_SEARCH_FIELDS = Object.freeze([
     ['accessories-lighting', 'led-bank', 'Machine state', 'awake asleep sleeping lighting'],
     ['accessories-lighting', 'led-presets', 'Presets', 'colour color palette lighting'],
     ['accessories-lighting', 'led-power', 'Power', 'brightness lighting power'],
-    ['accessories-usb-charger', 'night-sleep', 'Sleep time', 'night bedtime'],
-    ['accessories-usb-charger', 'night-morning', 'Morning time', 'night wake'],
+    ['accessories-usb-charger', 'night-sleep', 'Sleep time', 'night bedtime', ['de1']],
+    ['accessories-usb-charger', 'night-morning', 'Morning time', 'night wake', ['de1']],
     ['calibration-load-cells', 'wizard', 'Load cell calibration', 'scale tare zero calibration'],
     ['display-skin', 'theme-bank', 'Theme', 'light dark appearance colour color'],
     ['display-screen-saver', 'saver-images', 'Images', 'screensaver photos pictures folder'],
@@ -51,7 +51,9 @@ export const BESPOKE_SEARCH_FIELDS = Object.freeze([
     ['help-talk-to-decent', 'support-message', 'Message', 'support text help'],
     ['help-send-feedback', 'feedback-type', 'What is this about?', 'feedback bug feature question'],
     ['help-send-feedback', 'feedback-description', 'Description', 'feedback report message'],
-].map(([leaf, target, heading, aliases]) => Object.freeze({ id: `search-${target}-${leaf}`, leaf, target, heading, aliases })));
+].map(([leaf, target, heading, aliases, machines]) => Object.freeze({
+    id: `search-${target}-${leaf}`, leaf, target, heading, aliases, machines,
+})));
 
 const text = (value) => String(value ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 const words = (value) => text(value).split(/\s+/).filter(Boolean);
@@ -90,7 +92,7 @@ export function searchSettingControls(query, {
                 if (!matches(terms, content, context)) continue;
                 results.push({ kind: NAV_KIND.ROW, node: row, category, leaf, heading: view.heading ?? row.heading, target: row.id, primitive: true, rank: matches(terms, `${row.heading} ${view.heading ?? ''} ${translate(view.heading ?? row.heading)}`, context) ? 0 : 1 });
             }
-            for (const field of fields.filter((entry) => entry.leaf === leaf.id && fieldVisible(entry))) {
+            for (const field of fields.filter((entry) => entry.leaf === leaf.id && rowShownOn(entry, machineClass) && fieldVisible(entry))) {
                 if (matches(terms, `${field.heading} ${translate(field.heading)} ${field.aliases}`, context)) {
                     results.push({ kind: NAV_KIND.ROW, node: field, category, leaf, heading: field.heading, target: field.target, primitive: false, rank: matches(terms, `${field.heading} ${translate(field.heading)}`, context) ? 0 : 1 });
                 }

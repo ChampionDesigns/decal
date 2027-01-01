@@ -304,6 +304,7 @@ export class SettingsScreen extends UiElement {
         return this.bespoke?.pistonPurge ?? this.boot?.pistonPurge ?? null;
     }
     #isCaptionless(leafId) {
+        if (leafId === 'accessories-usb-charger') return this.#machineClass === 'bengle';
         if (leafId !== 'maintenance-machine-descaling') return false;
         const shown = descalePage(this.#machineClass, this.#capability(GUIDED_DESCALE) === 'present');
         return shown === DESCALE_PAGE.GUIDED || shown === DESCALE_PAGE.UPDATE;

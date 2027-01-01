@@ -407,5 +407,17 @@
   "The connection to the machine is lost.": "انقطع الاتصال بالماكينة.",
   "The pressure was too high.": "كان الضغط مرتفعاً جداً.",
   "Try again": "حاول مرة أخرى",
-  "Stop": "إيقاف"
+  "Stop": "إيقاف",
+  "The pump is busy. Wait a few seconds. Then press Start again.": "المضخة مشغولة. انتظر بضع ثوانٍ. ثم اضغط على Start مرة أخرى.",
+  "The machine does not heat up.": "الماكينة لا تسخن.",
+  "Start a drink or wake the machine to try again.": "ابدأ مشروبًا أو أيقظ الماكينة للمحاولة مرة أخرى.",
+  "The profile did not reach the machine completely. Load the profile again.": "لم يصل البروفايل إلى الماكينة بالكامل. حمّل البروفايل مرة أخرى.",
+  "A temperature sensor is faulty. Contact Decent support.": "مستشعر الحرارة معطل. تواصل مع دعم Decent.",
+  "The profile did not reach the machine. The app sends it again.": "لم يصل البروفايل إلى الماكينة. سيرسله التطبيق مرة أخرى.",
+  "This machine cannot use this profile.": "لا يمكن لهذه الماكينة استخدام هذا البروفايل.",
+  "Used only when no volume is set.": "يُستخدم فقط عند عدم ضبط حجم.",
+  "To set a charge limit, open the battery settings of the tablet.": "لضبط حد للشحن، افتح إعدادات البطارية في الجهاز اللوحي.",
+  "When the machine warns about low water, and how the tank level is shown.": "متى تنبّه الماكينة إلى انخفاض الماء، وكيف يُعرض مستوى الخزان.",
+  "The group is still cold. Wait until it is warm. Then try again.": "ما زالت المجموعة باردة. انتظر حتى تسخن. ثم حاول مرة أخرى.",
+  "The app still sends the profile. Wait a moment. Then try again.": "ما زال التطبيق يرسل البروفايل. انتظر لحظة. ثم حاول مرة أخرى."
 }

@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/ar.json"
   ],
-  "sourceSha256": "5d784e24a2ae95b087ddb6d4c4770f5fe83b47b7260b54b9d05a8c0455beb3ed",
+  "sourceSha256": "90e19c96baaebe7e1c6a52f94bf855d3f763bfdd60ddf1e612ffd69ba7ed6e22",
   "strings": {
     "Actions": "الإجراءات",
     "Active skin": "الواجهة النشطة",
@@ -415,6 +415,18 @@
     "The group cleaning runs": "يجري تنظيف المجموعة",
     "The group needs a rinse": "المجموعة تحتاج إلى شطف",
     "Rinse needed": "الشطف مطلوب",
-    "Open Group Cleaning": "فتح تنظيف المجموعة"
+    "Open Group Cleaning": "فتح تنظيف المجموعة",
+    "The pump is busy. Wait a few seconds. Then press Start again.": "المضخة مشغولة. انتظر بضع ثوانٍ. ثم اضغط على Start مرة أخرى.",
+    "The machine does not heat up.": "الماكينة لا تسخن.",
+    "Start a drink or wake the machine to try again.": "ابدأ مشروبًا أو أيقظ الماكينة للمحاولة مرة أخرى.",
+    "The profile did not reach the machine completely. Load the profile again.": "لم يصل البروفايل إلى الماكينة بالكامل. حمّل البروفايل مرة أخرى.",
+    "A temperature sensor is faulty. Contact Decent support.": "مستشعر الحرارة معطل. تواصل مع دعم Decent.",
+    "The profile did not reach the machine. The app sends it again.": "لم يصل البروفايل إلى الماكينة. سيرسله التطبيق مرة أخرى.",
+    "This machine cannot use this profile.": "لا يمكن لهذه الماكينة استخدام هذا البروفايل.",
+    "Used only when no volume is set.": "يُستخدم فقط عند عدم ضبط حجم.",
+    "To set a charge limit, open the battery settings of the tablet.": "لضبط حد للشحن، افتح إعدادات البطارية في الجهاز اللوحي.",
+    "When the machine warns about low water, and how the tank level is shown.": "متى تنبّه الماكينة إلى انخفاض الماء، وكيف يُعرض مستوى الخزان.",
+    "The group is still cold. Wait until it is warm. Then try again.": "ما زالت المجموعة باردة. انتظر حتى تسخن. ثم حاول مرة أخرى.",
+    "The app still sends the profile. Wait a moment. Then try again.": "ما زال التطبيق يرسل البروفايل. انتظر لحظة. ثم حاول مرة أخرى."
   }
 }

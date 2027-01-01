@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { createGroupCleaningStore } from '../src/stores/group-cleaning-store.js';
 import { callRoute } from '../src/data/rea-routes.js';
+import { createStartRefusalWatch } from '../src/stores/start-refusal-watch.js';
 import { createStore } from '../src/stores/store.js';
 import { createCleaningMachine } from './fixtures/cleaning-machine.js';
 
@@ -10,7 +11,7 @@ const turn = () => new Promise((done) => setImmediate(done));
 const TAKE_OFF = 'Take the portafilter off';
 const PRESSURE = 'The portafilter can be under pressure. Do not force it.';
 
-function bench() {
+function bench({ readsReason = true } = {}) {
     const frame = (state) => ({
         status: state === null ? 'stale' : 'live', value: { state: state ?? 'idle', substate: 'idle' }, receivedAt: 1,
     });
@@ -18,18 +19,27 @@ function bench() {
     const machine = createCleaningMachine({ publish: (state) => feed.set(frame(state)) });
     let clock = 0;
     let timers = [];
+    const later = (fn, ms) => {
+        const timer = { fn, at: clock + ms };
+        timers.push(timer);
+        return () => { timers = timers.filter((t) => t !== timer); };
+    };
+    const transport = {
+        request: (path, options) => (!readsReason && path.endsWith('/start-refusal')
+            ? new Promise(() => {})
+            : machine.transport.request(path, options)),
+    };
+    const refusals = createStartRefusalWatch({ transport, machine: feed, later });
+    void refusals.read();
     const store = createGroupCleaningStore({
-        transport: machine.transport,
+        transport,
         machine: feed,
         supported: () => true,
         canFlush: () => true,
         requestState: machine.request,
+        refusals,
         now: () => clock,
-        later: (fn, ms) => {
-            const timer = { fn, at: clock + ms };
-            timers.push(timer);
-            return () => { timers = timers.filter((t) => t !== timer); };
-        },
+        later,
     });
     store.attach();
     const settle = async () => { for (let i = 0; i < 6; i += 1) await turn(); };
@@ -168,7 +178,7 @@ test('a start that the machine refuses stays on its screen and shows the reason'
     b.machine.refuse(25);
     await b.press('start');
     assert.equal(b.store.get().starting, true);
-    await b.pass(1000);
+    await b.pass(2000);
     assert.equal(b.name(), 'prepare');
     assert.equal(b.store.get().refused, 'Fill the water tank first.');
     assert.equal(b.store.get().starting, false);
@@ -184,7 +194,7 @@ test('an old refusal is not the reason of a new press', async () => {
     await b.press('clean');
     b.machine.refuse(25);
     await b.press('start');
-    await b.pass(1000);
+    await b.pass(2000);
     assert.equal(b.store.get().refused, 'Fill the water tank first.');
     b.machine.ignore();
     await b.press('start');
@@ -192,6 +202,33 @@ test('an old refusal is not the reason of a new press', async () => {
     assert.equal(b.name(), 'prepare');
     assert.equal(b.store.get().refused, 'The machine cannot do this now.');
 });
+
+test('a cleaning goes out when the read of the reason never answers', async () => {
+    const b = bench({ readsReason: false });
+    await b.open();
+    await b.press('clean');
+    await b.press('start');
+    assert.ok(b.machine.calls.some(([id]) => id === 'postMachineCleaningStart'));
+    await b.pass(1000);
+    assert.equal(b.name(), 'working');
+});
+
+for (const [run, start] of [['rinse', 'start'], ['clean', 'flush']]) {
+    test(`a refused ${start === 'flush' ? 'flush' : run} shows the reason`, async () => {
+        const b = bench();
+        await b.open();
+        await b.press(run);
+        if (start === 'flush') {
+            await b.press('start');
+            b.machine.end(1);
+            await b.pass(1000);
+        }
+        b.machine.refuse(25);
+        await b.press(start);
+        await b.pass(2000);
+        assert.equal(b.store.get().refused, 'Fill the water tank first.');
+    });
+}
 
 test('a start that the app cannot send shows that the machine cannot do this now', async () => {
     const b = bench();
