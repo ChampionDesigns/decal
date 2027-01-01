@@ -14,7 +14,7 @@ import { isDrinkRequestLocked } from 'src/screens/live-notices.js';
 import { dimStateFor, liveDim } from 'src/screens/live-dimming.js';
 import { machineClassFromServedSet, r2MachineLimits } from 'src/data/adapters-r.js';
 import {
-    isRunning, stateForKey, DEFAULT_PRESETS, MACHINE_KEYS, STOP_STATE,
+    isRunning, machineKeyGate, stateForKey, DEFAULT_PRESETS, MACHINE_KEYS, STOP_STATE,
     steamStopFrom, waterStopFrom, armValueFor,
 } from 'src/lib/live-targets.js';
 import { resolveBindings } from 'src/lib/key-bindings.js';
@@ -1123,7 +1123,8 @@ export class LiveWiring {
     #keyAllowed(state) {
         if (state === STOP_STATE) return true;
         if (this.host.modalOpen === true) return false;
-        if (state === MACHINE_STATE.SLEEPING && this.host.sleepLock) return false;
+        if (state === MACHINE_STATE.SLEEPING) return !this.host.sleepLock;
+        if (!machineKeyGate(this.host.machineState).actions) return false;
         return !isDrinkRequestLocked(state, this.host.pistonPurge, this.host.machineState, this.host.descaleLock ?? null);
     }
 

@@ -305,3 +305,18 @@ describe('a dialog owns the keyboard @ bench', () => {
             'a shot is running behind that dialog and the abort must not need it dismissed first');
     }));
 });
+
+describe('a key obeys the same gate as its button @ bench', () => {
+    test('E, W, S and F send nothing while a drink runs, and Stop and Sleep still go out',
+        () => staged(async (page) => {
+            const sent = await page.evalFn(async () => {
+                await window.__command.pushMachine('espresso', { pressure: 6 });
+                for (const key of ['e', 'w', 's', 'f']) await window.__command.typeKey(key);
+                const drinks = window.__command.commandsSeen();
+                await window.__command.typeKey('p');
+                await window.__command.typeKey(' ');
+                return { drinks, all: window.__command.commandsSeen() };
+            });
+            assert.deepEqual(sent, { drinks: [], all: ['sleeping', 'idle'] });
+        }));
+});
