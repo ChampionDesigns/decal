@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/ar.json"
   ],
-  "sourceSha256": "b770b6163ab135dd7eac965025d6720a05a69e8f85d557b7fd98a0b7b5e5f39a",
+  "sourceSha256": "f96bf9bc47f4bb6d932ae96eaf2b2fac34a98c74963c4d59e57a723cc42b031b",
   "strings": {
     "Actions": "الإجراءات",
     "Active skin": "الواجهة النشطة",
@@ -323,6 +323,17 @@
     "finer": "أدق",
     "Grind": "الطحنة",
     "Chart": "رسم بياني",
-    "Default": "ابتدائي"
+    "Default": "ابتدائي",
+    "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "لا يخرج ماء كافٍ. تأكد من أن خزان الماء ممتلئ ومدفوع إلى الداخل تماماً. تأكد من عدم وجود ما يسد أنبوب البخار.",
+    "The drink stops.": "يتوقف المشروب.",
+    "Take the water tank out, also when it is full. Empty it and rinse it.": "أخرج خزان الماء، حتى إن كان ممتلئاً. أفرغه واشطفه.",
+    "The old water can have acid in it. Do not add fresh water to it.": "قد يحتوي الماء القديم على حمض. لا تضف إليه ماءً نظيفاً.",
+    "Leave the water tank, the drip tray and the jug in place.": "اترك خزان الماء وصينية التقطير والإبريق في أماكنها.",
+    "The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.": "تقرأ الماكينة كمية كافية من الماء. اضغط فقط بعد وضع الماء النظيف ودفع خزان الماء إلى الداخل تماماً.",
+    "The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.": "تقرأ الماكينة كمية كافية من السائل. اضغط فقط بعد وضع خليط الحمض ودفع خزان الماء إلى الداخل تماماً.",
+    "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "تقرأ الماكينة كمية كافية من السائل. اضغط فقط بعد دفع خزان الماء إلى الداخل تماماً.",
+    "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "مستوى الماء منخفض. أفرغ خزان الماء. ثم املأه حتى الأعلى بماء نظيف.",
+    "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "المستوى منخفض. أفرغ الماء القديم أولاً. ثم اسكب خليط الحمض كله.",
+    "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "أخرجه وأفرغه. املأه بماء نظيف وادفعه إلى الداخل تماماً. انتظر 15 ثانية. إذا لم تتغير هذه الصفحة بعد ذلك، فاضغط Continue."
   }
 }

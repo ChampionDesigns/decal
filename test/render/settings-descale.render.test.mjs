@@ -2,6 +2,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
+import { LANGUAGE_CODES, HELD_BACK_LANGUAGES } from '../../src/lib/i18n.js';
 
 const MODULES = ['/test/fixtures/settings-shell-fixture.js'];
 const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>';
@@ -16,6 +17,8 @@ const OLD_WATER = 'The old water can have acid in it. Do not add fresh water to 
 const HEATS_UP = 'Warning: After you press Finish, the machine heats up. Hot water and steam can come out of the steam wand. '
     + 'Do not touch it.';
 const UPDATE = 'Update the app and the machine firmware first.';
+
+const TRANSLATED = [...LANGUAGE_CODES.filter((code) => code !== 'en'), ...HELD_BACK_LANGUAGES.map(({ code }) => code)];
 
 let browser;
 before(async () => { browser = await launch(); });
@@ -670,6 +673,63 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.deepEqual([reads.lines, reads.off], [[OLD_WATER, HEATS_UP], []]);
         });
 
+        const speak = async (language) => {
+            await page.evalFn(async (code) => {
+                const { translations, loadLanguage } = await import('src/lib/i18n.js');
+                translations.set(code, code === 'en' ? {} : await loadLanguage(code, { base: '/i18n/' }));
+                return true;
+            }, language);
+            await page.settle();
+        };
+        const inEachLanguage = async (name, check) => {
+            const english = check(await view());
+            try {
+                for (const language of TRANSLATED) {
+                    await speak(language);
+                    const words = check(await view());
+                    assert.equal(words.length, english.length);
+                    words.forEach((text, i) => assert.notEqual(text, english[i], `${name} in ${language}`));
+                    await fits(`${name}-${language}`);
+                }
+            } finally {
+                await speak('en');
+            }
+        };
+
+        test('each text about the water tank is translated, and its page fits in each language', async () => {
+            await toCooling();
+            await inEachLanguage('cooling', (v) => [v.lines.at(-1)]);
+            await machine('finishStep');
+            await on('acid-in');
+            await tankAt(1, 'The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.', 'tank-acid-1');
+            await inEachLanguage('tank-acid-1', (v) => [v.tank]);
+            await tankAt(5, 'The level is low. Empty the old water out first. Then pour in all of the acid mix.', 'tank-acid-5');
+            await inEachLanguage('tank-acid-5', (v) => [v.tank]);
+            await tankAt(1, 'The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.', 'tank-acid-1');
+            await press('acid-in');
+            await on('descaling');
+            await machine('finishStep');
+            await machine('finishStep');
+            await on('fresh-water');
+            await machine('set', { cause: 12 }, 'waterPathRinse');
+            await tankAt(1, WATER_READS, 'tank-fresh-1');
+            await until('the reason on the fresh water', (v) => v.lines.length === 2);
+            await inEachLanguage('tank-fresh-1', (v) => [v.tank, ...v.lines, v.steps[1]]);
+            await tankAt(5, CHANGE_WATER, 'tank-fresh-5');
+            await inEachLanguage('tank-fresh-5', (v) => [v.tank]);
+            await tankAt(1, WATER_READS, 'tank-fresh-1');
+            await press('fresh-in');
+            await on('rinsing');
+            await machine('tankOut');
+            await tankAt(1, LIQUID_READS, 'tank-check-1');
+            await inEachLanguage('tank-check-1', (v) => [v.tank]);
+            await press('water-back');
+            await on('rinsing');
+            await machine('finishStep');
+            await tankAt(1, WATER_READS, 'tank-final-1');
+            await inEachLanguage('tank-final-1', (v) => [v.tank, v.lines[0]]);
+        });
+
         test('the text of the water tank is in a live region and its number is not', async () => {
             await toFreshWater();
             await tankAt(1, WATER_READS, 'tank-fresh-1');
@@ -720,6 +780,12 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 confirm: 'Continue', cancel: 'Go back',
             });
             await questionFits(['question', 'detail', 'cancel', 'confirm'], [36, 30, 27, 27]);
+            for (const language of TRANSLATED) {
+                await speak(language);
+                assert.notEqual((await view()).ask.detail.slice(0, 15), 'Take it out and', language);
+                await questionFits(['question', 'detail', 'cancel', 'confirm'], [36, 30, 27, 27]);
+            }
+            await speak('en');
             await answerDialog('cancel');
             assert.equal(await sent(), 0);
             await press('not-seen');

@@ -325,5 +325,16 @@
   "finer": "更细",
   "Grind": "研磨度",
   "Chart": "图表",
-  "Default": "默认"
+  "Default": "默认",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "出水不足。请检查水箱是否已加满并完全推入。请检查蒸汽管是否堵塞。",
+  "The drink stops.": "饮品停止制作。",
+  "Take the water tank out, also when it is full. Empty it and rinse it.": "取出水箱，即使水箱是满的。将其倒空并冲洗干净。",
+  "The old water can have acid in it. Do not add fresh water to it.": "旧水中可能含有酸。不要往里面添加清水。",
+  "Leave the water tank, the drip tray and the jug in place.": "让水箱、滴水盘和水壶留在原位。",
+  "The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.": "机器检测到水量足够。请在加入清水并将水箱完全推入后再按。",
+  "The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.": "机器检测到液体足够。请在倒入酸液并将水箱完全推入后再按。",
+  "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "机器检测到液体足够。请在将水箱完全推入后再按。",
+  "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "水位低。请倒空水箱。然后加满清水。",
+  "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "液位低。请先倒掉旧水。然后倒入全部酸液。",
+  "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "取出水箱并倒空。加满清水并完全推入。等待 15 秒。如果此页面仍无变化，请按 Continue。"
 }

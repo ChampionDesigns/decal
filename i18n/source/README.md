@@ -37,7 +37,7 @@ not offer Arabic, and a saved or device Arabic starts in English. The text needs
 by a native speaker before it ships. `HELD_BACK_LANGUAGES` in `src/lib/i18n.js` lists it,
 and the fit tests still walk the app with its text.
 
-The translations come from a GPL translation sheet. `NOTICE` names the sheet, its
+Most translations come from a GPL translation sheet. `NOTICE` names the sheet, its
 repository, the commit and the licences.
 
 `scripts/import-translations.js` maps the sheet onto the keys in `strings.json`:
@@ -51,7 +51,7 @@ The import rules:
 * A sheet row matches a key by its English text. An exact match wins over a match that
   differs only in case.
 * When rows disagree, the value that most rows give wins. A tie is left out.
-* A key that the sheet does not have stays English. Nothing is machine-translated.
+* A key that the sheet does not have stays as it is. The importer translates nothing.
 * A translation must have the same `{name}` placeholders as its key.
 * A translation takes the casing of its key (capitals, or a capital first letter).
 * Unit symbols (`g`, `mL`, `mm`, `bar`, `mL/s`, `g/s`, `°C`, `°F`, `W`, `V`, `Hz`, `kPa`)
@@ -63,6 +63,11 @@ The import rules:
 The sheet columns `kr` and `no` become `ko` and `nb`. A device that asks for `de-CH`
 starts in German; Swiss German (`de-ch`) is a choice in the picker only. The importer
 does not read the sheet column `de-ch`: it makes `de-ch.json` from the `de` text.
+
+The texts about the water tank on the Machine Descaling page, and the line "The drink
+stops." on the live screen, are not in the sheet. They are machine translations, written
+direct into each `<lang>.json`, and no native speaker checked them. They name the button
+"Continue" in English, because that button has no translation. Change both together.
 
 ## Corrections
 

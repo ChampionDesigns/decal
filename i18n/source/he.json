@@ -323,5 +323,16 @@
   "finer": "דק יותר",
   "Grind": "טחינה",
   "Chart": "תרשים",
-  "Default": "ברירת מחדל"
+  "Default": "ברירת מחדל",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "לא יוצאים מספיק מים. ודאו שמיכל המים מלא ודחוף עד הסוף. ודאו ששום דבר לא חוסם את צינור הקיטור.",
+  "The drink stops.": "המשקה נעצר.",
+  "Take the water tank out, also when it is full. Empty it and rinse it.": "הוציאו את מיכל המים, גם אם הוא מלא. רוקנו ושטפו אותו.",
+  "The old water can have acid in it. Do not add fresh water to it.": "ייתכן שיש חומצה במים הישנים. אל תוסיפו להם מים נקיים.",
+  "Leave the water tank, the drip tray and the jug in place.": "השאירו את מיכל המים, את מגש הטפטוף ואת הקנקן במקומם.",
+  "The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.": "המכונה מזהה מספיק מים. לחצו רק אחרי שמילאתם מים נקיים ומיכל המים דחוף עד הסוף.",
+  "The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.": "המכונה מזהה מספיק נוזל. לחצו רק אחרי שמזגתם את תערובת החומצה ומיכל המים דחוף עד הסוף.",
+  "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "המכונה מזהה מספיק נוזל. לחצו רק כשמיכל המים דחוף עד הסוף.",
+  "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "מפלס המים נמוך. רוקנו את מיכל המים. לאחר מכן מלאו אותו עד למעלה במים נקיים.",
+  "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "המפלס נמוך. תחילה שפכו את המים הישנים. לאחר מכן מזגו את כל תערובת החומצה.",
+  "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "הוציאו ורוקנו אותו. מלאו אותו במים נקיים ודחפו אותו עד הסוף. המתינו 15 שניות. אם הדף עדיין לא משתנה, לחצו על Continue."
 }

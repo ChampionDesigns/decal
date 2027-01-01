@@ -321,5 +321,16 @@
   "finer": "더 곱게",
   "Grind": "분쇄도",
   "Chart": "그래프",
-  "Default": "기본값"
+  "Default": "기본값",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "물이 충분히 나오지 않습니다. 물탱크가 가득 차 있고 끝까지 밀어 넣어져 있는지 확인하세요. 스팀 완드가 막혀 있지 않은지 확인하세요.",
+  "The drink stops.": "음료 추출이 중지됩니다.",
+  "Take the water tank out, also when it is full. Empty it and rinse it.": "물탱크가 가득 차 있어도 꺼내세요. 물탱크를 비우고 헹구세요.",
+  "The old water can have acid in it. Do not add fresh water to it.": "기존 물에 산이 들어 있을 수 있습니다. 그 물에 깨끗한 물을 더 붓지 마세요.",
+  "Leave the water tank, the drip tray and the jug in place.": "물탱크, 드립 트레이, 피처를 그대로 두세요.",
+  "The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.": "물이 충분한 것으로 측정됩니다. 깨끗한 물을 채우고 물탱크를 끝까지 밀어 넣은 후에만 누르세요.",
+  "The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.": "액체가 충분한 것으로 측정됩니다. 산 혼합액을 붓고 물탱크를 끝까지 밀어 넣은 후에만 누르세요.",
+  "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "액체가 충분한 것으로 측정됩니다. 물탱크를 끝까지 밀어 넣은 후에만 누르세요.",
+  "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "수위가 낮습니다. 물탱크를 비우세요. 그런 다음 깨끗한 물을 끝까지 채우세요.",
+  "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "수위가 낮습니다. 먼저 기존 물을 버리세요. 그런 다음 산 혼합액을 모두 부으세요.",
+  "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "물탱크를 꺼내서 비우세요. 깨끗한 물을 채우고 끝까지 밀어 넣으세요. 15초 동안 기다리세요. 그래도 이 페이지가 바뀌지 않으면 Continue를 누르세요."
 }
