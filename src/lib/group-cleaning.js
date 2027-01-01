@@ -161,27 +161,31 @@ function prepareScreen(state) {
     });
 }
 
-function workingScreen({ status, left }) {
+function workingScreen({ status }) {
     const on = isCleaningOn(status);
     const stage = on ? status.stage : null;
-    const buttons = stage === STAGE.SAFE_END ? [] : [stopButton()];
+    const ends = stage === STAGE.SAFE_END;
+    const left = on && !ends ? status.secondsLeft : null;
+    const buttons = ends ? [] : [stopButton()];
     const alerts = ['Do not touch the portafilter.'];
     if (stage === STAGE.HEAT) {
         return screen(SCREEN.WORKING, {
             heading: 'The machine heats the water.', alerts, lines: ['This can take up to 10 minutes.'], buttons,
         });
     }
-    const words = stage === STAGE.SAFE_END ? 'The pressure goes down.' : BLOCK_WORDS[on ? status.block : null];
+    const words = ends ? 'The pressure goes down.' : BLOCK_WORDS[on ? status.block : null];
     return screen(SCREEN.WORKING, {
         heading: words ?? 'The machine cleans the group.',
-        time: on && left !== null ? formatCeilingDuration(left) : null,
+        time: left !== null ? formatCeilingDuration(left) : null,
         alerts,
         buttons,
     });
 }
 
+const canTakeOff = ({ status, machineState }) => status.safeToOpen && machineState !== MACHINE_STATE.FLUSH;
+
 function emptyScreen(state) {
-    const safe = state.status.safeToOpen;
+    const safe = canTakeOff(state);
     return screen(SCREEN.EMPTY, {
         heading: safe ? 'Take the portafilter off' : null,
         alerts: safe ? ['The basket is full of hot water with cleaner.'] : [],
@@ -204,7 +208,7 @@ function againScreen() {
 }
 
 function finishScreen(state) {
-    const safe = state.status.safeToOpen;
+    const safe = canTakeOff(state);
     return screen(SCREEN.FINISH, {
         heading: safe ? 'Take the portafilter off' : 'The group is clean.',
         alerts: safe ? ['The basket is full of hot water.'] : [],

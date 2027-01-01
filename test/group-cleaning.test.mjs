@@ -9,7 +9,7 @@ const REST = {
 const screenOf = (served, state = {}) => {
     const status = readCleaningStatus({ ...REST, ...served });
     return cleaningScreen({
-        status, left: status.secondsLeft, machineState: 'idle', view: null, run: null, lost: false, lostInRun: false,
+        status, machineState: 'idle', view: null, run: null, lost: false, lostInRun: false,
         canFlush: true, ...state,
     });
 };
@@ -31,18 +31,18 @@ describe('a run', () => {
         assert.equal(ids(soak), 'stop');
     });
 
-    for (const [name, served, heading, buttons] of [
+    for (const [name, served, heading, buttons, time = '1:00'] of [
         ['the spread', { stage: 2, block: 1 }, 'The cleaner goes into the group.', 'stop'],
         ['the soak', { stage: 4, block: 2 }, 'The cleaner soaks.', 'stop'],
         ['the flush', { stage: 3, block: 3 }, 'The machine flushes the group.', 'stop'],
         ['the rinse', { run: 2, stage: 5, block: 4 }, 'The machine rinses the group.', 'stop'],
-        ['the safe end', { stage: 6, block: 0 }, 'The pressure goes down.', ''],
+        ['the safe end', { stage: 6, block: 0 }, 'The pressure goes down.', '', null],
         ['a newer block', { stage: 3, block: 9 }, 'The machine cleans the group.', 'stop'],
     ]) {
         test(`${name} has its heading and its Stop`, () => {
             const shown = screenOf({ run: 1, secondsLeft: 60, ...served });
             assert.equal(shown.heading, heading);
-            assert.equal(shown.time, '1:00');
+            assert.equal(shown.time, time);
             assert.equal(ids(shown), buttons);
             assert.deepEqual(shown.alerts, ['Do not touch the portafilter.']);
         });
@@ -134,6 +134,13 @@ describe('the screens for the user', () => {
         assert.equal(ids(screenOf(good, { view: 'empty' })), 'flush next');
         assert.equal(ids(screenOf(good, { view: 'empty', canFlush: false })), 'next');
         assert.equal(ids(screenOf(good, { view: 'empty', machineState: 'flush' })), 'stop next');
+    });
+
+    test('the page does not say to take the portafilter off while the group flushes', () => {
+        for (const view of ['empty', 'finish']) {
+            const flush = screenOf({ run: 1, result: 1, safeToOpen: true }, { view, machineState: 'flush' });
+            assert.ok(!wordsOf(flush).some((words) => words?.startsWith('Take the portafilter off')), view);
+        }
     });
 
     test('the page says to take the portafilter off only while the machine says it is safe', () => {

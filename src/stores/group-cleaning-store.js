@@ -14,7 +14,6 @@ const COMMAND_SCREEN = Object.freeze({
 const EMPTY = Object.freeze({
     status: null,
     machineState: null,
-    left: null,
     view: null,
     run: null,
     starting: false,
@@ -47,9 +46,7 @@ export function createGroupCleaningStore({
     let round = 0;
     let start = null;
     let leftCleaning = false;
-    let endsAt = null;
     let cancelNext = null;
-    let cancelTick = null;
     let stopMachine = null;
 
     const patch = (next) => store.set({ ...store.get(), ...next });
@@ -72,19 +69,6 @@ export function createGroupCleaningStore({
         }
     }
 
-    function stopCount() {
-        cancelTick?.();
-        cancelTick = null;
-    }
-
-    function countOn() {
-        cancelTick = later(() => {
-            const left = Math.max(0, Math.ceil((endsAt - now()) / 1000));
-            patch({ left });
-            if (left > 0) countOn();
-        }, 1000);
-    }
-
     async function refusals() {
         const result = await ask('getMachineStartRefusal');
         return result.ok && Number.isInteger(result.data?.count) ? result.data : null;
@@ -105,26 +89,19 @@ export function createGroupCleaningStore({
         const result = await ask('getMachineCleaning');
         if (mine !== epoch) return;
         const status = result.ok ? readCleaningStatus(result.data) : null;
-        stopCount();
         if (!status) {
             patch({ lost: true, lostInRun: store.get().lostInRun || isWorking(store.get()) });
             return;
         }
         const { machineState, view, lostInRun } = store.get();
         const works = isWorking({ status, machineState });
-        const left = isCleaningOn(status) ? status.secondsLeft : null;
         patch({
             status,
-            left,
             lost: false,
             answered: true,
             lostInRun: lostInRun && !works && !status.safeToOpen,
             view: works ? null : view ?? userScreenOf(status),
         });
-        if (left && pages > 0) {
-            endsAt = now() + left * 1000;
-            countOn();
-        }
         if (start && start.at !== null) await judgeStart();
     }
 
@@ -226,7 +203,6 @@ export function createGroupCleaningStore({
                 start = null;
                 cancelNext?.();
                 cancelNext = null;
-                stopCount();
                 patch({ starting: false, refused: null });
             };
         },
@@ -235,7 +211,6 @@ export function createGroupCleaningStore({
             epoch += 1;
             start = null;
             leftCleaning = false;
-            stopCount();
             store.set({ ...EMPTY, machineState: store.get().machineState });
         },
     };

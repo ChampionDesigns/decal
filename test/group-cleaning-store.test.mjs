@@ -132,17 +132,17 @@ test('a full cleaning goes from Choose to Done', async () => {
     assert.deepEqual(b.machine.calls.filter(([, body]) => body).map(([, body]) => body.run), ['clean', 'rinse']);
 });
 
-test('the time left counts on while an answer is late, and the answer corrects it', async () => {
+test('the time left is the time of the last answer', async () => {
     const b = bench();
     await inRun(b);
-    assert.equal(b.store.get().left, 184);
+    assert.equal(b.store.screen().time, '3:04');
     const answer = b.machine.hold();
     await b.pass(4000);
-    assert.equal(b.store.get().left, 180);
+    assert.equal(b.store.screen().time, '3:04');
     b.machine.serve({ secondsLeft: 178 });
     answer();
     await b.settle();
-    assert.equal(b.store.get().left, 178);
+    assert.equal(b.store.screen().time, '2:58');
 });
 
 test('a Stop in the soak shows the safe end, and then that the user stopped it', async () => {
