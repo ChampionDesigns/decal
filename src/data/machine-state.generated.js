@@ -2,7 +2,7 @@
 //
 //   generator: scripts/generate-machine-state.js
 //   source:    lib/src/models/device/machine.dart (ReaPrime)
-//   commit:    2bdfbf62553c5a6319136a45da4192ac37601d25
+//   commit:    00e0a43dc0afad8d29ce1e41b4594fe4c81ebcf6
 //   sha256:    5a9dc7e2c432d980826065321598b1af17448f7b21ab8fe834c52f32ace2f2bd
 //
 // Regenerate with `node scripts/generate-machine-state.js`; `--check` fails on a stale
@@ -207,6 +207,6 @@ export const MACHINE_SUBSTATE = Object.freeze({
 /** Provenance, asserted by the freshness test rather than trusted. */
 export const MACHINE_STATE_SOURCE = Object.freeze({
     file: 'lib/src/models/device/machine.dart',
-    commit: '2bdfbf62553c5a6319136a45da4192ac37601d25',
+    commit: '00e0a43dc0afad8d29ce1e41b4594fe4c81ebcf6',
     sha256: '5a9dc7e2c432d980826065321598b1af17448f7b21ab8fe834c52f32ace2f2bd',
 });

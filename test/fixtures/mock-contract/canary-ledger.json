@@ -1,6 +1,6 @@
 {
  "$schema": "The empty ledger the fixture-dir canaries run against, so each canary fires its own rule and nothing else. The real ledger's entries name the real fixtures, which are not in these directories.",
- "pinnedCommit": "2bdfbf62553c5a6319136a45da4192ac37601d25",
+ "pinnedCommit": "00e0a43dc0afad8d29ce1e41b4594fe4c81ebcf6",
  "nonJson": [],
  "unadopted": [],
  "findings": []

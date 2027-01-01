@@ -30,6 +30,7 @@ export const LEAF_DESCRIPTION = Object.freeze({
 
     // ── Maintenance ──────────────────────────────────────────────────────────
     'maintenance-machine-descaling': 'Run descaling solution through the machine to clear scale.',
+    'maintenance-group-cleaning': 'Clean the group and the shower screen with a blind basket.',
     'maintenance-transport-mode': 'Push the water out of the machine before it is moved or stored.',
     'maintenance-piston-purge': 'Clear the air from the pump after transport or service.',
 

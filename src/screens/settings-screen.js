@@ -44,6 +44,7 @@ import { DEFAULT_ROUTE_ID as HOME_ROUTE, ROUTES, routeIdFromHash } from 'src/lib
 import { settingsModelFor, settingsBespokeFor } from 'src/screens/settings-model.js';
 import { COMMIT_REFUSAL } from 'src/stores/settings-leaf-model.js';
 import { DESCALE_PAGE, GUIDED_DESCALE, descalePage } from 'src/lib/descale.js';
+import { GROUP_CLEANING } from 'src/lib/group-cleaning.js';
 import { DENSITY_ROW, LEAF_KIND, leafKind } from 'src/lib/settings-leaves.js';
 import { searchSettingControls } from 'src/lib/settings-search.js';
 import { highlightSettingsTarget } from 'src/screens/settings-search-focus.js';
@@ -311,6 +312,8 @@ export class SettingsScreen extends UiElement {
         const answer = this.boot?.capabilities?.capability?.(name) ?? this.bespoke?.capability?.(name) ?? 'unknown';
         if (name === 'pistonPurge' && answer === 'unknown'
             && this.#pistonPurge?.get?.()?.supported === true) return 'present';
+        if (name === GROUP_CLEANING && answer === 'unknown'
+            && (this.bespoke?.groupCleaning ?? this.boot?.groupCleaning)?.get?.()?.answered === true) return 'present';
         return answer;
     };
     #watchNavigation() {

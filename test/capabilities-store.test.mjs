@@ -116,6 +116,13 @@ describe('a served answer', () => {
         assert.deepEqual([...store.unknownEntries()], []);
     });
 
+    test('groupCleaning is known and is not reported as unknown', async () => {
+        const { store } = storeWith(ok({ capabilities: [...SEVEN, 'groupCleaning'] }));
+        await store.load();
+        assert.equal(store.capability('groupCleaning'), CAPABILITY.PRESENT);
+        assert.deepEqual([...store.unknownEntries()], []);
+    });
+
     test('a Bengle without pistonPurge, and a DE1, have it absent', async () => {
         for (const served of [SEVEN, []]) {
             const { store } = storeWith(ok({ capabilities: served }));

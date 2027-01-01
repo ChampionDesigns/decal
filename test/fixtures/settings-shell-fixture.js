@@ -118,6 +118,8 @@ const [
 const { createPistonPurgeStore, RESULT_WINDOW_MS } = await import('../../src/stores/piston-purge-store.js');
 const { createDescaleStore } = await import('../../src/stores/descale-store.js');
 const { createDescaleMachine } = await import('./descale-machine.js');
+const { createGroupCleaningStore } = await import('../../src/stores/group-cleaning-store.js');
+const { createCleaningMachine } = await import('./cleaning-machine.js');
 const { createStore } = await import('../../src/stores/store.js');
 
 /** What the machine says its settings are. A recording, not a guess: the nine keys
@@ -217,6 +219,17 @@ const descaleMachine = createDescaleMachine({
         if (!descale) return;
         SERVER.machineFrame = state;
         SERVER.machineSubstate = substate;
+        publishMachineFeed();
+    },
+});
+
+let groupCleaning = null;
+let canFlush = true;
+const cleaningMachine = createCleaningMachine({
+    publish: (state) => {
+        if (!groupCleaning) return;
+        SERVER.machineFrame = state;
+        SERVER.machineSubstate = 'idle';
         publishMachineFeed();
     },
 });
@@ -462,6 +475,25 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         },
     });
     descale.attach();
+    groupCleaning = createGroupCleaningStore({
+        transport,
+        machine: {
+            get: () => machineFeedState(),
+            subscribe: (listener) => {
+                machineFeedListeners.add(listener);
+                return () => machineFeedListeners.delete(listener);
+            },
+        },
+        supported: () => capabilities.offers('groupCleaning'),
+        canFlush: () => canFlush,
+        requestState: cleaningMachine.request,
+        now: () => performance.now() * DESCALE_SPEED,
+        later: (fn, ms) => {
+            const id = setTimeout(fn, ms / DESCALE_SPEED);
+            return () => clearTimeout(id);
+        },
+    });
+    groupCleaning.attach();
     const app = createAppSettingsStore({ transport });
     /* THE DE1 CLIENT, for the reset leaf alone. The two DE1 documents themselves are
      * still scripted below — this fixture has always answered them by hand — so what
@@ -526,6 +558,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
         machineState,
         pistonPurge,
         descale,
+        groupCleaning,
         app,
         cupWarmer,
         de1Settings,
@@ -1247,6 +1280,7 @@ function createFixtureTransport() {
                 if (answer) return fail(answer.status, answer.body ?? null);
                 return fail(503, { outcome: 'failed', error: 'the fixture was told to refuse this' });
             }
+            if (cleaningMachine.serves(method, path)) return cleaningMachine.transport.request(path, { method, body });
             switch (key) {
                 case 'GET /machine/info':
                     return ok({ ...SERVER.machineInfo });
@@ -2113,6 +2147,16 @@ const api = {
     descaleWater(currentLevel, refillLevel = 17, unit = 'mm') {
         descaleTankUnit = unit;
         descaleWater.set({ status: FEED_STATUS.LIVE, receivedAt: 1, value: { ok: true, currentLevel, refillLevel } });
+        return true;
+    },
+
+    cleaning(name, ...args) {
+        cleaningMachine[name](...args);
+        return true;
+    },
+
+    cleaningFlush(value) {
+        canFlush = value;
         return true;
     },
 

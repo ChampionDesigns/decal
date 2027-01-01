@@ -48,7 +48,7 @@ import { connectionSurface } from 'src/lib/connection-surface.js';
 import 'src/screens/live-refusal.js';
 import {
     NOTICE, MACHINE_NOTICE_WORDS, DRINK_LOCK_WORDS, isFrontSwitchOff, isMachineError, isOutOfWater,
-    isPistonPurgeNeeded, machineErrorBanner, drinkLock, noticeFor,
+    groupCleaningNotice, isPistonPurgeNeeded, machineErrorBanner, drinkLock, noticeFor,
 } from 'src/screens/live-notices.js';
 import { DEFAULT_CHANNELS } from 'src/components/ui-chart-card.js';
 import 'src/components/ui-stat-tile.js';
@@ -281,6 +281,8 @@ export class LiveScreen extends UiElement {
          */
         weather: { attribute: false },
         pistonPurge: { attribute: false },
+        groupCleaning: { attribute: false },
+        cleaningStatus: { attribute: false },
         guidedDescale: { attribute: false },
         descaleTankCheck: { attribute: false },
         _ratingOpen: { state: true },
@@ -851,6 +853,8 @@ export class LiveScreen extends UiElement {
         this.readings = null;
         this.weather = null;
         this.pistonPurge = null;
+        this.groupCleaning = false;
+        this.cleaningStatus = null;
         this.guidedDescale = false;
         this.descaleTankCheck = false;
         this._ratingOpen = false;
@@ -1057,8 +1061,10 @@ export class LiveScreen extends UiElement {
         if (isOutOfWater(reading)) return NOTICE.OUT_OF_WATER;
         if (isDescalePending(this.guidedDescale, reading)) return NOTICE.DESCALE_PENDING;
         if (!reading.stale && isDescaleState(this.guidedDescale, reading.state)) return NOTICE.DESCALE_RUNNING;
+        const cleaning = groupCleaningNotice(this.groupCleaning, reading, this.cleaningStatus);
+        if (cleaning === NOTICE.CLEANING_RUNNING) return cleaning;
         if (!reading.stale && isPistonPurgeNeeded(this.pistonPurge, reading.state)) return NOTICE.PURGE_NEEDED;
-        return null;
+        return cleaning;
     }
 
     get #steaming() { return this.chartMode === CHART_MODE.STEAM; }
@@ -1776,6 +1782,9 @@ export class LiveScreen extends UiElement {
                 : nothing}${notice === NOTICE.PURGE_NEEDED
                 ? html`<ui-button id="purge-open" slot="actions" @click=${() => this.#openSettings('maintenance-piston-purge')}
                     >${t('Open Piston Purge')}</ui-button>`
+                : nothing}${notice === NOTICE.CLEANING_RUNNING || notice === NOTICE.RINSE_NEEDED
+                ? html`<ui-button id="cleaning-open" slot="actions" @click=${() => this.#openSettings('maintenance-group-cleaning')}
+                    >${t('Open Group Cleaning')}</ui-button>`
                 : nothing}</ui-alert-banner>`;
     }
 

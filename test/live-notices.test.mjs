@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+    groupCleaningNotice,
     NOTICE, NOTICE_ORDER, MACHINE_NOTICE_WORDS,
     isFrontSwitchOff, isOutOfWater, isPistonPurgeNeeded, drinkLock, DRINK_LOCK_WORDS, noticeFor,
     isDrinkRequestLocked, isMachineError, machineErrorBanner,
@@ -111,7 +112,8 @@ describe('the notice order', () => {
         assert.deepEqual(NOTICE_ORDER.map((row) => row.notice), [
             NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.REFUSAL,
             NOTICE.COMMAND, NOTICE.TARE, NOTICE.DESCALE_PENDING,
-            NOTICE.DESCALE_RUNNING, NOTICE.PURGE_NEEDED, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
+            NOTICE.DESCALE_RUNNING, NOTICE.CLEANING_RUNNING, NOTICE.PURGE_NEEDED, NOTICE.RINSE_NEEDED,
+            NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
         ]);
     });
 
@@ -468,5 +470,23 @@ describe('the machine error banner on each machine', () => {
             assert.deepEqual(machineErrorBanner(substate, 'de1'), machineErrorBanner(substate, 'bengle'),
                 String(substate));
         }
+    });
+});
+
+describe('the group cleaning', () => {
+    const at = (state, stale = false) => ({ state, substate: 'idle', stale });
+    const dirty = { stage: 0, rinseNecessary: true };
+
+    test('a run has its message, and cleaner in the group has one at rest', () => {
+        assert.equal(groupCleaningNotice(true, at('cleaning'), null), NOTICE.CLEANING_RUNNING);
+        assert.equal(groupCleaningNotice(true, at('idle'), dirty), NOTICE.RINSE_NEEDED);
+        assert.equal(groupCleaningNotice(true, at('espresso'), dirty), null);
+        assert.equal(groupCleaningNotice(true, at('idle'), { stage: 0, rinseNecessary: false }), null);
+        assert.equal(groupCleaningNotice(true, at('idle'), null), null);
+    });
+
+    test('a machine without the capability has no message', () => {
+        assert.equal(groupCleaningNotice(false, at('cleaning'), dirty), null);
+        assert.equal(groupCleaningNotice(false, at('idle'), dirty), null);
     });
 });

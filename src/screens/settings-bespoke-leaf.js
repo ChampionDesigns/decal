@@ -87,6 +87,7 @@ import { WAKE_PROFILE_KEY } from 'src/stores/wake-profile-store.js';
 import { LIBRARY_STATUS } from 'src/stores/profile-library-store.js';
 import { DESCALE_PAGE, GUIDED_DESCALE, descalePage } from 'src/lib/descale.js';
 import 'src/screens/settings-descale-page.js';
+import 'src/screens/settings-group-cleaning-page.js';
 import { DESCALE_STEAM_MAX_C } from 'src/lib/descale-gate.js';
 import { COOLDOWN, createSteamCooldown } from 'src/lib/descale-steam-cooldown.js';
 import { DEFAULT_TEMP_UNIT, TEMP_UNIT_KEY, formatTemperature, normaliseUnit } from 'src/lib/temperature.js';
@@ -1581,6 +1582,7 @@ export class SettingsBespokeLeaf extends UiElement {
             case 'maintenance-machine-descaling': return this.#descalePage();
             case 'maintenance-transport-mode': return this.#transportMode();
             case 'maintenance-piston-purge': return this.#pistonPurge();
+            case 'maintenance-group-cleaning': return this.#groupCleaning();
             case 'extensions-plugins': return this.#plugins();
             case 'extensions-visualizer': return this.#visualizer();
             case 'help-talk-to-decent': return this.#decentAccount();
@@ -3085,6 +3087,7 @@ export class SettingsBespokeLeaf extends UiElement {
         const state = this.deps?.firmware?.get?.() ?? null;
         const catalog = state?.catalog ?? null;
         const flash = state?.flash ?? null;
+        const cleans = this._machineState === MACHINE_STATE.CLEANING;
         const busy = flash && flash.state !== 'idle' && flash.state !== 'done'
             && flash.state !== 'error' && flash.state !== 'refused';
 
@@ -3163,7 +3166,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     ? html`<ui-button
                         id="firmware-latest"
                         variant="primary"
-                        ?disabled=${busy}
+                        ?disabled=${busy || cleans}
                         @click=${() => { this._flashPending = { kind: 'latest' }; }}
                         >${targetName === null
                             ? t('Update to latest')
@@ -3174,7 +3177,7 @@ export class SettingsBespokeLeaf extends UiElement {
                 <ui-file-button
                     id="firmware-file"
                     accept=".bin,.dat,application/octet-stream"
-                    ?disabled=${busy}
+                    ?disabled=${busy || cleans}
                     label=${t('Update from a file')}
                     @file-pick=${this.#onFirmwareFile}
                     >${t('Update from a file')}</ui-file-button
@@ -3317,6 +3320,11 @@ export class SettingsBespokeLeaf extends UiElement {
                 return html`<p id="descale-unanswered" class="ui-body prose"
                     >${t('The machine has not answered yet.')}</p>`;
         }
+    }
+
+    #groupCleaning() {
+        return html`<settings-group-cleaning-page id="group-cleaning-page"
+            .store=${this.deps?.groupCleaning ?? null}></settings-group-cleaning-page>`;
     }
 
     #descaling() {

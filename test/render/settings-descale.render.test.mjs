@@ -10,7 +10,7 @@ const LEAF = 'maintenance-machine-descaling';
 const GUIDED = ['scaleCalibration', 'guidedDescale'];
 const EVERY_PASS = 15;
 const NO_REFERENCE = { flowReference: null, offers: EVERY_PASS };
-const TWO_PROGRAMS = { mode: 2, modeAfterCheck: true, offers: 2 };
+const TWO_OFFERS = { offers: 2 };
 const HEATS = 'The machine now heats up. Some water and steam can come out of the steam wand. Keep the jug under it.';
 const HEATS_EARLY = 'When the front switch is on, the machine heats up now. Some water and steam can come out of the steam wand. Put a jug under it.';
 const OLD_WATER = 'The old water can have acid in it. Do not add fresh water to it.';
@@ -309,7 +309,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
         });
 
         test('a firmware with two programs shows the same screens', async () => {
-            await toDescaling(TWO_PROGRAMS);
+            await toDescaling(TWO_OFFERS);
             assert.equal((await view()).lines[0], 'About 25 min.');
             await machine('finishStep');
             assert.equal((await on('pass-offer')).heading, 'Some limescale is left');

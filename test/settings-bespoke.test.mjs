@@ -1239,13 +1239,13 @@ describe('plugin-pages: the destination lives where a screen AND a store can bot
     });
 });
 
-describe('bespoke-leaves-nine: TWENTY-TWO, named, and each one a leaf the tree has', () => {
+describe('bespoke-leaves-nine: TWENTY-THREE, named, and each one a leaf the tree has', () => {
     const BESPOKE_IDS = Object.keys(BESPOKE_LEAVES);
     const LEAF = SOURCE['src/screens/settings-bespoke-leaf.js'];
     const LEAF_CODE = CODE['src/screens/settings-bespoke-leaf.js'];
 
-    test('the registry declares TWENTY-TWO bespoke leaves', () => {
-        assert.equal(BESPOKE_IDS.length, 22);
+    test('the registry declares TWENTY-THREE bespoke leaves', () => {
+        assert.equal(BESPOKE_IDS.length, 23);
         const known = new Set(allLeaves().map((leaf) => leaf.id));
         for (const id of BESPOKE_IDS) {
             assert.ok(known.has(id), `${id} is not a leaf settings-nav.js has`);
@@ -1253,7 +1253,7 @@ describe('bespoke-leaves-nine: TWENTY-TWO, named, and each one a leaf the tree h
         }
     });
 
-    test('every one of the twenty-two has a section, and nothing else does', () => {
+    test('every one of the twenty-three has a section, and nothing else does', () => {
         for (const id of BESPOKE_IDS) {
             assert.match(LEAF_CODE, new RegExp(`case '${id}':`), `${id} has no section`);
         }
