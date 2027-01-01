@@ -1759,6 +1759,7 @@ export class LiveScreen extends UiElement {
                 && typeof refusal.kind === 'string',
             command: this.#wiring.machineCommand,
             tare: this.#wiring.tareOutcome,
+            profileUpload: this.#wiring.profileUpload,
         });
     }
 
@@ -1814,6 +1815,11 @@ export class LiveScreen extends UiElement {
         if (notice !== NOTICE.PURGE_NEEDED) return nothing;
         const cause = causeLabel(this.pistonPurge?.status?.cause);
         return cause ? html`<span id="machine-cause">${this.#i18n.t(cause)} </span>` : nothing;
+    }
+
+    #renderProfileUpload() {
+        const words = this.#wiring.profileUpload;
+        return words ? html`<p id="profile-upload" class="command-note" role="status">${words}</p>` : nothing;
     }
 
     #renderCommand() {
@@ -1940,6 +1946,7 @@ export class LiveScreen extends UiElement {
                     slot="chart"
                     legend-gutter
                     ?activate=${!this.#steaming}
+                    ?leave-space=${this.#running}
                     label=${this.#steaming ? t('Steam chart') : t('Shot chart')}
                     activate-label=${this.#steaming ? nothing : t('Open the shot charts')}
                     .channelKeys=${this.#steaming ? this.#steamSpecs : DEFAULT_CHANNELS}
@@ -1981,6 +1988,7 @@ export class LiveScreen extends UiElement {
                             .refusal=${this.#wiring.refusal}></live-refusal>
                         <div class=${showing === NOTICE.COMMAND ? '' : 'hushed'}>${this.#renderCommand()}</div>
                         <div class=${showing === NOTICE.TARE ? '' : 'hushed'}>${this.#renderTare()}</div>
+                        <div class=${showing === NOTICE.PROFILE_UPLOAD ? '' : 'hushed'}>${this.#renderProfileUpload()}</div>
                     </div>
                 </div>` : nothing}
                 <div class="gauges">

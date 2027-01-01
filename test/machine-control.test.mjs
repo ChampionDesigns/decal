@@ -69,6 +69,14 @@ describe('one half of the strip at a time, and it is Slate\'s rule', () => {
         }
     });
 
+    test('while the machine boots nothing starts and nothing is there to stop', () => {
+        assert.deepEqual({ ...machineKeyGate(MACHINE_STATE.BOOTING) }, { actions: false, stop: false });
+    });
+
+    test('the error state leaves the start buttons on', () => {
+        assert.equal(machineKeyGate(MACHINE_STATE.ERROR).actions, true);
+    });
+
     test('a state nobody is running is at rest — sleeping, heating, unknown', () => {
         for (const state of [MACHINE_STATE.SLEEPING, '', null, 'somethingNew']) {
             assert.equal(machineKeyGate(state).actions, true, `at ${String(state)}`);

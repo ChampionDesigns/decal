@@ -143,7 +143,7 @@ export function stateForKey(key, bindings = DEFAULT_KEY_BINDINGS) {
 
 export function machineKeyGate(machineState) {
     const running = isRunning(machineState);
-    return Object.freeze({ actions: !running, stop: running });
+    return Object.freeze({ actions: !running && machineState !== MACHINE_STATE.BOOTING, stop: running });
 }
 
 /* ═══════════════════════════════════════════════════════ the stop-mode toggles */

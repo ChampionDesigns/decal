@@ -635,14 +635,22 @@ describe('refusals', () => {
     });
     test('a refused start names the pump only while the pump is not ready', () => {
         for (const [machineState, substate] of [
-            ['busy', 'pumpZeroing'], ['busy', 'errorPumpNeedsCalibration'], ['idle', 'errorPumpZero'],
-            ['idle', 'errorTooHotForDescale'],
+            ['idle', 'errorPumpZero'], ['idle', 'errorTooHotForDescale'],
         ]) {
             assert.equal(screenOf({ cause: 7 }, { machineState, substate }).cause?.key, CAUSE_WORDS[7], `${machineState} ${substate}`);
         }
         for (const substate of ['idle', 'pumpPurgeNeeded']) {
             assert.equal(screenOf({ cause: 7 }, { substate }).cause, null, substate);
         }
+    });
+    test('a start that the busy pump refuses says to wait and to press Start again', () => {
+        for (const substate of ['idle', 'pumpZeroing']) {
+            assert.deepEqual(keys([screenOf({ cause: 7 }, { machineState: 'busy', substate }).cause]),
+                ['The pump is busy. Wait a few seconds. Then press Start again.'], substate);
+        }
+    });
+    test('a start that a broken heater sensor refuses names the sensor and not the front switch', () => {
+        assert.deepEqual(keys([screenOf({ cause: 23 }).cause]), ['A temperature sensor does not work.']);
     });
     test('the lost connection keeps the screen and its buttons', () => {
         const over = { step: 6, prompt: 4, promptNumber: 3, acidFlag: true };

@@ -326,6 +326,46 @@ describe('the request', () => {
     });
 });
 
+describe('the reason of a refused purge', () => {
+    async function refused(reason) {
+        let count = 0;
+        const clock = fakeLater();
+        const machine = machineFeed();
+        const store = createPistonPurgeStore({
+            transport: {
+                request: async (path, { method = 'GET' } = {}) => {
+                    if (method === 'POST') {
+                        if (reason !== null) count += 1;
+                        return ok({ requestSent: true }, 202);
+                    }
+                    return path.endsWith('/start-refusal') ? ok({ count, requestedState: 24, reason: reason ?? 0 }) : ok(BENGLE);
+                },
+            },
+            machine, later: clock.later, requestIdle: async () => true,
+        });
+        store.attach();
+        await store.load();
+        machine.show(MACHINE_STATE.IDLE);
+        await store.start();
+        for (let i = 0; i < 5; i += 1) await tick();
+        return store.get();
+    }
+
+    test('a refused purge ends at once with the reason of the machine', async () => {
+        for (const reason of [25, 777]) {
+            const got = await refused(reason);
+            assert.equal(got.phase, PURGE_PHASE.REFUSED);
+            assert.equal(got.reason, reason);
+        }
+    });
+
+    test('a purge that is not refused waits for the machine', async () => {
+        const got = await refused(null);
+        assert.equal(got.phase, PURGE_PHASE.WAITING);
+        assert.equal(got.reason, null);
+    });
+});
+
 describe('progress, stop and the result', () => {
     const ORDER = [S.PISTON_PURGE_CHECK, S.PISTON_PURGE_OPEN, S.PISTON_PURGE_FILL, S.PISTON_PURGE_FAST,
         S.PISTON_PURGE_BOTTOM, S.PISTON_PURGE_RETRACT_M1, S.PISTON_PURGE_WALK_M1, S.PISTON_PURGE_SEAT_M1,

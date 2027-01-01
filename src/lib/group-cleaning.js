@@ -42,18 +42,6 @@ const RESULT_WORDS = Object.freeze({
     9: 'The drain opened late.',
 });
 
-const REFUSAL_WORDS = Object.freeze({
-    21: 'The pump is not ready. Wait a moment, then try again.',
-    25: 'Fill the water tank first.',
-    27: 'A descale is not finished. Finish it first.',
-    101: 'A firmware update runs. Wait until it ends.',
-    102: 'The machine still works. Wait until it stops.',
-    217: 'The machine has no mains power.',
-    218: 'The pump needs service.',
-    219: 'The pump needs service.',
-    220: 'The front switch is off. Turn it on.',
-});
-
 const RINSE_FIRST = 'Cleaner can still be in the group. Rinse the group before the next drink.';
 const TAKE_OFF = 'Take the portafilter off slowly, over the drip tray.';
 const EMPTY_TRAY = 'Empty the drip tray and put it back.';
@@ -61,8 +49,6 @@ const EMPTY_TANK = 'Empty the water tank and rinse it.';
 const EMPTY_BASKET = 'Put the empty blind basket in the portafilter. Use no cleaner.';
 const LOCK = 'Lock the portafilter in the group.';
 const UNDER_PRESSURE = 'The portafilter can be under pressure. Do not force it.';
-
-export const refusalWords = (reason) => REFUSAL_WORDS[reason] ?? 'The machine cannot do this now.';
 
 const isCode = (value) => Number.isInteger(value) && value >= 0;
 
@@ -224,6 +210,7 @@ function finishScreen(state) {
 
 function endedScreen(state) {
     const { status } = state;
+    const safe = canTakeOff(state);
     const rinsed = status.run === RUN_CODE.RINSE;
     const held = pressure(state);
     const cause = RESULT_WORDS[isCut(status) ? RESULT.ENDED : status.result] ?? 'The machine gave no reason.';
@@ -233,13 +220,13 @@ function endedScreen(state) {
     return screen(SCREEN.ENDED, {
         heading: rinsed ? 'The rinse did not finish' : 'The cleaning did not finish',
         alerts: [
-            ...(status.safeToOpen
+            ...(safe
                 ? [rinsed ? 'The basket can be full of hot water.' : 'The basket can be full of hot water with cleaner.']
                 : []),
             ...held.alerts,
             ...(status.rinseNecessary ? [RINSE_FIRST] : []),
         ],
-        lines: [cause, ...(status.safeToOpen ? [TAKE_OFF] : []), ...held.lines],
+        lines: [cause, ...(safe ? [TAKE_OFF] : []), ...held.lines],
         buttons: isDrainShut(status) ? [] : [next, backButton()],
     });
 }

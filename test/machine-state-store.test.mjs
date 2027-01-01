@@ -215,3 +215,72 @@ for (const [name, late] of [
         assert.equal(store.get().status, REQUEST_STATUS.SENT);
     });
 }
+
+/** An app whose machine counts the refused starts; `reason` is what it gives for the next one. */
+function refusingTransport({ reason = null, served = true, after = 0 } = {}) {
+    const calls = [];
+    let count = 4;
+    let last = 0;
+    let reads = 0;
+    let due = null;
+    return {
+        calls,
+        request: async (path, { method = 'GET' } = {}) => {
+            calls.push(`${method} ${path.split('/').pop()}`);
+            if (method === 'PUT') {
+                if (reason !== null) due = reads + after;
+                return OK;
+            }
+            if (!served) return { ok: false, kind: 'http', status: 404, message: 'nf', problem: null };
+            if (due !== null && reads >= due) { due = null; count += 1; last = reason; }
+            reads += 1;
+            return { ...OK, data: { count, requestedState: 4, reason: last } };
+        },
+    };
+}
+
+const atOnce = (fn) => { setImmediate(fn); return () => {}; };
+const quiet = async () => { for (let i = 0; i < 20; i += 1) await new Promise((done) => { setImmediate(done); }); };
+
+test('a start that the machine refuses carries the reason of the machine', async () => {
+    for (const reason of [25, 777]) {
+        for (const after of [0, 2]) {
+            const store = createMachineStateStore({ transport: refusingTransport({ reason, after }), later: atOnce });
+            const sent = await store.request(MACHINE_STATE.ESPRESSO);
+            assert.equal(sent.status, REQUEST_STATUS.SENT);
+            await quiet();
+            assert.equal(store.get().status, REQUEST_STATUS.REFUSED, `${reason} after ${after}`);
+            assert.equal(store.get().reason, reason);
+            assert.equal(store.get().requested, MACHINE_STATE.ESPRESSO);
+        }
+    }
+});
+
+test('a start that the machine accepts stays sent, and the watch ends', async () => {
+    const transport = refusingTransport();
+    const store = createMachineStateStore({ transport, later: atOnce });
+    await store.request(MACHINE_STATE.STEAM);
+    await quiet();
+    assert.equal(store.get().status, REQUEST_STATUS.SENT);
+    assert.equal(transport.calls.filter((call) => call.startsWith('GET')).length, 4);
+});
+
+test('an app without the reason sends the start and reads nothing after it', async () => {
+    const transport = refusingTransport({ reason: 25, served: false });
+    const store = createMachineStateStore({ transport, later: atOnce });
+    await store.request(MACHINE_STATE.ESPRESSO);
+    await quiet();
+    assert.equal(store.get().status, REQUEST_STATUS.SENT);
+    assert.deepEqual(transport.calls, ['GET start-refusal', 'PUT espresso']);
+});
+
+test('a Stop waits for no reason, and a start that it overtakes is not sent', async () => {
+    const transport = refusingTransport();
+    const store = createMachineStateStore({ transport, later: atOnce });
+    const start = store.request(MACHINE_STATE.ESPRESSO);
+    await store.request(MACHINE_STATE.IDLE);
+    await start;
+    await quiet();
+    assert.deepEqual(transport.calls.filter((call) => call.startsWith('PUT')), ['PUT idle']);
+    assert.equal(store.get().requested, MACHINE_STATE.IDLE);
+});

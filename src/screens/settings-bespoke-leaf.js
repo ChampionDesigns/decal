@@ -61,6 +61,7 @@ import {
     OUTCOME as PURGE_OUTCOME, PURGE_PHASE, REFUSAL_WORDS as PURGE_REFUSAL_WORDS,
     causeLabel, resultLabel, stepFraction,
 } from 'src/lib/piston-purge.js';
+import { refusalWords } from 'src/lib/start-refusal.js';
 
 import { checkFirmwareImage, catalogCarriesNothingFor, IMAGE_VERDICT, FIRMWARE_HEADER_BYTES, MACHINE_CLASS_NAMES } from 'src/lib/firmware-image.js';
 import { SETTINGS_ROWS, rowsForLeaf } from 'src/lib/settings-leaves.js';
@@ -3493,7 +3494,8 @@ export class SettingsBespokeLeaf extends UiElement {
                 ${phase === PURGE_PHASE.REFUSED
                     ? html`<span id="piston-purge-refusal" class="ui-caption" role="alert"
                         data-reason=${purge.refusal ?? nothing}
-                        >${t(PURGE_REFUSAL_WORDS[purge.refusal] ?? PURGE_REFUSAL_WORDS.unknown)}</span
+                        >${t(Number.isInteger(purge.reason) ? refusalWords(purge.reason)
+                            : PURGE_REFUSAL_WORDS[purge.refusal] ?? PURGE_REFUSAL_WORDS.unknown)}</span
                     >`
                     : nothing}
                 ${phase === PURGE_PHASE.FAILED
@@ -3600,7 +3602,8 @@ export class SettingsBespokeLeaf extends UiElement {
                     : nothing}
                 ${refused
                     ? html`<span id=${`${id}-refusal`} class="ui-caption"
-                        >${t('The machine refused. It may be busy, or not connected.')}</span
+                        >${t(mine && Number.isInteger(request.reason) ? refusalWords(request.reason)
+                            : 'The machine refused. It may be busy, or not connected.')}</span
                     >`
                     : nothing}
             </section>

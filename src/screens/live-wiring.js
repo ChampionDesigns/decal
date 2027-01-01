@@ -32,6 +32,7 @@ import { createSteamBuffer } from 'src/stores/steam-buffer.js';
 import { CAPABILITY } from 'src/stores/capabilities-store.js';
 import { GUIDED_DESCALE } from 'src/lib/descale.js';
 import { GROUP_CLEANING } from 'src/lib/group-cleaning.js';
+import { refusalWords } from 'src/lib/start-refusal.js';
 import { shownProfileName } from 'src/lib/profile-name.js';
 import { DYE2_PLUGIN_ID } from 'src/lib/plugin-pages.js';
 import { MACHINE_STATE } from 'src/data/machine-state.js';
@@ -97,6 +98,10 @@ const ARM_UNDELIVERED = 'The machine has not been given this profile yet';
 
 const ARM_NO_MACHINE = 'No machine is connected. It is saved, and will be sent as soon as one is.';
 
+const PROFILE_UPLOAD_FAILED = 'profileUploadFailed';
+const PROFILE_NOT_SENT = 'Profile not sent to the machine';
+const PROFILE_NOT_FOR_MACHINE = 'This machine cannot use this profile.';
+const PROFILE_NOT_REACHED = 'The profile did not reach the machine. The app sends it again.';
 const ARM_RETRYING = 'It is saved, and the machine will be sent it again.';
 
 const WAKE_FAILED = 'The wake profile did not load';
@@ -564,6 +569,12 @@ export class LiveWiring {
         return null;
     }
 
+    get profileUpload() {
+        const { error } = connectionSurface(this.connectionFrame, { feedStatus: this.connectionFeedStatus });
+        if (error?.kind !== PROFILE_UPLOAD_FAILED) return null;
+        return t(String(error.message).startsWith(PROFILE_NOT_SENT) ? PROFILE_NOT_FOR_MACHINE : PROFILE_NOT_REACHED);
+    }
+
     #connectionSettled = null;
     #connectionPending = null;
     #connectionWake = null;
@@ -613,7 +624,8 @@ export class LiveWiring {
         }
         if (record.status === REQUEST_STATUS.REFUSED) {
             const problem = record.problem && typeof record.problem === 'object' ? record.problem : null;
-            const said = problem && typeof problem.details === 'string' ? problem.details : '';
+            const given = problem && typeof problem.details === 'string' ? problem.details : '';
+            const said = Number.isInteger(record.reason) ? t(refusalWords(record.reason)) : given;
             return {
                 ...ending,
                 outcome: COMMAND_OUTCOME.REFUSED,

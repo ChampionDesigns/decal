@@ -157,7 +157,7 @@ export function createAppBoot({
     const appSettings = createAppSettingsStore({ transport, logger });
     const arm = createProfileArmStore({ transport, logger, now: clock });
     /* THE WAKE. `<ui-screensaver>` reports the intent and the shell asks; see the store. */
-    const machineState = createMachineStateStore({ transport, logger, now: clock });
+    const machineState = createMachineStateStore({ transport, logger, now: clock, later });
 
     const profileEditor = createProfileEditorStore({ transport, logger, now: clock });
 
@@ -395,7 +395,7 @@ export function createAppBoot({
         machine: live.feed(FEED.MACHINE),
         supported: () => capabilities.offers(GROUP_CLEANING),
         canFlush: () => ghcStripGate(capabilities.groupHeadController()).render,
-        requestState: async (state) => (await machineState.request(state)).status === REQUEST_STATUS.SENT,
+        requestState: async (state) => (await machineState.request(state, { explain: false })).status === REQUEST_STATUS.SENT,
         later,
         logger,
     });

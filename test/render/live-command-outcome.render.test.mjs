@@ -337,6 +337,60 @@ describe('a key obeys the same gate as its button @ bench', () => {
         }));
 });
 
+describe('Space on the live chart @ bench', () => {
+    test('Space stops a drink while the chart has the focus', () => staged(async (page) => {
+        await page.evalFn(() => window.__command.pushMachine('espresso', { pressure: 6 }));
+        await page.evalFn((well) => window.__h.need(well).focus(), 'live-screen >>> ui-chart-card >>> .well');
+        await page.press(' ');
+        assert.deepEqual(await page.evalFn(() => window.__command.commandsSeen()), ['idle']);
+    }));
+});
+
+describe('a start that the machine refuses @ bench', () => {
+    const pressed = (page, reason) => page.evalFn(async (given) => {
+        if (given !== null) window.__command.refuseInMachine(given);
+        return window.__command.pressKey('espresso', { wait: 400 });
+    }, reason);
+
+    test('the page shows the reason of the machine', () => staged(async (page) => {
+        const shown = await pressed(page, 25);
+        assert.equal(shown.outcome, 'refused');
+        assert.match(shown.error, /Fill the water tank first\./);
+    }));
+
+    test('a reason that the page does not know still shows that the machine refused', () => staged(async (page) => {
+        const shown = await pressed(page, 777);
+        assert.equal(shown.outcome, 'refused');
+        assert.match(shown.error, /The machine cannot do this now\./);
+    }));
+
+    test('an app without the reason shows no refusal', () => staged(async (page) => {
+        const shown = await pressed(page, null);
+        assert.equal(shown.error, null);
+    }));
+});
+
+describe('a profile that did not reach the machine @ bench', () => {
+    const failed = (message) => ({
+        kind: 'profileUploadFailed', severity: 'warning', timestamp: '2026-08-17T09:14:20.000Z', message,
+    });
+    const lines = (page, errors) => page.evalFn(async (list) => {
+        const out = [];
+        for (const error of list) out.push((await window.__command.pushConnectionError(error)).line);
+        return out;
+    }, errors);
+
+    test('one line shows while the app reports it, and goes away with the report', () => staged(async (page) => {
+        assert.deepEqual(await lines(page, [failed('The profile upload failed.'), null]),
+            ['The profile did not reach the machine. The app sends it again.', null]);
+    }));
+
+    test('a profile that the machine cannot use has its own line', () => staged(async (page) => {
+        assert.deepEqual(await lines(page, [failed('Profile not sent to the machine: a step is not supported')]),
+            ['This machine cannot use this profile.']);
+    }));
+});
+
 describe('Sleep while a drink runs @ bench', () => {
     const SENDING = 'Sending Sleep';
     const STOPS = 'The drink stops.';
