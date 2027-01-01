@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "2c913945ecbc24c0438eb12a31d69ee77cb2f12959069a4699570e444ee67fa6",
+  "sourceSha256": "4ac3b584ba90b6ec7067af70e22c6c10031d6c52d37330324c760819743b51db",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1495,7 +1495,7 @@
     "Take the water tank out.": "Take the water tank out.",
     "Take the water tank out, also when it is full. The old water can have acid in it.": "Take the water tank out, also when it is full. The old water can have acid in it.",
     "Take the water tank out, also when it is full. The old water can have a little acid in it.": "Take the water tank out, also when it is full. The old water can have a little acid in it.",
-    "The water tank is out. Fill it to the top and put it back.": "The water tank is out. Fill it to the top and put it back.",
+    "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.",
     "The water tank is out. Pour the acid mix in and put it back.": "The water tank is out. Pour the acid mix in and put it back.",
     "The water tank is out. Put it back.": "The water tank is out. Put it back.",
     "Add water to the water tank.": "Add water to the water tank.",

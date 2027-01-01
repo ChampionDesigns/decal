@@ -33,7 +33,7 @@ export const REFUSAL = Object.freeze({ CONFIRM: 'confirm', COMMAND: 'command', F
 export const BUTTON = Object.freeze({ MAIN: 'main', PLAIN: 'plain', DANGER: 'danger', LINK: 'link' });
 
 export const TANK_BAR = Object.freeze({ EMPTY: 'empty', READS: 'reads', LEVEL: 'level' });
-export const STEP_MARK = Object.freeze({ DONE: 'done', NOW: 'now' });
+export const STEP_MARK = Object.freeze({ NOW: 'now' });
 
 export const SCREEN = Object.freeze({
     WAITING: 'waiting',
@@ -339,13 +339,13 @@ const ADD_WATER = 'Add water to the water tank.';
 const ADD_ACID = 'Add acid mix to the water tank.';
 const CHANGE_WATER = 'The water level is low. Empty the water tank. Then fill it to the top with fresh water.';
 const WATER_READS = 'The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.';
-const FILL_AGAIN = 'The water tank is out. Fill it to the top and put it back.';
+const CHANGE_AND_RETURN = 'The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.';
 const TANK_WORDS = Object.freeze({
     [TANK.READS]: 'The machine reads the water level. This takes up to 15 seconds.',
 });
 const TANK_STEPS = Object.freeze({
     [PROMPT.ACID_IN]: {
-        out: 1, fill: 3,
+        out: 1,
         words: {
             [TANK.TAKE_OUT]: 'Take the water tank out.',
             [TANK.OUT]: 'The water tank is out. Pour the acid mix in and put it back.',
@@ -354,20 +354,20 @@ const TANK_STEPS = Object.freeze({
         },
     },
     [PROMPT.FRESH_WATER]: {
-        out: 1, fill: 2,
+        out: 1,
         words: {
             [TANK.TAKE_OUT]: 'Take the water tank out, also when it is full. The old water can have acid in it.',
-            [TANK.OUT]: FILL_AGAIN,
+            [TANK.OUT]: CHANGE_AND_RETURN,
             [TANK.LOW]: CHANGE_WATER,
             [TANK.NOT_FULL]: CHANGE_WATER,
             [TANK.READY]: WATER_READS,
         },
     },
     [PROMPT.FINAL_WATER]: {
-        out: 1, fill: 2,
+        out: 1,
         words: {
             [TANK.TAKE_OUT]: 'Take the water tank out, also when it is full. The old water can have a little acid in it.',
-            [TANK.OUT]: FILL_AGAIN,
+            [TANK.OUT]: CHANGE_AND_RETURN,
             [TANK.LOW]: CHANGE_WATER,
             [TANK.READY]: WATER_READS,
         },
@@ -409,11 +409,8 @@ function tankBox(status, { level, minimum, tankUnit }) {
     };
 }
 
-function markOf({ out, fill }, tankCheck, index) {
-    if (tankCheck === TANK.TAKE_OUT) return index === out ? STEP_MARK.NOW : null;
-    if (tankCheck !== TANK.OUT) return null;
-    if (index === out) return STEP_MARK.DONE;
-    return index === fill ? STEP_MARK.NOW : null;
+function markOf({ out }, tankCheck, index) {
+    return index === out && (tankCheck === TANK.TAKE_OUT || tankCheck === TANK.OUT) ? STEP_MARK.NOW : null;
 }
 
 function wayOut({ promptNumber }) {

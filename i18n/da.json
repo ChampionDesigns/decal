@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/da.json"
   ],
-  "sourceSha256": "ec620a84fe09b4fbea3da578a0633b6e50c8769caa4999139f27a24bc7d9f631",
+  "sourceSha256": "d84f4faabbddad14296999e96ec5492afcee3c3c3ec8c283be5db9019f714d3f",
   "strings": {
     "Actions": "Handlinger",
     "Active skin": "Aktivt tema",
@@ -344,6 +344,7 @@
     "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "Maskinen måler nok væske. Tryk først, når vandtanken er skubbet helt ind.",
     "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "Vandniveauet er lavt. Tøm vandtanken. Fyld den derefter helt op med frisk vand.",
     "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "Niveauet er lavt. Hæld først det gamle vand ud. Hæld derefter hele syreblandingen i.",
+    "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "Vandtanken er ude. Tøm den, og skyl den. Fyld den derefter helt op med frisk vand, og sæt den på plads igen.",
     "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "Tag den ud, og tøm den. Fyld den med frisk vand, og skub den helt ind. Vent 15 sekunder. Hvis siden stadig ikke ændrer sig, så tryk på Continue."
   }
 }

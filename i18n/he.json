@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/he.json"
   ],
-  "sourceSha256": "f0711bf1a01dcc55db9271477cd8592e3829363b891ef3a73f188c41af1e0774",
+  "sourceSha256": "e5ccd4bb907f6c59c38137643795761370a3b9dc6da43279608c714c60210b6b",
   "strings": {
     "Actions": "פעולות",
     "Active skin": "הסקין הפעיל",
@@ -342,6 +342,7 @@
     "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "המכונה מזהה מספיק נוזל. לחצו רק כשמיכל המים דחוף עד הסוף.",
     "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "מפלס המים נמוך. רוקנו את מיכל המים. לאחר מכן מלאו אותו עד למעלה במים נקיים.",
     "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "המפלס נמוך. תחילה שפכו את המים הישנים. לאחר מכן מזגו את כל תערובת החומצה.",
+    "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "מיכל המים בחוץ. רוקנו ושטפו אותו. לאחר מכן מלאו אותו עד למעלה במים נקיים והחזירו אותו למקומו.",
     "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "הוציאו ורוקנו אותו. מלאו אותו במים נקיים ודחפו אותו עד הסוף. המתינו 15 שניות. אם הדף עדיין לא משתנה, לחצו על Continue."
   }
 }

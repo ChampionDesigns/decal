@@ -1490,7 +1490,7 @@
     {"key":"Take the water tank out.","note":"Settings, Maintenance, Machine Descaling page: text about the water tank, above the bar of its level."},
     {"key":"Take the water tank out, also when it is full. The old water can have acid in it.","note":"Settings, Maintenance, Machine Descaling page: text about the water tank, above the bar of its level."},
     {"key":"Take the water tank out, also when it is full. The old water can have a little acid in it.","note":"Settings, Maintenance, Machine Descaling page: text about the water tank, above the bar of its level."},
-    {"key":"The water tank is out. Fill it to the top and put it back.","note":"Settings, Maintenance, Machine Descaling page: text about the water tank, above the bar of its level."},
+    {"key":"The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.","note":"Settings, Maintenance, Machine Descaling page: text about the water tank, above the bar of its level."},
     {"key":"The water tank is out. Pour the acid mix in and put it back.","note":"Settings, Maintenance, Machine Descaling page: text about the water tank, above the bar of its level."},
     {"key":"The water tank is out. Put it back.","note":"Settings, Maintenance, Machine Descaling page: text about the water tank, above the bar of its level."},
     {"key":"Add water to the water tank.","note":"Settings, Maintenance, Machine Descaling page: text about the water tank, above the bar of its level."},

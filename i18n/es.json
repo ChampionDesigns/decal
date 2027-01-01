@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/es.json"
   ],
-  "sourceSha256": "b75796e41f36cb46cd74fd288e4dc18699dba951b042a12ec0c8cdf6fbc950af",
+  "sourceSha256": "14d075849f830b5d407b861d84b1689585a86cfb4f93cadcb26d5c720d08c207",
   "strings": {
     "Actions": "Acciones",
     "Active skin": "Apariencia activa",
@@ -344,6 +344,7 @@
     "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "La máquina detecta suficiente líquido. Pulse solo cuando el depósito de agua esté encajado hasta el fondo.",
     "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "El nivel de agua es bajo. Vacíe el depósito de agua. Después llénelo hasta arriba con agua limpia.",
     "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "El nivel es bajo. Vacíe primero el agua usada. Después eche toda la mezcla ácida.",
+    "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "El depósito de agua está fuera. Vacíelo y enjuáguelo. Después llénelo hasta arriba con agua limpia y vuelva a colocarlo.",
     "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "Retírelo y vacíelo. Llénelo con agua limpia y encájelo hasta el fondo. Espere 15 segundos. Si esta página sigue sin cambiar, pulse Continue."
   }
 }

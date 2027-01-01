@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/it.json"
   ],
-  "sourceSha256": "1ba2b57b368206ce04ab19da0a72ecf4f659c74edd25e57f4eba6cacebba2be1",
+  "sourceSha256": "ec8de8c59f902544af6339009b4e7d1be902f2a99fbaaf057d1f8597830d8777",
   "strings": {
     "Actions": "Azioni",
     "Active skin": "Tema attivo",
@@ -343,6 +343,7 @@
     "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "La macchina rileva abbastanza liquido. Premi solo quando il serbatoio dell'acqua è inserito fino in fondo.",
     "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "Il livello dell'acqua è basso. Svuota il serbatoio dell'acqua. Poi riempilo fino all'orlo con acqua fresca.",
     "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "Il livello è basso. Svuota prima l'acqua vecchia. Poi versa tutta la miscela acida.",
+    "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "Il serbatoio dell'acqua è fuori. Svuotalo e risciacqualo. Poi riempilo fino all'orlo con acqua fresca e rimettilo al suo posto.",
     "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "Toglilo e svuotalo. Riempilo con acqua fresca e inseriscilo fino in fondo. Attendi 15 secondi. Se questa pagina non cambia ancora, premi Continue."
   }
 }

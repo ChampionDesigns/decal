@@ -72,15 +72,6 @@ export class SettingsDescalePage extends UiElement {
             min-inline-size: 0;
         }
 
-        li[data-mark="done"] {
-            color: var(--ui-muted);
-            list-style-type: "✓ ";
-        }
-
-        li[data-mark="done"]::marker {
-            color: var(--ui-status-ok);
-        }
-
         li[data-mark="now"] {
             font-weight: var(--ui-weight-medium);
         }

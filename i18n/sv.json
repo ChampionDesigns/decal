@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/sv.json"
   ],
-  "sourceSha256": "85d49eddd2ad7cc35bec2c7236002d27e7aa5a36f89c150dc6f751fcc603f382",
+  "sourceSha256": "48ec4e96b929f38e02d3e91465a1bd411eaa3e871aa2008661d0a14644b03320",
   "strings": {
     "Actions": "Åtgärder",
     "Active skin": "Aktivt tema",
@@ -344,6 +344,7 @@
     "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "Maskinen känner av tillräckligt med vätska. Tryck först när vattentanken är helt inskjuten.",
     "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "Vattennivån är låg. Töm vattentanken. Fyll den sedan till kanten med färskt vatten.",
     "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "Nivån är låg. Häll först ut det gamla vattnet. Häll sedan i all syrablandning.",
+    "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "Vattentanken är ute. Töm den och skölj den. Fyll den sedan till kanten med färskt vatten och sätt tillbaka den.",
     "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "Ta ut den och töm den. Fyll den med färskt vatten och skjut in den helt. Vänta 15 sekunder. Om sidan fortfarande inte ändras, tryck på Continue."
   }
 }

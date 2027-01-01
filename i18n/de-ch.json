@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/de-ch.json"
   ],
-  "sourceSha256": "581039a47c98b32948624d3b38f6d7d36e87989ddc0400af8305d24d2e296f38",
+  "sourceSha256": "4f9406e097f968f18c88ba1c1227e2994f1d6cc15f7991a737e180d7636523c1",
   "strings": {
     "Actions": "Aktionen",
     "Active skin": "Aktive Oberfläche",
@@ -343,6 +343,7 @@
     "The machine reads enough liquid. Press only when the water tank is pushed in all the way.": "Die Maschine erkennt genug Flüssigkeit. Drücken Sie erst, wenn der Wassertank ganz eingeschoben ist.",
     "The water level is low. Empty the water tank. Then fill it to the top with fresh water.": "Der Wasserstand ist niedrig. Leeren Sie den Wassertank. Füllen Sie ihn dann bis oben mit frischem Wasser.",
     "The level is low. Empty the old water out first. Then pour in all of the acid mix.": "Der Füllstand ist niedrig. Giessen Sie zuerst das alte Wasser aus. Füllen Sie dann die ganze Säuremischung ein.",
+    "The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.": "Der Wassertank ist draussen. Leeren Sie ihn und spülen Sie ihn aus. Füllen Sie ihn dann bis oben mit frischem Wasser und setzen Sie ihn wieder ein.",
     "Take it out and empty it. Fill it with fresh water and push it in all the way. Wait 15 seconds. If this page still does not change, press Continue.": "Nehmen Sie ihn heraus und leeren Sie ihn. Füllen Sie ihn mit frischem Wasser und schieben Sie ihn ganz ein. Warten Sie 15 Sekunden. Wenn sich diese Seite dann immer noch nicht ändert, drücken Sie Continue."
   }
 }

@@ -706,7 +706,7 @@ describe('the water tank at an open prompt', () => {
     const at = (over, tankCheck, more = {}) => screenOf({ promptNumber: 17, ...over, tankCheck }, { ...WATER, ...more });
     const marks = (screen) => screen.steps.flatMap(({ mark }, index) => (mark ? [[index + 1, mark]] : []));
     const main = (screen) => screen.buttons.find(({ kind }) => kind === BUTTON.MAIN);
-    const OUT = 'The water tank is out. Fill it to the top and put it back.';
+    const OUT = 'The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.';
     const READS = 'The machine reads the water level. This takes up to 15 seconds.';
     const ADD_WATER = 'Add water to the water tank.';
     const ADD_ACID = 'Add acid mix to the water tank.';
@@ -714,14 +714,14 @@ describe('the water tank at an open prompt', () => {
     const WATER_READS = 'The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.';
     const LIQUID_READS = 'The machine reads enough liquid. Press only when the water tank is pushed in all the way.';
 
-    for (const [title, over, fill, texts] of [
-        ['the fresh water', FRESH, 3, {
+    for (const [title, over, texts] of [
+        ['the fresh water', FRESH, {
             2: 'Take the water tank out, also when it is full. The old water can have acid in it.', 3: OUT, 5: CHANGE_WATER, 1: WATER_READS,
         }],
-        ['the last water', FINAL, 3, {
+        ['the last water', FINAL, {
             2: 'Take the water tank out, also when it is full. The old water can have a little acid in it.', 3: OUT, 5: CHANGE_WATER, 1: WATER_READS,
         }],
-        ['the acid', ACID, 4, {
+        ['the acid', ACID, {
             2: 'Take the water tank out.', 3: 'The water tank is out. Pour the acid mix in and put it back.',
             5: 'The level is low. Empty the old water out first. Then pour in all of the acid mix.',
             1: 'The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.',
@@ -729,7 +729,7 @@ describe('the water tank at an open prompt', () => {
     ]) {
         for (const [value, text, ticks, on] of [
             [2, texts[2], [[2, 'now']], false],
-            [3, texts[3], [[2, 'done'], [fill, 'now']], false],
+            [3, texts[3], [[2, 'now']], false],
             [4, READS, [], false],
             [5, texts[5], [], false],
             [1, texts[1], [], true],

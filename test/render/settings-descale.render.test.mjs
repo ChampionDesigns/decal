@@ -613,7 +613,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
         const CHANGE_WATER = 'The water level is low. Empty the water tank. Then fill it to the top with fresh water.';
         const WATER_READS = 'The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.';
         const LIQUID_READS = 'The machine reads enough liquid. Press only when the water tank is pushed in all the way.';
-        const TANK_OUT = 'The water tank is out. Fill it to the top and put it back.';
+        const TANK_OUT = 'The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.';
 
         test('the fresh water shows what the water tank needs, and its button follows it with no press', async () => {
             await toFreshWater();
@@ -628,7 +628,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 seen.push([value, got.marks, got.level, got.off.length]);
             }
             assert.deepEqual(seen, [
-                [2, '- now - - - -', '–', 1], [3, '- done now - - -', '–', 1], [4, '- - - - - -', '…', 1],
+                [2, '- now - - - -', '–', 1], [3, '- now - - - -', '–', 1], [4, '- - - - - -', '…', 1],
                 [5, '- - - - - -', '12 mm', 1], [1, '- - - - - -', '52 mm', 0], [6, '- - - - - -', '30 mm', 0],
             ]);
             assert.equal((await machine('log')).commands.filter((sent) => sent.action === 1).length, 1);
@@ -650,7 +650,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
         test('each other prompt with the water tank fits, and a stop stays on', async () => {
             await toAcidIn();
             const acid = await tankAt(3, 'The water tank is out. Pour the acid mix in and put it back.', 'tank-acid-3');
-            assert.deepEqual([acid.marks, acid.off], ['- done - now - - -', ['descale-acid-in']]);
+            assert.deepEqual([acid.marks, acid.off], ['- now - - - - -', ['descale-acid-in']]);
             await tankAt(5, 'The level is low. Empty the old water out first. Then pour in all of the acid mix.', 'tank-acid-5');
             await tankAt(1, 'The machine reads enough liquid. Press only when the acid mix is in and the water tank is pushed in all the way.', 'tank-acid-1');
             await press('acid-in');
@@ -717,6 +717,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await inEachLanguage('tank-fresh-1', (v) => [v.tank, ...v.lines, v.steps[1]]);
             await tankAt(5, CHANGE_WATER, 'tank-fresh-5');
             await inEachLanguage('tank-fresh-5', (v) => [v.tank]);
+            await tankAt(3, TANK_OUT, 'tank-fresh-3');
+            await inEachLanguage('tank-fresh-3', (v) => [v.tank]);
             await tankAt(1, WATER_READS, 'tank-fresh-1');
             await press('fresh-in');
             await on('rinsing');
@@ -728,6 +730,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await machine('finishStep');
             await tankAt(1, WATER_READS, 'tank-final-1');
             await inEachLanguage('tank-final-1', (v) => [v.tank, v.lines[0]]);
+            await tankAt(3, TANK_OUT, 'tank-final-3');
+            await inEachLanguage('tank-final-3', (v) => [v.tank]);
         });
 
         test('the text of the water tank is in a live region and its number is not', async () => {
