@@ -76,13 +76,13 @@ describe('the agreed ranges are what is declared', () => {
             'machine-limits.js declares 130 — that is the retired steam floor');
     });
 
-    test('tankTemp is present on every class, and machine-independent', () => {
+    test('the tank temperature ends at 40 on a Bengle and at 60 on a DE1', () => {
         for (const limits of [BENGLE, DE1, UNKNOWN]) {
             assert.equal(hasLimit(limits, 'tankTemp'), true);
         }
         assert.ok(LIMIT_KEYS.includes('tankTemp'));
-        assert.deepEqual(BENGLE.tankTemp, DE1.tankTemp,
-            'a threshold that differed by class would be a capability gate wearing a limits row');
+        assert.deepEqual(BENGLE.tankTemp, { min: 0, max: 40, step: 1, unit: '°C' });
+        assert.deepEqual(DE1.tankTemp, { min: 0, max: 60, step: 1, unit: '°C' });
     });
 
     test('LIMIT_KEYS names every row the table can carry', () => {
@@ -103,7 +103,8 @@ describe('the machine class is an input, never a guess', () => {
     });
 
     test('every other row survives an unknown class untouched', () => {
-        for (const key of LIMIT_KEYS.filter((k) => !MACHINE_DEPENDENT.includes(k))) {
+        assert.deepEqual(UNKNOWN.tankTemp, DE1.tankTemp);
+        for (const key of LIMIT_KEYS.filter((k) => ![...MACHINE_DEPENDENT, 'tankTemp'].includes(k))) {
             assert.deepEqual(UNKNOWN[key], BENGLE[key]);
         }
     });

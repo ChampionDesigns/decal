@@ -144,23 +144,6 @@ describe('restore defaults marks the row whose shown value changes', () => {
         assert.equal(model.changeCount, rows.length);
     });
 
-    test('a preheated tank at another temperature marks the tank temperature row', async () => {
-        const { model } = await opened({ tankTemp: 30 }, 'machine-water-tank');
-        await model.restoreDefaults('machine-water-tank');
-        const rows = marked(model, 'machine-water-tank');
-        assert.ok(rows.includes('machine-water-tank-temp'));
-        assert.ok(!rows.includes('machine-water-tank-preheat'));
-        assert.equal(model.changeCount, rows.length);
-    });
-
-    test('a tank with preheat off marks the preheat switch', async () => {
-        const { model } = await opened({ tankTemp: 0 }, 'machine-water-tank');
-        await model.restoreDefaults('machine-water-tank');
-        const rows = marked(model, 'machine-water-tank');
-        assert.ok(rows.includes('machine-water-tank-preheat'));
-        assert.ok(!rows.includes('machine-water-tank-temp'));
-    });
-
     test('a warm cup warmer marks the switch that turns it off', async () => {
         const { model } = await opened(
             { cupWarmerTemperature: 65, cupWarmerPreheatLead: 30 }, 'accessories-cup-warmer');
@@ -226,13 +209,5 @@ describe('restore defaults writes machine units whatever the display unit', () =
         assert.equal(written.length, 1);
         assert.equal(written[0].steamTargetTemperature, 160);
         assert.equal(written[0].milkStopTemp, 0);
-    });
-
-    test('in Fahrenheit the tank restore writes 40', async () => {
-        const { model, written } = await opened({ tankTemp: 30 }, 'machine-water-tank', 'F');
-        await model.restoreDefaults('machine-water-tank');
-        await model.commit();
-        assert.equal(written.length, 1);
-        assert.equal(written[0].tankTemp, 40);
     });
 });

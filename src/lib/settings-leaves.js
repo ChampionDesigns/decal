@@ -212,7 +212,7 @@ export const SETTINGS_ROWS = Object.freeze([
         field: 'hotWaterDuration',
         limit: 'hotWaterDuration',
         heading: 'Duration',
-        caption: 'Stops at this time regardless of the amount dispensed.',
+        caption: 'Used only when no volume is set.',
     }),
     /* THE 255 CEILING IS THE PACKET'S AND THE LIMITS TABLE OWNS IT. Its paragraph in
      * machine-limits.js is the one that measured the wrap on the bench (400 came back as
@@ -306,27 +306,6 @@ export const SETTINGS_ROWS = Object.freeze([
         heading: 'Duration',
     }),
 
-    Object.freeze({
-        id: 'machine-water-tank-preheat',
-        leaf: 'machine-water-tank',
-        archetype: ARCHETYPE.SWITCH,
-        source: SOURCE.MACHINE,
-        field: 'tankTemp',
-        zeroSwitch: 'tankTempWhenOn',
-        heading: 'Preheat water tank',
-        caption: 'Turning this on preheats the tank, which can help with flow rates above six millilitres a second. Not recommended under most circumstances.',
-    }),
-    Object.freeze({
-        id: 'machine-water-tank-temp',
-        leaf: 'machine-water-tank',
-        archetype: ARCHETYPE.STEPPER,
-        source: SOURCE.MACHINE,
-        field: 'tankTemp',
-        limit: 'tankTemp',
-        heading: 'Tank heater temperature',
-        caption: 'Loading a profile overwrites this with the profile’s own tank temperature.',
-        enabledBy: 'machine-water-tank-preheat',
-    }),
     Object.freeze({
         id: 'machine-water-tank-alert',
         leaf: 'machine-water-tank',
@@ -473,6 +452,7 @@ export const SETTINGS_ROWS = Object.freeze([
     Object.freeze({
         id: 'accessories-usb-charger-power',
         leaf: 'accessories-usb-charger',
+        machines: Object.freeze(['de1']),
         archetype: ARCHETYPE.SWITCH,
         source: SOURCE.MACHINE,
         field: 'usb',
@@ -483,6 +463,7 @@ export const SETTINGS_ROWS = Object.freeze([
     Object.freeze({
         id: 'accessories-usb-charger-mode',
         leaf: 'accessories-usb-charger',
+        machines: Object.freeze(['de1']),
         archetype: ARCHETYPE.BANK,
         source: SOURCE.MACHINE,
         field: 'chargingMode',
@@ -506,6 +487,7 @@ export const SETTINGS_ROWS = Object.freeze([
     Object.freeze({
         id: 'accessories-usb-charger-night',
         leaf: 'accessories-usb-charger',
+        machines: Object.freeze(['de1']),
         archetype: ARCHETYPE.SWITCH,
         source: SOURCE.MACHINE,
         field: 'nightModeEnabled',

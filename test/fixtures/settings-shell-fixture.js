@@ -731,6 +731,7 @@ function buildModel({ canManage = false, skinAccess = false } = {}) {
             machineInfo: machineInfoDoorFor(machineInfo),
         }),
         limits: limitsNow,
+        machineClass: () => capabilities.machineClass(),
         /* THE PANEL, which the row model reads for a served value and commands on a write.
          *
          * IT WAS ABSENT UNTIL 28 AUGUST 2026 and nothing missed it, because the only two

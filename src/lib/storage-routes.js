@@ -163,11 +163,6 @@ export const STORAGE_ROUTES = deepFreeze({
         why: 'The steam time to restore when the steam stop goes back to Time. A stop on milk temperature holds the longest duration on the machine, so the time to come back to cannot live there.',
         leaf: 'machine-steam',
     },
-    tankTempWhenOn: {
-        layer: LAYERS.kv, scope: SCOPES.machine, status: STATUSES.v1,
-        why: 'As steamTempWhenOn, for the tank heater.',
-        leaf: 'machine-water-tank',
-    },
     hotWaterStopMode: {
         layer: LAYERS.none, scope: SCOPES.external, status: STATUSES.retired,
         owner: 'ReaPrime — stopHotWaterAtWeight on GET/POST /api/v1/settings, read by hot_water_sequencer.dart:106.',
