@@ -319,6 +319,22 @@ describe('a key obeys the same gate as its button @ bench', () => {
             });
             assert.deepEqual(sent, { drinks: [], all: ['sleeping', 'idle'] });
         }));
+
+    test('Space stops a drink while the weight tile has the focus, and tares when no drink runs',
+        () => staged(async (page) => {
+            const seen = () => page.evalFn(() => ({
+                commands: window.__command.commandsSeen(), tares: window.__command.taresSeen(),
+            }));
+            await page.evalFn((tile) => window.__h.need(tile).focus(),
+                'live-screen >>> .gauges ui-stat-tile[data-press="tare"]');
+            await page.press('e');
+            await page.evalFn(() => window.__command.pushMachine('espresso', { pressure: 6 }));
+            await page.press(' ');
+            assert.deepEqual(await seen(), { commands: ['espresso', 'idle'], tares: 0 });
+            await page.evalFn(() => window.__command.pushMachine('idle'));
+            await page.press(' ');
+            assert.deepEqual(await seen(), { commands: ['espresso', 'idle'], tares: 1 });
+        }));
 });
 
 describe('Sleep while a drink runs @ bench', () => {
