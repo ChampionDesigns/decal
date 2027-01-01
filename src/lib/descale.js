@@ -111,7 +111,7 @@ export const CAUSE_WORDS = Object.freeze({
     9: 'A firmware update waits. Finish it first.',
     10: 'The machine could not save its progress. Try again.',
     11: 'The cool-down is too long ago. Start again.',
-    12: 'No water flows. Check the water tank and the steam wand.',
+    12: 'Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.',
     13: 'The machine is still too warm. Start again.',
     20: 'The pressure was too high.',
     21: 'A water path is blocked.',

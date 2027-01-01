@@ -1313,7 +1313,7 @@
     {"key":"Run the Piston Purge in Settings, under Maintenance.","note":"Live screen: banner remedy. \"Settings\" and \"Maintenance\" are names of screens in the app."},
     {"key":"Acid can still be in the machine. Rinse it first.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},
     {"key":"The machine could not save its progress. Try again.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},
-    {"key":"No water flows. Check the water tank and the steam wand.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},
+    {"key":"Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},
     {"key":"A temperature sensor does not work.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},
     {"key":"A pressure sensor does not work.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},
     {"key":"A valve does not work.","note":"Settings, Maintenance, Machine Descaling page: cause text. One plain sentence or two."},

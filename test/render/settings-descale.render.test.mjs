@@ -633,6 +633,17 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await on('rinsing');
         });
 
+        test('a pass that ends with too little water says what to check, and the page with the water tank fits', async () => {
+            await toFreshWater();
+            await machine('set', { cause: 12 }, 'waterPathRinse');
+            const got = await tankAt(5, CHANGE_WATER, 'tank-fresh-no-flow');
+            assert.deepEqual(got.lines, [
+                'Not enough water comes out. Check that the water tank is full and pushed in all the way. '
+                    + 'Check that nothing blocks the steam wand.',
+                OLD_WATER,
+            ]);
+        });
+
         test('each other prompt with the water tank fits, and a stop stays on', async () => {
             await toAcidIn();
             const acid = await tankAt(3, 'The water tank is out. Pour the acid mix in and put it back.', 'tank-acid-3');

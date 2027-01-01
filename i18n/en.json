@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "afddf1acfef3c4b33b6e334f898cdaeab1011e7c9c373cfbc68abd921974c4ec",
+  "sourceSha256": "b9808b89da0a6b6d4bdce44d5064f8b93ce63997b58d6ca360cb4a3f5949885e",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1318,7 +1318,7 @@
     "Run the Piston Purge in Settings, under Maintenance.": "Run the Piston Purge in Settings, under Maintenance.",
     "Acid can still be in the machine. Rinse it first.": "Acid can still be in the machine. Rinse it first.",
     "The machine could not save its progress. Try again.": "The machine could not save its progress. Try again.",
-    "No water flows. Check the water tank and the steam wand.": "No water flows. Check the water tank and the steam wand.",
+    "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.",
     "A temperature sensor does not work.": "A temperature sensor does not work.",
     "A pressure sensor does not work.": "A pressure sensor does not work.",
     "A valve does not work.": "A valve does not work.",
