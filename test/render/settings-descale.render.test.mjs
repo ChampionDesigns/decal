@@ -506,6 +506,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
         }
 
         const LOW = 'Add water to the water tank and push it in all the way. Then press again.';
+        const CHANGE_WATER = 'The water level is low. Empty the water tank. Then fill it to the top with fresh water.';
         const LOW_ACID = 'The water tank is low. Add acid mix. Then press again.';
         const OUT = 'The water tank is out. Put it back. Then press again.';
         const refusedAt = async (cause, words, name) => {
@@ -592,7 +593,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 while (button().disabled) await frame();
                 return { held, alert: root.querySelector('.alert')?.textContent ?? null };
             });
-            assert.deepEqual(at, { held: true, alert: LOW });
+            assert.deepEqual(at, { held: true, alert: CHANGE_WATER });
             assert.equal((await machine('log')).commands.filter((sent) => sent.action === 1).length, 2);
         });
 
@@ -610,7 +611,6 @@ for (const geometry of GATE_A_GEOMETRIES) {
             return got;
         };
         const READS = 'The machine reads the water level. This takes up to 15 seconds.';
-        const CHANGE_WATER = 'The water level is low. Empty the water tank. Then fill it to the top with fresh water.';
         const WATER_READS = 'The machine reads enough water. Press only when the fresh water is in and the water tank is pushed in all the way.';
         const LIQUID_READS = 'The machine reads enough liquid. Press only when the water tank is pushed in all the way.';
         const TANK_OUT = 'The water tank is out. Empty it and rinse it. Then fill it to the top with fresh water and put it back.';

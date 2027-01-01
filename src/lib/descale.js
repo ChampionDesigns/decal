@@ -287,6 +287,7 @@ const LEAVE_IN = 'Leave the water tank, the drip tray and the jugs in place.';
 const LEAVE_IN_COOLING = 'Leave the water tank, the drip tray and the jug in place.';
 
 const isPlainWater = ({ step, acidFlag }) => step <= STEP.CHECK && !acidFlag;
+const isWaterChange = (prompt) => prompt === PROMPT.FRESH_WATER || prompt === PROMPT.FINAL_WATER;
 const isAcidTank = (status) => !isPlainWater(status) && status.step <= STEP.ACID_LAST;
 
 function tankScreen(status, confirm) {
@@ -429,7 +430,7 @@ function withTank(got, status, water, tankStuck) {
     const tank = status?.prompt && got.name !== SCREEN.OPEN ? tankBox(status, water) : null;
     if (!tank) return { ...got, tank: null };
     const { prompt, tankCheck } = status;
-    const stuck = tankStuck && isTankMissing(status) && (prompt === PROMPT.FRESH_WATER || prompt === PROMPT.FINAL_WATER);
+    const stuck = tankStuck && isTankMissing(status) && isWaterChange(prompt);
     return {
         ...got,
         tank,
@@ -674,7 +675,7 @@ function refusedConfirm(status, action) {
     if (prompt === PROMPT.CHECK_TANK) return refusedTankCheck(status);
     if (prompt === PROMPT.ACID_IN) return mixLine(REFUSED_WORDS.ACID);
     if (prompt === PROMPT.RINSE_FAILED && action === ACTION.CONFIRM) return line(REFUSED_WORDS.NO_MORE_RINSES);
-    if (cause === CAUSE.LOW_LEVEL) return line(REFUSED_WORDS.LOW_LEVEL);
+    if (cause === CAUSE.LOW_LEVEL) return line(isWaterChange(prompt) ? CHANGE_WATER : REFUSED_WORDS.LOW_LEVEL);
     if (prompt === PROMPT.PLAIN_WATER && cause) return causeWords(cause);
     return line(REFUSED_WORDS.TANK);
 }

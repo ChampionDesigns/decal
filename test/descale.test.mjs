@@ -570,6 +570,7 @@ describe('refusals', () => {
     const ACID = 'Take the water tank out, check that it has 1 L and put it back. Then press again.';
     const TANK = 'Take the water tank out, put it back and push it in all the way. Then press again.';
     const LOW = 'Add water to the water tank and push it in all the way. Then press again.';
+    const CHANGE_WATER = 'The water level is low. Empty the water tank. Then fill it to the top with fresh water.';
     const NO_MORE = 'No more tries now. Turn the machine off and on. The rinse goes on after the start.';
     const OUT = 'The water tank is out. Put it back. Then press again.';
     const LOW_ACID = 'The water tank is low. Add acid mix. Then press again.';
@@ -584,8 +585,9 @@ describe('refusals', () => {
         ['the plain water with another cause', { step: 1, prompt: 1, cause: 7 }, 1, [CAUSE_WORDS[7]]],
         ['the plain water with no cause', { step: 1, prompt: 1 }, 1, [TANK]],
         ['the fresh water', { step: 6, prompt: 4, exposure: 1, cause: 31 }, 1, [TANK]],
-        ['the fresh water with cause 5', { step: 6, prompt: 4, exposure: 1, cause: 5 }, 1, [LOW]],
+        ['the fresh water with cause 5', { step: 6, prompt: 4, exposure: 1, cause: 5 }, 1, [CHANGE_WATER]],
         ['the last water', { step: 8, prompt: 5 }, 1, [TANK]],
+        ['the last water with cause 5', { step: 8, prompt: 5, cause: 5 }, 1, [CHANGE_WATER]],
         ...[2, 4, 5, 7].flatMap((step) => [
             [`the tank check at step ${step} with the tank out`,
                 { step, prompt: 8, acidFlag: step > 2, cause: 4 }, 1, [OUT]],
