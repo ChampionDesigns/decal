@@ -184,10 +184,10 @@ export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.CLEANING_RUNNING, when: (s) => s.machine === NOTICE.CLEANING_RUNNING }),
     Object.freeze({ notice: NOTICE.PURGE_NEEDED, when: (s) => s.machine === NOTICE.PURGE_NEEDED }),
     Object.freeze({ notice: NOTICE.RINSE_NEEDED, when: (s) => s.machine === NOTICE.RINSE_NEEDED }),
-    Object.freeze({ notice: NOTICE.PROFILE_UPLOAD, when: (s) => Boolean(s.profileUpload) }),
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'status' }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => Boolean(s.command) }),
     Object.freeze({ notice: NOTICE.TARE, when: (s) => Boolean(s.tare) }),
+    Object.freeze({ notice: NOTICE.PROFILE_UPLOAD, when: (s) => Boolean(s.profileUpload) }),
 ]);
 
 export function noticeFor(signals) {

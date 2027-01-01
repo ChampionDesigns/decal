@@ -4144,20 +4144,21 @@ for (const geometry of GATE_A_GEOMETRIES) {
                             night: bespoke.getElementById('night-sleep') !== null,
                             output: /Charger output/.test(bespoke.textContent),
                             battery: /Battery/.test(bespoke.textContent),
+                            about: /How the machine charges the tablet/.test(leaf.textContent),
                             limit: bespoke.getElementById('charge-limit')?.textContent.trim() ?? null,
                         };
                     });
                 };
                 const bengle = await shown(['cupWarmer']);
                 assert.deepEqual(bengle, {
-                    rows: ['accessories-usb-charger-dim'], night: false, output: false, battery: true,
+                    rows: ['accessories-usb-charger-dim'], night: false, output: false, battery: true, about: false,
                     limit: 'To set a charge limit, open the battery settings of the tablet.',
                 });
                 const de1 = await shown([]);
                 assert.deepEqual(de1, {
                     rows: ['accessories-usb-charger-power', 'accessories-usb-charger-mode',
                         'accessories-usb-charger-dim', 'accessories-usb-charger-night'],
-                    night: true, output: true, battery: true, limit: null,
+                    night: true, output: true, battery: true, about: true, limit: null,
                 });
             });
 
