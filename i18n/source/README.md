@@ -60,6 +60,10 @@ The import rules:
   different sense than Decal uses them (for example "Date" as the fruit). They stay English.
 * An entry already in a `<lang>.json` that the sheet does not give stays.
 
+The texts of the Group Cleaning page, and the button words that it shares with other
+pages, are not in the sheet. They are machine translations, written direct into each
+`<lang>.json`, and no native speaker checked them. A check goes in `corrections/`.
+
 The sheet columns `kr` and `no` become `ko` and `nb`. A device that asks for `de-CH`
 starts in German; Swiss German (`de-ch`) is a choice in the picker only. The importer
 does not read the sheet column `de-ch`: it makes `de-ch.json` from the `de` text.

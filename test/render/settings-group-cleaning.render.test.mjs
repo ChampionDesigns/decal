@@ -1,9 +1,9 @@
 import { test, describe, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { launch, GATE_A_GEOMETRIES } from '../harness/index.js';
+import { launch, GATE_A_GEOMETRIES, REPO_ROOT } from '../harness/index.js';
 
 const MODULES = ['/test/fixtures/settings-shell-fixture.js'];
 const STAGE = '<div id="stage" style="inline-size: 100%; block-size: 100dvh"></div>';
@@ -203,6 +203,54 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await serve(['scaleCalibration', 'groupCleaning']);
             const back = await until('the true state', (v) => v.screen === 'ended');
             assert.equal(back.alerts[0], 'The portafilter can be under pressure. Do not force it.');
+        });
+
+        test('each screen fits in each language', async () => {
+            const codes = (await readdir(join(REPO_ROOT, 'i18n')))
+                .filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5));
+            assert.ok(codes.length > 15, `${codes}`);
+            const inEach = async (name) => {
+                const english = (await view()).heading;
+                for (const code of codes) {
+                    await page.evalFn(async (language) => {
+                        const { translations } = await import('/src/lib/i18n.js');
+                        const { strings } = await (await fetch(`/i18n/${language}.json`)).json();
+                        translations.set(language, strings);
+                        document.documentElement.lang = language;
+                        document.documentElement.dir = ['ar', 'he'].includes(language) ? 'rtl' : 'ltr';
+                        return true;
+                    }, code);
+                    await fits(`${name} in ${code}`);
+                    if (code !== 'en') assert.notEqual((await view()).heading, english, `${name} in ${code}`);
+                    if (SHOTS && geometry.name === 'bench' && ['de', 'he', 'ko'].includes(code)) {
+                        await writeFile(join(SHOTS, `language-${code}-${name}.png`), await page.screenshot());
+                    }
+                }
+                await page.evalFn(() => import('/src/lib/i18n.js').then(({ translations }) => {
+                    translations.set('en', {});
+                    document.documentElement.lang = 'en';
+                    document.documentElement.dir = 'ltr';
+                    return true;
+                }));
+            };
+            await inEach('choose');
+            await press('clean');
+            await inEach('prepare');
+            await press('start');
+            await until('the run', (v) => v.screen === 'working');
+            await inEach('heat');
+            await machine('at', 3, 2, 184);
+            await machine('end', 1);
+            await until('Empty', (v) => v.screen === 'empty');
+            await inEach('empty');
+            await press('next');
+            await inEach('again');
+            await press('start');
+            await until('the rinse', (v) => v.screen === 'working');
+            await machine('at', 3, 4, 75);
+            await machine('end', 3);
+            await until('the end', (v) => v.screen === 'ended');
+            await inEach('ended');
         });
 
         test('a refused start keeps the screen and shows the reason', async () => {
