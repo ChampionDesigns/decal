@@ -316,7 +316,6 @@
   "Grind": "الطحنة",
   "Chart": "رسم بياني",
   "Default": "ابتدائي",
-  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "لا يخرج ماء كافٍ. تأكد من أن خزان الماء ممتلئ ومدفوع إلى الداخل تماماً. تأكد من عدم وجود ما يسد أنبوب البخار.",
   "The drink stops.": "يتوقف المشروب.",
   "Take the water tank out, also when it is full. Empty it and rinse it.": "أخرج خزان الماء، حتى إن كان ممتلئاً. أفرغه واشطفه.",
   "The old water can have acid in it. Do not add fresh water to it.": "قد يحتوي الماء القديم على حمض. لا تضف إليه ماءً نظيفاً.",
@@ -421,5 +420,18 @@
   "The group is still cold. Wait until it is warm. Then try again.": "ما زالت المجموعة باردة. انتظر حتى تسخن. ثم حاول مرة أخرى.",
   "The app still sends the profile. Wait a moment. Then try again.": "ما زال التطبيق يرسل البروفايل. انتظر لحظة. ثم حاول مرة أخرى.",
   "The scale gives no correct weight. The drink will not stop at its weight.": "لا يعطي الميزان وزنًا صحيحًا. لن يتوقف المشروب عند الوزن المحدد.",
-  "The drink stopped because the scale did not zero.": "توقف المشروب لأن الميزان لم يُصفَّر."
+  "The drink stopped because the scale did not zero.": "توقف المشروب لأن الميزان لم يُصفَّر.",
+  "Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "أطفئ الماكينة من الخلف. انتظر 10 ثوانٍ. شغّلها مرة أخرى، ثم اضغط على المفتاح الأمامي.",
+  "No more tries now. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch. The rinse goes on after the start.": "لا توجد محاولات أخرى الآن. أطفئ الماكينة من الخلف. انتظر 10 ثوانٍ. شغّلها مرة أخرى، ثم اضغط على المفتاح الأمامي. يستمر الشطف بعد التشغيل.",
+  "The pumps do not work. No drink can start.": "المضخات لا تعمل. لا يمكن بدء أي مشروب.",
+  "The pumps do not work. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "المضخات لا تعمل. أطفئ الماكينة من الخلف. انتظر 10 ثوانٍ. شغّلها مرة أخرى، ثم اضغط على المفتاح الأمامي.",
+  "The pump reset after a job did not complete.": "لم تكتمل إعادة ضبط المضخة بعد إحدى العمليات.",
+  "Put the machine to sleep and wake it. It then tries again. If this error comes back, contact Decent support.": "ضع الماكينة في وضع السكون ثم أيقظها. عندئذٍ تحاول مرة أخرى. إذا عاد هذا الخطأ، فتواصل مع دعم Decent.",
+  "The heaters do not have power yet. Wait 5 seconds. Then try again.": "لا تصل الكهرباء إلى السخانات بعد. انتظر 5 ثوانٍ. ثم حاول مرة أخرى.",
+  "The pump reset did not complete. Put the machine to sleep and wake it. Then try again.": "لم تكتمل إعادة ضبط المضخة. ضع الماكينة في وضع السكون ثم أيقظها. ثم حاول مرة أخرى.",
+  "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "استغرقت إحدى الخطوات وقتاً طويلاً. قد يسد شيء ما أنبوب البخار. اترك الإبريق تحته. ضع قطعة قماش حول رأس البخار وفكّه ببطء: قد يتناثر ماء يحتوي على حمض. نظّف الرأس، واشطف يديك بالماء، وأعد الرأس إلى مكانه.",
+  "The machine is still too warm. Something can block the steam wand, and it can be hot. Turn the machine off and wait until the wand is cold. Then clean the steam tip, put it back on, and start again.": "ما زالت الماكينة ساخنة جداً. قد يسد شيء ما أنبوب البخار، وقد يكون الأنبوب ساخناً. أطفئ الماكينة وانتظر حتى يبرد الأنبوب. ثم نظّف رأس البخار، وأعده إلى مكانه، وابدأ من جديد.",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "لا يخرج ماء كافٍ. تأكد من أن خزان الماء ممتلئ ومدفوع إلى الداخل تماماً. ثم حاول مرة أخرى. إذا حدث ذلك مرة أخرى، فتواصل مع الدعم.",
+  "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "لم يُشطف أحد مسارات الماء، ولن تضخ الماكينة الماء فيه مرة أخرى. فقط \"Unlock without a rinse\" ينهي إزالة الترسبات. تواصل مع الدعم أولاً.",
+  "Busy": "مشغولة"
 }

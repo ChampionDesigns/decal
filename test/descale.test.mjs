@@ -521,8 +521,8 @@ describe('causes and levels', () => {
         9: 'A firmware update waits. Finish it first.',
         10: 'The machine could not save its progress. Try again.',
         11: 'The cool-down is too long ago. Start again.',
-        12: 'Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.',
-        13: 'The machine is still too warm. Start again.',
+        12: 'Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.',
+        13: 'The machine is still too warm. Something can block the steam wand, and it can be hot. Turn the machine off and wait until the wand is cold. Then clean the steam tip, put it back on, and start again.',
         20: 'The pressure was too high.',
         21: 'A water path is blocked.',
         22: 'The machine got too warm with acid in it.',
@@ -531,7 +531,7 @@ describe('causes and levels', () => {
         25: 'A valve does not work.',
         26: 'The pump does not work.',
         27: 'A heater did not switch off. Turn the machine off at the wall.',
-        28: 'A step took too long.',
+        28: 'A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.',
         29: 'The time for this pass ended.',
         30: 'The descale took more than 3 hours.',
         31: 'You stopped the descale.',
@@ -540,7 +540,7 @@ describe('causes and levels', () => {
     };
     for (const [cause, text] of Object.entries(WORDS)) {
         test(`cause ${cause} has its own words`, () => {
-            assert.deepEqual(screenOf({ cause: Number(cause) }).cause, { key: text });
+            assert.deepEqual(screenOf({ cause: Number(cause) }, { ended: true }).cause, { key: text });
         });
     }
     test('there is no other cause', () => assert.deepEqual({ ...CAUSE_WORDS }, WORDS));
@@ -549,6 +549,24 @@ describe('causes and levels', () => {
         assert.deepEqual(screenOf({ cause: 77 }).cause, unknown);
         assert.equal(screenOf({ cause: 0 }).cause, null);
         assert.deepEqual(screenOf({ step: 10, prompt: 6, promptNumber: 1, acidFlag: true, cause: 77 }).cause, unknown);
+    });
+
+    test('a descale that the user stopped has no cause on the start page, and the result says it', () => {
+        assert.equal(screenOf({ cause: 31 }).name, SCREEN.START);
+        assert.equal(screenOf({ cause: 31 }).cause, null);
+        assert.equal(screenOf({ cause: 30 }).cause.key, WORDS[30]);
+        assert.equal(screenOf({ cause: 31 }, { ended: true }).cause.key, WORDS[31]);
+        assert.equal(screenOf({ step: 6, prompt: 4, promptNumber: 1, acidFlag: true, exposure: 1, cause: 31 }).cause.key, WORDS[31]);
+    });
+    test('an unfinished descale names the front switch only for a cause that the switch makes', () => {
+        const at = (cause, substate) => screenOf({ step: 10, acidFlag: true, exposure: 1, cause }, { substate });
+        const SWITCH = 'Press the switch on the front of the machine. The machine cannot heat or pour until it is on.';
+        for (const cause of [6, 7]) {
+            assert.equal(at(cause, 'errorFrontSwitchOff').name, SCREEN.UNFINISHED);
+            assert.equal(at(cause, 'errorFrontSwitchOff').cause.key, SWITCH);
+            assert.equal(at(cause, 'idle').cause.key, WORDS[cause]);
+        }
+        assert.equal(at(20, 'errorFrontSwitchOff').cause.key, WORDS[20]);
     });
 
     const failed = (recommendedLevel, step = 10) => screenOf({
@@ -571,7 +589,7 @@ describe('refusals', () => {
     const TANK = 'Take the water tank out, put it back and push it in all the way. Then press again.';
     const LOW = 'Add water to the water tank and push it in all the way. Then press again.';
     const CHANGE_WATER = 'The water level is low. Empty the water tank. Then fill it to the top with fresh water.';
-    const NO_MORE = 'No more tries now. Turn the machine off and on. The rinse goes on after the start.';
+    const NO_MORE = 'No more tries now. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch. The rinse goes on after the start.';
     const OUT = 'The water tank is out. Put it back. Then press again.';
     const LOW_ACID = 'The water tank is low. Add acid mix. Then press again.';
     const NOT_TAKEN = 'The machine did not accept this.';

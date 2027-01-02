@@ -320,7 +320,7 @@ describe('the Piston Purge prompt and the drink lock', () => {
 
 describe('the machine error banner', () => {
     const POWER_CYCLE = [
-        'Turn the machine off and on again to clear it.',
+        'Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.',
         'If it comes back, contact Decent support.',
     ];
     const REPORT = 'Report this error to Decent support.';
@@ -357,7 +357,21 @@ describe('the machine error banner', () => {
             key: 'Machine Error: {name} ({code})', params: { name: 'Error_PumpFault', code: 221 },
         });
         assert.equal(banner.code, 221);
-        assert.deepEqual(words(banner), ['A pump board reported a fault.', ...POWER_CYCLE, REPORT]);
+        assert.deepEqual(words(banner), ['The pumps do not work. No drink can start.', ...POWER_CYCLE, REPORT]);
+    });
+
+    test('a pump that does not work shows the same banner when the machine is idle', () => {
+        const idle = reading(MACHINE_STATE.IDLE, MACHINE_SUBSTATE.ERROR_PUMP_FAULT);
+        assert.equal(isMachineError(idle), true);
+        assert.deepEqual(words(machineErrorBanner(idle.substate, 'bengle')),
+            ['The pumps do not work. No drink can start.', ...POWER_CYCLE, REPORT]);
+    });
+
+    test('a pump reset that did not complete names support one time', () => {
+        assert.deepEqual(words(machineErrorBanner(MACHINE_SUBSTATE.ERROR_PUMP_ZERO, 'bengle')), [
+            'The pump reset after a job did not complete.',
+            'Put the machine to sleep and wake it. It then tries again. If this error comes back, contact Decent support.',
+        ]);
     });
 
     test('an error with a first action and no restart shows the action and no restart line', () => {
@@ -491,12 +505,17 @@ describe('the machine error banner on each machine', () => {
         }
     });
 
-    test('on a DE1, every other substate shows the Bengle banner', () => {
+    test('on a DE1, every other substate shows the Bengle banner with the restart line of a DE1', () => {
+        const RESTART = 'Turn the machine off and on again to clear it.';
+        let restarts = 0;
         for (const substate of SUBSTATES) {
             if (DE1_ONLY.has(substate) || substate === 'errorLoCurrent') continue;
-            assert.deepEqual(machineErrorBanner(substate, 'de1'), machineErrorBanner(substate, 'bengle'),
-                String(substate));
+            const bengle = machineErrorBanner(substate, 'bengle');
+            const lines = bengle.lines.map((line) => (line.id === 'power-cycle' ? { ...line, key: RESTART } : line));
+            restarts += lines.filter((line) => line.key === RESTART).length;
+            assert.deepEqual(machineErrorBanner(substate, 'de1'), { ...bengle, lines }, String(substate));
         }
+        assert.equal(restarts, 10);
     });
 });
 

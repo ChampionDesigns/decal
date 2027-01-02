@@ -326,7 +326,6 @@
   "Grind": "Mouture",
   "Chart": "Graphique",
   "Default": "Par défaut",
-  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "Il ne sort pas assez d'eau. Vérifiez que le réservoir d'eau est plein et poussé à fond. Vérifiez que rien ne bouche la buse vapeur.",
   "The drink stops.": "La boisson s'arrête.",
   "Take the water tank out, also when it is full. Empty it and rinse it.": "Retirez le réservoir d'eau, même s'il est plein. Videz-le et rincez-le.",
   "The old water can have acid in it. Do not add fresh water to it.": "L'ancienne eau peut contenir de l'acide. N'y ajoutez pas d'eau fraîche.",
@@ -430,5 +429,18 @@
   "The group is still cold. Wait until it is warm. Then try again.": "Le groupe est encore froid. Attendez qu'il soit chaud. Puis réessayez.",
   "The app still sends the profile. Wait a moment. Then try again.": "L'application envoie encore le profil. Attendez un instant. Puis réessayez.",
   "The scale gives no correct weight. The drink will not stop at its weight.": "La balance ne donne pas de poids correct. La boisson ne s'arrêtera pas à son poids.",
-  "The drink stopped because the scale did not zero.": "La boisson s'est arrêtée car la balance ne s'est pas remise à zéro."
+  "The drink stopped because the scale did not zero.": "La boisson s'est arrêtée car la balance ne s'est pas remise à zéro.",
+  "Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "Éteignez la machine à l'arrière. Attendez 10 secondes. Rallumez-la, puis appuyez sur l'interrupteur avant.",
+  "No more tries now. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch. The rinse goes on after the start.": "Plus aucun essai n'est possible maintenant. Éteignez la machine à l'arrière. Attendez 10 secondes. Rallumez-la, puis appuyez sur l'interrupteur avant. Le rinçage continue après le démarrage.",
+  "The pumps do not work. No drink can start.": "Les pompes ne fonctionnent pas. Aucune boisson ne peut démarrer.",
+  "The pumps do not work. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "Les pompes ne fonctionnent pas. Éteignez la machine à l'arrière. Attendez 10 secondes. Rallumez-la, puis appuyez sur l'interrupteur avant.",
+  "The pump reset after a job did not complete.": "La réinitialisation de la pompe après une opération ne s'est pas terminée.",
+  "Put the machine to sleep and wake it. It then tries again. If this error comes back, contact Decent support.": "Mettez la machine en veille, puis réveillez-la. Elle essaie alors de nouveau. Si cette erreur revient, contactez l'assistance Decent.",
+  "The heaters do not have power yet. Wait 5 seconds. Then try again.": "Les résistances ne sont pas encore alimentées. Attendez 5 secondes. Puis réessayez.",
+  "The pump reset did not complete. Put the machine to sleep and wake it. Then try again.": "La réinitialisation de la pompe ne s'est pas terminée. Mettez la machine en veille, puis réveillez-la. Puis réessayez.",
+  "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "Une étape a duré trop longtemps. Quelque chose peut boucher la buse vapeur. Laissez le pichet dessous. Mettez un chiffon autour de l'embout vapeur et dévissez-le lentement : de l'eau avec de l'acide peut gicler. Nettoyez l'embout, rincez-vous les mains à l'eau et remettez l'embout en place.",
+  "The machine is still too warm. Something can block the steam wand, and it can be hot. Turn the machine off and wait until the wand is cold. Then clean the steam tip, put it back on, and start again.": "La machine est encore trop chaude. Quelque chose peut boucher la buse vapeur, et elle peut être brûlante. Éteignez la machine et attendez que la buse soit froide. Nettoyez ensuite l'embout vapeur, remettez-le en place et recommencez.",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "Il ne sort pas assez d'eau. Vérifiez que le réservoir d'eau est plein et poussé à fond. Puis réessayez. Si cela se reproduit, contactez l'assistance.",
+  "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "Un circuit d'eau n'est pas rincé, et la machine n'y pompe plus d'eau. Seul \"Unlock without a rinse\" met fin au détartrage. Contactez d'abord l'assistance.",
+  "Busy": "Occupée"
 }

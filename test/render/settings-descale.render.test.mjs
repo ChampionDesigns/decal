@@ -401,7 +401,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await toCooling();
             await machine('failCooldown', 13);
             const ended = await on('ended', 'ended-too-warm');
-            assert.deepEqual(ended.lines, ['The machine is still too warm. Start again.', 'No acid went into the machine.', HEATS_EARLY]);
+            assert.deepEqual(ended.lines, ['The machine is still too warm. Something can block the steam wand, and it can be hot. Turn the machine off and wait until the wand is cold. Then clean the steam tip, put it back on, and start again.', 'No acid went into the machine.', HEATS_EARLY]);
             assert.deepEqual((await machine('log')).starts, ['cooldown']);
         });
 
@@ -447,6 +447,51 @@ for (const geometry of GATE_A_GEOMETRIES) {
             const unlocked = await on('ended', 'ended-unlocked');
             assert.equal(unlocked.heading, 'The machine is unlocked');
             assert.deepEqual(unlocked.lines, [HEATS, 'Do not drink the first water.']);
+        });
+
+        test('a failed rinse with no more tries shows each line, and the buttons stay in reach', async () => {
+            await toDescaling();
+            await machine('finishStep');
+            await on('fresh-water');
+            await press('fresh-in');
+            await on('rinsing');
+            await machine('set', {
+                step: 10, prompt: 6, promptNumber: 90, cause: 28, recommendedLevel: 2, acidFlag: true, exposure: 1,
+            }, 'waterPathRinse');
+            await on('rinse-failed', 'rinse-failed-cause-28');
+            await press('try-again');
+            const NO_MORE = 'No more tries now. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch. The rinse goes on after the start.';
+            const got = await until('the line for no more tries', (v) => v.lines[0] === NO_MORE);
+            await fits('rinse-failed-no-more-tries');
+            assert.equal(got.heading, 'The rinse did not finish');
+            assert.deepEqual(got.lines, [
+                NO_MORE,
+                'A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.',
+                'Acid can still be in the machine.', 'Contact support.',
+            ]);
+            assert.deepEqual(got.buttons, ['Try again', 'Unlock without a rinse', 'Extra rinse from support']);
+        });
+
+        test('an end that the machine refuses says why Try again is gone', async () => {
+            await toDescaling();
+            await machine('finishStep');
+            await on('fresh-water');
+            await press('fresh-in');
+            await on('rinsing');
+            await machine('finishStep');
+            await on('final-water');
+            await machine('set', { step: 10, prompt: 6, promptNumber: 90, cause: 20, recommendedLevel: 2 }, 'waterPathRinse');
+            const got = await on('rinse-failed', 'refused-end');
+            assert.deepEqual(got.lines, [
+                'The pressure was too high.', 'Acid can still be in the machine.',
+                'One water path is not rinsed, and the machine does not pump through it again. Only "Unlock without a rinse" ends the descale. Contact support first.',
+            ]);
+            assert.deepEqual(got.buttons, ['Unlock without a rinse']);
+            assert.deepEqual(await mainButtons(), []);
+            await press('clear');
+            await on('clear-warning');
+            await press('back');
+            assert.deepEqual((await on('rinse-failed')).buttons, ['Unlock without a rinse']);
         });
 
         test('a reload in the middle offers Continue on this tablet, and sends nothing before that', async () => {
@@ -641,8 +686,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await machine('set', { cause: 12 }, 'waterPathRinse');
             const got = await tankAt(5, CHANGE_WATER, 'tank-fresh-no-flow');
             assert.deepEqual(got.lines, [
-                'Not enough water comes out. Check that the water tank is full and pushed in all the way. '
-                    + 'Check that nothing blocks the steam wand.',
+                'Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.',
                 OLD_WATER,
             ]);
         });

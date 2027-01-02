@@ -325,7 +325,6 @@
   "Grind": "Mahlgrad",
   "Chart": "Diagramm",
   "Default": "Standard",
-  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "Es kommt nicht genug Wasser heraus. Prüfen Sie, ob der Wassertank gefüllt und vollständig eingeschoben ist. Prüfen Sie, ob etwas die Dampflanze blockiert.",
   "The drink stops.": "Der Bezug stoppt.",
   "Take the water tank out, also when it is full. Empty it and rinse it.": "Nehmen Sie den Wassertank heraus, auch wenn er voll ist. Leeren Sie ihn und spülen Sie ihn aus.",
   "The old water can have acid in it. Do not add fresh water to it.": "Im alten Wasser kann Säure sein. Füllen Sie kein frisches Wasser dazu.",
@@ -429,5 +428,18 @@
   "The group is still cold. Wait until it is warm. Then try again.": "Die Gruppe ist noch kalt. Warten Sie, bis sie warm ist. Versuchen Sie es dann erneut.",
   "The app still sends the profile. Wait a moment. Then try again.": "Die App sendet das Profil noch. Warten Sie einen Moment. Versuchen Sie es dann erneut.",
   "The scale gives no correct weight. The drink will not stop at its weight.": "Die Waage liefert kein korrektes Gewicht. Der Bezug stoppt nicht bei seinem Gewicht.",
-  "The drink stopped because the scale did not zero.": "Der Bezug wurde gestoppt, weil die Waage nicht auf null ging."
+  "The drink stopped because the scale did not zero.": "Der Bezug wurde gestoppt, weil die Waage nicht auf null ging.",
+  "Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "Schalten Sie die Maschine hinten aus. Warten Sie 10 Sekunden. Schalten Sie sie wieder ein und drücken Sie dann den vorderen Schalter.",
+  "No more tries now. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch. The rinse goes on after the start.": "Jetzt sind keine weiteren Versuche möglich. Schalten Sie die Maschine hinten aus. Warten Sie 10 Sekunden. Schalten Sie sie wieder ein und drücken Sie dann den vorderen Schalter. Die Spülung geht nach dem Start weiter.",
+  "The pumps do not work. No drink can start.": "Die Pumpen funktionieren nicht. Es kann kein Bezug starten.",
+  "The pumps do not work. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "Die Pumpen funktionieren nicht. Schalten Sie die Maschine hinten aus. Warten Sie 10 Sekunden. Schalten Sie sie wieder ein und drücken Sie dann den vorderen Schalter.",
+  "The pump reset after a job did not complete.": "Die Pumpe wurde nach einem Vorgang nicht vollständig zurückgesetzt.",
+  "Put the machine to sleep and wake it. It then tries again. If this error comes back, contact Decent support.": "Versetzen Sie die Maschine in den Ruhezustand und wecken Sie sie. Dann versucht sie es erneut. Wenn dieser Fehler wieder auftritt, wenden Sie sich an den Decent-Support.",
+  "The heaters do not have power yet. Wait 5 seconds. Then try again.": "Die Heizungen haben noch keinen Strom. Warten Sie 5 Sekunden. Versuchen Sie es dann erneut.",
+  "The pump reset did not complete. Put the machine to sleep and wake it. Then try again.": "Die Pumpe wurde nicht vollständig zurückgesetzt. Versetzen Sie die Maschine in den Ruhezustand und wecken Sie sie. Versuchen Sie es dann erneut.",
+  "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "Ein Schritt hat zu lange gedauert. Etwas kann die Dampflanze blockieren. Lassen Sie den Krug darunter. Legen Sie ein Tuch um die Dampfspitze und schrauben Sie sie langsam ab: Wasser mit Säure kann herausspritzen. Reinigen Sie die Spitze, spülen Sie Ihre Hände mit Wasser ab und setzen Sie die Spitze wieder auf.",
+  "The machine is still too warm. Something can block the steam wand, and it can be hot. Turn the machine off and wait until the wand is cold. Then clean the steam tip, put it back on, and start again.": "Die Maschine ist noch zu warm. Etwas kann die Dampflanze blockieren, und sie kann heiß sein. Schalten Sie die Maschine aus und warten Sie, bis die Dampflanze kalt ist. Reinigen Sie dann die Dampfspitze, setzen Sie sie wieder auf und starten Sie erneut.",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "Es kommt nicht genug Wasser heraus. Prüfen Sie, ob der Wassertank gefüllt und vollständig eingeschoben ist. Versuchen Sie es dann erneut. Wenn es wieder passiert, wenden Sie sich an den Support.",
+  "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "Ein Wasserweg ist nicht gespült, und die Maschine pumpt nicht mehr durch ihn. Nur \"Unlock without a rinse\" beendet die Entkalkung. Wenden Sie sich zuerst an den Support.",
+  "Busy": "Beschäftigt"
 }

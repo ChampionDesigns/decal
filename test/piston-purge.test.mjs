@@ -90,6 +90,12 @@ describe('the refusal reason', () => {
     test('a machine that is not idle', () => {
         assert.equal(refusalReason({ state: MACHINE_STATE.SLEEPING, substate: S.IDLE }, null), REFUSAL.NOT_IDLE);
     });
+    test('an empty water tank', () => {
+        const empty = { state: MACHINE_STATE.NEEDS_WATER, substate: S.IDLE };
+        for (const reason of [refusalReason(empty, null), refusalReason(idle, empty)]) {
+            assert.equal(REFUSAL_WORDS[reason], 'Fill the water tank first.');
+        }
+    });
     test('no reason in the status', () => {
         assert.equal(refusalReason(idle, idle), REFUSAL.UNKNOWN);
         assert.equal(refusalReason(null, null), REFUSAL.UNKNOWN);

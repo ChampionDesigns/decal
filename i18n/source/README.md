@@ -73,6 +73,14 @@ stops." on the live screen, are not in the sheet. They are machine translations,
 direct into each `<lang>.json`, and no native speaker checked them. They name the button
 "Continue" in English, because that button has no translation. Change both together.
 
+The line on how to restart the machine after an error, the texts of the errors of the
+pumps and of the pump reset, the state "Busy", and on the Machine Descaling page the
+causes about a blocked steam wand, the line for no more tries and the line about a water
+path that is not rinsed, are not in the sheet. They are machine translations, written
+direct into each `<lang>.json`, and no native speaker checked them. The last line names
+the button "Unlock without a rinse" in English, because that button has no translation.
+Change both together.
+
 The reasons why a start did not work, the line about a profile that did not reach the
 machine, the two lines about a scale that stopped or did not zero, the caption of the hot
 water duration, the line about the charge limit and the line under Water Tank are not in

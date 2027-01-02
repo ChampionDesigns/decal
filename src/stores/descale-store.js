@@ -6,7 +6,7 @@ import { TANK_UNIT } from '../lib/tank-volume.js';
 import { isFrontSwitchOff } from '../screens/live-notices.js';
 import {
     ACTION, COMMAND, DESCALE_STATE, PHASE, REFUSAL, descaleScreen, isAcidStep, isAfterCooldown, isBeforeAcid,
-    isAnswerFirst, isDescaleOver, isDescaleState, isTankMissing, isWaterChanged, pauseSecondsOf, readDescaleRecord, readDescaleStatus,
+    isAnswerFirst, isDescaleOver, isDescaleState, isEndRefused, causeAtStart, isTankMissing, isWaterChanged, pauseSecondsOf, readDescaleRecord, readDescaleStatus,
 } from '../lib/descale.js';
 
 export const READ_EVERY_MS = 1000;
@@ -28,6 +28,7 @@ const EMPTY = Object.freeze({
     settling: false,
     rinseAsked: false,
     waterChanged: false,
+    endRefused: false,
     closing: false,
     cooled: false,
     refused: null,
@@ -217,6 +218,7 @@ export function createDescaleStore({
         const next = {
             settling: age < REFUSED_AFTER_MS,
             refused: current.refused,
+            endRefused: isEndRefused(status, current.status, current.endRefused),
             waterChanged: isWaterChanged(status, current.waterChanged),
         };
         const over = isDescaleOver(status);
@@ -241,7 +243,7 @@ export function createDescaleStore({
             waitsFor = null;
             sent = null;
         }
-        if (over && !next.settling && !status.cause && startMeetsSwitchOff(sent)) next.refused = REFUSAL.FRONT_SWITCH;
+        if (over && !next.settling && !causeAtStart(status) && startMeetsSwitchOff(sent)) next.refused = REFUSAL.FRONT_SWITCH;
         if (!over) {
             sawSession = true;
             next.acidSeen = isAcidStep(status);

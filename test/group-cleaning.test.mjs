@@ -174,12 +174,14 @@ test('each reason of a refused start has its words', () => {
         [102, 'The machine still works. Wait until it stops.'],
         [103, 'The app still sends the profile. Wait a moment. Then try again.'],
         [106, 'The profile did not reach the machine completely. Load the profile again.'],
+        [107, 'The heaters do not have power yet. Wait 5 seconds. Then try again.'],
         [204, 'A temperature sensor is faulty. Contact Decent support.'],
         [217, 'The machine has no mains power.'],
-        [218, 'The pump needs service.'],
+        [218, 'The pump reset did not complete. Put the machine to sleep and wake it. Then try again.'],
         [219, 'The pump needs service.'],
         [220, 'The front switch is off. Turn it on.'],
-        ...[3, 104, 105, 223].map((other) => [other, 'The machine cannot do this now.']),
+        [221, 'The pumps do not work. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.'],
+        ...[3, 104, 105, 108, 109, 223].map((other) => [other, 'The machine cannot do this now.']),
         [null, 'The machine cannot do this now.'],
     ]) assert.equal(refusalWords(reason), words, `${reason}`);
 });

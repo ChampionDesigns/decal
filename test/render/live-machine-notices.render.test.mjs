@@ -630,7 +630,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     const running = await push(page, 'descaling');
                     assert.equal(running.disabled, 0);
                     assert.equal(running.lock, null);
-                    assert.equal(running.chip, 'descaling');
+                    assert.equal(running.chip, 'Descaling');
                     assert.equal(await reads(page), 0);
                     assert.deepEqual(await sleepButton(page), { off: false, title: null, seen: ['Sleep'] });
                     assert.deepEqual(await page.evalFn(() => window.__live.typeKey('p')), ['sleeping']);
@@ -781,7 +781,8 @@ describe(`live notices with the app fit @ ${BENCH.name} (${BENCH.width}x${BENCH.
 
 const ERROR_OF = (substate, state = 'error') => ({ state, substate });
 const REPORT = 'Report this error to Decent support.';
-const RESTART = 'Turn the machine off and on again to clear it.';
+const RESTART = 'Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.';
+const RESTART_DE1 = 'Turn the machine off and on again to clear it.';
 const COMES_BACK = 'If it comes back, contact Decent support.';
 
 const errorPicture = (page) => page.evalFn(() => {
@@ -803,6 +804,8 @@ const errorPicture = (page) => page.evalFn(() => {
             .map((n) => n.textContent).join('').trim() : null,
         ids: lines.map((line) => line.getAttribute('data-line')),
         lines: lines.map((line) => line.textContent.trim()),
+        cut: layer ? layer.scrollHeight > layer.clientHeight || layer.scrollWidth > layer.clientWidth
+            || lines.some((line) => line.getBoundingClientRect().right > window.innerWidth) : null,
         ownRows: tops.every((top, i) => i === 0 || top > tops[i - 1]),
         remedy: root.querySelector('#machine-remedy')?.textContent.trim() ?? null,
         chip: chip ? chip.textContent.trim() : null,
@@ -841,7 +844,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(shot.actions, 0, 'the banner has no dismiss and no action');
                 assert.equal(shot.headline, 'Machine Error: Error_PumpFault (221)');
                 assert.deepEqual(shot.ids, ['meaning', 'power-cycle', 'comes-back', 'report']);
-                assert.deepEqual(shot.lines, ['A pump board reported a fault.', RESTART, COMES_BACK, REPORT]);
+                assert.deepEqual(shot.lines, ['The pumps do not work. No drink can start.', RESTART, COMES_BACK, REPORT]);
+                assert.equal(shot.cut, false, 'the long line is on the screen');
                 assert.equal(shot.ownRows, true, 'each line sits on its own row');
                 assert.equal(shot.chip, 'Machine error');
                 assert.equal(shot.chipTone, 'error');
@@ -851,6 +855,19 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(cleared.notice, null);
                 assert.equal(cleared.chip, 'Machine idle');
                 assert.equal(cleared.chipTone, 'ok');
+            }));
+
+        test('the chip says Heating in the heat-up, and a drink shows its name and no code', () =>
+            mounted(async (page) => {
+                const chip = async (state, substate) => {
+                    const shot = await machine(page, { state, substate });
+                    return [shot.chip, shot.chipTone];
+                };
+                assert.deepEqual(await chip('idle', 'preparingForShot'), ['Heating', 'busy']);
+                assert.deepEqual(await chip('idle', 'idle'), ['Machine idle', 'ok']);
+                assert.deepEqual(await chip('hotWater', 'pouring'), ['Hot Water', 'active']);
+                assert.deepEqual(await chip('flush', 'pouring'), ['Flush', 'active']);
+                assert.deepEqual(await chip('busy', 'idle'), ['Busy', 'busy']);
             }));
 
         test('a boot fill error shows its first action and no restart line', () =>
@@ -997,11 +1014,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 ]);
             }));
 
-        test('on a DE1, a pump fault keeps its restart and report lines', () =>
+        test('on a DE1, a pump fault keeps its own restart line and the report line', () =>
             mounted(async (page) => {
                 assert.equal(await machineClass(page, []), 'de1');
                 const shot = await machine(page, ERROR_OF('errorPumpFault'));
-                assert.deepEqual(shot.lines, ['A pump board reported a fault.', RESTART, COMES_BACK, REPORT]);
+                assert.deepEqual(shot.lines, ['The pumps do not work. No drink can start.', RESTART_DE1, COMES_BACK, REPORT]);
             }));
 
         test('on a Bengle, the two errors keep the Bengle words', () =>

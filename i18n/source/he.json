@@ -324,7 +324,6 @@
   "Grind": "טחינה",
   "Chart": "תרשים",
   "Default": "ברירת מחדל",
-  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "לא יוצאים מספיק מים. ודאו שמיכל המים מלא ודחוף עד הסוף. ודאו ששום דבר לא חוסם את צינור הקיטור.",
   "The drink stops.": "המשקה נעצר.",
   "Take the water tank out, also when it is full. Empty it and rinse it.": "הוציאו את מיכל המים, גם אם הוא מלא. רוקנו ושטפו אותו.",
   "The old water can have acid in it. Do not add fresh water to it.": "ייתכן שיש חומצה במים הישנים. אל תוסיפו להם מים נקיים.",
@@ -428,5 +427,18 @@
   "The group is still cold. Wait until it is warm. Then try again.": "ראש החליטה עדיין קר. המתינו עד שיתחמם. לאחר מכן נסו שוב.",
   "The app still sends the profile. Wait a moment. Then try again.": "האפליקציה עדיין שולחת את הפרופיל. המתינו רגע. לאחר מכן נסו שוב.",
   "The scale gives no correct weight. The drink will not stop at its weight.": "המשקל אינו נותן משקל נכון. המשקה לא ייעצר במשקל שנקבע.",
-  "The drink stopped because the scale did not zero.": "המשקה נעצר כי המשקל לא התאפס."
+  "The drink stopped because the scale did not zero.": "המשקה נעצר כי המשקל לא התאפס.",
+  "Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "כבו את המכונה מאחור. המתינו 10 שניות. הפעילו אותה שוב, ואז לחצו על המתג הקדמי.",
+  "No more tries now. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch. The rinse goes on after the start.": "אין ניסיונות נוספים כעת. כבו את המכונה מאחור. המתינו 10 שניות. הפעילו אותה שוב, ואז לחצו על המתג הקדמי. השטיפה ממשיכה אחרי ההפעלה.",
+  "The pumps do not work. No drink can start.": "המשאבות אינן פועלות. אי אפשר להתחיל משקה.",
+  "The pumps do not work. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "המשאבות אינן פועלות. כבו את המכונה מאחור. המתינו 10 שניות. הפעילו אותה שוב, ואז לחצו על המתג הקדמי.",
+  "The pump reset after a job did not complete.": "איפוס המשאבה אחרי פעולה לא הושלם.",
+  "Put the machine to sleep and wake it. It then tries again. If this error comes back, contact Decent support.": "העבירו את המכונה למצב שינה והעירו אותה. אז היא מנסה שוב. אם השגיאה הזו חוזרת, פנו לתמיכה של Decent.",
+  "The heaters do not have power yet. Wait 5 seconds. Then try again.": "לגופי החימום עדיין אין חשמל. המתינו 5 שניות. לאחר מכן נסו שוב.",
+  "The pump reset did not complete. Put the machine to sleep and wake it. Then try again.": "איפוס המשאבה לא הושלם. העבירו את המכונה למצב שינה והעירו אותה. לאחר מכן נסו שוב.",
+  "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "שלב אחד נמשך זמן רב מדי. ייתכן שמשהו חוסם את צינור הקיטור. השאירו את הקנקן מתחתיו. הניחו מטלית סביב פיית הקיטור ושחררו אותה לאט: מים עם חומצה עלולים להינתז. נקו את הפייה, שטפו את הידיים במים והחזירו את הפייה למקומה.",
+  "The machine is still too warm. Something can block the steam wand, and it can be hot. Turn the machine off and wait until the wand is cold. Then clean the steam tip, put it back on, and start again.": "המכונה עדיין חמה מדי. ייתכן שמשהו חוסם את צינור הקיטור, והוא עלול להיות לוהט. כבו את המכונה והמתינו עד שהצינור יתקרר. לאחר מכן נקו את פיית הקיטור, החזירו אותה למקומה והתחילו שוב.",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "לא יוצאים מספיק מים. ודאו שמיכל המים מלא ודחוף עד הסוף. לאחר מכן נסו שוב. אם זה קורה שוב, פנו לתמיכה.",
+  "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "נתיב מים אחד לא נשטף, והמכונה לא שואבת דרכו שוב. רק \"Unlock without a rinse\" מסיים את הסרת האבנית. פנו קודם לתמיכה.",
+  "Busy": "עסוקה"
 }
