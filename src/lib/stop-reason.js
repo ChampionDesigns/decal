@@ -47,11 +47,7 @@ export function shotStopReason(reason, {
     if (known && reason !== MACHINE_ENDED) return reason;
     if (reached(seconds, profileSeconds, STOP_TIME_SHARE)) return STOP_REASON.PROFILE_ENDED;
     const weightTarget = scaleConnected === true && (number(targetWeight) ?? 0) > 0;
-    if (known) {
-        if (machineHasAutonomousSAW !== true || !weightTarget) return STOP_REASON.PROFILE_ENDED;
-        if (number(weight) === null) return STOP_REASON.UNKNOWN;
-        return reachedWeight(weight, weightFlow, targetWeight) ? STOP_REASON.TARGET_WEIGHT : STOP_REASON.PROFILE_ENDED;
-    }
+    if (known && (machineHasAutonomousSAW !== true || !weightTarget)) return STOP_REASON.PROFILE_ENDED;
     if (weightTarget && reachedWeight(weight, weightFlow, targetWeight)) return STOP_REASON.TARGET_WEIGHT;
     if (!weightTarget && reached(volume, targetVolume, STOP_HIT_SHARE)) return STOP_REASON.TARGET_VOLUME;
     return STOP_REASON.UNKNOWN;

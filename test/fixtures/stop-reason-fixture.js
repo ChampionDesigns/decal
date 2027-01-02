@@ -66,6 +66,10 @@ const MACHINES = Object.freeze({
 });
 
 const MEASUREMENTS = Array.from({ length: 12 }, (unused, index) => sample(index));
+const FULL_LENGTH = MEASUREMENTS.map((entry, index) => ({
+    ...entry,
+    machine: { ...entry.machine, timestamp: new Date(Date.UTC(2026, 8, 9, 8, 0, index * 3)).toISOString() },
+}));
 const WEIGHTLESS = MEASUREMENTS.map((entry) => ({ ...entry, scale: { weight: 0, weightFlow: 0 } }));
 
 const shot = (id, stopReason) => {
@@ -82,9 +86,15 @@ const SHOTS = Object.freeze({
     weight: shot('shot-weight', 'targetWeight'),
     hand: shot('shot-hand', 'appStop'),
     ended: shot('shot-ended', 'machineEnded'),
+    full: shot('shot-full', 'machineEnded'),
     weightless: shot('shot-weightless', 'machineEnded'),
     none: shot('shot-none'),
     unknown: shot('shot-unknown', 'aNewReason'),
+});
+
+const SAMPLES = Object.freeze({
+    [SHOTS.full.id]: FULL_LENGTH,
+    [SHOTS.weightless.id]: WEIGHTLESS,
 });
 
 let stored = Object.values(SHOTS);
@@ -113,7 +123,7 @@ const scriptedFetch = async (input, init = {}) => {
     const shotMatch = /^\/api\/v1\/shots\/(.+)$/.exec(url.pathname);
     if (method === 'GET' && shotMatch) {
         const found = stored.find((s) => s.id === decodeURIComponent(shotMatch[1]));
-        return found ? json({ ...found, measurements: found.id === SHOTS.weightless.id ? WEIGHTLESS : MEASUREMENTS }) : json({ error: 'Shot not found' }, 404);
+        return found ? json({ ...found, measurements: SAMPLES[found.id] ?? MEASUREMENTS }) : json({ error: 'Shot not found' }, 404);
     }
     return json({ error: 'no recording' }, 503);
 };
@@ -150,7 +160,7 @@ const api = {
         stored = order.map((record, index) => ({
             ...record,
             workflow: { ...record.workflow, machine: MACHINES[madeOn] },
-            timestamp: `2026-09-09T08:${String(50 - index * 10).padStart(2, '0')}:00.000`,
+            timestamp: `2026-09-09T08:${String(50 - index * 5).padStart(2, '0')}:00.000`,
         }));
         capabilities = machineClass === 'bengle' ? ['cupWarmer'] : [];
         boot = createAppBoot({

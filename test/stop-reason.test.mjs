@@ -76,8 +76,8 @@ describe('the machine ended the pour: the same end gives the same reason on each
     test('the coffee that still runs counts: the weight one second later must reach the whole target', () => {
         const facts = { ...SHORT, scaleConnected: true, targetWeight: 36, machineHasAutonomousSAW: true, weight: 33.25 };
         assert.equal(shotStopReason('machineEnded', { ...facts, weightFlow: 2.75 }), STOP_REASON.TARGET_WEIGHT);
-        assert.equal(shotStopReason('machineEnded', { ...facts, weightFlow: 2.7 }), STOP_REASON.PROFILE_ENDED);
-        assert.equal(shotStopReason('machineEnded', facts), STOP_REASON.PROFILE_ENDED);
+        assert.equal(shotStopReason('machineEnded', { ...facts, weightFlow: 2.7 }), STOP_REASON.UNKNOWN);
+        assert.equal(shotStopReason('machineEnded', facts), STOP_REASON.UNKNOWN);
     });
 
     test('the same weight stop from the app reads the same as the one from the machine', () => {
@@ -88,9 +88,9 @@ describe('the machine ended the pour: the same end gives the same reason on each
         assert.equal(machine, app);
     });
 
-    test('a short shot below its yield was ended by the profile', () => {
+    test('a short shot below its yield has an unknown reason only where the machine stops at weight', () => {
         const facts = { ...SHORT, scaleConnected: true, weight: 20, targetWeight: 36 };
-        assert.equal(shotStopReason('machineEnded', { ...facts, machineHasAutonomousSAW: true }), STOP_REASON.PROFILE_ENDED);
+        assert.equal(shotStopReason('machineEnded', { ...facts, machineHasAutonomousSAW: true }), STOP_REASON.UNKNOWN);
         assert.equal(shotStopReason('machineEnded', { ...facts, machineHasAutonomousSAW: false }), STOP_REASON.PROFILE_ENDED);
     });
 

@@ -61,9 +61,9 @@ describe('the words for each reason come from shotStopReason', () => {
         assert.equal(shotStopText(madeOn('bengle', 'machineEnded'), derivation, 'bengle'), 'Stopped at target weight');
     });
 
-    test('the machine ended a short Bengle shot below its yield: the profile ended', () => {
+    test('the machine ended a short Bengle shot below its yield: no line', () => {
         const derivation = derivationOf({ seconds: 26, weight: 20 });
-        assert.equal(shotStopText(madeOn('bengle', 'machineEnded'), derivation, 'bengle'), 'Profile ended');
+        assert.equal(shotStopText(madeOn('bengle', 'machineEnded'), derivation, 'bengle'), null);
     });
 
     test('a Bengle shot that ran the length of its profile: the profile ended', () => {
@@ -74,7 +74,7 @@ describe('the words for each reason come from shotStopReason', () => {
     test('the target weight in the shot context wins over the profile one', () => {
         const workflow = { profile: PROFILE, context: { targetYield: 50 } };
         const derivation = derivationOf({ seconds: 26, weight: 35.5 });
-        assert.equal(shotStopText(madeOn('bengle', 'machineEnded', workflow), derivation, 'bengle'), 'Profile ended');
+        assert.equal(shotStopText(madeOn('bengle', 'machineEnded', workflow), derivation, 'bengle'), null);
     });
 
     test('every case gives the words of the reason that shotStopReason gives', () => {
@@ -99,7 +99,7 @@ describe('the words for each reason come from shotStopReason', () => {
             });
             assert.equal(
                 shotStopText(madeOn(machine, reason), derivationOf({ seconds, weight }), machine),
-                WORDS[expected],
+                WORDS[expected] ?? null,
                 `${reason} on ${machine}, ${weight} g in ${seconds} s`,
             );
         }
@@ -140,14 +140,13 @@ describe('a shot with no reason shows nothing', () => {
 });
 
 describe('a saved Bengle record that the machine ended before the end of the profile time', () => {
-    const SECONDS = 16;
-    function record({ weights, flow = 4.32, annotations = {} }) {
+    function record({ weights, flow = 4.32, seconds = 16, workflow, annotations = {} }) {
         return {
-            ...madeOn('bengle', 'machineEnded'),
+            ...madeOn('bengle', 'machineEnded', workflow),
             annotations: { actualDoseWeight: 18, ...annotations },
             measurements: weights.map((weight, index) => ({
                 machine: {
-                    timestamp: new Date(Date.UTC(2026, 8, 9, 8, 0, (index * SECONDS) / (weights.length - 1))).toISOString(),
+                    timestamp: new Date(Date.UTC(2026, 8, 9, 8, 0, (index * seconds) / (weights.length - 1))).toISOString(),
                     state: { state: 'espresso', substate: 'pouring' },
                     flow: 4, pressure: 6, profileFrame: 1,
                 },
@@ -169,7 +168,15 @@ describe('a saved Bengle record that the machine ended before the end of the pro
             assert.equal(textOf(shot), 'Stopped at target weight', `${actualYield} g`);
         }
         const short = record({ weights: [0, 5, 10, 15, 20], flow: 2, annotations: { actualYield: 36 } });
-        assert.equal(textOf(short), 'Profile ended');
+        assert.equal(textOf(short), null);
+    });
+
+    test('a shot that ends in its first step, far below its weight, shows nothing', () => {
+        const profile = { title: 'Three steps', target_weight: 50, steps: [{ seconds: 20 }, { seconds: 40 }, { seconds: 30 }] };
+        const shot = record({
+            weights: [0, 2, 7, 14, 21.44], flow: 9.6, seconds: 3.3, workflow: { profile }, annotations: { actualYield: 29.6 },
+        });
+        assert.equal(textOf(shot), null);
     });
 
     test('a shot with no weight above zero shows nothing', () => {

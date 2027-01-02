@@ -36,7 +36,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             { first: 'weight', machineClass: 'de1', text: 'Stopped at target weight' },
             { first: 'hand', machineClass: 'bengle', text: 'Stopped by hand' },
             { first: 'ended', machineClass: 'de1', text: 'Profile ended' },
-            { first: 'ended', machineClass: 'bengle', text: 'Profile ended' },
+            { first: 'full', machineClass: 'bengle', text: 'Profile ended' },
         ];
         for (const { first, machineClass, text } of CASES) {
             test(`a ${first} shot on a ${machineClass} shows "${text}"`,
@@ -56,7 +56,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(await page.evalFn(() => window.__stop.liveStop()), null);
             }));
 
-        for (const [first, machineClass] of [['none', 'de1'], ['unknown', 'de1'], ['weightless', 'bengle']]) {
+        for (const [first, machineClass] of [['none', 'de1'], ['unknown', 'de1'], ['ended', 'bengle'], ['weightless', 'bengle']]) {
             test(`a ${first} shot on a ${machineClass} shows no stop line at all`,
                 () => staged(geometry, { first, machineClass }, async (page) => {
                     await page.evalFn(() => window.__stop.show('live'));
