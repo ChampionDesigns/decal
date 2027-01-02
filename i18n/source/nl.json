@@ -326,7 +326,6 @@
   "Grind": "Maalgraad",
   "Chart": "Grafiek",
   "Default": "Standaard",
-  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "Er komt niet genoeg water uit. Controleer of de watertank vol is en helemaal is ingeschoven. Controleer of niets het stoompijpje blokkeert.",
   "The drink stops.": "De bereiding stopt.",
   "Take the water tank out, also when it is full. Empty it and rinse it.": "Haal de watertank eruit, ook als hij vol is. Leeg hem en spoel hem om.",
   "The old water can have acid in it. Do not add fresh water to it.": "In het oude water kan zuur zitten. Voeg er geen vers water aan toe.",
@@ -430,5 +429,18 @@
   "The group is still cold. Wait until it is warm. Then try again.": "De zetgroep is nog koud. Wacht tot die warm is. Probeer het dan opnieuw.",
   "The app still sends the profile. Wait a moment. Then try again.": "De app verstuurt het profiel nog. Wacht even. Probeer het dan opnieuw.",
   "The scale gives no correct weight. The drink will not stop at its weight.": "De weegschaal geeft geen juist gewicht. De bereiding stopt niet bij het ingestelde gewicht.",
-  "The drink stopped because the scale did not zero.": "De bereiding is gestopt omdat de weegschaal niet op nul kwam."
+  "The drink stopped because the scale did not zero.": "De bereiding is gestopt omdat de weegschaal niet op nul kwam.",
+  "Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "Zet de machine aan de achterkant uit. Wacht 10 seconden. Zet de machine weer aan en druk dan op de schakelaar aan de voorkant.",
+  "No more tries now. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch. The rinse goes on after the start.": "Er zijn nu geen pogingen meer. Zet de machine aan de achterkant uit. Wacht 10 seconden. Zet de machine weer aan en druk dan op de schakelaar aan de voorkant. Het spoelen gaat na de start verder.",
+  "The pumps do not work. No drink can start.": "De pompen werken niet. Er kan geen drank starten.",
+  "The pumps do not work. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "De pompen werken niet. Zet de machine aan de achterkant uit. Wacht 10 seconden. Zet de machine weer aan en druk dan op de schakelaar aan de voorkant.",
+  "The pump reset after a job did not complete.": "De reset van de pomp na een taak is niet voltooid.",
+  "Put the machine to sleep and wake it. It then tries again. If this error comes back, contact Decent support.": "Zet de machine in de slaapstand en maak haar wakker. Ze probeert het dan opnieuw. Als deze fout terugkomt, neem dan contact op met Decent-support.",
+  "The heaters do not have power yet. Wait 5 seconds. Then try again.": "De verwarmingselementen hebben nog geen stroom. Wacht 5 seconden. Probeer het dan opnieuw.",
+  "The pump reset did not complete. Put the machine to sleep and wake it. Then try again.": "De reset van de pomp is niet voltooid. Zet de machine in de slaapstand en maak haar wakker. Probeer het dan opnieuw.",
+  "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "Een stap duurde te lang. Iets kan het stoompijpje blokkeren. Laat de kan eronder staan. Doe een doek om de stoomtip en schroef die langzaam los: er kan water met zuur uit spuiten. Maak de tip schoon, spoel uw handen met water af en zet de tip terug.",
+  "The machine is still too warm. Something can block the steam wand, and it can be hot. Turn the machine off and wait until the wand is cold. Then clean the steam tip, put it back on, and start again.": "De machine is nog te warm. Iets kan het stoompijpje blokkeren, en het kan heet zijn. Zet de machine uit en wacht tot het stoompijpje koud is. Maak dan de stoomtip schoon, zet die terug en begin opnieuw.",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "Er komt niet genoeg water uit. Controleer of de watertank vol is en helemaal is ingeschoven. Probeer het dan opnieuw. Als het weer gebeurt, neem dan contact op met support.",
+  "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "Eén waterweg is niet gespoeld, en de machine pompt er niet meer doorheen. Alleen \"Unlock without a rinse\" beëindigt het ontkalken. Neem eerst contact op met support.",
+  "Busy": "Bezig"
 }

@@ -136,7 +136,10 @@ export function machineErrorBanner(substate, machineClass = null) {
             { id: 'meaning', key: entry.meaning },
             ...(entry.action ? [{ id: 'action', key: entry.action }] : []),
             ...(entry.powerCycle ? [
-                { id: 'power-cycle', key: MACHINE_ERROR_WORDS.powerCycle },
+                {
+                    id: 'power-cycle',
+                    key: machineClass === 'de1' ? MACHINE_ERROR_WORDS.powerCycleDe1 : MACHINE_ERROR_WORDS.powerCycle,
+                },
                 { id: 'comes-back', key: MACHINE_ERROR_WORDS.comesBack },
             ] : []),
             ...(entry.report ? [report] : []),

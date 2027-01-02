@@ -326,7 +326,6 @@
   "Grind": "研磨度",
   "Chart": "图表",
   "Default": "默认",
-  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "出水不足。请检查水箱是否已加满并完全推入。请检查蒸汽管是否堵塞。",
   "The drink stops.": "饮品停止制作。",
   "Take the water tank out, also when it is full. Empty it and rinse it.": "取出水箱，即使水箱是满的。将其倒空并冲洗干净。",
   "The old water can have acid in it. Do not add fresh water to it.": "旧水中可能含有酸。不要往里面添加清水。",
@@ -430,5 +429,18 @@
   "The group is still cold. Wait until it is warm. Then try again.": "冲煮头仍然是冷的。请等待其变热。然后重试。",
   "The app still sends the profile. Wait a moment. Then try again.": "应用仍在发送曲线。请稍候。然后重试。",
   "The scale gives no correct weight. The drink will not stop at its weight.": "秤没有给出正确的重量。饮品不会在设定重量时停止。",
-  "The drink stopped because the scale did not zero.": "饮品已停止制作，因为秤没有归零。"
+  "The drink stopped because the scale did not zero.": "饮品已停止制作，因为秤没有归零。",
+  "Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "请在机器背面关闭电源。等待 10 秒。重新打开电源，然后按下前部开关。",
+  "No more tries now. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch. The rinse goes on after the start.": "现在不能再重试。请在机器背面关闭电源。等待 10 秒。重新打开电源，然后按下前部开关。启动后冲洗会继续。",
+  "The pumps do not work. No drink can start.": "泵不工作。无法开始制作饮品。",
+  "The pumps do not work. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "泵不工作。请在机器背面关闭电源。等待 10 秒。重新打开电源，然后按下前部开关。",
+  "The pump reset after a job did not complete.": "一项操作后，泵的复位未完成。",
+  "Put the machine to sleep and wake it. It then tries again. If this error comes back, contact Decent support.": "让机器进入休眠，然后将其唤醒。机器会再次尝试。如果此错误再次出现，请联系 Decent 支持。",
+  "The heaters do not have power yet. Wait 5 seconds. Then try again.": "加热器尚未通电。请等待 5 秒。然后重试。",
+  "The pump reset did not complete. Put the machine to sleep and wake it. Then try again.": "泵的复位未完成。让机器进入休眠，然后将其唤醒。然后重试。",
+  "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "某个步骤耗时过长。蒸汽管可能被堵塞。让水壶留在蒸汽管下方。用布裹住蒸汽喷头，慢慢拧下：含酸的水可能会喷出。清洁喷头，用水冲洗双手，然后装回喷头。",
+  "The machine is still too warm. Something can block the steam wand, and it can be hot. Turn the machine off and wait until the wand is cold. Then clean the steam tip, put it back on, and start again.": "机器仍然太热。蒸汽管可能被堵塞，并且可能很烫。关闭机器，等待蒸汽管变冷。然后清洁蒸汽喷头，将其装回，再重新开始。",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "出水不足。请检查水箱是否已加满并完全推入。然后重试。如果再次发生，请联系支持。",
+  "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "有一条水路未冲洗，机器不会再向其中泵水。只有“Unlock without a rinse”能结束除垢。请先联系支持。",
+  "Busy": "忙碌"
 }

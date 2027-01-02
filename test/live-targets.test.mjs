@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import {
     bandDerivationFor,
     DEFAULT_MODE, DEFAULT_PRESETS, LIVE_MODES, PHASE_COLUMNS, RAIL_ROW, STEAM_STOP, WATER_STOP,
-    isRunning, machineTone, modeFor, modeIsMachines, phaseRows, railRows, stepFor, stopModeRow,
+    isRunning, machineStatus, machineTone, modeFor, modeIsMachines, phaseRows, railRows, stepFor, stopModeRow,
     steamStopFrom, waterStopFrom, armValueFor, numpadBandFor,
 } from '../src/lib/live-targets.js';
 import { SETTINGS_ROWS } from '../src/lib/settings-leaves.js';
@@ -97,6 +97,29 @@ describe('the mode', () => {
                 sleeping: 'asleep',
             },
         );
+    });
+
+    test('every state that no message explains has words, never its code name', () => {
+        assert.deepEqual(
+            Object.fromEntries(MACHINE_STATES.map((s) => [s, machineStatus(s, 'idle')])),
+            {
+                booting: 'Busy', busy: 'Busy', selfTest: 'Busy',
+                idle: 'Machine idle', schedIdle: 'Machine idle', sleeping: 'Sleeping',
+                heating: 'Heating', preheating: 'Heating',
+                espresso: 'Pulling a shot', skipStep: 'Pulling a shot',
+                hotWater: 'Hot Water', flush: 'Flush', steam: 'Steaming', steamRinse: 'Rinsing',
+                cleaning: 'Group Cleaning', descaling: 'Descaling', cooldown: 'Cooling down', waterPathRinse: 'Rinsing',
+                calibration: 'Calibration', airPurge: 'Air purge', pistonPurge: 'Piston Purge', fwUpgrade: 'Firmware Update',
+                needsWater: 'No reading', error: 'No reading',
+            },
+        );
+        for (const state of ['', null, 'somethingNew']) assert.equal(machineStatus(state), 'No reading');
+    });
+
+    test('an idle machine that heats up says so and is not ready', () => {
+        assert.equal(machineStatus('idle', 'preparingForShot'), 'Heating');
+        assert.equal(machineTone('idle', 'preparingForShot'), 'busy');
+        assert.equal(machineStatus('espresso', 'preparingForShot'), 'Pulling a shot');
     });
 
     test('anything that is not a machine state has no tone at all', () => {

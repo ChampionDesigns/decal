@@ -326,7 +326,6 @@
   "Grind": "Malningsgrad",
   "Chart": "Diagram",
   "Default": "Standard",
-  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Check that nothing blocks the steam wand.": "Det kommer inte ut tillräckligt med vatten. Kontrollera att vattentanken är full och helt inskjuten. Kontrollera att inget blockerar ångröret.",
   "The drink stops.": "Drycken stoppas.",
   "Take the water tank out, also when it is full. Empty it and rinse it.": "Ta ut vattentanken, även när den är full. Töm den och skölj den.",
   "The old water can have acid in it. Do not add fresh water to it.": "Det gamla vattnet kan innehålla syra. Fyll inte på med färskt vatten.",
@@ -430,5 +429,18 @@
   "The group is still cold. Wait until it is warm. Then try again.": "Gruppen är fortfarande kall. Vänta tills den är varm. Försök sedan igen.",
   "The app still sends the profile. Wait a moment. Then try again.": "Appen skickar fortfarande profilen. Vänta en stund. Försök sedan igen.",
   "The scale gives no correct weight. The drink will not stop at its weight.": "Vågen ger ingen korrekt vikt. Drycken stoppas inte vid sin vikt.",
-  "The drink stopped because the scale did not zero.": "Drycken stoppades eftersom vågen inte nollställdes."
+  "The drink stopped because the scale did not zero.": "Drycken stoppades eftersom vågen inte nollställdes.",
+  "Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "Stäng av maskinen på baksidan. Vänta 10 sekunder. Slå på den igen och tryck sedan på strömbrytaren på framsidan.",
+  "No more tries now. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch. The rinse goes on after the start.": "Det finns inga fler försök nu. Stäng av maskinen på baksidan. Vänta 10 sekunder. Slå på den igen och tryck sedan på strömbrytaren på framsidan. Sköljningen fortsätter efter starten.",
+  "The pumps do not work. No drink can start.": "Pumparna fungerar inte. Ingen dryck kan starta.",
+  "The pumps do not work. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.": "Pumparna fungerar inte. Stäng av maskinen på baksidan. Vänta 10 sekunder. Slå på den igen och tryck sedan på strömbrytaren på framsidan.",
+  "The pump reset after a job did not complete.": "Återställningen av pumpen efter ett arbete slutfördes inte.",
+  "Put the machine to sleep and wake it. It then tries again. If this error comes back, contact Decent support.": "Försätt maskinen i viloläge och väck den. Då försöker den igen. Om felet kommer tillbaka, kontakta Decents support.",
+  "The heaters do not have power yet. Wait 5 seconds. Then try again.": "Värmarna har ingen ström ännu. Vänta 5 sekunder. Försök sedan igen.",
+  "The pump reset did not complete. Put the machine to sleep and wake it. Then try again.": "Återställningen av pumpen slutfördes inte. Försätt maskinen i viloläge och väck den. Försök sedan igen.",
+  "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "Ett steg tog för lång tid. Något kan blockera ångröret. Låt kannan stå kvar under det. Lägg en trasa runt ångspetsen och skruva av den långsamt: vatten med syra kan spruta. Rengör spetsen, skölj händerna med vatten och sätt tillbaka spetsen.",
+  "The machine is still too warm. Something can block the steam wand, and it can be hot. Turn the machine off and wait until the wand is cold. Then clean the steam tip, put it back on, and start again.": "Maskinen är fortfarande för varm. Något kan blockera ångröret, och det kan vara hett. Stäng av maskinen och vänta tills ångröret är kallt. Rengör sedan ångspetsen, sätt tillbaka den och starta igen.",
+  "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "Det kommer inte ut tillräckligt med vatten. Kontrollera att vattentanken är full och helt inskjuten. Försök sedan igen. Om det händer igen, kontakta supporten.",
+  "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "En vattenväg är inte sköljd, och maskinen pumpar inte genom den igen. Endast \"Unlock without a rinse\" avslutar avkalkningen. Kontakta supporten först.",
+  "Busy": "Upptagen"
 }

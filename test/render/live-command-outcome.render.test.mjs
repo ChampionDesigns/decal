@@ -104,6 +104,32 @@ describe('a machine command that did not work @ bench', () => {
             assert.ok(shown.note, 'and the surface has to say which of the two it knows');
         }));
 
+    test('a page that opens after a confirmed Stop says nothing, and a new Stop is confirmed on it',
+        () => staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                const api = window.__command;
+                const stop = async () => {
+                    await api.pushMachine('espresso', { pressure: 6, flow: 2.1 });
+                    await api.pressStop();
+                    return (await api.pushMachine('idle')).notices;
+                };
+                return { first: await stop(), again: await api.openAgain(), next: await stop() };
+            });
+            assert.equal(seen.first.outcome, 'confirmed');
+            assert.deepEqual([seen.again.outcome, seen.again.note, seen.again.error], [null, null, null]);
+            assert.equal(seen.next.outcome, 'confirmed');
+            assert.equal(seen.next.note, seen.first.note);
+        }));
+
+    test('a page that opens while a command is on its way shows it', () => staged(async (page) => {
+        const seen = await page.evalFn(async () => {
+            window.__command.hangCommands();
+            await window.__command.pressKey('flush', { wait: 60 });
+            return window.__command.openAgain();
+        });
+        assert.equal(seen.outcome, 'sending');
+    }));
+
     test('the retry sends the same command again, through the same door',
         () => staged(async (page) => {
             const after_ = await page.evalFn(async () => {

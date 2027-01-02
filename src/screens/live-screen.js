@@ -17,7 +17,7 @@ import { I18nController } from 'src/lib/i18n.js';
 
 import {
     RAIL_ROW, STEAM_STOP, WATER_STOP, MACHINE_KEYS, STOP_STATE, DEFAULT_PRESETS,
-    PHASE_COLUMNS, bandDerivationFor, isRunning, machineKeyGate, machineTone, phaseRows,
+    PHASE_COLUMNS, bandDerivationFor, isRunning, machineKeyGate, machineStatus, machineTone, phaseRows,
     railRows, stepFor, numpadBandFor,
 } from 'src/lib/live-targets.js';
 import {
@@ -1025,13 +1025,7 @@ export class LiveScreen extends UiElement {
         const notice = this.#machineNotice;
         if (notice) return MACHINE_NOTICE_WORDS[notice].status;
         if (isDescaleState(this.guidedDescale, this.machineState)) return 'Descaling';
-        switch (this.machineState) {
-            case 'idle': return 'Machine idle';
-            case 'steam': return 'Steaming';
-            case 'espresso': return 'Pulling a shot';
-            case 'pistonPurge': return 'Piston Purge';
-            default: return this.machineState || 'No reading';
-        }
+        return machineStatus(this.machineState, this.machineSubstate);
     }
 
     /** The chip's tone, or `nothing` — a stale feed has no state to colour. */
@@ -1039,7 +1033,7 @@ export class LiveScreen extends UiElement {
         if (this.#machineStale) return nothing;
         const notice = this.#machineNotice;
         if (notice) return MACHINE_NOTICE_WORDS[notice].chipTone;
-        return machineTone(this.machineState) ?? nothing;
+        return machineTone(this.machineState, this.machineSubstate) ?? nothing;
     }
 
     get #machineReading() {

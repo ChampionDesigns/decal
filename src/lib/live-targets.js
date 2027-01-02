@@ -2,7 +2,7 @@
  * WHICH control the Live rail's tracks carry, and WHAT the foot band's phase table says.
  */
 
-import { MACHINE_STATE } from '../data/machine-state.js';
+import { MACHINE_STATE, MACHINE_SUBSTATE } from '../data/machine-state.js';
 import { hasLimit, step as stepLimit, clamp as clampLimit, bandHint } from './machine-limits.js';
 import { machineFallbackFor } from './settings-defaults.js';
 import { unitLabel } from './i18n.js';
@@ -93,8 +93,42 @@ const MACHINE_TONE = Object.freeze({
     [MACHINE_STATE.SLEEPING]: 'asleep',
 });
 
+const MACHINE_STATUS = Object.freeze({
+    [MACHINE_STATE.BOOTING]: 'Busy',
+    [MACHINE_STATE.BUSY]: 'Busy',
+    [MACHINE_STATE.IDLE]: 'Machine idle',
+    [MACHINE_STATE.SCHED_IDLE]: 'Machine idle',
+    [MACHINE_STATE.SLEEPING]: 'Sleeping',
+    [MACHINE_STATE.HEATING]: 'Heating',
+    [MACHINE_STATE.PREHEATING]: 'Heating',
+    [MACHINE_STATE.ESPRESSO]: 'Pulling a shot',
+    [MACHINE_STATE.SKIP_STEP]: 'Pulling a shot',
+    [MACHINE_STATE.HOT_WATER]: 'Hot Water',
+    [MACHINE_STATE.FLUSH]: 'Flush',
+    [MACHINE_STATE.STEAM]: 'Steaming',
+    [MACHINE_STATE.STEAM_RINSE]: 'Rinsing',
+    [MACHINE_STATE.CLEANING]: 'Group Cleaning',
+    [MACHINE_STATE.DESCALING]: 'Descaling',
+    [MACHINE_STATE.COOLDOWN]: 'Cooling down',
+    [MACHINE_STATE.WATER_PATH_RINSE]: 'Rinsing',
+    [MACHINE_STATE.CALIBRATION]: 'Calibration',
+    [MACHINE_STATE.SELF_TEST]: 'Busy',
+    [MACHINE_STATE.AIR_PURGE]: 'Air purge',
+    [MACHINE_STATE.PISTON_PURGE]: 'Piston Purge',
+    [MACHINE_STATE.FW_UPGRADE]: 'Firmware Update',
+});
+
+const isHeatingUp = (machineState, substate) => machineState === MACHINE_STATE.IDLE
+    && substate === MACHINE_SUBSTATE.PREPARING_FOR_SHOT;
+
+export function machineStatus(machineState, substate = null) {
+    if (isHeatingUp(machineState, substate)) return MACHINE_STATUS[MACHINE_STATE.HEATING];
+    return MACHINE_STATUS[machineState] ?? 'No reading';
+}
+
 /** The tone for a state, or null for anything that is not a machine state. */
-export function machineTone(machineState) {
+export function machineTone(machineState, substate = null) {
+    if (isHeatingUp(machineState, substate)) return MACHINE_TONE[MACHINE_STATE.BUSY];
     return MACHINE_TONE[machineState] ?? null;
 }
 

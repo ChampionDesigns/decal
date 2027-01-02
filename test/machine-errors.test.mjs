@@ -44,7 +44,7 @@ describe('the machine error table', () => {
     test('the rows carry the agreed words', () => {
         const by = (code) => MACHINE_ERRORS.find((row) => row.code === code);
         assert.equal(by(221).name, 'Error_PumpFault');
-        assert.equal(by(221).meaning, 'A pump board reported a fault.');
+        assert.equal(by(221).meaning, 'The pumps do not work. No drink can start.');
         assert.equal(by(221).action, null);
         assert.equal(by(216).name, 'Error_BootFill');
         assert.equal(by(216).meaning, 'The start-up water test found no pressure. There may be no water, or a leak.');
@@ -76,7 +76,7 @@ describe('the machine error table', () => {
             const de1 = machineErrorFor(row.substate, 'de1');
             if ([207, 215, 217].includes(row.code)) continue;
             assert.deepEqual(de1, row, row.name);
-            assert.equal(row.report, true, row.name);
+            assert.equal(row.report, row.code !== 218, row.name);
         }
         const noAc = machineErrorFor('errorNoAC', 'de1');
         assert.equal(noAc.code, 217);
