@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/de.json"
   ],
-  "sourceSha256": "e6ed4c79f4ffd365c1e5d8ff571f3b6fcfdc91e38d3ba6f0591af6160500c6ec",
+  "sourceSha256": "d63b2c170102a679b3a0983e0a0e28fd14f265df613c3680d78a755cdcd97e0f",
   "strings": {
     "Actions": "Aktionen",
     "Active skin": "Aktive Oberfläche",
@@ -337,7 +337,7 @@
     "Chart": "Diagramm",
     "Default": "Standard",
     "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "Es kommt nicht genug Wasser heraus. Prüfen Sie, ob der Wassertank gefüllt und vollständig eingeschoben ist. Versuchen Sie es dann erneut. Wenn es wieder passiert, wenden Sie sich an den Support.",
-    "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "Ein Schritt hat zu lange gedauert. Etwas kann die Dampflanze blockieren. Lassen Sie den Krug darunter. Legen Sie ein Tuch um die Dampfspitze und schrauben Sie sie langsam ab: Wasser mit Säure kann herausspritzen. Reinigen Sie die Spitze, spülen Sie Ihre Hände mit Wasser ab und setzen Sie die Spitze wieder auf.",
+    "A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.": "Ein Schritt hat zu lange gedauert. Kam nur wenig Wasser aus der Dampflanze? Dann kann etwas sie blockieren. Lassen Sie den Krug darunter. Legen Sie ein Tuch um die Dampfspitze und schrauben Sie sie langsam ab: Wasser mit Säure kann herausspritzen. Reinigen Sie die Spitze, spülen Sie Ihre Hände mit Wasser ab und setzen Sie die Spitze wieder auf. Kam wie gewohnt Wasser aus der Dampflanze? Dann schrauben Sie die Dampfspitze nicht ab.",
     "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "Ein Wasserweg ist nicht gespült, und die Maschine pumpt nicht mehr durch ihn. Nur \"Unlock without a rinse\" beendet die Entkalkung. Wenden Sie sich zuerst an den Support.",
     "The machine did not accept this.": "Die Maschine hat das nicht angenommen.",
     "Prepare the machine": "Maschine vorbereiten",

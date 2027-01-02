@@ -122,7 +122,7 @@ export const CAUSE_WORDS = Object.freeze({
     25: 'A valve does not work.',
     26: 'The pump does not work.',
     27: 'A heater did not switch off. Turn the machine off at the wall.',
-    28: 'A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.',
+    28: 'A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.',
     29: 'The time for this pass ended.',
     30: 'The descale took more than 3 hours.',
     31: 'You stopped the descale.',

@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/it.json"
   ],
-  "sourceSha256": "389898f245fc2e3ccbd296d26c96464df0dbb3314795dbe75cb15704e958553e",
+  "sourceSha256": "4ec1a699acd410661f9ed0831df5901ddf389676360c900f9a61dc167e3dd441",
   "strings": {
     "Actions": "Azioni",
     "Active skin": "Tema attivo",
@@ -337,7 +337,7 @@
     "Chart": "Grafico",
     "Default": "Standard",
     "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "Non esce abbastanza acqua. Controlla che il serbatoio dell'acqua sia pieno e inserito fino in fondo. Poi riprova. Se succede di nuovo, contatta l'assistenza.",
-    "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "Un passaggio è durato troppo. Qualcosa può ostruire la lancia vapore. Lascia la caraffa sotto. Avvolgi un panno intorno al beccuccio del vapore e svitalo lentamente: può schizzare acqua con acido. Pulisci il beccuccio, sciacquati le mani con acqua e rimetti il beccuccio.",
+    "A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.": "Un passaggio è durato troppo. È uscita solo poca acqua dalla lancia vapore? Allora qualcosa può ostruirla. Lascia la caraffa sotto. Avvolgi un panno intorno al beccuccio del vapore e svitalo lentamente: può schizzare acqua con acido. Pulisci il beccuccio, sciacquati le mani con acqua e rimetti il beccuccio. L'acqua è uscita dalla lancia come al solito? Allora non svitare il beccuccio del vapore.",
     "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "Un percorso dell'acqua non è risciacquato, e la macchina non vi pompa più. Solo \"Unlock without a rinse\" termina la decalcificazione. Contatta prima l'assistenza.",
     "The machine did not accept this.": "La macchina non ha accettato il comando.",
     "Prepare the machine": "Prepara la macchina",

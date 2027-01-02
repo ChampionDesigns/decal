@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/fr.json"
   ],
-  "sourceSha256": "bd01a010f17521b279d904f591e8dd7839c64e4bfd53c9713a07c0d20b2a67f9",
+  "sourceSha256": "419d23e9141316c9b923a79d470e21aed3e8f3ab82b36021cb78c0cd4ceb37b6",
   "strings": {
     "Actions": "Actions",
     "Active skin": "Habillage actif",
@@ -338,7 +338,7 @@
     "Chart": "Graphique",
     "Default": "Par défaut",
     "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "Il ne sort pas assez d'eau. Vérifiez que le réservoir d'eau est plein et poussé à fond. Puis réessayez. Si cela se reproduit, contactez l'assistance.",
-    "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "Une étape a duré trop longtemps. Quelque chose peut boucher la buse vapeur. Laissez le pichet dessous. Mettez un chiffon autour de l'embout vapeur et dévissez-le lentement : de l'eau avec de l'acide peut gicler. Nettoyez l'embout, rincez-vous les mains à l'eau et remettez l'embout en place.",
+    "A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.": "Une étape a duré trop longtemps. Est-ce que seulement un peu d'eau est sorti de la buse vapeur ? Alors quelque chose peut la boucher. Laissez le pichet dessous. Mettez un chiffon autour de l'embout vapeur et dévissez-le lentement : de l'eau avec de l'acide peut gicler. Nettoyez l'embout, rincez-vous les mains à l'eau et remettez l'embout en place. Est-ce que l'eau est sortie de la buse comme d'habitude ? Alors ne dévissez pas l'embout vapeur.",
     "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "Un circuit d'eau n'est pas rincé, et la machine n'y pompe plus d'eau. Seul \"Unlock without a rinse\" met fin au détartrage. Contactez d'abord l'assistance.",
     "The machine did not accept this.": "La machine n'a pas accepté cela.",
     "Prepare the machine": "Préparez la machine",

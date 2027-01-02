@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/es.json"
   ],
-  "sourceSha256": "7214a8864a9192d58f517748fa77fd7940d3200dd1ac362a5d23e6b51583e5bb",
+  "sourceSha256": "9f6b0a9704b5c36b70fd5174f131d0514380b9d0c6bb02b5f6bc89bb62a023b1",
   "strings": {
     "Actions": "Acciones",
     "Active skin": "Apariencia activa",
@@ -338,7 +338,7 @@
     "Chart": "Gráfico",
     "Default": "Por defecto",
     "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "No sale suficiente agua. Compruebe que el depósito de agua está lleno y encajado hasta el fondo. Después, inténtelo de nuevo. Si vuelve a ocurrir, contacte con el soporte.",
-    "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "Un paso tardó demasiado. Algo puede obstruir la lanza de vapor. Deje la jarra debajo. Ponga un paño alrededor de la punta de vapor y desenrósquela despacio: puede salpicar agua con ácido. Limpie la punta, enjuáguese las manos con agua y vuelva a colocar la punta.",
+    "A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.": "Un paso tardó demasiado. ¿Salió solo un poco de agua de la lanza de vapor? Entonces algo puede obstruirla. Deje la jarra debajo. Ponga un paño alrededor de la punta de vapor y desenrósquela despacio: puede salpicar agua con ácido. Limpie la punta, enjuáguese las manos con agua y vuelva a colocar la punta. ¿Salió agua de la lanza como siempre? Entonces no desenrosque la punta de vapor.",
     "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "Un circuito de agua no está enjuagado, y la máquina no vuelve a bombear por él. Solo \"Unlock without a rinse\" termina la descalcificación. Contacte primero con el soporte.",
     "The machine did not accept this.": "La máquina no lo aceptó.",
     "Prepare the machine": "Prepare la máquina",

@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/he.json"
   ],
-  "sourceSha256": "cd8295fcd74f77d52fb9d937cdacfe0318ec9d77b5034b523a020445995739b4",
+  "sourceSha256": "5a3bc349540ba4b4bf7ff6102644f67d51dce6df2994786a213214fff6bc0c3f",
   "strings": {
     "Actions": "פעולות",
     "Active skin": "הסקין הפעיל",
@@ -336,7 +336,7 @@
     "Chart": "תרשים",
     "Default": "ברירת מחדל",
     "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "לא יוצאים מספיק מים. ודאו שמיכל המים מלא ודחוף עד הסוף. לאחר מכן נסו שוב. אם זה קורה שוב, פנו לתמיכה.",
-    "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "שלב אחד נמשך זמן רב מדי. ייתכן שמשהו חוסם את צינור הקיטור. השאירו את הקנקן מתחתיו. הניחו מטלית סביב פיית הקיטור ושחררו אותה לאט: מים עם חומצה עלולים להינתז. נקו את הפייה, שטפו את הידיים במים והחזירו את הפייה למקומה.",
+    "A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.": "שלב אחד נמשך זמן רב מדי. האם יצאו רק מעט מים מצינור הקיטור? אם כן, ייתכן שמשהו חוסם אותו. השאירו את הקנקן מתחתיו. הניחו מטלית סביב פיית הקיטור ושחררו אותה לאט: מים עם חומצה עלולים להינתז. נקו את הפייה, שטפו את הידיים במים והחזירו את הפייה למקומה. האם יצאו מים מהצינור כרגיל? אם כן, אל תפתחו את פיית הקיטור.",
     "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "נתיב מים אחד לא נשטף, והמכונה לא שואבת דרכו שוב. רק \"Unlock without a rinse\" מסיים את הסרת האבנית. פנו קודם לתמיכה.",
     "The machine did not accept this.": "המכונה לא קיבלה את הפעולה.",
     "Prepare the machine": "הכינו את המכונה",

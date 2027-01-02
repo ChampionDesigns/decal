@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/pt.json"
   ],
-  "sourceSha256": "b844d838fa9a5572ba3af4c1765db5d4cc3db347f9fc33516cfc503483dba745",
+  "sourceSha256": "bc89455ab204017bec018e2a1ae19e5ed2d65376723489f0f472bda11ec02058",
   "strings": {
     "Actions": "Ações",
     "Active skin": "Skin Ativa",
@@ -338,7 +338,7 @@
     "Chart": "Gráfico",
     "Default": "Padrão",
     "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "Não sai água suficiente. Verifique se o tanque de água está cheio e encaixado até o fundo. Depois tente novamente. Se acontecer de novo, entre em contato com o suporte.",
-    "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "Uma etapa demorou demais. Algo pode bloquear o bico de vapor. Deixe a jarra embaixo dele. Coloque um pano em volta da ponteira de vapor e desenrosque-a devagar: pode espirrar água com ácido. Limpe a ponteira, enxágue as mãos com água e recoloque a ponteira.",
+    "A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.": "Uma etapa demorou demais. Saiu só um pouco de água do bico de vapor? Então algo pode estar bloqueando o bico. Deixe a jarra embaixo dele. Coloque um pano em volta da ponteira de vapor e desenrosque-a devagar: pode espirrar água com ácido. Limpe a ponteira, enxágue as mãos com água e recoloque a ponteira. Saiu água do bico como de costume? Então não desenrosque a ponteira de vapor.",
     "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "Um caminho de água não foi enxaguado, e a máquina não bombeia mais por ele. Só \"Unlock without a rinse\" termina a descalcificação. Entre em contato primeiro com o suporte.",
     "The machine did not accept this.": "A máquina não aceitou isso.",
     "Prepare the machine": "Prepare a máquina",
