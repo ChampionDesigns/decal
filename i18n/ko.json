@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/ko.json"
   ],
-  "sourceSha256": "87d0254634dcbfb7d75db0829e8cd6d96ba015a518dbf2427783e36bdd441117",
+  "sourceSha256": "a8ab47b852bedd34042448387a5a45c40be4a59959f5fe15f9da03281d48079a",
   "strings": {
     "Actions": "작업",
     "Active skin": "활성화된 스킨",
@@ -432,6 +432,8 @@
     "To set a charge limit, open the battery settings of the tablet.": "충전 한도를 설정하려면 태블릿의 배터리 설정을 여세요.",
     "When the machine warns about low water, and how the tank level is shown.": "머신이 물 부족을 경고하는 시점과 물탱크 수위를 표시하는 방식.",
     "The group is still cold. Wait until it is warm. Then try again.": "그룹헤드가 아직 차갑습니다. 따뜻해질 때까지 기다리세요. 그런 다음 다시 시도하세요.",
-    "The app still sends the profile. Wait a moment. Then try again.": "앱이 아직 프로파일을 보내고 있습니다. 잠시 기다리세요. 그런 다음 다시 시도하세요."
+    "The app still sends the profile. Wait a moment. Then try again.": "앱이 아직 프로파일을 보내고 있습니다. 잠시 기다리세요. 그런 다음 다시 시도하세요.",
+    "The scale gives no correct weight. The drink will not stop at its weight.": "저울이 올바른 무게를 표시하지 않습니다. 설정한 무게에서 추출이 중지되지 않습니다.",
+    "The drink stopped because the scale did not zero.": "저울이 0으로 맞춰지지 않아 음료 추출이 중지되었습니다."
   }
 }

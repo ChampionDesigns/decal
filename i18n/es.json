@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/es.json"
   ],
-  "sourceSha256": "9389b243338e1cea6d358e02d79e3c947432900c6dae7a2d17f56d5c393babf7",
+  "sourceSha256": "8d80b7eeb1d9cb24c633a2444a258485c27c6549bb37cfdb92113b4562064958",
   "strings": {
     "Actions": "Acciones",
     "Active skin": "Apariencia activa",
@@ -436,6 +436,8 @@
     "To set a charge limit, open the battery settings of the tablet.": "Para establecer un límite de carga, abra los ajustes de batería de la tableta.",
     "When the machine warns about low water, and how the tank level is shown.": "Cuándo avisa la máquina de que queda poca agua y cómo se muestra el nivel del depósito.",
     "The group is still cold. Wait until it is warm. Then try again.": "El grupo todavía está frío. Espere a que se caliente. Después, inténtelo de nuevo.",
-    "The app still sends the profile. Wait a moment. Then try again.": "La aplicación todavía está enviando el perfil. Espere un momento. Después, inténtelo de nuevo."
+    "The app still sends the profile. Wait a moment. Then try again.": "La aplicación todavía está enviando el perfil. Espere un momento. Después, inténtelo de nuevo.",
+    "The scale gives no correct weight. The drink will not stop at its weight.": "La báscula no da un peso correcto. La bebida no se detendrá al llegar a su peso.",
+    "The drink stopped because the scale did not zero.": "La bebida se detuvo porque la báscula no se puso a cero."
   }
 }

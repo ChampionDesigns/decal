@@ -74,8 +74,9 @@ direct into each `<lang>.json`, and no native speaker checked them. They name th
 "Continue" in English, because that button has no translation. Change both together.
 
 The reasons why a start did not work, the line about a profile that did not reach the
-machine, the caption of the hot water duration, the line about the charge limit and the
-line under Water Tank are not in the sheet. They are machine translations, written direct
+machine, the two lines about a scale that stopped or did not zero, the caption of the hot
+water duration, the line about the charge limit and the line under Water Tank are not in
+the sheet. They are machine translations, written direct
 into each `<lang>.json`, and no native speaker checked them.
 
 ## Corrections

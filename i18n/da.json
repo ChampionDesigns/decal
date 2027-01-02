@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/da.json"
   ],
-  "sourceSha256": "a7f1e476d959f2991be8cd20e01c676fa366f8f63e9404e2f0d737ab493edde9",
+  "sourceSha256": "d88db6a50bdfc514dfdff5e90181d28a58c308e7e525bdd2f81a9d0e3193e576",
   "strings": {
     "Actions": "Handlinger",
     "Active skin": "Aktivt tema",
@@ -436,6 +436,8 @@
     "To set a charge limit, open the battery settings of the tablet.": "Åbn tablettens batteriindstillinger for at sætte en grænse for opladningen.",
     "When the machine warns about low water, and how the tank level is shown.": "Hvornår maskinen advarer om lav vandstand, og hvordan tankens niveau vises.",
     "The group is still cold. Wait until it is warm. Then try again.": "Gruppehovedet er stadig koldt. Vent, til det er varmt. Prøv derefter igen.",
-    "The app still sends the profile. Wait a moment. Then try again.": "Appen sender stadig profilen. Vent et øjeblik. Prøv derefter igen."
+    "The app still sends the profile. Wait a moment. Then try again.": "Appen sender stadig profilen. Vent et øjeblik. Prøv derefter igen.",
+    "The scale gives no correct weight. The drink will not stop at its weight.": "Vægten giver ingen korrekt vægt. Drikken stopper ikke ved sin vægt.",
+    "The drink stopped because the scale did not zero.": "Drikken stoppede, fordi vægten ikke blev nulstillet."
   }
 }

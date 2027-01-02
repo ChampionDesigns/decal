@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/he.json"
   ],
-  "sourceSha256": "46babd3599f4a0225ac316581e331d78d8cc0c01fa836c96ae493d4daf8ef58b",
+  "sourceSha256": "0f9ddcf5cbc2562caead64cefa714b763be2ac24376d3670b0fd25d6a29c9411",
   "strings": {
     "Actions": "פעולות",
     "Active skin": "הסקין הפעיל",
@@ -434,6 +434,8 @@
     "To set a charge limit, open the battery settings of the tablet.": "כדי להגדיר מגבלת טעינה, פתחו את הגדרות הסוללה של הטאבלט.",
     "When the machine warns about low water, and how the tank level is shown.": "מתי המכונה מתריעה על מפלס מים נמוך, וכיצד מוצג מפלס המכל.",
     "The group is still cold. Wait until it is warm. Then try again.": "ראש החליטה עדיין קר. המתינו עד שיתחמם. לאחר מכן נסו שוב.",
-    "The app still sends the profile. Wait a moment. Then try again.": "האפליקציה עדיין שולחת את הפרופיל. המתינו רגע. לאחר מכן נסו שוב."
+    "The app still sends the profile. Wait a moment. Then try again.": "האפליקציה עדיין שולחת את הפרופיל. המתינו רגע. לאחר מכן נסו שוב.",
+    "The scale gives no correct weight. The drink will not stop at its weight.": "המשקל אינו נותן משקל נכון. המשקה לא ייעצר במשקל שנקבע.",
+    "The drink stopped because the scale did not zero.": "המשקה נעצר כי המשקל לא התאפס."
   }
 }

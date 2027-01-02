@@ -47,7 +47,7 @@ import { bannerRoleFor } from 'src/screens/live-connection.js';
 import { connectionSurface } from 'src/lib/connection-surface.js';
 import 'src/screens/live-refusal.js';
 import {
-    NOTICE, MACHINE_NOTICE_WORDS, DRINK_LOCK_WORDS, isFrontSwitchOff, isMachineError, isOutOfWater,
+    NOTICE, MACHINE_NOTICE_WORDS, DRINK_LOCK_WORDS, SCALE_SILENT_WORDS, isFrontSwitchOff, isMachineError, isOutOfWater,
     groupCleaningNotice, isPistonPurgeNeeded, machineErrorBanner, drinkLock, noticeFor,
 } from 'src/screens/live-notices.js';
 import { DEFAULT_CHANNELS } from 'src/components/ui-chart-card.js';
@@ -1755,6 +1755,7 @@ export class LiveScreen extends UiElement {
         return noticeFor({
             connection: surface.quiet ? null : bannerRoleFor(surface.id),
             machine: this.#machineNotice,
+            scaleSilent: this.#wiring.scaleSilent,
             refusal: Boolean(refusal) && typeof refusal === 'object'
                 && typeof refusal.kind === 'string',
             command: this.#wiring.machineCommand,
@@ -1787,6 +1788,12 @@ export class LiveScreen extends UiElement {
                 ? html`<ui-button id="cleaning-open" slot="actions" @click=${() => this.#openSettings('maintenance-group-cleaning')}
                     >${t('Open Group Cleaning')}</ui-button>`
                 : nothing}</ui-alert-banner>`;
+    }
+
+    #renderScaleSilent() {
+        return this.#wiring.scaleSilent
+            ? html`<p id="scale-silent" class="command-note" role="status"
+                >${this.#i18n.t(SCALE_SILENT_WORDS)}</p>` : nothing;
     }
 
     #openSettings(page) {
@@ -1988,6 +1995,7 @@ export class LiveScreen extends UiElement {
                             .refusal=${this.#wiring.refusal}></live-refusal>
                         <div class=${showing === NOTICE.COMMAND ? '' : 'hushed'}>${this.#renderCommand()}</div>
                         <div class=${showing === NOTICE.TARE ? '' : 'hushed'}>${this.#renderTare()}</div>
+                        <div class=${showing === NOTICE.SCALE_SILENT ? '' : 'hushed'}>${this.#renderScaleSilent()}</div>
                         <div class=${showing === NOTICE.PROFILE_UPLOAD ? '' : 'hushed'}>${this.#renderProfileUpload()}</div>
                     </div>
                 </div>` : nothing}

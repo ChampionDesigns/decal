@@ -426,5 +426,7 @@
   "To set a charge limit, open the battery settings of the tablet.": "כדי להגדיר מגבלת טעינה, פתחו את הגדרות הסוללה של הטאבלט.",
   "When the machine warns about low water, and how the tank level is shown.": "מתי המכונה מתריעה על מפלס מים נמוך, וכיצד מוצג מפלס המכל.",
   "The group is still cold. Wait until it is warm. Then try again.": "ראש החליטה עדיין קר. המתינו עד שיתחמם. לאחר מכן נסו שוב.",
-  "The app still sends the profile. Wait a moment. Then try again.": "האפליקציה עדיין שולחת את הפרופיל. המתינו רגע. לאחר מכן נסו שוב."
+  "The app still sends the profile. Wait a moment. Then try again.": "האפליקציה עדיין שולחת את הפרופיל. המתינו רגע. לאחר מכן נסו שוב.",
+  "The scale gives no correct weight. The drink will not stop at its weight.": "המשקל אינו נותן משקל נכון. המשקה לא ייעצר במשקל שנקבע.",
+  "The drink stopped because the scale did not zero.": "המשקה נעצר כי המשקל לא התאפס."
 }

@@ -434,6 +434,17 @@ describe('availability says WHY a channel is empty', () => {
         assert.ok(noScale.series.weight.y.every((v) => v === null), 'and the series is a gap, not zeroes');
     });
 
+    test('a silent scale is a gap in the weight, not a zero and not a missing scale', () => {
+        const silent = deriveFromRecord({
+            ...RECORD,
+            measurements: MEASUREMENTS.map((row, i) => (i < 5 ? row
+                : { ...row, scale: { ...row.scale, weight: 0, weightFlow: 0, stale: true } })),
+        });
+        assert.deepEqual([...silent.series.weight.y], [0, 0.2, 0.9, null, null, null]);
+        assert.deepEqual([...silent.series.weightFlow.y], [1.4, 1.4, 1.4, null, null, null]);
+        assert.equal(silent.availability.scale, true);
+    });
+
     test('volume absent live is normal and permanent — the snapshot socket does not carry it', () => {
         const live = deriveFromRecord({
             ...RECORD,
