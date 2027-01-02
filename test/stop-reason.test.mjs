@@ -99,6 +99,11 @@ describe('the machine ended the pour: the same end gives the same reason on each
         assert.equal(shotStopReason('machineEnded', facts), STOP_REASON.UNKNOWN);
     });
 
+    test('with no weight target, a short shot was ended by the profile also where the machine stops at weight', () => {
+        const facts = { ...SHORT, scaleConnected: true, weight: 20, targetWeight: 0, machineHasAutonomousSAW: true };
+        assert.equal(shotStopReason('machineEnded', facts), STOP_REASON.PROFILE_ENDED);
+    });
+
     test('a machine that does not stop at weight never reports a weight stop for its own end', () => {
         const facts = { ...SHORT, scaleConnected: true, weight: 36, targetWeight: 36, machineHasAutonomousSAW: false };
         assert.equal(shotStopReason('machineEnded', facts), STOP_REASON.PROFILE_ENDED);
