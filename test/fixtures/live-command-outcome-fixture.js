@@ -242,6 +242,17 @@ const api = {
         return { ghc: screen.ghc, machineState: screen.machineState };
     },
 
+    /** A second Live page on the same boot, as after a visit to another page. */
+    async openAgain() {
+        const stage = document.getElementById('stage');
+        stage.replaceChildren();
+        screen = document.createElement('live-screen');
+        screen.boot = boot;
+        stage.appendChild(screen);
+        await settled(160);
+        return notices();
+    },
+
     refuseCommands() { stateAnswer = () => json(BLOCK_NO_SCALE, 400); return true; },
 
     /** Answer every state request with a status. */

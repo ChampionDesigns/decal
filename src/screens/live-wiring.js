@@ -616,15 +616,20 @@ export class LiveWiring {
     #connectionPending = null;
     #connectionWake = null;
     #command = null;
+    #oldCommand = null;
     #tare = null;
 
-    #foldCommand(at) {
+    #commandRecord() {
         const store = this.boot ? this.boot.machineState : null;
-        const record = store && typeof store.get === 'function' ? store.get() : null;
+        return store && typeof store.get === 'function' ? store.get() : null;
+    }
+
+    #foldCommand(at) {
+        const record = this.#commandRecord();
         const asked = record && typeof record.requested === 'string' && record.requested !== ''
             ? record.requested
             : null;
-        if (!record || asked === null || record.status === REQUEST_STATUS.IDLE) {
+        if (!record || record === this.#oldCommand || asked === null || record.status === REQUEST_STATUS.IDLE) {
             this.#command = null;
             return;
         }
@@ -1196,6 +1201,8 @@ export class LiveWiring {
         this.shotIndex = 0;
         this.bandShotId = null;
         if (!boot) return;
+        const command = this.#commandRecord();
+        this.#oldCommand = command?.status === REQUEST_STATUS.SENDING ? null : command;
 
         const redraw = () => this.host.requestUpdate();
 
@@ -1295,6 +1302,7 @@ export class LiveWiring {
         this.shotScale = initialShotScale();
         this.scaleTare = null;
         this.#command = null;
+        this.#oldCommand = null;
         this.#tare = null;
         this.milk = null;
         this.estimator = null;
