@@ -46,6 +46,7 @@ function previewFrame(reason) {
             ratio: null, timeToFirstDrop: null, averageFlow: null, peakFlowAfterFirstDrop: null,
             peakPressure: null, averagePressure: null, enjoyment: null,
         }),
+        settledScale: null,
         lastSample: null,
     };
 }

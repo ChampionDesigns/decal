@@ -1,6 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { deriveFromRecord } from '../src/lib/shot-derivation.js';
 import { STOP_REASON, shotStopReason, shotStopText } from '../src/lib/stop-reason.js';
 
 const PROFILE = { title: 'Gentle', target_weight: 36, steps: [{ seconds: 10 }, { seconds: 30 }] };
@@ -17,6 +18,7 @@ function derivationOf({ seconds = 26, weight = 35.5, volume = 40, scale = true, 
         ok: true,
         availability: { scale },
         scalars: { durationSeconds: seconds, yield: weight, yieldSource: source },
+        settledScale: source === 'observed' ? { weight, weightFlow: null } : null,
         phases: { total: { volume } },
     };
 }
@@ -134,6 +136,46 @@ describe('a shot with no reason shows nothing', () => {
     test('a typed drink weight is not a scale reading', () => {
         const derivation = derivationOf({ seconds: 26, weight: 35.5, source: 'annotation' });
         assert.equal(shotStopText(madeOn('bengle', 'machineEnded'), derivation, 'bengle'), null);
+    });
+});
+
+describe('a saved Bengle record that the machine ended before the end of the profile time', () => {
+    const SECONDS = 16;
+    function record({ weights, flow = 4.32, annotations = {} }) {
+        return {
+            ...madeOn('bengle', 'machineEnded'),
+            annotations: { actualDoseWeight: 18, ...annotations },
+            measurements: weights.map((weight, index) => ({
+                machine: {
+                    timestamp: new Date(Date.UTC(2026, 8, 9, 8, 0, (index * SECONDS) / (weights.length - 1))).toISOString(),
+                    state: { state: 'espresso', substate: 'pouring' },
+                    flow: 4, pressure: 6, profileFrame: 1,
+                },
+                scale: { weight, weightFlow: weight === null ? null : flow },
+                volume: 0,
+            })),
+        };
+    }
+    const textOf = (shot) => shotStopText(shot, deriveFromRecord(shot), 'bengle');
+    const AT_WEIGHT = [0, 8, 16, 24, 33.375];
+
+    test('a normal shot with its end weight on record stopped at the target weight', () => {
+        assert.equal(textOf(record({ weights: AT_WEIGHT, annotations: { actualYield: 35.2 } })), 'Stopped at target weight');
+    });
+
+    test('a changed end weight does not change the reason', () => {
+        for (const actualYield of [12, 60]) {
+            const shot = record({ weights: AT_WEIGHT, annotations: { actualYield } });
+            assert.equal(textOf(shot), 'Stopped at target weight', `${actualYield} g`);
+        }
+        const short = record({ weights: [0, 5, 10, 15, 20], flow: 2, annotations: { actualYield: 36 } });
+        assert.equal(textOf(short), 'Profile ended');
+    });
+
+    test('a shot with no weight above zero shows nothing', () => {
+        assert.equal(textOf(record({ weights: [0, 0, 0, 0, 0], flow: 0 })), null);
+        assert.equal(textOf(record({ weights: [0, 0, null, null, null], flow: 0 })), null);
+        assert.equal(textOf(record({ weights: [null, null, null, null, null] })), null);
     });
 });
 

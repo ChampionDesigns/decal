@@ -56,9 +56,9 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.equal(await page.evalFn(() => window.__stop.liveStop()), null);
             }));
 
-        for (const first of ['none', 'unknown']) {
-            test(`a ${first} shot shows no stop line at all`,
-                () => staged(geometry, { first }, async (page) => {
+        for (const [first, machineClass] of [['none', 'de1'], ['unknown', 'de1'], ['weightless', 'bengle']]) {
+            test(`a ${first} shot on a ${machineClass} shows no stop line at all`,
+                () => staged(geometry, { first, machineClass }, async (page) => {
                     await page.evalFn(() => window.__stop.show('live'));
                     await page.settle(8);
                     assert.equal(await page.evalFn(() => window.__stop.liveShot()), `shot-${first}`);

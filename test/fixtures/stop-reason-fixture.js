@@ -56,7 +56,7 @@ const sample = (index) => ({
         weight: index * 2,
         weightFlow: 1.9,
     },
-    scale: null,
+    scale: { weight: index * 2, weightFlow: 1.9 },
     volume: index * 2,
 });
 
@@ -66,6 +66,7 @@ const MACHINES = Object.freeze({
 });
 
 const MEASUREMENTS = Array.from({ length: 12 }, (unused, index) => sample(index));
+const WEIGHTLESS = MEASUREMENTS.map((entry) => ({ ...entry, scale: { weight: 0, weightFlow: 0 } }));
 
 const shot = (id, stopReason) => {
     const record = {
@@ -81,6 +82,7 @@ const SHOTS = Object.freeze({
     weight: shot('shot-weight', 'targetWeight'),
     hand: shot('shot-hand', 'appStop'),
     ended: shot('shot-ended', 'machineEnded'),
+    weightless: shot('shot-weightless', 'machineEnded'),
     none: shot('shot-none'),
     unknown: shot('shot-unknown', 'aNewReason'),
 });
@@ -111,7 +113,7 @@ const scriptedFetch = async (input, init = {}) => {
     const shotMatch = /^\/api\/v1\/shots\/(.+)$/.exec(url.pathname);
     if (method === 'GET' && shotMatch) {
         const found = stored.find((s) => s.id === decodeURIComponent(shotMatch[1]));
-        return found ? json({ ...found, measurements: MEASUREMENTS }) : json({ error: 'Shot not found' }, 404);
+        return found ? json({ ...found, measurements: found.id === SHOTS.weightless.id ? WEIGHTLESS : MEASUREMENTS }) : json({ error: 'Shot not found' }, 404);
     }
     return json({ error: 'no recording' }, 503);
 };

@@ -13,6 +13,7 @@ export const STOP_REASON = Object.freeze({
 
 export const STOP_HIT_SHARE = 0.93;
 export const STOP_TIME_SHARE = 0.95;
+export const STOP_LOOKAHEAD_SECONDS = 1;
 
 const MACHINE_ENDED = 'machineEnded';
 
@@ -24,10 +25,18 @@ function reached(value, target, share) {
     return got !== null && want !== null && want > 0 && got >= want * share;
 }
 
+function reachedWeight(weight, weightFlow, target) {
+    if (reached(weight, target, STOP_HIT_SHARE)) return true;
+    const got = number(weight);
+    const flow = number(weightFlow);
+    return got !== null && flow !== null && reached(got + flow * STOP_LOOKAHEAD_SECONDS, target, 1);
+}
+
 export function shotStopReason(reason, {
     machineHasAutonomousSAW = false,
     scaleConnected = false,
     weight = null,
+    weightFlow = null,
     targetWeight = 0,
     volume = null,
     targetVolume = 0,
@@ -41,9 +50,9 @@ export function shotStopReason(reason, {
     if (known) {
         if (machineHasAutonomousSAW !== true || !weightTarget) return STOP_REASON.PROFILE_ENDED;
         if (number(weight) === null) return STOP_REASON.UNKNOWN;
-        return reached(weight, targetWeight, STOP_HIT_SHARE) ? STOP_REASON.TARGET_WEIGHT : STOP_REASON.PROFILE_ENDED;
+        return reachedWeight(weight, weightFlow, targetWeight) ? STOP_REASON.TARGET_WEIGHT : STOP_REASON.PROFILE_ENDED;
     }
-    if (weightTarget && reached(weight, targetWeight, STOP_HIT_SHARE)) return STOP_REASON.TARGET_WEIGHT;
+    if (weightTarget && reachedWeight(weight, weightFlow, targetWeight)) return STOP_REASON.TARGET_WEIGHT;
     if (!weightTarget && reached(volume, targetVolume, STOP_HIT_SHARE)) return STOP_REASON.TARGET_VOLUME;
     return STOP_REASON.UNKNOWN;
 }
@@ -79,10 +88,13 @@ export function shotStopText(shot, derivation, machineClass) {
         && (!read || !MACHINE_CLASSES.includes(machineClass) || shotMachineClass(shot) !== machineClass)) return null;
     const scalars = read ? read.scalars : null;
     const profile = shot.workflow && typeof shot.workflow === 'object' ? shot.workflow.profile : null;
+    const stopsAtWeight = machineClass === 'bengle';
+    const settled = read?.settledScale?.weight > 0 ? read.settledScale : null;
     const reason = shotStopReason(recorded, {
-        machineHasAutonomousSAW: machineClass === 'bengle',
-        scaleConnected: read ? read.availability?.scale === true : false,
-        weight: scalars && scalars.yieldSource === 'observed' ? scalars.yield : null,
+        machineHasAutonomousSAW: stopsAtWeight,
+        scaleConnected: stopsAtWeight || read?.availability?.scale === true,
+        weight: settled ? settled.weight : null,
+        weightFlow: settled ? settled.weightFlow : null,
         targetWeight: shotTargetWeight(shot) ?? 0,
         volume: read ? read.phases?.total?.volume ?? null : null,
         targetVolume: profile ? Number(profile.target_volume) || 0 : 0,

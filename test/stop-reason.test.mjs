@@ -73,6 +73,13 @@ describe('the machine ended the pour: the same end gives the same reason on each
         assert.equal(shotStopReason('machineEnded', facts), STOP_REASON.TARGET_WEIGHT);
     });
 
+    test('the coffee that still runs counts: the weight one second later must reach the whole target', () => {
+        const facts = { ...SHORT, scaleConnected: true, targetWeight: 36, machineHasAutonomousSAW: true, weight: 33.25 };
+        assert.equal(shotStopReason('machineEnded', { ...facts, weightFlow: 2.75 }), STOP_REASON.TARGET_WEIGHT);
+        assert.equal(shotStopReason('machineEnded', { ...facts, weightFlow: 2.7 }), STOP_REASON.PROFILE_ENDED);
+        assert.equal(shotStopReason('machineEnded', facts), STOP_REASON.PROFILE_ENDED);
+    });
+
     test('the same weight stop from the app reads the same as the one from the machine', () => {
         const machine = shotStopReason('machineEnded', {
             ...SHORT, scaleConnected: true, weight: 35, targetWeight: 36, machineHasAutonomousSAW: true,
