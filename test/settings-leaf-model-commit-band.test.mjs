@@ -26,7 +26,7 @@ function recordingBackend({ failWrites = false } = {}) {
     };
 }
 
-/** The tank at 44 °C with its preheat on — the machine state S04b starts from. */
+/** The cup warmer at 62 °C with its switch on — the machine state S04b starts from. */
 const MACHINE_DOCUMENT = Object.freeze({
     fan: 30, usb: true, flushTemp: 90, flushTimeout: 5, flushFlow: 6,
     hotWaterFlow: 8, steamFlow: 1.2, tankTemp: 44, steamPurgeMode: 0,
@@ -66,25 +66,25 @@ const kvWrites = (kv) => kv.writes.map((w) => `${w.key}=${w.value}`);
 /** Load the machine document and the stored keys, the way the screen does on open. */
 async function opened(options) {
     const rig = harness(options);
-    await rig.model.load('machine-water-tank');
+    await rig.model.load('accessories-cup-warmer');
     return rig;
 }
 
 describe('F-049 — a master switch commits on Save and discards on Cancel', () => {
     test('S04b: turning the switch off writes NOTHING on the press', async () => {
         const { model, kv } = await opened();
-        const preheat = rowById(model, 'machine-water-tank', 'machine-water-tank-preheat');
-        assert.ok(preheat, 'the preheat switch must exist');
-        assert.equal(preheat.checked, true, 'the tank holds 44, so the switch reads on');
+        const warmer = rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled');
+        assert.ok(warmer, 'the cup warmer switch must exist');
+        assert.equal(warmer.checked, true, 'the mat holds 62, so the switch reads on');
 
-        const result = await model.set(preheat.row, false);
+        const result = await model.set(warmer.row, false);
 
         /* THE WHOLE OF S04b IN ONE ASSERTION. The old code fired
-         * `POST /api/v1/store/decal/tankTempWhenOn` body 44 right here. */
+         * `POST /api/v1/store/decal/cupWarmerTarget` body 62 right here. */
         assert.deepEqual(kvWrites(kv), [],
             'the remembered value must not reach the store before Save exists as a choice');
         assert.equal(result.staged, true, 'and the machine half is staged, as it always was');
-        assert.deepEqual(model.pendingPatch, { tankTemp: 0 },
+        assert.deepEqual(model.pendingPatch, { cupWarmerTemperature: 0 },
             'the machine field is staged at zero — the machine\'s own way of saying "off"');
         assert.equal(model.changeCount, 1,
             'ONE change: a master switch is one gesture, not two');
@@ -92,10 +92,10 @@ describe('F-049 — a master switch commits on Save and discards on Cancel', () 
 
     test('S04b: Cancel takes back BOTH halves — the switch redraws on, the memory is gone', async () => {
         const { model, kv, settings } = await opened();
-        const preheat = rowById(model, 'machine-water-tank', 'machine-water-tank-preheat');
-        await model.set(preheat.row, false);
+        const warmer = rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled');
+        await model.set(warmer.row, false);
         assert.equal(
-            rowById(model, 'machine-water-tank', 'machine-water-tank-preheat').checked, false,
+            rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled').checked, false,
             'while staged, the switch reads off — that half always worked');
 
         const undone = model.discard();
@@ -104,7 +104,7 @@ describe('F-049 — a master switch commits on Save and discards on Cancel', () 
         assert.equal(model.changeCount, 0);
         assert.deepEqual(model.pendingPatch, {});
         assert.equal(
-            rowById(model, 'machine-water-tank', 'machine-water-tank-preheat').checked, true,
+            rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled').checked, true,
             'the switch redraws on');
         /* THE ASSERTION THE FINDING IS FOR: "Cancel returns the machine, the row and the
          * switch to where they were and LEAVES THAT WRITE STANDING." It does not now. */
@@ -114,49 +114,49 @@ describe('F-049 — a master switch commits on Save and discards on Cancel', () 
 
     test('Save commits both halves, in one band', async () => {
         const { model, kv, settings, written } = await opened();
-        const preheat = rowById(model, 'machine-water-tank', 'machine-water-tank-preheat');
-        await model.set(preheat.row, false);
+        const warmer = rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled');
+        await model.set(warmer.row, false);
 
         const result = await model.commit();
 
         assert.equal(result.ok, true);
         assert.equal(result.wrote, 1, 'one machine field');
-        assert.deepEqual(written, [{ tankTemp: 0 }], 'the machine half went out as one patch');
-        assert.deepEqual(kvWrites(kv), ['tankTempWhenOn=44'],
+        assert.deepEqual(written, [{ cupWarmerTemperature: 0 }], 'the machine half went out as one patch');
+        assert.deepEqual(kvWrites(kv), ['cupWarmerTarget=62'],
             'and the remembered value went out on the SAME Save, not before it');
-        assert.equal(settings.value('tankTempWhenOn'), 44);
+        assert.equal(settings.value('cupWarmerTarget'), 62);
         assert.equal(model.changeCount, 0);
     });
 
-    test('S04c: the ghost 47 is unrepresentable — a discarded edit is not remembered', async () => {
+    test('S04c: the ghost 67 is unrepresentable — a discarded edit is not remembered', async () => {
         const { model, kv, settings } = await opened();
-        const temp = rowById(model, 'machine-water-tank', 'machine-water-tank-temp');
-        assert.ok(temp, 'the tank temperature stepper must exist');
-        await model.set(temp.row, 47);
-        assert.deepEqual(model.pendingPatch, { tankTemp: 47 });
+        const temp = rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-target');
+        assert.ok(temp, 'the cup warmer target stepper must exist');
+        await model.set(temp.row, 67);
+        assert.deepEqual(model.pendingPatch, { cupWarmerTemperature: 67 });
         assert.deepEqual(kvWrites(kv), [], 'stepping writes nothing — settings-P proved this');
 
-        const preheat = rowById(model, 'machine-water-tank', 'machine-water-tank-preheat');
-        await model.set(preheat.row, false);
-        assert.deepEqual(model.pendingPatch, { tankTemp: 0 });
+        const warmer = rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled');
+        await model.set(warmer.row, false);
+        assert.deepEqual(model.pendingPatch, { cupWarmerTemperature: 0 });
 
         model.discard();
 
         assert.deepEqual(kvWrites(kv), [],
-            'the 47 the machine was never given cannot be what the next switch-on restores');
+            'the 67 the machine was never given cannot be what the next switch-on restores');
         assert.equal(kv.data.size, 0);
-        assert.equal(model.machineValue('tankTemp'), 44, 'the row redraws the machine\'s own 44');
+        assert.equal(model.machineValue('cupWarmerTemperature'), 62, 'the row redraws the machine\'s own 62');
     });
 
     test('a PARTIAL save says which half landed — the machine took it, the memory did not',
         async () => {
             const { model, kv, written } = await opened({ kvFails: true });
-            const preheat = rowById(model, 'machine-water-tank', 'machine-water-tank-preheat');
-            await model.set(preheat.row, false);
+            const warmer = rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled');
+            await model.set(warmer.row, false);
             const result = await model.commit();
             assert.equal(result.ok, false);
             assert.equal(result.wrote, 1, 'the machine half DID go out');
-            assert.deepEqual(written, [{ tankTemp: 0 }]);
+            assert.deepEqual(written, [{ cupWarmerTemperature: 0 }]);
             assert.equal(result.reason, COMMIT_REFUSAL.MEMORY_NOT_SAVED,
                 'a reason no refusal table carries reads as "nothing was saved"');
             assert.equal(result.detail, 'backendFailed', 'and the kv layer\'s own word survives under it');
@@ -169,8 +169,8 @@ describe('F-049 — a master switch commits on Save and discards on Cancel', () 
 
     test('a failed machine write leaves the memory staged too — never a half commit', async () => {
         const { model, kv, settings } = await opened({ machine: 'fails' });
-        const preheat = rowById(model, 'machine-water-tank', 'machine-water-tank-preheat');
-        await model.set(preheat.row, false);
+        const warmer = rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled');
+        await model.set(warmer.row, false);
 
         const result = await model.commit();
 
@@ -183,42 +183,42 @@ describe('F-049 — a master switch commits on Save and discards on Cancel', () 
 
     test('off then on inside one band restores the staged memory and commits neither', async () => {
         const { model, kv, settings, written } = await opened();
-        const row = () => rowById(model, 'machine-water-tank', 'machine-water-tank-preheat').row;
+        const row = () => rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled').row;
 
-        const temp = rowById(model, 'machine-water-tank', 'machine-water-tank-temp');
-        await model.set(temp.row, 47);
+        const temp = rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-target');
+        await model.set(temp.row, 67);
         await model.set(row(), false);
-        assert.deepEqual(model.pendingPatch, { tankTemp: 0 });
+        assert.deepEqual(model.pendingPatch, { cupWarmerTemperature: 0 });
 
         await model.set(row(), true);
 
-        /* A STAGED MEMORY OUTRANKS A STORED ONE, so the switch comes back to the 47 the
-         * off remembered — not to a shipped default and not to the machine's 44. */
-        assert.equal(model.machineValue('tankTemp'), 47);
+        /* A STAGED MEMORY OUTRANKS A STORED ONE, so the switch comes back to the 67 the
+         * off remembered — not to a shipped default and not to the machine's 62. */
+        assert.equal(model.machineValue('cupWarmerTemperature'), 67);
         assert.equal(
-            rowById(model, 'machine-water-tank', 'machine-water-tank-preheat').checked, true);
+            rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled').checked, true);
 
         await model.commit();
 
-        assert.deepEqual(written, [{ tankTemp: 47 }]);
+        assert.deepEqual(written, [{ cupWarmerTemperature: 67 }]);
         /* AND THE MEMORY WRITE IS GONE WITH THE OFF IT BELONGED TO. Saving a
-         * `tankTempWhenOn` here would be a kv write nobody asked for: the switch is on. */
+         * `cupWarmerTarget` here would be a kv write nobody asked for: the switch is on. */
         assert.deepEqual(kvWrites(kv), []);
         assert.equal(kv.data.size, 0);
     });
 
     test('a STORED memory survives an off-then-on — only the staged one is dropped', async () => {
         const { model, kv, settings } = await opened();
-        const row = () => rowById(model, 'machine-water-tank', 'machine-water-tank-preheat').row;
+        const row = () => rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled').row;
 
         /* An earlier session's Save. Written through the store, exactly as a commit does. */
-        await settings.set('tankTempWhenOn', 38);
+        await settings.set('cupWarmerTarget', 55);
         kv.writes.length = 0;
 
         await model.set(row(), false);
         await model.set(row(), true);
 
-        assert.equal(settings.value('tankTempWhenOn'), 38,
+        assert.equal(settings.value('cupWarmerTarget'), 55,
             'what a previous Save decided is not this band\'s to drop');
         assert.deepEqual(kvWrites(kv), []);
     });
@@ -241,7 +241,7 @@ describe('F-049 — a master switch commits on Save and discards on Cancel', () 
         assert.equal(settings.value('steamTempWhenOn'), 150);
     });
 
-    test('the cup warmer behaves identically too — all three zeroSwitch rows, one rule', async () => {
+    test('the cup warmer behaves identically too — the other zeroSwitch row, one rule', async () => {
         const { model, kv, settings } = harness();
         await model.load('accessories-cup-warmer');
         const warmer = rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled');
@@ -418,9 +418,9 @@ describe('F-042 — a source that has not answered paints pending, never a fallb
             limits: limitsFor('bengle'),
         });
 
-        const loading = model.load('machine-water-tank');
-        const tempRow = () => model.allRows('machine-water-tank')
-            .find((view) => view.id === 'machine-water-tank-temp');
+        const loading = model.load('accessories-cup-warmer');
+        const tempRow = () => model.allRows('accessories-cup-warmer')
+            .find((view) => view.id === 'accessories-cup-warmer-target');
 
         assert.equal(model.machineLoaded, false, 'asked is not answered');
         assert.equal(tempRow().pending, true);
@@ -430,7 +430,7 @@ describe('F-042 — a source that has not answered paints pending, never a fallb
 
         assert.equal(model.machineLoaded, true);
         assert.equal(tempRow().pending, false);
-        assert.equal(tempRow().value, 44, 'the machine\'s own number, once it has said it');
+        assert.equal(tempRow().value, 62, 'the machine\'s own number, once it has said it');
     });
 
     test('a read that FAILED is an answer — the rows stop waiting and draw the absence', async () => {
@@ -452,11 +452,11 @@ describe('F-042 — a source that has not answered paints pending, never a fallb
             logger: { debug() {}, info() {}, warn() {}, error() {} },
         });
 
-        await model.load('machine-water-tank');
+        await model.load('accessories-cup-warmer');
 
         assert.equal(model.machineLoaded, true, 'a refusal is an answer');
-        const row = model.allRows('machine-water-tank')
-            .find((view) => view.id === 'machine-water-tank-temp');
+        const row = model.allRows('accessories-cup-warmer')
+            .find((view) => view.id === 'accessories-cup-warmer-target');
         assert.equal(row.pending, false);
     });
 
@@ -475,24 +475,24 @@ describe('F-042 — a source that has not answered paints pending, never a fallb
             settings, machine: null, limits: limitsFor('bengle'),
         });
 
-        await model.load('machine-water-tank');
+        await model.load('accessories-cup-warmer');
         assert.equal(model.machineLoaded, true);
-        assert.equal(model.allRows('machine-water-tank')
-            .find((view) => view.id === 'machine-water-tank-temp').pending, false);
+        assert.equal(model.allRows('accessories-cup-warmer')
+            .find((view) => view.id === 'accessories-cup-warmer-target').pending, false);
     });
 
     test('pending and inert are different states and stay different', async () => {
         /* Collapsing them would let a page explain a WAIT with a master switch's sentence.
          * They render alike — disabled and dashed — and they are asked separately. */
         const { model } = await opened();
-        const rows = model.allRows('machine-water-tank');
+        const rows = model.allRows('accessories-cup-warmer');
         for (const view of rows) {
             assert.equal(view.pending, false, `${view.id} answered during load()`);
         }
         /* Turn the master switch off: inert moves, pending does not. */
-        const preheat = rowById(model, 'machine-water-tank', 'machine-water-tank-preheat');
-        await model.set(preheat.row, false);
-        const temp = rowById(model, 'machine-water-tank', 'machine-water-tank-temp');
+        const warmer = rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-enabled');
+        await model.set(warmer.row, false);
+        const temp = rowById(model, 'accessories-cup-warmer', 'accessories-cup-warmer-target');
         assert.equal(temp.inert, true, 'the master switch is off');
         assert.equal(temp.pending, false, 'and the machine has answered — two different states');
     });

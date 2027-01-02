@@ -28,7 +28,9 @@ function harness(served, { kvSeed = {}, localSeed = {} } = {}) {
         [LAYERS.kvNumpad]: memoryBackend(),
     };
     const storage = createStorageRouter({ backends });
-    const settings = createSettingsStore({ storage, capabilities: { capability: () => 'present' } });
+    const settings = createSettingsStore({ storage, capabilities: {
+        capability: () => 'present', sensorCapability: () => ({ capability: 'present' }),
+    } });
     const written = [];
     const machine = {
         read: async () => ({ ...served }),
@@ -96,9 +98,9 @@ describe('a held value outside the edit range is flagged', () => {
         assert.equal(milk.outOfRange, false);
         assert.ok(!milk.notes.includes(OUTSIDE));
 
-        const off = harness({ steamTargetTemperature: 150, steamDuration: 0, milkStopTemp: 0 });
-        await off.model.load('machine-steam');
-        const duration = rowById(off.model, 'machine-steam', 'machine-steam-duration');
+        const armed = harness({ steamTargetTemperature: 150, steamDuration: 0, milkStopTemp: 60 });
+        await armed.model.load('machine-steam');
+        const duration = rowById(armed.model, 'machine-steam', 'machine-steam-duration');
         assert.equal(duration.inert, true);
         assert.equal(duration.outOfRange, false);
     });

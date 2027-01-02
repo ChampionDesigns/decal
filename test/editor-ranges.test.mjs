@@ -134,7 +134,7 @@ describe('a field with no entry is refused, never defaulted', () => {
     }
 
     test('tankTemperature reads the machine\'s own tankTemp row, not a literal', () => {
-        assert.ok(LIMIT_KEYS.includes('tankTemp'), 'the settings page needs the machine row');
+        assert.ok(LIMIT_KEYS.includes('tankTemp'), 'the editor needs the machine row');
         assert.ok(Object.hasOwn(BENGLE, 'tankTemp'));
         assert.ok(door.has('tankTemperature'), 'the profile field is ranged now');
         assert.deepEqual(door.rangeFor('tankTemperature'), BENGLE.tankTemp,
@@ -243,7 +243,8 @@ describe('the Bengle flow-ceiling lift, through the door (27 August 2026)', () =
                 (field === 'stepTarget' && ctx.pump === 'flow')
                 || (field === 'stepLimiter' && ctx.pump === 'pressure')
                 // the machine table's own rows differ by class too; brewTemp does not
-                || field === 'stepTemperature' || field === 'targetWeight';
+                || field === 'stepTemperature' || field === 'targetWeight'
+                || field === 'tankTemperature';
             if (machineDependent) continue;
             assert.ok(Object.is(a, b), `${field} ${JSON.stringify(ctx)} differs by machine class`);
         }

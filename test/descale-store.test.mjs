@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createDescaleStore, READ_EVERY_MS, REFUSED_AFTER_MS } from '../src/stores/descale-store.js';
-import { ACTION, COMMAND, PHASE, SCREEN, REFUSAL } from '../src/lib/descale.js';
+import { ACTION, CAUSE_WORDS, COMMAND, PHASE, SCREEN, REFUSAL } from '../src/lib/descale.js';
 import { createStore } from '../src/stores/store.js';
 
 const IDLE = {
@@ -58,7 +58,7 @@ function bench({ status = IDLE, state = 'idle', idle = true, water = null, unit 
             const { alerts, cause, before, after } = store.screen();
             return [...alerts, cause, ...before, ...after].some((l) => l?.key === key);
         },
-        is(value) { machine.set({ status: 'live', value: { state: value, substate: 'idle' }, receivedAt: 1 }); },
+        is(value, substate = 'idle') { machine.set({ status: 'live', value: { state: value, substate }, receivedAt: 1 }); },
         async pass(ms) {
             const end = clock + ms;
             await turn();
@@ -453,7 +453,7 @@ describe('the presses', () => {
     });
 
     const ALLOWED = 'One more rinse is allowed. Press Try again.';
-    const NO_MORE = 'No more tries now. Turn the machine off and on. The rinse goes on after the start.';
+    const NO_MORE = 'No more tries now. Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch. The rinse goes on after the start.';
     const HELD_RINSE = { ...IDLE, step: 10, prompt: 6, promptNumber: 7, acidFlag: true, cause: 12, recommendedLevel: 2 };
     const ownedAt = async (status, options = {}) => {
         const b = bench({ status, ...options });
@@ -682,6 +682,54 @@ describe('the presses', () => {
     });
 });
 
+describe('a start that the machine refused', () => {
+    const HEATS_UP = 'The machine heats up. Wait until it is ready. Then press Start again.';
+    const SWITCH_OFF = 'Press the switch on the front of the machine. The machine cannot heat or pour until it is on.';
+    const startWaits = (b) => b.store.screen().buttons.find(({ id }) => id === 'start').waits;
+
+    for (const [name, substate, words, cause] of [
+        ['in the heat-up', 'preparingForShot', HEATS_UP, 7],
+        ['with the front switch off', 'errorFrontSwitchOff', SWITCH_OFF, 7],
+        ['with the front switch off and the cause for no power', 'errorFrontSwitchOff', SWITCH_OFF, 6],
+        ['with the front switch off and no cause', 'errorFrontSwitchOff', SWITCH_OFF, 0],
+        ['with the front switch off after a descale that the user stopped', 'errorFrontSwitchOff', SWITCH_OFF, 31],
+    ]) {
+        test(`${name}: the page gives the reason until the machine is ready, and Start stays on`, async () => {
+            const b = bench();
+            b.is('idle', substate);
+            b.store.open();
+            await b.pass(1000);
+            assert.equal(b.store.screen().cause, null);
+            assert.equal(startWaits(b), false);
+            await b.store.press(START);
+            assert.equal(b.writes().length, 1);
+            b.world.status = { ...IDLE, cause };
+            await b.pass(5000);
+            assert.equal(b.name(), SCREEN.START);
+            assert.equal(b.store.screen().cause?.key, words);
+            assert.equal(startWaits(b), false);
+            b.is('idle');
+            await b.pass(1000);
+            assert.equal(b.store.screen().cause, null);
+            assert.equal(startWaits(b), false);
+            assert.equal(b.writes().length, 1);
+        });
+    }
+
+    test('a request that fails with the front switch off names the switch, not the machine', async () => {
+        const b = bench();
+        b.is('idle', 'errorFrontSwitchOff');
+        b.store.open();
+        await b.pass(1000);
+        b.world.startAnswer = { ok: false, status: 409 };
+        await b.store.press(START);
+        assert.equal(b.store.screen().cause?.key, SWITCH_OFF);
+        assert.equal(b.says('The machine did not accept this.'), false);
+        b.is('idle');
+        assert.equal(b.store.screen().cause, null);
+    });
+});
+
 describe('the start of the acid step after the cool-down', () => {
     const COOL = { ...IDLE, step: 2 };
     const ACID_START = ['postMachineDescaleStart', { phase: 'acid' }];
@@ -782,7 +830,7 @@ describe('the start of the acid step after the cool-down', () => {
         await b.pass(5000);
         assert.equal(acidStarts(b), 0);
         assert.equal(b.name(), SCREEN.ENDED);
-        assert.equal(b.says('The machine is still too warm. Start again.'), true);
+        assert.equal(b.says(CAUSE_WORDS[13]), true);
         assert.deepEqual([...new Set(b.names)], [SCREEN.COOLING, SCREEN.ENDED]);
     });
 
@@ -862,7 +910,7 @@ describe('the start of the acid step after the cool-down', () => {
         assert.equal(b.name(), SCREEN.COOLING);
         await b.pass(5000);
         assert.equal(acidStarts(b), 0);
-        assert.equal(b.says('The machine is still too warm. Start again.'), true);
+        assert.equal(b.says(CAUSE_WORDS[13]), true);
     });
 
     test('a tank check in the cool-down starts nothing until the cool-down really ends', async () => {
@@ -1499,6 +1547,60 @@ describe('the water tank at an open prompt', () => {
         await b.pass(1000);
         assert.equal(b.name(), SCREEN.FINAL_WATER);
         assert.equal(main(b).waits, false);
+    });
+
+    test('an end that the machine refuses for good takes Try again away until another prompt comes', async () => {
+        const LAST = { ...FRESH, step: 8, prompt: 5, tankCheck: 1 };
+        const WORDS = 'One water path is not rinsed, and the machine does not pump through it again. Only "Unlock without a rinse" ends the descale. Contact support first.';
+        const ids = (b) => b.store.screen().buttons.map(({ id }) => id);
+        const refusedEnd = async (cause) => {
+            const b = await at(LAST);
+            await b.store.press(main(b).command);
+            b.world.status = { ...LAST, step: 10, prompt: 6, promptNumber: 8, cause, recommendedLevel: 2, tankCheck: null };
+            await b.pass(1000);
+            assert.equal(b.name(), SCREEN.RINSE_FAILED);
+            return b;
+        };
+        for (const cause of [20, 21, 32]) {
+            const b = await refusedEnd(cause);
+            const refused = b.world.status;
+            const gone = () => {
+                assert.deepEqual(ids(b), ['clear'], `cause ${cause}`);
+                assert.equal(b.says(WORDS), true);
+                assert.equal(b.says('Contact support.'), false);
+            };
+            gone();
+            await b.pass(3000);
+            gone();
+            b.world.status = { ...refused, prompt: 7, promptNumber: 9 };
+            await b.pass(1000);
+            assert.equal(b.name(), SCREEN.CLEAR_WARNING);
+            b.world.status = { ...refused, promptNumber: 10 };
+            await b.pass(1000);
+            gone();
+            b.world.status = { ...FRESH, step: 10, prompt: 4, promptNumber: 11 };
+            await b.pass(1000);
+            b.world.status = { ...refused, promptNumber: 12 };
+            await b.pass(1000);
+            assert.equal(ids(b).includes('try-again'), true);
+            assert.equal(b.says(WORDS), false);
+        }
+        for (const cause of [4, 5, 6, 7, 8, 9, 10, 23]) {
+            const b = await refusedEnd(cause);
+            assert.equal(ids(b)[0], 'try-again', `cause ${cause}`);
+            assert.equal(b.says(WORDS), false);
+        }
+    });
+
+    test('a rinse that failed keeps Try again with a cause that refuses an end', async () => {
+        const b = await at({ tankCheck: 1 });
+        await b.store.press(main(b).command);
+        b.world.status = { ...FRESH, step: 7, prompt: 0, tankCheck: null };
+        await b.pass(1000);
+        b.world.status = { ...FRESH, step: 10, prompt: 6, promptNumber: 8, cause: 20, recommendedLevel: 2, tankCheck: null };
+        await b.pass(1000);
+        assert.deepEqual(b.store.screen().buttons.map(({ id }) => id), ['try-again', 'clear', 'extra-rinse']);
+        assert.equal(b.says('Contact support.'), true);
     });
 
     test('an answer about the water tank as it was goes away when the water tank changes', async () => {

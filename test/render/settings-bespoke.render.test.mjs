@@ -4132,7 +4132,38 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 await fail('POST /plugins/visualizer.reaplugin/settings', false);
             });
 
+            test('the USB Charger page of a Bengle keeps the battery and the screen row, and says where to set a limit', async () => {
+                const shown = async (entries) => {
+                    await serve(entries);
+                    await show('accessories', 'accessories-usb-charger');
+                    return page.evalFn(() => {
+                        const bespoke = window.__settings.bespokeEl().shadowRoot;
+                        const leaf = window.__settings.screen().shadowRoot.getElementById('leaf').shadowRoot;
+                        return {
+                            rows: [...leaf.querySelectorAll('[data-row]')].map((row) => row.dataset.row),
+                            night: bespoke.getElementById('night-sleep') !== null,
+                            output: /Charger output/.test(bespoke.textContent),
+                            battery: /Battery/.test(bespoke.textContent),
+                            about: /How the machine charges the tablet/.test(leaf.textContent),
+                            limit: bespoke.getElementById('charge-limit')?.textContent.trim() ?? null,
+                        };
+                    });
+                };
+                const bengle = await shown(['cupWarmer']);
+                assert.deepEqual(bengle, {
+                    rows: ['accessories-usb-charger-dim'], night: false, output: false, battery: true, about: false,
+                    limit: 'To set a charge limit, open the battery settings of the tablet.',
+                });
+                const de1 = await shown([]);
+                assert.deepEqual(de1, {
+                    rows: ['accessories-usb-charger-power', 'accessories-usb-charger-mode',
+                        'accessories-usb-charger-dim', 'accessories-usb-charger-night'],
+                    night: true, output: true, battery: true, about: true, limit: null,
+                });
+            });
+
             test('a night-mode time the machine refuses does not look saved', async () => {
+                await serve([]);
                 await show('accessories', 'accessories-usb-charger');
                 await fail('POST /settings');
                 await page.evalFn(() => {
@@ -4687,6 +4718,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
             };
 
             const sleepPair = async () => {
+                await serve([]);
                 await show('accessories', 'accessories-usb-charger');
                 const opener = await page.evalFn(() => window.__settings.bespokeEl()
                     .shadowRoot.getElementById('night-sleep')?.textContent?.trim() ?? null);

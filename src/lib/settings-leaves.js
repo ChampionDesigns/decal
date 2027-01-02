@@ -3,6 +3,7 @@
  */
 
 import { HOT_WATER_STOP } from './settings-defaults.js';
+import { STEAM_TIME_KEY, STEAM_TIME_MAX } from './steam-time.js';
 
 export const ARCHETYPE = Object.freeze({
     STEPPER: 'stepper',   // #4 ui-stepper
@@ -49,6 +50,7 @@ export const BESPOKE_LEAVES = Object.freeze({
     'updates-firmware-update': 'catalog + install — a Latest button over `recommendedArtifactId`, a file picker, and the flash progress',
 
     'maintenance-machine-descaling': 'an irreversible action behind a confirmation, over `PUT /machine/state/descaling` — the preparation list is the surface, not a control; on a Bengle, the guided descale, one screen for each step of the machine',
+    'maintenance-group-cleaning': 'one screen for each step of the cleaning that the machine runs, with Start, the time left and Stop',
     'maintenance-transport-mode': 'as descaling, over `PUT /machine/state/airPurge`',
     'maintenance-piston-purge': 'as descaling, over `POST /machine/pistonPurge`, with the progress, Stop and the result of the purge',
     'extensions-plugins': 'the installed-plugin list — one row per manifest, each with its own generated settings form',
@@ -123,11 +125,11 @@ export const SETTINGS_ROWS = Object.freeze([
             Object.freeze({ field: 'milkStopTemp', is: 'milk-temp' }),
             Object.freeze({ field: 'steamDuration', is: 'time' }),
         ]),
-        whenNone: 'off',
+        whenNone: 'time',
+        remembers: Object.freeze({ key: STEAM_TIME_KEY, field: 'steamDuration', whenIs: 'time' }),
         stages: Object.freeze({
-            off: Object.freeze({ steamDuration: 0, milkStopTemp: 0 }),
             time: Object.freeze({ milkStopTemp: 0, steamDuration: RESTORE }),
-            'milk-temp': Object.freeze({ milkStopTemp: RESTORE }),
+            'milk-temp': Object.freeze({ milkStopTemp: RESTORE, steamDuration: STEAM_TIME_MAX }),
         }),
         /* THE OPTION TO FALL BACK TO when the chosen one is disabled — a machine with no
          * milk probe cannot be in Milk Temp, so it reads as Time. */
@@ -136,14 +138,11 @@ export const SETTINGS_ROWS = Object.freeze([
         caption: 'What ends a steam session.',
         enabledBy: 'machine-steam-enabled',
         captions: Object.freeze({
-            off: 'Steam runs until you stop it (subject to the machine safety timeout).',
             time: 'Steam stops automatically after the set duration.',
-            'milk-temp': 'Steam stops automatically when the milk reaches the target temperature.',
+            'milk-temp': 'Steam stops when the milk reaches the target temperature, or after 120 seconds.',
         }),
         items: Object.freeze([
-            Object.freeze({ value: 'off', label: 'Off' }),
             Object.freeze({ value: 'time', label: 'Time' }),
-
             Object.freeze({
                 value: 'milk-temp',
                 label: 'Milk Temp',
@@ -173,6 +172,7 @@ export const SETTINGS_ROWS = Object.freeze([
         source: SOURCE.MACHINE,
         field: 'steamDuration',
         limit: 'steamDuration',
+        clears: 'milkStopTemp',
         heading: 'Duration',
         enabledBy: Object.freeze([
             'machine-steam-enabled',
@@ -212,7 +212,7 @@ export const SETTINGS_ROWS = Object.freeze([
         field: 'hotWaterDuration',
         limit: 'hotWaterDuration',
         heading: 'Duration',
-        caption: 'Stops at this time regardless of the amount dispensed.',
+        caption: 'Used only when no volume is set.',
     }),
     /* THE 255 CEILING IS THE PACKET'S AND THE LIMITS TABLE OWNS IT. Its paragraph in
      * machine-limits.js is the one that measured the wrap on the bench (400 came back as
@@ -306,27 +306,6 @@ export const SETTINGS_ROWS = Object.freeze([
         heading: 'Duration',
     }),
 
-    Object.freeze({
-        id: 'machine-water-tank-preheat',
-        leaf: 'machine-water-tank',
-        archetype: ARCHETYPE.SWITCH,
-        source: SOURCE.MACHINE,
-        field: 'tankTemp',
-        zeroSwitch: 'tankTempWhenOn',
-        heading: 'Preheat water tank',
-        caption: 'Turning this on preheats the tank, which can help with flow rates above six millilitres a second. Not recommended under most circumstances.',
-    }),
-    Object.freeze({
-        id: 'machine-water-tank-temp',
-        leaf: 'machine-water-tank',
-        archetype: ARCHETYPE.STEPPER,
-        source: SOURCE.MACHINE,
-        field: 'tankTemp',
-        limit: 'tankTemp',
-        heading: 'Tank heater temperature',
-        caption: 'Loading a profile overwrites this with the profile’s own tank temperature.',
-        enabledBy: 'machine-water-tank-preheat',
-    }),
     Object.freeze({
         id: 'machine-water-tank-alert',
         leaf: 'machine-water-tank',
@@ -473,6 +452,7 @@ export const SETTINGS_ROWS = Object.freeze([
     Object.freeze({
         id: 'accessories-usb-charger-power',
         leaf: 'accessories-usb-charger',
+        machines: Object.freeze(['de1']),
         archetype: ARCHETYPE.SWITCH,
         source: SOURCE.MACHINE,
         field: 'usb',
@@ -483,6 +463,7 @@ export const SETTINGS_ROWS = Object.freeze([
     Object.freeze({
         id: 'accessories-usb-charger-mode',
         leaf: 'accessories-usb-charger',
+        machines: Object.freeze(['de1']),
         archetype: ARCHETYPE.BANK,
         source: SOURCE.MACHINE,
         field: 'chargingMode',
@@ -506,6 +487,7 @@ export const SETTINGS_ROWS = Object.freeze([
     Object.freeze({
         id: 'accessories-usb-charger-night',
         leaf: 'accessories-usb-charger',
+        machines: Object.freeze(['de1']),
         archetype: ARCHETYPE.SWITCH,
         source: SOURCE.MACHINE,
         field: 'nightModeEnabled',

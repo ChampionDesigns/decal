@@ -748,7 +748,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
                 assert.ok(steam, 'the steam stop-mode control has left the settings leaf too — L25 is now unfixed');
                 assert.equal(steam.leaf, 'machine-steam');
                 assert.equal(steam.archetype, 'bank');
-                assert.deepEqual(steam.items.map((i) => i.value), ['off', 'time', 'milk-temp']);
+                assert.deepEqual(steam.items.map((i) => i.value), ['time', 'milk-temp']);
 
                 const water = SETTINGS_ROWS.find((r) => r.id === 'machine-water-stop');
                 assert.ok(water, 'the hot-water stop-mode control has no home again — L25\'s water half is re-unfixed');

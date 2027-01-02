@@ -41,8 +41,8 @@ const MEASURED_CHANNELS = Object.freeze([
     Object.freeze({ key: 'weightFlow', read: (s) => s.scale.weightFlow }),
     /** ADDED. Cumulative weight — without it yield, ratio and time-to-first-drop cannot exist. */
     Object.freeze({ key: 'weight', read: (s) => s.scale.weight }),
-    /** ADDED. ReaPrime's per-measurement volume where it sends one, else the integral of
-     *  flow over the samples plotted so far — see the header for the measurement. */
+    /** The integral of flow over the plotted samples. A stored sample's own volume stays at
+     *  0 until the step where the app starts to count, so it is not used here. */
     Object.freeze({ key: 'volume', read: (s) => s.volume }),
     /** Group over mix: mix is the pre-group mid-mix sensor and reads 2–5 °C off brew temp. */
     Object.freeze({ key: 'groupTemp', read: (s) => s.machine.groupTemperature }),
@@ -120,7 +120,7 @@ export function emptyShotDerivation(reason = 'noSamples') {
             originRule: ORIGIN_RULE.NONE,
         }),
         counts: Object.freeze({ samples: 0, inShot: 0, unplaceable: 0, beforeOrigin: 0, steppedBack: 0 }),
-        availability: Object.freeze({ scale: false, volume: false, sensors: false, weightRebased: false }),
+        availability: Object.freeze({ scale: false, sensors: false, weightRebased: false }),
         series: frozenEmptySeries(),
         stepMarks: Object.freeze([]),
         phases: Object.freeze({ preinfusion: null, extraction: null, total: null }),
@@ -138,6 +138,7 @@ export function emptyShotDerivation(reason = 'noSamples') {
             averagePressure: null,
             enjoyment: null,
         }),
+        settledScale: null,
         lastSample: null,
     });
 }
@@ -239,9 +240,9 @@ export function createShotDerivationVisitor({ record = null } = {}) {
         return leadIn.length >= LEAD_IN_MINIMUM ? median(leadIn) : 0;
     };
     let sawScale = false;
-    let sawVolume = false;
     let sawSensors = false;
     let settledWeight = null;
+    let settledWeightFlow = null;
     let lastAddressed = null;
     let volumeAccum = 0;
     let volumeAtSeconds = null;
@@ -267,11 +268,11 @@ export function createShotDerivationVisitor({ record = null } = {}) {
             if (hasReading(addressed.scale.weight)) {
                 sawScale = true;
                 settledWeight = addressed.scale.weight;
+                settledWeightFlow = hasReading(addressed.scale.weightFlow) ? addressed.scale.weightFlow : null;
             } else if (addressed.scale.ok) {
                 sawScale = true;
             }
             if (addressed.sensorsRecorded) sawSensors = true;
-            if (hasReading(addressed.volume)) sawVolume = true;
 
             if (!t.length && position.seconds !== null) {
                 if (leadInSeconds !== null && position.seconds > leadInSeconds) {
@@ -355,15 +356,10 @@ export function createShotDerivationVisitor({ record = null } = {}) {
                 slot.last = value;
             }
 
-            let forChannels = addressed;
-            if (hasReading(addressed.volume)) {
-                volumeAccum = addressed.volume;
-            } else {
-                if (volumeAtSeconds !== null && hasReading(volumeLastFlow)) {
-                    volumeAccum += volumeLastFlow * (seconds - volumeAtSeconds);
-                }
-                forChannels = { ...addressed, volume: volumeAccum };
+            if (volumeAtSeconds !== null && hasReading(volumeLastFlow)) {
+                volumeAccum += volumeLastFlow * (seconds - volumeAtSeconds);
             }
+            const forChannels = { ...addressed, volume: volumeAccum };
             volumeAtSeconds = seconds;
             volumeLastFlow = machine.flow;
 
@@ -543,7 +539,6 @@ export function createShotDerivationVisitor({ record = null } = {}) {
                 counts: Object.freeze({ ...counts }),
                 availability: Object.freeze({
                     scale: sawScale,
-                    volume: sawVolume,
                     sensors: sawSensors,
                     /** The scale was re-zeroed inside this buffer, so the phase weights are
                      *  absent even though the channel is present. See the split above. */
@@ -578,6 +573,9 @@ export function createShotDerivationVisitor({ record = null } = {}) {
                     /** ReaPrime's own rating, not a skin-local key-value orphan. */
                     enjoyment: hasReading(enjoyment) ? enjoyment : null,
                 }),
+                settledScale: finite(settledWeight)
+                    ? Object.freeze({ weight: settledWeight, weightFlow: settledWeightFlow })
+                    : null,
                 lastSample: lastAddressed,
             });
         },

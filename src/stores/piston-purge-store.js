@@ -41,6 +41,7 @@ const EMPTY = Object.freeze({
     step: -1,
     steps: PURGE_STEPS,
     refusal: null,
+    reason: null,
     outcome: null,
     error: null,
     stopFailed: false,
@@ -66,6 +67,7 @@ export function createPistonPurgeStore({
     transport,
     machine = null,
     requestIdle = null,
+    refusals = null,
     setTimer = (fn, ms) => setTimeout(fn, ms),
     endTimer = (id) => clearTimeout(id),
     later = (fn, ms) => {
@@ -142,7 +144,7 @@ export function createPistonPurgeStore({
 
     const isParkRead = (status) => status.lastResult === 'done' && status.purgeRequired !== false;
 
-    const resultOf = (status) => (status !== null && status.raw !== startRaw && !status.stageCode
+    const resultOf = (status) => (status !== null && (form === FORM.FLAT || status.raw !== startRaw) && !status.stageCode
         && !isParkRead(status) ? purgeOutcome(status) : null);
 
     const settleResult = (read) => {
@@ -181,6 +183,12 @@ export function createPistonPurgeStore({
         endStop();
         patch({ phase: PURGE_PHASE.REFUSED, refusal: refusalReason(before, reading), ...extra });
     };
+
+    async function showRefusal(watch, mine) {
+        const reason = await watch.reason();
+        if (reason === null || mine !== epoch) return;
+        if ([PURGE_PHASE.WAITING, PURGE_PHASE.QUEUED].includes(store.get().phase)) refuse({ reason });
+    }
 
     const finish = () => {
         clearTimer();
@@ -368,8 +376,9 @@ export function createPistonPurgeStore({
             endStop();
             startRaw = current.status ? current.status.raw : null;
             patch({
-                phase: PURGE_PHASE.SENDING, step: -1, refusal: null, outcome: null, error: null, stopFailed: false,
+                phase: PURGE_PHASE.SENDING, step: -1, refusal: null, reason: null, outcome: null, error: null, stopFailed: false,
             });
+            const watch = refusals?.begin(MACHINE_STATE.PISTON_PURGE);
             let result;
             const flat = form === FORM.FLAT;
             try {
@@ -403,6 +412,7 @@ export function createPistonPurgeStore({
             }
             patch({ phase: PURGE_PHASE.WAITING });
             arm(START_WINDOW_MS, refuse);
+            if (watch) void showRefusal(watch, mine);
             if (reading) observe(reading);
             if (flat) await refresh();
             return store.get();

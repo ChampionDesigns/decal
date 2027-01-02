@@ -17,7 +17,7 @@ import { I18nController } from 'src/lib/i18n.js';
 
 import {
     RAIL_ROW, STEAM_STOP, WATER_STOP, MACHINE_KEYS, STOP_STATE, DEFAULT_PRESETS,
-    PHASE_COLUMNS, bandDerivationFor, isRunning, machineKeyGate, machineTone, phaseRows,
+    PHASE_COLUMNS, bandDerivationFor, isRunning, machineKeyGate, machineStatus, machineTone, phaseRows,
     railRows, stepFor, numpadBandFor,
 } from 'src/lib/live-targets.js';
 import {
@@ -47,8 +47,8 @@ import { bannerRoleFor } from 'src/screens/live-connection.js';
 import { connectionSurface } from 'src/lib/connection-surface.js';
 import 'src/screens/live-refusal.js';
 import {
-    NOTICE, MACHINE_NOTICE_WORDS, DRINK_LOCK_WORDS, isFrontSwitchOff, isMachineError, isOutOfWater,
-    isPistonPurgeNeeded, machineErrorBanner, drinkLock, noticeFor,
+    NOTICE, MACHINE_NOTICE_WORDS, DRINK_LOCK_WORDS, SCALE_SILENT_WORDS, isFrontSwitchOff, isMachineError, isOutOfWater,
+    groupCleaningNotice, isPistonPurgeNeeded, machineErrorBanner, drinkLock, noticeFor,
 } from 'src/screens/live-notices.js';
 import { DEFAULT_CHANNELS } from 'src/components/ui-chart-card.js';
 import 'src/components/ui-stat-tile.js';
@@ -259,6 +259,7 @@ export class LiveScreen extends UiElement {
         favourites: { attribute: false },
         favourite: { type: String },
         profileName: { type: String, attribute: 'profile-name' },
+        profileWaits: { attribute: false },
 
         storedDerivation: { attribute: false },
 
@@ -280,6 +281,8 @@ export class LiveScreen extends UiElement {
          */
         weather: { attribute: false },
         pistonPurge: { attribute: false },
+        groupCleaning: { attribute: false },
+        cleaningStatus: { attribute: false },
         guidedDescale: { attribute: false },
         descaleTankCheck: { attribute: false },
         _ratingOpen: { state: true },
@@ -850,6 +853,8 @@ export class LiveScreen extends UiElement {
         this.readings = null;
         this.weather = null;
         this.pistonPurge = null;
+        this.groupCleaning = false;
+        this.cleaningStatus = null;
         this.guidedDescale = false;
         this.descaleTankCheck = false;
         this._ratingOpen = false;
@@ -863,6 +868,7 @@ export class LiveScreen extends UiElement {
         this.favourites = null;
         this.favourite = '';
         this.profileName = '';
+        this.profileWaits = false;
         this.storedDerivation = null;
         this.storedShot = null;
         this.shotId = '';
@@ -1019,13 +1025,7 @@ export class LiveScreen extends UiElement {
         const notice = this.#machineNotice;
         if (notice) return MACHINE_NOTICE_WORDS[notice].status;
         if (isDescaleState(this.guidedDescale, this.machineState)) return 'Descaling';
-        switch (this.machineState) {
-            case 'idle': return 'Machine idle';
-            case 'steam': return 'Steaming';
-            case 'espresso': return 'Pulling a shot';
-            case 'pistonPurge': return 'Piston Purge';
-            default: return this.machineState || 'No reading';
-        }
+        return machineStatus(this.machineState, this.machineSubstate);
     }
 
     /** The chip's tone, or `nothing` — a stale feed has no state to colour. */
@@ -1033,7 +1033,7 @@ export class LiveScreen extends UiElement {
         if (this.#machineStale) return nothing;
         const notice = this.#machineNotice;
         if (notice) return MACHINE_NOTICE_WORDS[notice].chipTone;
-        return machineTone(this.machineState) ?? nothing;
+        return machineTone(this.machineState, this.machineSubstate) ?? nothing;
     }
 
     get #machineReading() {
@@ -1055,8 +1055,10 @@ export class LiveScreen extends UiElement {
         if (isOutOfWater(reading)) return NOTICE.OUT_OF_WATER;
         if (isDescalePending(this.guidedDescale, reading)) return NOTICE.DESCALE_PENDING;
         if (!reading.stale && isDescaleState(this.guidedDescale, reading.state)) return NOTICE.DESCALE_RUNNING;
+        const cleaning = groupCleaningNotice(this.groupCleaning, reading, this.cleaningStatus);
+        if (cleaning === NOTICE.CLEANING_RUNNING) return cleaning;
         if (!reading.stale && isPistonPurgeNeeded(this.pistonPurge, reading.state)) return NOTICE.PURGE_NEEDED;
-        return null;
+        return cleaning;
     }
 
     get #steaming() { return this.chartMode === CHART_MODE.STEAM; }
@@ -1066,6 +1068,7 @@ export class LiveScreen extends UiElement {
     get #machineStale() { return this.#wiring.machineStale; }
 
     get #doseNote() {
+        if (this.profileWaits) return '';
         const dose = this.#valueOf('dose');
         if (dose === undefined) return '';
         const unit = this.limits?.dose?.unit ?? '';
@@ -1659,6 +1662,7 @@ export class LiveScreen extends UiElement {
 
     #onGaugeKey = (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.key === ' ' && this.#running) return;
         event.preventDefault();
         this.#onGaugePress();
     };
@@ -1745,10 +1749,12 @@ export class LiveScreen extends UiElement {
         return noticeFor({
             connection: surface.quiet ? null : bannerRoleFor(surface.id),
             machine: this.#machineNotice,
+            scaleSilent: this.#wiring.scaleSilent,
             refusal: Boolean(refusal) && typeof refusal === 'object'
                 && typeof refusal.kind === 'string',
             command: this.#wiring.machineCommand,
             tare: this.#wiring.tareOutcome,
+            profileUpload: this.#wiring.profileUpload,
         });
     }
 
@@ -1772,7 +1778,16 @@ export class LiveScreen extends UiElement {
                 : nothing}${notice === NOTICE.PURGE_NEEDED
                 ? html`<ui-button id="purge-open" slot="actions" @click=${() => this.#openSettings('maintenance-piston-purge')}
                     >${t('Open Piston Purge')}</ui-button>`
+                : nothing}${notice === NOTICE.CLEANING_RUNNING || notice === NOTICE.RINSE_NEEDED
+                ? html`<ui-button id="cleaning-open" slot="actions" @click=${() => this.#openSettings('maintenance-group-cleaning')}
+                    >${t('Open Group Cleaning')}</ui-button>`
                 : nothing}</ui-alert-banner>`;
+    }
+
+    #renderScaleSilent() {
+        return this.#wiring.scaleSilent
+            ? html`<p id="scale-silent" class="command-note" role="status"
+                >${this.#i18n.t(SCALE_SILENT_WORDS)}</p>` : nothing;
     }
 
     #openSettings(page) {
@@ -1801,6 +1816,11 @@ export class LiveScreen extends UiElement {
         if (notice !== NOTICE.PURGE_NEEDED) return nothing;
         const cause = causeLabel(this.pistonPurge?.status?.cause);
         return cause ? html`<span id="machine-cause">${this.#i18n.t(cause)} </span>` : nothing;
+    }
+
+    #renderProfileUpload() {
+        const words = this.#wiring.profileUpload;
+        return words ? html`<p id="profile-upload" class="command-note" role="status">${words}</p>` : nothing;
     }
 
     #renderCommand() {
@@ -1927,6 +1947,7 @@ export class LiveScreen extends UiElement {
                     slot="chart"
                     legend-gutter
                     ?activate=${!this.#steaming}
+                    ?leave-space=${this.#running}
                     label=${this.#steaming ? t('Steam chart') : t('Shot chart')}
                     activate-label=${this.#steaming ? nothing : t('Open the shot charts')}
                     .channelKeys=${this.#steaming ? this.#steamSpecs : DEFAULT_CHANNELS}
@@ -1968,6 +1989,8 @@ export class LiveScreen extends UiElement {
                             .refusal=${this.#wiring.refusal}></live-refusal>
                         <div class=${showing === NOTICE.COMMAND ? '' : 'hushed'}>${this.#renderCommand()}</div>
                         <div class=${showing === NOTICE.TARE ? '' : 'hushed'}>${this.#renderTare()}</div>
+                        <div class=${showing === NOTICE.SCALE_SILENT ? '' : 'hushed'}>${this.#renderScaleSilent()}</div>
+                        <div class=${showing === NOTICE.PROFILE_UPLOAD ? '' : 'hushed'}>${this.#renderProfileUpload()}</div>
                     </div>
                 </div>` : nothing}
                 <div class="gauges">

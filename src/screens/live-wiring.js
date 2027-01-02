@@ -14,7 +14,7 @@ import { isDrinkRequestLocked } from 'src/screens/live-notices.js';
 import { dimStateFor, liveDim } from 'src/screens/live-dimming.js';
 import { machineClassFromServedSet, r2MachineLimits } from 'src/data/adapters-r.js';
 import {
-    isRunning, stateForKey, DEFAULT_PRESETS, MACHINE_KEYS, STOP_STATE,
+    isRunning, machineKeyGate, stateForKey, DEFAULT_PRESETS, MACHINE_KEYS, STOP_STATE,
     steamStopFrom, waterStopFrom, armValueFor,
 } from 'src/lib/live-targets.js';
 import { resolveBindings } from 'src/lib/key-bindings.js';
@@ -31,7 +31,13 @@ import {
 import { createSteamBuffer } from 'src/stores/steam-buffer.js';
 import { CAPABILITY } from 'src/stores/capabilities-store.js';
 import { GUIDED_DESCALE } from 'src/lib/descale.js';
+import { GROUP_CLEANING } from 'src/lib/group-cleaning.js';
+import { refusalWords } from 'src/lib/start-refusal.js';
 import { shownProfileName } from 'src/lib/profile-name.js';
+import {
+    initialScaleSilence, initialShotScale, scaleSilenceAfter, shotScaleAfter, shotScaleAfterFrame,
+    showsScaleSilent,
+} from 'src/lib/scale-silence.js';
 import { DYE2_PLUGIN_ID } from 'src/lib/plugin-pages.js';
 import { MACHINE_STATE } from 'src/data/machine-state.js';
 import { ARM_STATUS } from 'src/stores/profile-arm-store.js';
@@ -52,6 +58,7 @@ const WATCHED_FEEDS = Object.freeze([
     Object.freeze([FEED.CONNECTION, 'connection']),
     Object.freeze([FEED.MACHINE, 'machine']),
     Object.freeze([FEED.SCALE, 'scale']),
+    Object.freeze([FEED.SHOT_STATE, 'shotState']),
     Object.freeze([FEED.WATER, 'water']),
     Object.freeze([FEED.MILK_PROBE, 'milk']),
     Object.freeze([FEED.ESTIMATOR, 'estimator']),
@@ -92,10 +99,16 @@ function sensorChannel(state, channel) {
     return hasReading(value) ? value : null;
 }
 
+const TARE_ENDED_SHOT = 'The drink stopped because the scale did not zero.';
+
 const ARM_UNDELIVERED = 'The machine has not been given this profile yet';
 
 const ARM_NO_MACHINE = 'No machine is connected. It is saved, and will be sent as soon as one is.';
 
+const PROFILE_UPLOAD_FAILED = 'profileUploadFailed';
+const PROFILE_NOT_SENT = 'Profile not sent to the machine';
+const PROFILE_NOT_FOR_MACHINE = 'This machine cannot use this profile.';
+const PROFILE_NOT_REACHED = 'The profile did not reach the machine. The app sends it again.';
 const ARM_RETRYING = 'It is saved, and the machine will be sent it again.';
 
 const WAKE_FAILED = 'The wake profile did not load';
@@ -130,7 +143,7 @@ function bank(held, rowName = 'preset bank') {
 const WATCHED_STORES = Object.freeze([
     'capabilities', 'machineInfo', 'arm', 'workflow', 'library', 'shotHistory', 'cupWarmer',
     'appSettings', 'plugins', 'savedShot', 'shotProfile', 'scaleTare',
-    'weather', 'wakeProfile', 'pistonPurge', 'descaleWatch',
+    'weather', 'wakeProfile', 'pistonPurge', 'descaleWatch', 'groupCleaning',
 ]);
 
 export const STALENESS_TICK_MS = 500;
@@ -182,6 +195,9 @@ export class LiveWiring {
         this.dismissedSavedShotId = null;
         /** The scale feed's published state — the gauge cluster's weight channel. */
         this.scale = null;
+        this.shotState = null;
+        this.scaleSilence = initialScaleSilence();
+        this.shotScale = initialShotScale();
         this.scaleTare = null;
         /** The tank's level and refill threshold, in millimetres — the TANK tile. */
         this.water = null;
@@ -288,7 +304,8 @@ export class LiveWiring {
         this.host.tankUnit = this.tankUnit;
         this.host.tempUnit = this.tempUnit;
 
-        this.host.profileName = this.#profileTitle;
+        this.host.profileWaits = this.#profileWaits;
+        this.host.profileName = this.#profileWaits ? this.shotProfile.profileName : this.#profileTitle;
 
         this.host.favourites = this.#favourites;
         this.host.favourite = this.#loadedProfileId;
@@ -333,6 +350,8 @@ export class LiveWiring {
         if (this.host.guidedDescale) this.boot.descaleWatch?.open();
         else this.boot?.descaleWatch?.close();
         this.host.descaleTankCheck = this.boot?.descaleWatch?.get().tankCheck === true;
+        this.host.groupCleaning = this.boot?.capabilities?.capability?.(GROUP_CLEANING) === CAPABILITY.PRESENT;
+        this.host.cleaningStatus = this.boot?.groupCleaning?.get().status ?? null;
         this.host.pistonPurge = this.boot && this.boot.pistonPurge ? this.boot.pistonPurge.get() : null;
 
         this.host.compliance = this.#compliance;
@@ -397,6 +416,11 @@ export class LiveWiring {
         const document_ = this.workflow ? this.workflow.workflow : null;
         const profile = document_ && document_.profile ? document_.profile : null;
         return shownProfileName(profile);
+    }
+
+    /** The loaded profile is for the next shot, and the running one keeps its own. */
+    get #profileWaits() {
+        return this.shotProfile?.held === true && this.machineState === 'espresso';
     }
 
     get #favourites() {
@@ -535,6 +559,9 @@ export class LiveWiring {
                     { name: wake.title || wake.profileId || '', count: wake.attempts }),
             });
         }
+        if (this.shotScale.tareUnconfirmed) {
+            return Object.freeze({ kind: 'tareUnconfirmed', error: t(TARE_ENDED_SHOT), message: '' });
+        }
         const write = this.workflow ? this.workflow.writeError : null;
         if (write) {
             const problem = write.problem && typeof write.problem === 'object' ? write.problem : null;
@@ -555,28 +582,66 @@ export class LiveWiring {
         return null;
     }
 
+    get #drinkWeight() {
+        return this.workflow?.targets?.drinkWeight ?? null;
+    }
+
+    #foldScaleSilence() {
+        const frame = freshnessOf(this.scale) === READING_FRESHNESS.FRESH ? valueOf(this.scale) : null;
+        this.scaleSilence = scaleSilenceAfter(this.scaleSilence, { frame, machineState: this.machineState });
+        this.shotScale = shotScaleAfterFrame(this.shotScale, valueOf(this.shotState), frame);
+    }
+
+    #foldShotScale() {
+        this.shotScale = shotScaleAfter(this.shotScale, valueOf(this.shotState), this.#drinkWeight);
+    }
+
+    get scaleSilent() {
+        return showsScaleSilent({
+            silence: this.scaleSilence,
+            shot: this.shotScale,
+            machineStops: this.boot?.capabilities?.capability?.('stopAtWeight') === CAPABILITY.PRESENT,
+            machineState: this.machineStale ? null : this.machineState,
+            drinkWeight: this.#drinkWeight,
+        });
+    }
+
+    get profileUpload() {
+        const { error } = connectionSurface(this.connectionFrame, { feedStatus: this.connectionFeedStatus });
+        if (error?.kind !== PROFILE_UPLOAD_FAILED) return null;
+        return t(String(error.message).startsWith(PROFILE_NOT_SENT) ? PROFILE_NOT_FOR_MACHINE : PROFILE_NOT_REACHED);
+    }
+
     #connectionSettled = null;
     #connectionPending = null;
     #connectionWake = null;
     #command = null;
+    #oldCommand = null;
     #tare = null;
 
-    #foldCommand(at) {
+    #commandRecord() {
         const store = this.boot ? this.boot.machineState : null;
-        const record = store && typeof store.get === 'function' ? store.get() : null;
+        return store && typeof store.get === 'function' ? store.get() : null;
+    }
+
+    #foldCommand(at) {
+        const record = this.#commandRecord();
         const asked = record && typeof record.requested === 'string' && record.requested !== ''
             ? record.requested
             : null;
-        if (!record || asked === null || record.status === REQUEST_STATUS.IDLE) {
+        if (!record || record === this.#oldCommand || asked === null || record.status === REQUEST_STATUS.IDLE) {
             this.#command = null;
             return;
         }
         const key = `${record.at}:${asked}:${record.status}`;
         if (this.#command === null || this.#command.key !== key) {
+            const sent = this.#command;
+            const answered = record.status !== REQUEST_STATUS.SENDING
+                && sent !== null && sent.outcome === COMMAND_OUTCOME.SENDING && sent.state === asked;
             this.#command = {
                 key,
                 ...this.#commandEnding(record, asked),
-                from: this.machineState,
+                from: answered ? sent.from : this.machineState,
                 at,
             };
         }
@@ -601,7 +666,8 @@ export class LiveWiring {
         }
         if (record.status === REQUEST_STATUS.REFUSED) {
             const problem = record.problem && typeof record.problem === 'object' ? record.problem : null;
-            const said = problem && typeof problem.details === 'string' ? problem.details : '';
+            const given = problem && typeof problem.details === 'string' ? problem.details : '';
+            const said = Number.isInteger(record.reason) ? t(refusalWords(record.reason)) : given;
             return {
                 ...ending,
                 outcome: COMMAND_OUTCOME.REFUSED,
@@ -640,13 +706,14 @@ export class LiveWiring {
             state: held.state,
             kind: held.kind,
             alert,
-            headline: alert ? held.error : this.#commandProgress(held.outcome, command),
+            headline: alert ? held.error : this.#commandProgress(held, command),
             detail: alert ? held.message : '',
         });
     }
-    #commandProgress(outcome, command) {
+    #commandProgress({ outcome, state, from }, command) {
         if (outcome === COMMAND_OUTCOME.SENDING) return t('Sending {command}', { command });
         if (outcome === COMMAND_OUTCOME.CONFIRMED) return t('{command} confirmed', { command });
+        if (state === MACHINE_STATE.SLEEPING && isRunning(from)) return t('The drink stops.');
         return t('{command} sent — waiting for the machine', { command });
     }
     #foldTare(at) {
@@ -1066,8 +1133,9 @@ export class LiveWiring {
         if (arm && typeof arm.clear === 'function') arm.clear();
         const workflow = this.boot?.workflow;
         if (workflow && typeof workflow.clearWriteError === 'function') workflow.clearWriteError();
-        if (this.#favouriteRefusal) {
+        if (this.#favouriteRefusal || this.shotScale.tareUnconfirmed) {
             this.#favouriteRefusal = null;
+            this.shotScale = Object.freeze({ ...this.shotScale, tareUnconfirmed: false });
             this.host.requestUpdate();
         }
     };
@@ -1117,7 +1185,8 @@ export class LiveWiring {
     #keyAllowed(state) {
         if (state === STOP_STATE) return true;
         if (this.host.modalOpen === true) return false;
-        if (state === MACHINE_STATE.SLEEPING && this.host.sleepLock) return false;
+        if (state === MACHINE_STATE.SLEEPING) return !this.host.sleepLock;
+        if (!machineKeyGate(this.host.machineState).actions) return false;
         return !isDrinkRequestLocked(state, this.host.pistonPurge, this.host.machineState, this.host.descaleLock ?? null);
     }
 
@@ -1132,6 +1201,8 @@ export class LiveWiring {
         this.shotIndex = 0;
         this.bandShotId = null;
         if (!boot) return;
+        const command = this.#commandRecord();
+        this.#oldCommand = command?.status === REQUEST_STATUS.SENDING ? null : command;
 
         const redraw = () => this.host.requestUpdate();
 
@@ -1144,6 +1215,8 @@ export class LiveWiring {
                     /* THE CHART MODE IS A FOLD OVER MACHINE FRAMES, so it advances here
                      * rather than on a timer of its own — one frame, one answer. */
                     if (field === 'machine') this.#foldChartMode();
+                    if (field === 'machine' || field === 'scale') this.#foldScaleSilence();
+                    if (field === 'shotState') this.#foldShotScale();
                     redraw();
                 }));
             }
@@ -1155,6 +1228,7 @@ export class LiveWiring {
             this.subscriptions.push(store.subscribe((state) => {
                 this[name] = state;
                 if (name === 'savedShot') this.#releaseDismissal(state);
+                if (name === 'workflow') this.#foldShotScale();
                 redraw();
             }));
         }
@@ -1223,8 +1297,12 @@ export class LiveWiring {
         this.appSettings = null;
         this.plugins = null;
         this.scale = null;
+        this.shotState = null;
+        this.scaleSilence = initialScaleSilence();
+        this.shotScale = initialShotScale();
         this.scaleTare = null;
         this.#command = null;
+        this.#oldCommand = null;
         this.#tare = null;
         this.milk = null;
         this.estimator = null;

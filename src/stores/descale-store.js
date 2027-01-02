@@ -3,9 +3,10 @@ import { createStore } from './store.js';
 import { valueOf } from './feed-store.js';
 import { freshnessOf, READING_FRESHNESS } from '../lib/feed-freshness.js';
 import { TANK_UNIT } from '../lib/tank-volume.js';
+import { isFrontSwitchOff } from '../screens/live-notices.js';
 import {
     ACTION, COMMAND, DESCALE_STATE, PHASE, REFUSAL, descaleScreen, isAcidStep, isAfterCooldown, isBeforeAcid,
-    isAnswerFirst, isDescaleOver, isDescaleState, isTankMissing, isWaterChanged, pauseSecondsOf, readDescaleRecord, readDescaleStatus,
+    isAnswerFirst, isDescaleOver, isDescaleState, isEndRefused, causeAtStart, isTankMissing, isWaterChanged, pauseSecondsOf, readDescaleRecord, readDescaleStatus,
 } from '../lib/descale.js';
 
 export const READ_EVERY_MS = 1000;
@@ -27,6 +28,7 @@ const EMPTY = Object.freeze({
     settling: false,
     rinseAsked: false,
     waterChanged: false,
+    endRefused: false,
     closing: false,
     cooled: false,
     refused: null,
@@ -205,12 +207,18 @@ export function createDescaleStore({
         patch({ record, ended: sawSession });
     }
 
+    const startMeetsSwitchOff = (command) => {
+        const { machineState: state, substate } = store.get();
+        return command?.kind === COMMAND.START && command.phase === PHASE.COOLDOWN && isFrontSwitchOff({ state, substate });
+    };
+
     function judge(status) {
         const current = store.get();
         const age = sent ? now() - sent.at : Infinity;
         const next = {
             settling: age < REFUSED_AFTER_MS,
             refused: current.refused,
+            endRefused: isEndRefused(status, current.status, current.endRefused),
             waterChanged: isWaterChanged(status, current.waterChanged),
         };
         const over = isDescaleOver(status);
@@ -235,6 +243,7 @@ export function createDescaleStore({
             waitsFor = null;
             sent = null;
         }
+        if (over && !next.settling && !causeAtStart(status) && startMeetsSwitchOff(sent)) next.refused = REFUSAL.FRONT_SWITCH;
         if (!over) {
             sawSession = true;
             next.acidSeen = isAcidStep(status);
@@ -377,8 +386,9 @@ export function createDescaleStore({
             const { status: at, cooled } = store.get();
             const acid = command.phase === PHASE.ACID && Boolean(at);
             const waits = acid ? isAfterCooldown(at) : cooled;
+            const refused = startMeetsSwitchOff(command) ? REFUSAL.FRONT_SWITCH : REFUSAL.COMMAND;
             return patch({
-                sending: false, settling: false, cooled: waits, refused: acid && !waits ? null : REFUSAL.COMMAND,
+                sending: false, settling: false, cooled: waits, refused: acid && !waits ? null : refused,
             });
         }
         const extra = command.action === ACTION.EXTRA_RINSE;

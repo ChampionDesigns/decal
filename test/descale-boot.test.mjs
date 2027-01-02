@@ -56,21 +56,26 @@ function bootHarness() {
     };
 }
 
-test('the descale page forgets the session for another machine, not for one that drops off and comes back', async () => {
+test('the descale and the cleaning forget the session for another machine, not for one that drops off and comes back', async () => {
     const h = bootHarness();
     try {
         let forgotten = 0;
         const { forget } = h.boot.descale;
         h.boot.descale.forget = () => { forgotten += 1; forget(); };
+        let cleaningForgotten = 0;
+        const forgetCleaning = h.boot.groupCleaning.forget;
+        h.boot.groupCleaning.forget = () => { cleaningForgotten += 1; forgetCleaning(); };
         await h.boot.start();
         await h.connect('m-1');
         const first = forgotten;
         await h.disconnect();
         await h.connect('m-1');
         assert.equal(forgotten, first);
+        assert.equal(cleaningForgotten, first);
         await h.disconnect();
         await h.connect('m-2');
         assert.equal(forgotten, first + 1);
+        assert.equal(cleaningForgotten, first + 1);
     } finally {
         h.boot.destroy();
     }

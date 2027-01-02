@@ -13,7 +13,7 @@ import { hasLimit, MACHINE_CLASSES } from './machine-limits.js';
 export const R2_INTERIM = Object.freeze({
     upstream: 'R2',
     landed: false,
-    checkedCommit: '2bdfbf62553c5a6319136a45da4192ac37601d25',
+    checkedCommit: '3afd33c8ac47737d8abba5c98dc9571fd3e9b2ef',
     basis: 'no route registered at the pin matches limit/range/bound/envelope/constraint '
         + 'across the 170 registrations in lib/src/services/webserver/*.dart, and the three '
         + 'nearest candidates all refuse: capabilities answers feature names with no numbers, '
@@ -122,10 +122,9 @@ export const EDITOR_RANGE_FIELDS = Object.freeze([
         source: 'machine',
         limitKey: 'tankTemp',
         why: 'the profile\u2019s own tank_temperature, and it is the same physical quantity as '
-            + 'the machine row it reads: same water, same sensor, same degrees. Whether the '
-            + 'profile should carry it at all is a separate question this entry does not '
-            + 'answer \u2014 every profile load writes it to the machine, so it overwrites '
-            + 'whatever the settings page holds',
+            + 'the machine row it reads: same water, same sensor, same degrees. The '
+            + 'profile is the only place that sets it, and every profile load writes it '
+            + 'to the machine',
     }),
     Object.freeze({
         field: 'targetVolume',

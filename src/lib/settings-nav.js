@@ -49,6 +49,7 @@ export const SETTINGS_TREE = Object.freeze([
         name: 'Maintenance',
         leaves: Object.freeze([
             Object.freeze({ id: 'maintenance-machine-descaling', name: 'Machine Descaling' }),
+            Object.freeze({ id: 'maintenance-group-cleaning', name: 'Group Cleaning' }),
             Object.freeze({ id: 'maintenance-transport-mode', name: 'Transport Mode' }),
             Object.freeze({ id: 'maintenance-piston-purge', name: 'Piston Purge' }),
         ]),
@@ -108,6 +109,7 @@ export const LEAF_CAPABILITIES = Object.freeze({
     'calibration-load-cells': 'scaleCalibration',
     'machine-sleep-wake-schedules': 'wakeSchedule',
     'maintenance-piston-purge': 'pistonPurge',
+    'maintenance-group-cleaning': 'groupCleaning',
 });
 
 export function navName(node) {
@@ -147,7 +149,7 @@ export function shownOnMachine(node, machineClass) {
     return node.machines.includes(machineClass);
 }
 
-const SHOWN_ONLY_WHEN_PRESENT = new Set(['pistonPurge']);
+const SHOWN_ONLY_WHEN_PRESENT = new Set(['pistonPurge', 'groupCleaning']);
 
 export function leafShownOn(leaf, machineClass, capability = null) {
     const required = LEAF_CAPABILITIES[leaf?.id];

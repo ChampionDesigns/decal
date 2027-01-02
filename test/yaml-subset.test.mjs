@@ -193,8 +193,8 @@ describe('the two real specs', () => {
         // and 132 -> 134 schemas at the 9aaf6072 re-pin: three paths added (machine/stepShaperDefaults,
         // plugins/{id}/machine-control, diagnostics/plugins), four schemas added and two removed
         // (PistonPurgeState and PistonPurgeUnsupportedError).
-        assert.equal(Object.keys(rest.paths).length, 136);
-        assert.equal(Object.keys(rest.components.schemas).length, 138);
+        assert.equal(Object.keys(rest.paths).length, 139);
+        assert.equal(Object.keys(rest.components.schemas).length, 140);
         assert.ok(rest.components.schemas.ShotListItem);
         assert.ok(rest.components.schemas.StepShaper);
         assert.ok(rest.components.schemas.StepShaperReport);
@@ -206,11 +206,14 @@ describe('the two real specs', () => {
         assert.ok(rest.components.schemas.PistonPurgeStatus);
         assert.ok(rest.components.schemas.GuidedDescaleStatus);
         assert.ok(rest.components.schemas.GuidedDescaleRecord);
+        assert.ok(rest.components.schemas.GroupCleaningStatus);
+        assert.ok(rest.components.schemas.StartRefusal);
         assert.ok(rest.components.schemas.PistonPurgeStartError);
         for (const p of ['/api/v1/manifest', '/api/v1/scale/info', '/api/v1/scales/{id}/tare', '/api/v1/grinder/info',
             '/api/v1/machine/firmware/check', '/api/v1/data/import/{id}', '/api/v1/machine/pistonPurge',
             '/api/v1/machine/stepShaperDefaults', '/api/v1/machine/descale', '/api/v1/machine/descale/record',
-            '/api/v1/machine/descale/start', '/api/v1/machine/descale/command']) {
+            '/api/v1/machine/descale/start', '/api/v1/machine/descale/command', '/api/v1/machine/cleaning',
+            '/api/v1/machine/cleaning/start', '/api/v1/machine/start-refusal']) {
             assert.ok(rest.paths[p], p);
         }
         assert.equal(rest.paths['/api/v1/machine/stopAtWeight'], undefined);

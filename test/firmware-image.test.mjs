@@ -71,6 +71,18 @@ describe('an image says which machine it is for', () => {
         assert.equal(imageMachineClass(image(0xBE1C0001)), 'bengle');
     });
 
+    test('a signed Bengle image is a Bengle image, raw or compressed', () => {
+        for (const marker of [0xBE200001, 0xBE2C0001]) {
+            assert.equal(imageMachineClass(image(marker)), 'bengle', marker.toString(16));
+        }
+    });
+
+    test('a board word next to the signed one stays unidentified', () => {
+        for (const marker of [0xBE300001, 0xBE200002, 0xBE210001, 0xDE200001]) {
+            assert.equal(imageMachineClass(image(marker)), null, marker.toString(16));
+        }
+    });
+
     test('the DE1 side is NOT masked, because ReaPrime compares it exactly', () => {
         assert.equal(imageMachineClass(image(0xDE1C0001)), null);
     });
@@ -148,6 +160,13 @@ describe('the verdict on a picked file', () => {
         assert.equal(onDe1.verdict, IMAGE_VERDICT.WRONG_MACHINE);
         assert.equal(onDe1.imageClass, 'bengle');
         assert.equal(onDe1.machineClass, 'de1');
+    });
+
+    test('a signed image is OK on a Bengle and the wrong machine on a DE1', () => {
+        for (const marker of [0xBE200001, 0xBE2C0001]) {
+            assert.equal(checkFirmwareImage(image(marker), 'Bengle').verdict, IMAGE_VERDICT.OK);
+            assert.equal(checkFirmwareImage(image(marker), 'DE1Pro').verdict, IMAGE_VERDICT.WRONG_MACHINE);
+        }
     });
 
     test('an unidentifiable file is refused even when the machine is known', () => {

@@ -8,7 +8,7 @@ export const LEAF_DESCRIPTION = Object.freeze({
     'machine-steam': 'How the machine makes steam, and what ends a steam session.',
     'machine-hot-water': 'How much hot water the machine pours, how hot, and how fast.',
     'machine-flush': 'What the machine does when you press flush.',
-    'machine-water-tank': 'The water tank heater, and how the tank level is shown.',
+    'machine-water-tank': 'When the machine warns about low water, and how the tank level is shown.',
     'machine-sleep-wake-schedules': 'When the machine puts itself to sleep, and when it wakes.',
     'machine-advanced': 'What the group heater does before a shot starts.',
     'machine-machine-info': 'What this machine is, and what firmware it is running.',
@@ -30,6 +30,7 @@ export const LEAF_DESCRIPTION = Object.freeze({
 
     // ── Maintenance ──────────────────────────────────────────────────────────
     'maintenance-machine-descaling': 'Run descaling solution through the machine to clear scale.',
+    'maintenance-group-cleaning': 'Clean the group and the shower screen with a blind basket.',
     'maintenance-transport-mode': 'Push the water out of the machine before it is moved or stored.',
     'maintenance-piston-purge': 'Clear the air from the pump after transport or service.',
 

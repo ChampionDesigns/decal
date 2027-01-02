@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+    groupCleaningNotice,
     NOTICE, NOTICE_ORDER, MACHINE_NOTICE_WORDS,
     isFrontSwitchOff, isOutOfWater, isPistonPurgeNeeded, drinkLock, DRINK_LOCK_WORDS, noticeFor,
     isDrinkRequestLocked, isMachineError, machineErrorBanner,
@@ -111,7 +112,8 @@ describe('the notice order', () => {
         assert.deepEqual(NOTICE_ORDER.map((row) => row.notice), [
             NOTICE.CONNECTION, NOTICE.MACHINE_ERROR, NOTICE.FRONT_SWITCH, NOTICE.OUT_OF_WATER, NOTICE.REFUSAL,
             NOTICE.COMMAND, NOTICE.TARE, NOTICE.DESCALE_PENDING,
-            NOTICE.DESCALE_RUNNING, NOTICE.PURGE_NEEDED, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE,
+            NOTICE.DESCALE_RUNNING, NOTICE.CLEANING_RUNNING, NOTICE.PURGE_NEEDED, NOTICE.RINSE_NEEDED,
+            NOTICE.SCALE_SILENT, NOTICE.CONNECTION, NOTICE.COMMAND, NOTICE.TARE, NOTICE.PROFILE_UPLOAD,
         ]);
     });
 
@@ -132,6 +134,33 @@ describe('the notice order', () => {
         for (const state of [MACHINE_STATE.IDLE, MACHINE_STATE.SLEEPING]) {
             assert.equal(isDrinkRequestLocked(state, null, MACHINE_STATE.IDLE, 'descale'), false, state);
         }
+    });
+
+    test('a refused load and the result of a press hide the line about the upload', () => {
+        const profileUpload = 'The line';
+        assert.equal(noticeFor({ profileUpload }), NOTICE.PROFILE_UPLOAD);
+        assert.equal(noticeFor({ profileUpload, refusal: true }), NOTICE.REFUSAL);
+        assert.equal(noticeFor({ profileUpload, command: { alert: true } }), NOTICE.COMMAND);
+        assert.equal(noticeFor({ profileUpload, command: {} }), NOTICE.COMMAND);
+        assert.equal(noticeFor({ profileUpload, tare: {} }), NOTICE.TARE);
+    });
+
+    test('the line about a silent scale shows over a scale that connects, and lets the result of a press show', () => {
+        const scaleSilent = true;
+        assert.equal(noticeFor({ scaleSilent, connection: 'status', profileUpload: 'The line' }), NOTICE.SCALE_SILENT);
+        assert.equal(noticeFor({ scaleSilent, command: { alert: true } }), NOTICE.COMMAND);
+        assert.equal(noticeFor({ scaleSilent, command: {} }), NOTICE.COMMAND);
+        assert.equal(noticeFor({ scaleSilent, tare: {} }), NOTICE.TARE);
+        assert.equal(noticeFor({ scaleSilent, refusal: true }), NOTICE.REFUSAL);
+        assert.equal(noticeFor({ scaleSilent, machine: NOTICE.PURGE_NEEDED }), NOTICE.PURGE_NEEDED);
+    });
+
+    test('the line about a silent scale wins over a tare that did not zero, and over no other tare alert', () => {
+        const tare = (status) => ({ alert: true, status });
+        assert.equal(noticeFor({ scaleSilent: true, tare: tare('unconfirmed') }), NOTICE.SCALE_SILENT);
+        assert.equal(noticeFor({ scaleSilent: false, tare: tare('unconfirmed') }), NOTICE.TARE);
+        assert.equal(noticeFor({ scaleSilent: true, tare: tare('refused') }), NOTICE.TARE);
+        assert.equal(noticeFor({ scaleSilent: true, tare: tare('error') }), NOTICE.TARE);
     });
 
     test('a connection alert wins over both machine notices', () => {
@@ -291,7 +320,7 @@ describe('the Piston Purge prompt and the drink lock', () => {
 
 describe('the machine error banner', () => {
     const POWER_CYCLE = [
-        'Turn the machine off and on again to clear it.',
+        'Turn the machine off at the back. Wait 10 seconds. Turn it on again, then press the front switch.',
         'If it comes back, contact Decent support.',
     ];
     const REPORT = 'Report this error to Decent support.';
@@ -328,7 +357,21 @@ describe('the machine error banner', () => {
             key: 'Machine Error: {name} ({code})', params: { name: 'Error_PumpFault', code: 221 },
         });
         assert.equal(banner.code, 221);
-        assert.deepEqual(words(banner), ['A pump board reported a fault.', ...POWER_CYCLE, REPORT]);
+        assert.deepEqual(words(banner), ['The pumps do not work. No drink can start.', ...POWER_CYCLE, REPORT]);
+    });
+
+    test('a pump that does not work shows the same banner when the machine is idle', () => {
+        const idle = reading(MACHINE_STATE.IDLE, MACHINE_SUBSTATE.ERROR_PUMP_FAULT);
+        assert.equal(isMachineError(idle), true);
+        assert.deepEqual(words(machineErrorBanner(idle.substate, 'bengle')),
+            ['The pumps do not work. No drink can start.', ...POWER_CYCLE, REPORT]);
+    });
+
+    test('a pump reset that did not complete names support one time', () => {
+        assert.deepEqual(words(machineErrorBanner(MACHINE_SUBSTATE.ERROR_PUMP_ZERO, 'bengle')), [
+            'The pump reset after a job did not complete.',
+            'Put the machine to sleep and wake it. It then tries again. If this error comes back, contact Decent support.',
+        ]);
     });
 
     test('an error with a first action and no restart shows the action and no restart line', () => {
@@ -462,11 +505,34 @@ describe('the machine error banner on each machine', () => {
         }
     });
 
-    test('on a DE1, every other substate shows the Bengle banner', () => {
+    test('on a DE1, every other substate shows the Bengle banner with the restart line of a DE1', () => {
+        const RESTART = 'Turn the machine off and on again to clear it.';
+        let restarts = 0;
         for (const substate of SUBSTATES) {
-            if (DE1_ONLY.has(substate)) continue;
-            assert.deepEqual(machineErrorBanner(substate, 'de1'), machineErrorBanner(substate, 'bengle'),
-                String(substate));
+            if (DE1_ONLY.has(substate) || substate === 'errorLoCurrent') continue;
+            const bengle = machineErrorBanner(substate, 'bengle');
+            const lines = bengle.lines.map((line) => (line.id === 'power-cycle' ? { ...line, key: RESTART } : line));
+            restarts += lines.filter((line) => line.key === RESTART).length;
+            assert.deepEqual(machineErrorBanner(substate, 'de1'), { ...bengle, lines }, String(substate));
         }
+        assert.equal(restarts, 10);
+    });
+});
+
+describe('the group cleaning', () => {
+    const at = (state, stale = false) => ({ state, substate: 'idle', stale });
+    const dirty = { stage: 0, rinseNecessary: true };
+
+    test('a run has its message, and cleaner in the group has one at rest', () => {
+        assert.equal(groupCleaningNotice(true, at('cleaning'), null), NOTICE.CLEANING_RUNNING);
+        assert.equal(groupCleaningNotice(true, at('idle'), dirty), NOTICE.RINSE_NEEDED);
+        assert.equal(groupCleaningNotice(true, at('espresso'), dirty), null);
+        assert.equal(groupCleaningNotice(true, at('idle'), { stage: 0, rinseNecessary: false }), null);
+        assert.equal(groupCleaningNotice(true, at('idle'), null), null);
+    });
+
+    test('a machine without the capability has no message', () => {
+        assert.equal(groupCleaningNotice(false, at('cleaning'), dirty), null);
+        assert.equal(groupCleaningNotice(false, at('idle'), dirty), null);
     });
 });

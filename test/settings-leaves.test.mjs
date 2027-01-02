@@ -39,6 +39,7 @@ import {
     clearDensity,
     normaliseDensity,
 } from '../src/lib/density.js';
+import { steamTimeRepair } from '../src/lib/steam-time.js';
 import { createStorageRouter } from '../src/lib/storage-router.js';
 import { LAYERS, settingsKeys, routeFor } from '../src/lib/storage-routes.js';
 import { createSettingsStore } from '../src/stores/settings-store.js';
@@ -112,17 +113,17 @@ const rowById = (model, leaf, id) => model.allRows(leaf).find((view) => view.id 
 describe('the registry accounts for every leaf exactly once', () => {
     const leafIds = new Set(allLeaves().map((leaf) => leaf.id));
 
-    test('thirty-four leaves, TWENTY-TWO bespoke, twelve classified primitive', () => {
+    test('thirty-five leaves, TWENTY-THREE bespoke, twelve classified primitive', () => {
 
-        assert.equal(leafIds.size, 34, 'the nav model holds 34 leaves');
+        assert.equal(leafIds.size, 35, 'the nav model holds 35 leaves');
 
-        assert.equal(Object.keys(BESPOKE_LEAVES).length, 22,
+        assert.equal(Object.keys(BESPOKE_LEAVES).length, 23,
             'the spec measured nine; the firmware leaf is the tenth '
             + 'and ten more landed the same day on "lets fix all the settings pages then now" — '
             + 'every one of them a door with nobody walking through it, not one needing a route '
             + 'the generated table did not already carry; the twenty-first reversed the F3/Q1 '
             + 'screen law, and the cup warmer left again on 26 Aug when a door turned its four '
-            + 'hand-drawn controls into four registry rows; the Sensors page is the twenty-first again, and the Piston Purge page the twenty-second');
+            + 'hand-drawn controls into four registry rows; the Sensors page is the twenty-first again, the Piston Purge page the twenty-second, and the Group Cleaning page the twenty-third');
         const primitive = [...leafIds].filter((id) => leafKind(id) === LEAF_KIND.PRIMITIVE);
         assert.equal(primitive.length, 12,
             'the CLASSIFICATION, as a number: leafKind() is NOT-in-BESPOKE_LEAVES, so this counts '
@@ -132,7 +133,7 @@ describe('the registry accounts for every leaf exactly once', () => {
 
     test('eighteen leaves compose the settings row — twelve of them primitive', () => {
         const composing = leavesWithRows();
-        assert.equal(SETTINGS_ROWS.length, 59, '59 live rows');
+        assert.equal(SETTINGS_ROWS.length, 57, '57 live rows');
         assert.equal(composing.length, 18, 'spread over 18 DISTINCT leaves');
 
         const bespokeComposing = composing.filter((id) => leafKind(id) === LEAF_KIND.BESPOKE);
@@ -223,7 +224,7 @@ describe('the registry accounts for every leaf exactly once', () => {
 
     test('the headline arithmetic, reported so the digest cannot drift from the tree', () => {
 
-        assert.equal(SETTINGS_ROWS.length, 59, 'live rows');
+        assert.equal(SETTINGS_ROWS.length, 57, 'live rows');
         assert.equal(leavesWithRows().length, 18, 'leaves carrying at least one live row');
     });
 });
@@ -566,25 +567,51 @@ describe('a stop mode is read from the machine and written to it', () => {
         assert.equal(rowById(timed.model, 'machine-steam', 'machine-steam-stop').value, 'time');
 
         const neither = await steamStop({ document: { ...MACHINE_DOCUMENT, steamDuration: 0, milkStopTemp: 0 } });
-        assert.equal(rowById(neither.model, 'machine-steam', 'machine-steam-stop').value, 'off',
-            'all zero is a real state, not an absence');
+        assert.equal(rowById(neither.model, 'machine-steam', 'machine-steam-stop').value, 'time',
+            'a duration of zero is a time to put right, not a choice');
     });
 
-    test('Off stages a zero on BOTH fields, so the machine really stops stopping', async () => {
-        const { model } = await steamStop({
-            document: { ...MACHINE_DOCUMENT, steamDuration: 45, milkStopTemp: 62 },
+    test('no steam stop option lets steam run with no end', () => {
+        const row = SETTINGS_ROWS.find((candidate) => candidate.id === 'machine-steam-stop');
+        assert.deepEqual(row.items.map((item) => item.value), ['time', 'milk-temp']);
+        assert.deepEqual(Object.keys(row.stages), ['time', 'milk-temp']);
+        assert.deepEqual(Object.keys(row.captions), ['time', 'milk-temp']);
+        assert.match(row.captions['milk-temp'],
+            new RegExp(`or after ${limitsFor('bengle').steamDuration.max} seconds`));
+    });
+
+    test('Milk Temp writes the longest duration, and back to Time restores the time', async () => {
+        const { model, written } = await steamStop({
+            document: { ...MACHINE_DOCUMENT, steamDuration: 45, milkStopTemp: 0 },
             capabilities: withProbe,
         });
         const row = rowById(model, 'machine-steam', 'machine-steam-stop').row;
-        assert.equal((await model.set(row, 'off')).ok, true);
-        assert.deepEqual(model.pendingPatch, { steamDuration: 0, milkStopTemp: 0 });
-        assert.equal(rowById(model, 'machine-steam', 'machine-steam-stop').value, 'off',
-            'and the bank reads back what it just staged');
+        await model.set(row, 'milk-temp');
+        assert.equal(model.changeCount, 1);
+        assert.equal((await model.commit()).ok, true);
+        const { milkStopTemp, steamDuration } = limitsFor('bengle');
+        assert.deepEqual(written, [{ milkStopTemp: milkStopTemp.min, steamDuration: steamDuration.max }]);
+        model.observeMachine(written[0]);
+
+        await model.set(row, 'time');
+        assert.deepEqual(model.pendingPatch, { milkStopTemp: 0, steamDuration: 45 });
+    });
+
+    test('Milk Temp and back to Time before a save leaves nothing to save', async () => {
+        const { model } = await steamStop({
+            document: { ...MACHINE_DOCUMENT, steamDuration: 45, milkStopTemp: 0 },
+            capabilities: withProbe,
+        });
+        const row = rowById(model, 'machine-steam', 'machine-steam-stop').row;
+        await model.set(row, 'milk-temp');
+        await model.set(row, 'time');
+        assert.deepEqual(model.pendingPatch, {});
+        assert.equal(model.changeCount, 0);
     });
 
     test('Time disarms the probe and puts back the duration the machine already had', async () => {
         /* RESTORE MEANS "what the machine holds", not a shipped number: somebody who set a
-         * 90 s steam and switched to Off gets 90 s back, not the default. */
+         * 90 s steam gets 90 s back, not the default. */
         const { model } = await steamStop({
             document: { ...MACHINE_DOCUMENT, steamDuration: 90, milkStopTemp: 62 },
             capabilities: withProbe,
@@ -603,7 +630,10 @@ describe('a stop mode is read from the machine and written to it', () => {
         });
         const row = rowById(model, 'machine-steam', 'machine-steam-stop').row;
         await model.set(row, 'milk-temp');
-        assert.deepEqual(model.pendingPatch, { milkStopTemp: limitsFor('bengle').milkStopTemp.min });
+        assert.deepEqual(model.pendingPatch, {
+            milkStopTemp: limitsFor('bengle').milkStopTemp.min,
+            steamDuration: limitsFor('bengle').steamDuration.max,
+        });
         assert.equal(rowById(model, 'machine-steam', 'machine-steam-stop').value, 'milk-temp');
     });
 
@@ -613,8 +643,8 @@ describe('a stop mode is read from the machine and written to it', () => {
             document: { ...MACHINE_DOCUMENT, steamDuration: 45, milkStopTemp: 62 },
         });
         const view = rowById(model, 'machine-steam', 'machine-steam-stop');
-        assert.deepEqual(view.items.map((item) => Boolean(item.disabled)), [false, false, true],
-            'Off and Time live, Milk Temp greyed');
+        assert.deepEqual(view.items.map((item) => Boolean(item.disabled)), [false, true],
+            'Time live, Milk Temp greyed');
         assert.equal(view.value, 'time',
             'a machine with no probe cannot be in Milk Temp, so the bank falls back');
         const result = await model.set(view.row, 'milk-temp');
@@ -623,10 +653,26 @@ describe('a stop mode is read from the machine and written to it', () => {
         assert.equal(model.changeCount, 0, 'greying is the paint; refusing the write is what makes it true');
     });
 
+    test('a duration set while the probe is away stays, because the milk target goes with it', async () => {
+        const { model, written } = await steamStop({
+            capabilities: { capability: () => 'present', sensorCapability: () => ({ capability: 'absent' }) },
+            document: { ...MACHINE_DOCUMENT, steamTargetTemperature: 160, steamDuration: 120, milkStopTemp: 62 },
+        });
+        const { row, inert } = rowById(model, 'machine-steam', 'machine-steam-duration');
+        assert.equal(inert, false);
+        await model.set(row, 45);
+        assert.equal(model.changeCount, 1);
+        await model.set(row, 120);
+        assert.deepEqual(model.pendingPatch, {});
+        await model.set(row, 45);
+        assert.equal((await model.commit()).ok, true);
+        assert.deepEqual(written, [{ steamDuration: 45, milkStopTemp: 0 }]);
+        assert.equal(steamTimeRepair(written[0]), null);
+    });
+
     test('Duration is inert unless the mode is Time, and the milk target unless it is Milk Temp', async () => {
         /* TWO GATES ON ONE ROW, both required: the heater has to be ON and the mode has to
-         * be Time, because a duration under an Off or a Milk Temp stop is a number the
-         * machine will not use. */
+         * be Time, because the machine's duration under a Milk Temp stop is not the user's to set. */
         const { model } = await steamStop({
             capabilities: withProbe,
             document: { ...MACHINE_DOCUMENT, steamTargetTemperature: 160, steamDuration: 45, milkStopTemp: 0 },
@@ -751,12 +797,15 @@ describe('D11: the model supplies a number and never a sentence', () => {
     });
 
     test('one press on the steam-stop bank stages TWO fields and counts as one change', async () => {
-        const { model } = harness();
+        const { model } = harness({ capabilities: { capability: () => 'present', sensorCapability: () => ({ capability: 'present' }) } });
         await model.load('machine-steam');
         const view = rowById(model, 'machine-steam', 'machine-steam-stop');
-        const result = await model.set(view.row, 'off');
+        const result = await model.set(view.row, 'milk-temp');
         assert.equal(result.staged, true);
-        assert.deepEqual(model.pendingPatch, { steamDuration: 0, milkStopTemp: 0 });
+        assert.deepEqual(model.pendingPatch, {
+            steamDuration: limitsFor('bengle').steamDuration.max,
+            milkStopTemp: limitsFor('bengle').milkStopTemp.min,
+        });
         assert.equal(model.changeCount, 1);
         assert.equal(model.discard(), 1);
         assert.deepEqual(model.pendingPatch, {});
@@ -1170,9 +1219,12 @@ describe('the Flow Multiplier page is gated per ROW, not per page', () => {
         assert.equal(rows.filter((row) => rowShownOn(row, null)).length, 3);
     });
 
-    test('no OTHER row in the registry carries a machines gate', () => {
+    test('the registry gates only the DE1 flow and charger rows by machine', () => {
         const gated = SETTINGS_ROWS.filter((row) => row.machines).map((row) => row.id);
         assert.deepEqual(gated.sort(), [
+            'accessories-usb-charger-mode',
+            'accessories-usb-charger-night',
+            'accessories-usb-charger-power',
             'calibration-flow-multiplier-factor',
             'calibration-flow-multiplier-volume',
         ]);
@@ -1315,9 +1367,9 @@ describe('a tablet preference says that it is saved immediately', () => {
         const unit = rowById(model, 'machine-water-tank', 'machine-water-tank-unit');
         assert.equal(unit.savesAtOnce, true);
         assert.ok(unit.notes.includes(SAVED_IMMEDIATELY_NOTE), 'the stored unit says so');
-        const temp = rowById(model, 'machine-water-tank', 'machine-water-tank-temp');
-        assert.equal(temp.savesAtOnce, false);
-        assert.ok(!temp.notes.includes(SAVED_IMMEDIATELY_NOTE), 'a staged machine field waits for Save');
+        const alert = rowById(model, 'machine-water-tank', 'machine-water-tank-alert');
+        assert.equal(alert.savesAtOnce, false);
+        assert.ok(!alert.notes.includes(SAVED_IMMEDIATELY_NOTE), 'a staged machine field waits for Save');
         for (const view of model.allRows('display-screen-saver')) {
             assert.equal(view.savesAtOnce, true, view.id);
             assert.ok(view.notes.includes(SAVED_IMMEDIATELY_NOTE), view.id);
@@ -1329,7 +1381,7 @@ describe('a tablet preference says that it is saved immediately', () => {
         await model.load('machine-water-tank');
         await model.set(rowById(model, 'machine-water-tank', 'machine-water-tank-unit').row, 'ml');
         assert.equal(model.changeCount, 0);
-        await model.set(rowById(model, 'machine-water-tank', 'machine-water-tank-temp').row, 30);
+        await model.set(rowById(model, 'machine-water-tank', 'machine-water-tank-alert').row, 15);
         assert.equal(model.changeCount, 1);
         for (const leaf of allLeaves()) {
             for (const view of model.allRows(leaf.id)) {
@@ -1337,5 +1389,19 @@ describe('a tablet preference says that it is saved immediately', () => {
                     && view.archetype !== ARCHETYPE.READING, view.id);
             }
         }
+    });
+});
+
+describe('the water settings', () => {
+    test('no machine has a setting for the tank temperature, and the tank page keeps its other rows', () => {
+        for (const machineClass of ['bengle', 'de1', null]) {
+            assert.deepEqual(rowsForLeaf('machine-water-tank').filter((row) => rowShownOn(row, machineClass)).map((row) => row.id),
+                ['machine-water-tank-alert', 'machine-water-tank-unit'], String(machineClass));
+        }
+    });
+
+    test('the hot water duration says when the machine uses it', () => {
+        const row = rowsForLeaf('machine-hot-water').find((entry) => entry.field === 'hotWaterDuration');
+        assert.equal(row.caption, 'Used only when no volume is set.');
     });
 });

@@ -51,6 +51,13 @@ const MACHINE_INFO = { name: 'Fixture DE1', GHC: false, firmware: '1.0', serial:
 let stateAnswer = null;
 let tareAnswer = null;
 
+/** The refused starts that the machine counts, or null for an app without the route. */
+let refusal = null;
+
+let targetYield = 36;
+
+let capabilities = [];
+
 /** Every command the server was asked for, as `{state}`, in order. */
 const commands = [];
 const tares = [];
@@ -103,12 +110,15 @@ const scriptedFetch = async (input, init = {}) => {
         return tareAnswer ? tareAnswer() : json(null);
     }
 
+    if (method === 'GET' && url.pathname === '/api/v1/machine/start-refusal' && refusal) return json(refusal);
     if (method === 'GET' && url.pathname === '/api/v1/machine/info') return json(MACHINE_INFO);
-    if (method === 'GET' && url.pathname === '/api/v1/machine/capabilities') return json([]);
+    if (method === 'GET' && url.pathname === '/api/v1/machine/capabilities') return json({ capabilities });
     if (method === 'GET' && url.pathname === '/api/v1/profiles') return json([]);
     if (method === 'GET' && url.pathname === '/api/v1/plugins') return json([]);
     if (method === 'GET' && url.pathname === '/api/v1/settings') return json({ stopHotWaterAtWeight: false });
-    if (method === 'GET' && url.pathname === '/api/v1/workflow') return json(WORKFLOW);
+    if (method === 'GET' && url.pathname === '/api/v1/workflow') {
+        return json({ ...WORKFLOW, context: { ...WORKFLOW.context, targetYield } });
+    }
     if (method === 'GET' && url.pathname === '/api/v1/shots') {
         return json({ items: [], total: 0, limit: 20, offset: 0 });
     }
@@ -199,6 +209,9 @@ const api = {
     reset() {
         stateAnswer = null;
         tareAnswer = null;
+        refusal = null;
+        targetYield = 36;
+        capabilities = [];
         commands.length = 0;
         tares.length = 0;
         queued.length = 0;
@@ -229,6 +242,17 @@ const api = {
         return { ghc: screen.ghc, machineState: screen.machineState };
     },
 
+    /** A second Live page on the same boot, as after a visit to another page. */
+    async openAgain() {
+        const stage = document.getElementById('stage');
+        stage.replaceChildren();
+        screen = document.createElement('live-screen');
+        screen.boot = boot;
+        stage.appendChild(screen);
+        await settled(160);
+        return notices();
+    },
+
     refuseCommands() { stateAnswer = () => json(BLOCK_NO_SCALE, 400); return true; },
 
     /** Answer every state request with a status. */
@@ -245,11 +269,45 @@ const api = {
 
     acceptCommands() { stateAnswer = null; return true; },
 
+    /** Take every start, and count it as refused by the machine, for this reason. */
+    async refuseInMachine(reason) {
+        refusal = { count: 3, requestedState: 0, reason: 0 };
+        await api.pushConnectionError(null);
+        stateAnswer = () => {
+            refusal = { count: refusal.count + 1, requestedState: 4, reason };
+            return json(null);
+        };
+        return true;
+    },
+
+    async pushConnectionError(error, { wait = 160 } = {}) {
+        push('devices', {
+            timestamp: new Date().toISOString(),
+            devices: [{ name: 'Fixture', id: 'usb:1', state: 'connected', type: 'machine', available: true }],
+            scanning: false,
+            connectionStatus: { phase: 'ready', foundMachines: [], foundScales: [], pendingAmbiguity: null, error },
+        });
+        await settled(wait);
+        return { line: text('#profile-upload'), notices: notices() };
+    },
+
     queueCommands() {
         stateAnswer = (state) => (state === 'idle'
             ? json(null)
             : new Promise((answer) => { queued.push(answer); }));
         return true;
+    },
+
+    /** Hold each answer until `answerHeld`. */
+    holdCommands() {
+        stateAnswer = () => new Promise((answer) => { queued.push(answer); });
+        return true;
+    },
+
+    async answerHeld({ wait = 220 } = {}) {
+        for (const answer of queued.splice(0)) answer(json(null));
+        await settled(wait);
+        return notices();
     },
 
     async supersedeQueued({ wait = 220 } = {}) {
@@ -379,6 +437,57 @@ const api = {
         });
         await sleep(wait);
         return true;
+    },
+
+    async pushScaleFrames(frames, { from = '2026-08-17T09:00:00.000Z', wait = 120 } = {}) {
+        for (const { at, ...frame } of frames) {
+            push('scaleSnapshot', {
+                timestamp: new Date(Date.parse(from) + at).toISOString(),
+                weight: 0, weightFlow: 0, battery: null, timerValue: null, ...frame,
+            });
+        }
+        await settled(wait);
+        return api.scaleLine();
+    },
+
+    async pushShot(state, fields = {}) {
+        push('shotState', {
+            event: 'state',
+            timestamp: new Date().toISOString(),
+            shotId: 'shot-1',
+            state,
+            machineState: 'espresso',
+            machineSubstate: 'pouring',
+            profileFrame: 0,
+            scaleConnected: true,
+            scaleLost: false,
+            machineHasAutonomousSAW: false,
+            decision: null,
+            ...fields,
+        });
+        await settled(120);
+        return api.scaleLine();
+    },
+
+    setCapabilities(served) { capabilities = served; return true; },
+
+    setTargetYield(grams) { targetYield = grams; return true; },
+
+    scaleLine() {
+        const line = shadow('#scale-silent');
+        return line && line.checkVisibility() ? line.textContent.trim() : null;
+    },
+
+    async refusalLine() {
+        const surface = shadow('live-refusal');
+        return surface.checkVisibility() && surface.getAttribute('kind') !== null
+            ? surface.shadowRoot.textContent.replace(/\s+/g, ' ').trim() : null;
+    },
+
+    async dismissRefusal() {
+        screen.dispatchEvent(new CustomEvent('refusal-dismiss', { bubbles: true, composed: true }));
+        await settled(120);
+        return api.refusalLine();
     },
 
     notices,

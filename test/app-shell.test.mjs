@@ -834,15 +834,57 @@ describe('app-boot', () => {
         const pluginReads = afterLink.filter((c) => new URL(c.url).pathname === '/api/v1/plugins');
         assert.deepEqual(pluginReads, [{ url: 'http://127.0.0.1:8080/api/v1/plugins', method: 'GET' }],
             'the plugin list that failed at launch is read once more on the first link');
-        assert.equal(afterLink.length - pluginReads.length, 6,
+        assert.equal(afterLink.length - pluginReads.length, 7,
             'the MACHINE answers were re-asked, and exactly once each — the rail\'s '
             + 'targets and the purge status belong to the machine that is here now, so a swap re-reads them too');
+        assert.equal(afterLink.filter((c) => c.url.endsWith('/machine/start-refusal')).length, 1,
+            'the count of the refused starts is read one time after the connect');
         assert.equal(boot.machineInfo.get().status, 'ready');
         assert.equal(boot.capabilities.groupHeadController().capability, 'present',
             'the GHC gate answers for the machine that is now there — the whole point of the item');
         assert.equal(boot.capabilities.offers('cupWarmer'), true, 'and the served seven landed too');
         assert.equal(boot.attachments(), 1, 'still ONE subscription on the live layer, never two');
         boot.destroy();
+    });
+
+    test('a machine whose reads fail at the connect gets its cup warmer and its info from the capability retry', async () => {
+        const fetchImpl = machineDependentFetch();
+        const waits = [];
+        const later = (fn, ms) => {
+            const entry = { fn, ms };
+            waits.push(entry);
+            return () => waits.splice(waits.indexOf(entry), 1);
+        };
+        const { boot, createSocket } = bootWith({ fetchImpl, later });
+        try {
+            await boot.start();
+            const devices = devicesSocket(createSocket);
+            devices.emit('open', {});
+            devices.emit('message', { data: JSON.stringify(machineFrame('m-1')) });
+            await settle(boot);
+            assert.equal(boot.capabilities.state.status, 'error');
+            assert.equal(boot.cupWarmer.get().status, 'error');
+            assert.equal(boot.machineInfo.get().status, 'unavailable');
+
+            fetchImpl.state.connected = true;
+            fetchImpl.state.info = { ...fetchImpl.state.info, temperature: 60, enabled: true, currentTemperature: 41 };
+            const reads = fetchImpl.calls.length;
+            const retry = waits.find((entry) => entry.ms === 500);
+            assert.ok(retry, 'the failed capability read is asked again after 500 ms');
+            retry.fn();
+            for (let i = 0; i < 3; i += 1) await settle(boot);
+
+            assert.equal(boot.capabilities.state.status, 'ready');
+            assert.equal(boot.cupWarmer.get().status, 'ready');
+            assert.equal(boot.cupWarmer.get().warmer.enabled, true);
+            assert.equal(boot.machineInfo.get().status, 'ready');
+            const again = fetchImpl.calls.slice(reads).map((call) => new URL(call.url).pathname);
+            for (const path of ['/api/v1/machine/capabilities', '/api/v1/machine/cupWarmer', '/api/v1/machine/info']) {
+                assert.equal(again.filter((asked) => asked === path).length, 1, `${path} is read one time more`);
+            }
+        } finally {
+            boot.destroy();
+        }
     });
 
     test('a machine that goes away is FORGOTTEN — the previous machine never describes the next', async () => {
@@ -866,7 +908,7 @@ describe('app-boot', () => {
         assert.equal(boot.capabilities.groupHeadController().capability, 'unknown',
             'the departed machine\'s GHC flag was kept — the stale answer forget() exists to prevent');
         assert.equal(boot.capabilities.offers('cupWarmer'), false, 'and its capability set with it');
-        assert.equal(fetchImpl.calls.length, 14, 'nothing is asked of a machine that is not there');
+        assert.equal(fetchImpl.calls.length, 15, 'nothing is asked of a machine that is not there');
 
         // A DIFFERENT machine arrives: it gets its own answers, not the first one's.
         fetchImpl.state.connected = true;

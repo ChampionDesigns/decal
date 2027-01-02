@@ -26,6 +26,8 @@ const EMPTY_STATE = Object.freeze({
     error: null,
     /** Which profile the state is about, when the caller named one. */
     profileId: null,
+    /** True when the app keeps the profile until the running shot ends. */
+    held: false,
     at: null,
 });
 
@@ -57,7 +59,10 @@ export function createProfileArmStore({ transport, logger = null, now = () => Da
             });
 
             if (result.ok) {
-                return publish({ ...EMPTY_STATE, status: ARM_STATUS.ARMED, profileId, at: now() });
+                return publish({
+                    ...EMPTY_STATE, status: ARM_STATUS.ARMED, profileId,
+                    held: result.data?.held === true, at: now(),
+                });
             }
 
             const refusal = profileRefusal(result);

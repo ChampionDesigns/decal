@@ -315,6 +315,24 @@ describe('a server with the flat status body', () => {
         assert.equal(store.get().phase, PURGE_PHASE.FINISHED);
         assert.equal(store.get().outcome?.kind, 'success');
     });
+
+    for (const [name, lastResult, outcome] of [
+        ['good', 1, { kind: 'success', result: 'done' }], ['stopped', 3, { kind: 'result', result: 'stopped' }],
+    ]) {
+        test(`a second ${name} purge shows its result at once, as the first one did`, async () => {
+            const { store, machine } = rig({ get: ok(flat({ required: false, cause: 0, lastResult })) });
+            machine.push(frame(MACHINE_STATE.IDLE, S.READY, { pumpPurgeRequired: false }));
+            await store.load();
+            for (const run of ['first', 'second']) {
+                await store.start();
+                machine.push(frame(MACHINE_STATE.PISTON_PURGE, S.PISTON_PURGE_CHECK, { pumpPurgeRequired: false }));
+                machine.push(frame(MACHINE_STATE.IDLE, S.READY, { pumpPurgeRequired: false }));
+                await tick();
+                assert.equal(store.get().phase, PURGE_PHASE.FINISHED, run);
+                assert.deepEqual(store.get().outcome, outcome, run);
+            }
+        });
+    }
 });
 
 describe('Stop on both forms', () => {

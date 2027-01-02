@@ -67,6 +67,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
             await page.settle();
         };
 
+        const serve = async (entries) => {
+            await page.evalFn((served) => window.__settings.capabilities(served).then(() => true), entries);
+            await page.settle();
+        };
+
         const readout = (pickerId) => page.evalFn((id) => {
             const bespoke = document.querySelector('settings-screen')
                 .shadowRoot.getElementById('bespoke');
@@ -114,6 +119,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
         for (const size of SIZES) {
             test(`the wake-schedule editor shows both digits of the time at ${size}`, async () => {
                 await displaySize(size);
+                await serve(['wakeSchedule']);
                 await show('machine', 'machine-sleep-wake-schedules');
                 await pressBespoke('schedule-add');
 
@@ -128,6 +134,7 @@ for (const geometry of GATE_A_GEOMETRIES) {
 
             test(`the charger's night-time dialog shows both digits of the time at ${size}`, async () => {
                 await displaySize(size);
+                await serve([]);
                 await show('accessories', 'accessories-usb-charger');
                 await pressBespoke('night-sleep');
 

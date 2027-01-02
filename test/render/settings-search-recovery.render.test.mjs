@@ -40,6 +40,8 @@ test('a search result navigates to and highlights the exact row without staging 
     assert.equal(result.dirty, 0);
     assert.match(context, /Display.*Screen/s);
     await capture(page, 'settings-search-brightness');
+    await page.eval('__settings.capabilities([])');
+    await page.settle();
     await search(page, 'morning time');
     await page.click('settings-screen >>> #nav [data-target="night-morning"]');
     await page.settle(8);

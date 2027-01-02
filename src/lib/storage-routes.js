@@ -145,7 +145,7 @@ export const STORAGE_ROUTES = deepFreeze({
 
     steamStopMode: {
         layer: LAYERS.none, scope: SCOPES.external, status: STATUSES.retired,
-        owner: 'ReaPrime — steamSettings.duration and steamSettings.stopAtTemperature on the workflow document (GET/PUT /api/v1/workflow). The mode is which of the two is positive; both zero is Off.',
+        owner: 'ReaPrime — steamSettings.duration and steamSettings.stopAtTemperature on the workflow document (GET/PUT /api/v1/workflow). A positive milk temperature is a stop on milk temperature, anything else is a stop on time.',
         why: 'One value, one store. Both the Settings bank and the Live rail derive the mode from the machine\'s own fields; a stored word beside them was a second answer that could disagree, and did.',
     },
     steamDuration: {
@@ -158,10 +158,10 @@ export const STORAGE_ROUTES = deepFreeze({
         why: 'The steam target to restore when the steam switch is turned back on. The machine holds 0 while steam is off, so the value to come back to cannot live there.',
         leaf: 'machine-steam',
     },
-    tankTempWhenOn: {
+    steamDurationWhenTimed: {
         layer: LAYERS.kv, scope: SCOPES.machine, status: STATUSES.v1,
-        why: 'As steamTempWhenOn, for the tank heater.',
-        leaf: 'machine-water-tank',
+        why: 'The steam time to restore when the steam stop goes back to Time. A stop on milk temperature holds the longest duration on the machine, so the time to come back to cannot live there.',
+        leaf: 'machine-steam',
     },
     hotWaterStopMode: {
         layer: LAYERS.none, scope: SCOPES.external, status: STATUSES.retired,

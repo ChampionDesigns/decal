@@ -1,6 +1,8 @@
 import { MACHINE_STATE, MACHINE_SUBSTATE } from '../data/machine-state.js';
 import { MACHINE_ERROR_WORDS, machineErrorFor } from '../data/machine-errors.js';
+import { isCleaningOn } from '../lib/group-cleaning.js';
 import { isRunning } from '../lib/live-targets.js';
+import { TARE_STATUS } from '../stores/scale-tare-store.js';
 
 export const NOTICE = Object.freeze({
     CONNECTION: 'connection',
@@ -10,9 +12,13 @@ export const NOTICE = Object.freeze({
     DESCALE_PENDING: 'descalePending',
     DESCALE_RUNNING: 'descaleRunning',
     PURGE_NEEDED: 'purgeNeeded',
+    CLEANING_RUNNING: 'cleaningRunning',
+    RINSE_NEEDED: 'rinseNeeded',
+    SCALE_SILENT: 'scaleSilent',
     REFUSAL: 'refusal',
     COMMAND: 'command',
     TARE: 'tare',
+    PROFILE_UPLOAD: 'profileUpload',
 });
 
 export const MACHINE_NOTICE_WORDS = Object.freeze({
@@ -58,7 +64,23 @@ export const MACHINE_NOTICE_WORDS = Object.freeze({
         chipTone: 'attention',
         bannerTone: null,
     }),
+    [NOTICE.CLEANING_RUNNING]: Object.freeze({
+        headline: 'The group cleaning runs',
+        remedy: 'Do not touch the portafilter.',
+        status: 'Group Cleaning',
+        chipTone: 'active',
+        bannerTone: null,
+    }),
+    [NOTICE.RINSE_NEEDED]: Object.freeze({
+        headline: 'The group needs a rinse',
+        remedy: 'Cleaner can still be in the group. Rinse the group before the next drink.',
+        status: 'Rinse needed',
+        chipTone: 'attention',
+        bannerTone: null,
+    }),
 });
+
+export const SCALE_SILENT_WORDS = 'The scale gives no correct weight. The drink will not stop at its weight.';
 
 export const DRINK_LOCK_WORDS = Object.freeze({
     pistonPurgeRunning: 'Off while the Piston Purge runs.',
@@ -114,7 +136,10 @@ export function machineErrorBanner(substate, machineClass = null) {
             { id: 'meaning', key: entry.meaning },
             ...(entry.action ? [{ id: 'action', key: entry.action }] : []),
             ...(entry.powerCycle ? [
-                { id: 'power-cycle', key: MACHINE_ERROR_WORDS.powerCycle },
+                {
+                    id: 'power-cycle',
+                    key: machineClass === 'de1' ? MACHINE_ERROR_WORDS.powerCycleDe1 : MACHINE_ERROR_WORDS.powerCycle,
+                },
                 { id: 'comes-back', key: MACHINE_ERROR_WORDS.comesBack },
             ] : []),
             ...(entry.report ? [report] : []),
@@ -129,6 +154,13 @@ export function isOutOfWater(reading) {
 export function isPistonPurgeNeeded(purge, machineState = null) {
     return Boolean(purge) && purge.supported === true && purge.needed === true
         && machineState !== MACHINE_STATE.PISTON_PURGE && !isRunning(machineState);
+}
+
+export function groupCleaningNotice(supported, reading, status) {
+    if (!supported || !believable(reading)) return null;
+    if (reading.state === MACHINE_STATE.CLEANING) return NOTICE.CLEANING_RUNNING;
+    return status?.rinseNecessary === true && !isCleaningOn(status) && !isRunning(reading.state)
+        ? NOTICE.RINSE_NEEDED : null;
 }
 
 export function drinkLock(purge, machineState) {
@@ -146,6 +178,8 @@ export function isDrinkRequestLocked(state, purge, machineState, descale = null)
 
 const isAlert = (outcome) => Boolean(outcome) && Boolean(outcome.alert);
 
+const isScaleOverTare = (s) => s.scaleSilent === true && s.tare?.status === TARE_STATUS.UNCONFIRMED;
+
 export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'alert' }),
     Object.freeze({ notice: NOTICE.MACHINE_ERROR, when: (s) => s.machine === NOTICE.MACHINE_ERROR }),
@@ -153,13 +187,20 @@ export const NOTICE_ORDER = Object.freeze([
     Object.freeze({ notice: NOTICE.OUT_OF_WATER, when: (s) => s.machine === NOTICE.OUT_OF_WATER }),
     Object.freeze({ notice: NOTICE.REFUSAL, when: (s) => s.refusal === true }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => isAlert(s.command) }),
-    Object.freeze({ notice: NOTICE.TARE, when: (s) => isAlert(s.tare) }),
+    Object.freeze({ notice: NOTICE.TARE, when: (s) => isAlert(s.tare) && !isScaleOverTare(s) }),
     Object.freeze({ notice: NOTICE.DESCALE_PENDING, when: (s) => s.machine === NOTICE.DESCALE_PENDING }),
     Object.freeze({ notice: NOTICE.DESCALE_RUNNING, when: (s) => s.machine === NOTICE.DESCALE_RUNNING }),
+    Object.freeze({ notice: NOTICE.CLEANING_RUNNING, when: (s) => s.machine === NOTICE.CLEANING_RUNNING }),
     Object.freeze({ notice: NOTICE.PURGE_NEEDED, when: (s) => s.machine === NOTICE.PURGE_NEEDED }),
+    Object.freeze({ notice: NOTICE.RINSE_NEEDED, when: (s) => s.machine === NOTICE.RINSE_NEEDED }),
+    Object.freeze({
+        notice: NOTICE.SCALE_SILENT,
+        when: (s) => s.scaleSilent === true && !s.command && (!s.tare || isScaleOverTare(s)),
+    }),
     Object.freeze({ notice: NOTICE.CONNECTION, when: (s) => s.connection === 'status' }),
     Object.freeze({ notice: NOTICE.COMMAND, when: (s) => Boolean(s.command) }),
     Object.freeze({ notice: NOTICE.TARE, when: (s) => Boolean(s.tare) }),
+    Object.freeze({ notice: NOTICE.PROFILE_UPLOAD, when: (s) => Boolean(s.profileUpload) }),
 ]);
 
 export function noticeFor(signals) {

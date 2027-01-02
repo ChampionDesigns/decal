@@ -42,6 +42,7 @@ export const REFUSAL = Object.freeze({
     FRONT_SWITCH: 'frontSwitch',
     MAINTENANCE: 'maintenance',
     NEEDS_SETUP: 'needsSetup',
+    NO_WATER: 'noWater',
     NOT_IDLE: 'notIdle',
     UNKNOWN: 'unknown',
 });
@@ -116,6 +117,7 @@ export function refusalReason(before, after = null) {
     const readings = [after, before].filter(Boolean);
     if (readings.some((r) => r.substate === S.ERROR_FRONT_SWITCH_OFF)) return REFUSAL.FRONT_SWITCH;
     if (readings.some((r) => r.substate === S.ERROR_PUMP_NEEDS_CALIBRATION)) return REFUSAL.NEEDS_SETUP;
+    if (readings.some((r) => r.state === MACHINE_STATE.NEEDS_WATER)) return REFUSAL.NO_WATER;
     if (before && isPurgeQueued(before)) return REFUSAL.MAINTENANCE;
     if (before && typeof before.state === 'string' && !RESTING.has(before.state)) return REFUSAL.NOT_IDLE;
     return REFUSAL.UNKNOWN;
@@ -125,6 +127,7 @@ export const REFUSAL_WORDS = Object.freeze({
     [REFUSAL.FRONT_SWITCH]: 'The machine refused: the front switch is off. Turn it on, then try again.',
     [REFUSAL.MAINTENANCE]: 'The machine refused: the pump is busy with maintenance. Try again when the machine is idle.',
     [REFUSAL.NEEDS_SETUP]: 'The machine refused: the pump needs setup. Call service.',
+    [REFUSAL.NO_WATER]: 'Fill the water tank first.',
     [REFUSAL.NOT_IDLE]: 'The machine refused: it must be idle to start a Piston Purge.',
     [REFUSAL.UNKNOWN]: 'The machine refused. Check that it is idle, has water and its front switch is on, then try again.',
 });

@@ -2,7 +2,7 @@
  * WHICH control the Live rail's tracks carry, and WHAT the foot band's phase table says.
  */
 
-import { MACHINE_STATE } from '../data/machine-state.js';
+import { MACHINE_STATE, MACHINE_SUBSTATE } from '../data/machine-state.js';
 import { hasLimit, step as stepLimit, clamp as clampLimit, bandHint } from './machine-limits.js';
 import { machineFallbackFor } from './settings-defaults.js';
 import { unitLabel } from './i18n.js';
@@ -23,7 +23,7 @@ export const DEFAULT_MODE = MACHINE_STATE.ESPRESSO;
 
 const MACHINE_MODES = new Set(LIVE_MODES.map((mode) => mode.id));
 
-export const STEAM_STOP = Object.freeze({ OFF: 'off', TIME: 'time', MILK: 'milk' });
+export const STEAM_STOP = Object.freeze({ TIME: 'time', MILK: 'milk' });
 /** Hot water's two stop conditions — both arm `hotWaterVolume`. */
 export const WATER_STOP = Object.freeze({ VOLUME: 'volume', WEIGHT: 'weight' });
 
@@ -36,7 +36,7 @@ export function steamStopFrom(targets) {
         known = true;
         if (value > 0) return mode;
     }
-    return known ? STEAM_STOP.OFF : null;
+    return known ? STEAM_STOP.TIME : null;
 }
 
 export function waterStopFrom(stopAtWeight) {
@@ -93,8 +93,44 @@ const MACHINE_TONE = Object.freeze({
     [MACHINE_STATE.SLEEPING]: 'asleep',
 });
 
+const MACHINE_STATUS = Object.freeze({
+    [MACHINE_STATE.BOOTING]: 'Busy',
+    [MACHINE_STATE.BUSY]: 'Busy',
+    [MACHINE_STATE.IDLE]: 'Machine idle',
+    [MACHINE_STATE.SCHED_IDLE]: 'Machine idle',
+    [MACHINE_STATE.SLEEPING]: 'Sleeping',
+    [MACHINE_STATE.HEATING]: 'Heating',
+    [MACHINE_STATE.PREHEATING]: 'Heating',
+    [MACHINE_STATE.ESPRESSO]: 'Pulling a shot',
+    [MACHINE_STATE.SKIP_STEP]: 'Pulling a shot',
+    [MACHINE_STATE.HOT_WATER]: 'Hot Water',
+    [MACHINE_STATE.FLUSH]: 'Flush',
+    [MACHINE_STATE.STEAM]: 'Steaming',
+    [MACHINE_STATE.STEAM_RINSE]: 'Rinsing',
+    [MACHINE_STATE.CLEANING]: 'Group Cleaning',
+    [MACHINE_STATE.DESCALING]: 'Descaling',
+    [MACHINE_STATE.COOLDOWN]: 'Cooling down',
+    [MACHINE_STATE.WATER_PATH_RINSE]: 'Rinsing',
+    [MACHINE_STATE.CALIBRATION]: 'Calibration',
+    [MACHINE_STATE.SELF_TEST]: 'Busy',
+    [MACHINE_STATE.AIR_PURGE]: 'Air purge',
+    [MACHINE_STATE.PISTON_PURGE]: 'Piston Purge',
+    [MACHINE_STATE.FW_UPGRADE]: 'Firmware Update',
+});
+
+const HEATS_FIRST = new Set([MACHINE_STATE.IDLE, MACHINE_STATE.STEAM]);
+
+const isHeatingUp = (machineState, substate) => HEATS_FIRST.has(machineState)
+    && substate === MACHINE_SUBSTATE.PREPARING_FOR_SHOT;
+
+export function machineStatus(machineState, substate = null) {
+    if (isHeatingUp(machineState, substate)) return MACHINE_STATUS[MACHINE_STATE.HEATING];
+    return MACHINE_STATUS[machineState] ?? 'No reading';
+}
+
 /** The tone for a state, or null for anything that is not a machine state. */
-export function machineTone(machineState) {
+export function machineTone(machineState, substate = null) {
+    if (isHeatingUp(machineState, substate)) return MACHINE_TONE[MACHINE_STATE.BUSY];
     return MACHINE_TONE[machineState] ?? null;
 }
 
@@ -143,17 +179,16 @@ export function stateForKey(key, bindings = DEFAULT_KEY_BINDINGS) {
 
 export function machineKeyGate(machineState) {
     const running = isRunning(machineState);
-    return Object.freeze({ actions: !running, stop: running });
+    return Object.freeze({ actions: !running && machineState !== MACHINE_STATE.BOOTING, stop: running });
 }
 
 /* ═══════════════════════════════════════════════════════ the stop-mode toggles */
 
 /** Every state the caption may REPORT. Anything else is "not answered yet", never a mode. */
-const STEAM_STATES = new Set([STEAM_STOP.OFF, STEAM_STOP.TIME, STEAM_STOP.MILK]);
+const STEAM_STATES = new Set([STEAM_STOP.TIME, STEAM_STOP.MILK]);
 const WATER_STATES = new Set([WATER_STOP.VOLUME, WATER_STOP.WEIGHT]);
 
 const STEAM_NEXT = Object.freeze({
-    [STEAM_STOP.OFF]: STEAM_STOP.TIME,
     [STEAM_STOP.TIME]: STEAM_STOP.MILK,
     [STEAM_STOP.MILK]: STEAM_STOP.TIME,
 });
@@ -243,9 +278,6 @@ const STANDING_ROWS = Object.freeze([
 ]);
 
 const STOP_TARGET = Object.freeze({
-    [STEAM_STOP.OFF]: target('steam-stop-target', 'steamDuration', 'Steam', {
-        section: SECTION.STEAM,
-    }),
     [STEAM_STOP.TIME]: target('steam-stop-target', 'steamDuration', 'Steam', {
         section: SECTION.STEAM,
     }),

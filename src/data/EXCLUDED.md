@@ -10,7 +10,7 @@ reviewer sees what was written, not what was left out — so the omissions are w
 here with a reason and a citation each.
 
 Everything below was checked against ReaPrime **as written** at
-`2bdfbf62553c5a6319136a45da4192ac37601d25`
+`3afd33c8ac47737d8abba5c98dc9571fd3e9b2ef`
 (the pinned ReaPrime checkout, read-only). Old-skin line numbers are from that module and
 go soft the moment anything moves — **re-anchor by symbol**.
 
@@ -50,7 +50,7 @@ asks for them. They are not dead surface: a screen that wants one adds a caller 
 | `GET /api/v1/grinder/info`, `GET /api/v1/grinder/state`, `PUT /api/v1/grinder/state/grinding`, `PUT /api/v1/grinder/state/idle`, `PUT /api/v1/grinder/setting`, `PUT /api/v1/grinder/rpm` | Control of a connected grinder. No Decal screen shows or drives a grinder. | `grinder_handler.dart:9-17` |
 | `PUT /api/v1/scales/{id}/tare` | Tare of one scale by device id. Decal tares the preferred scale through `PUT /api/v1/scale/tare`. | `scale_handler.dart:95` `_handleAddressedTare` |
 | `GET /api/v1/scale/info` | Scale firmware version and battery level. No Decal screen shows them. | `scale_handler.dart:18-36` |
-| `GET /api/v1/machine/waterLevels` | Decal reads the water levels off the `/ws/v1/machine/waterLevels` socket, which it opens anyway. | `de1handler.dart:438` |
+| `GET /api/v1/machine/waterLevels` | Decal reads the water levels off the `/ws/v1/machine/waterLevels` socket, which it opens anyway. | `de1handler.dart:460` |
 | `POST /api/v1/machine/firmware/check` | Asks the app to look up the latest firmware release online. Decal installs firmware from the catalog of `GET /api/v1/machine/firmware` and `POST /api/v1/machine/firmware/apply`, and does not start an online check. | `firmware_handler.dart` `_checkReleaseMetadata` |
 | `POST /api/v1/machine/firmware/online/prepare`, `DELETE /api/v1/machine/firmware/online/proposals/{operationId}`, `POST .../{operationId}/confirm`, `POST .../{operationId}/cancel`, `GET .../{operationId}/activation`, `POST .../{operationId}/activation` | The online install flow: prepare a proposal, confirm or cancel it, then read or settle its activation. Decal has no online install screen. A screen that adds one takes all six together, with a contract row each. | `firmware_handler.dart` `addRoutes`, `_prepareOnlineInstall` to `_reconcileActivation` |
 | `GET /api/v1/data/import/{id}`, `DELETE /api/v1/data/import/{id}`, `POST /api/v1/data/import/{id}/cancel` | Status, removal and cancel of a deferred import. Decal does not start an import, so it has no import id to ask about. Each handler asks for extension management first. | `data_export_handler.dart` `_handlePendingStatus`, `_handlePendingCancel`; `extension_management_auth.dart` `requireLiveExtensionManagement` |
@@ -65,10 +65,10 @@ route's own contract row.
 
 | Not read | Why | Citation |
 |---|---|---|
-| `workflow.machine.de1Emulation` and the top-level `de1Emulation` on a shot record and on `GET /api/v1/workflow` (`rest_v1.yml:10480`, `:10710`) | Only an old shot carries them: the app sends no DE1 emulation switch, so a new shot never has the key. Decal reads neither. | `shot_record.dart:53`, `:77`, `:92`; `workflow.dart:204` |
-| `source`, `sourceCode`, `refusal`, `refusalCode`, `latchCount`, `settingsRounded` and `acceptsBlockV2` of `workflow.machine.stepShaper` on a shot record (`rest_v1.yml:10489`), and of `workflow.machine.nativeShaping` on an old shot record | Decal reads only `settings` of the report, to run the model with the Step Shaper settings that the shot ran with. No Decal screen shows where the settings came from, why the machine refused a block, or whether the machine image accepts block version 2. | `workflow.dart:205`; `step_shaper.dart` `StepShaperReport` |
+| `workflow.machine.de1Emulation` and the top-level `de1Emulation` on a shot record and on `GET /api/v1/workflow` (`rest_v1.yml:11128`, `:11358`) | Only an old shot carries them: the app sends no DE1 emulation switch, so a new shot never has the key. Decal reads neither. | `shot_record.dart:53`, `:77`, `:92`; `workflow.dart:204` |
+| `source`, `sourceCode`, `refusal`, `refusalCode`, `latchCount`, `settingsRounded` and `acceptsBlockV2` of `workflow.machine.stepShaper` on a shot record (`rest_v1.yml:11137`), and of `workflow.machine.nativeShaping` on an old shot record | Decal reads only `settings` of the report, to run the model with the Step Shaper settings that the shot ran with. No Decal screen shows where the settings came from, why the machine refused a block, or whether the machine image accepts block version 2. | `workflow.dart:205`; `step_shaper.dart` `StepShaperReport` |
 | `profileHash` at the top of `GET /api/v1/workflow`, of the `PUT` answer, and of `workflow` on a shot record (`rest_v1.yml` `WorkflowRequest`) | The host's content hash of the profile in the same object, read-only. Decal resolves the loaded profile through its own identity rule and does not compare hashes. `PUT /api/v1/workflow` ignores the field, and Decal does not send it. | `workflow.dart:111`; `profile_hash.dart` `calculateProfileHash` |
-| `lever_spring` and `lever_give` in a Lever step | A second spelling that the parser accepts when `leverSpring` or `leverGive` is absent. `rest_v1.yml` does not document it. Decal writes the camelCase keys only. | `profile.dart:659-668` |
+| `lever_spring` and `lever_give` in a Lever step | A second spelling that the parser accepts when `leverSpring` or `leverGive` is absent. `rest_v1.yml` does not document it. Decal writes the camelCase keys only. | `profile.dart:665-674` |
 
 ## Duplicates — one of each, by construction
 

@@ -61,10 +61,11 @@ import {
     OUTCOME as PURGE_OUTCOME, PURGE_PHASE, REFUSAL_WORDS as PURGE_REFUSAL_WORDS,
     causeLabel, resultLabel, stepFraction,
 } from 'src/lib/piston-purge.js';
+import { refusalWords } from 'src/lib/start-refusal.js';
 
 import { checkFirmwareImage, catalogCarriesNothingFor, IMAGE_VERDICT, FIRMWARE_HEADER_BYTES, MACHINE_CLASS_NAMES } from 'src/lib/firmware-image.js';
-import { SETTINGS_ROWS } from 'src/lib/settings-leaves.js';
-import { leafFor, leafShownOn, navName, shownOnMachine } from 'src/lib/settings-nav.js';
+import { SETTINGS_ROWS, rowsForLeaf } from 'src/lib/settings-leaves.js';
+import { leafFor, leafShownOn, navName, rowShownOn, shownOnMachine } from 'src/lib/settings-nav.js';
 import { REQUEST_STATUS } from 'src/stores/machine-state-store.js';
 import { SCREENSAVER_DEFAULT_IMAGE } from 'src/components/ui-screensaver.js';
 import { SCREENSAVER_IMAGE_LIMIT } from 'src/lib/screensaver-images.js';
@@ -87,6 +88,7 @@ import { WAKE_PROFILE_KEY } from 'src/stores/wake-profile-store.js';
 import { LIBRARY_STATUS } from 'src/stores/profile-library-store.js';
 import { DESCALE_PAGE, GUIDED_DESCALE, descalePage } from 'src/lib/descale.js';
 import 'src/screens/settings-descale-page.js';
+import 'src/screens/settings-group-cleaning-page.js';
 import { DESCALE_STEAM_MAX_C } from 'src/lib/descale-gate.js';
 import { COOLDOWN, createSteamCooldown } from 'src/lib/descale-steam-cooldown.js';
 import { DEFAULT_TEMP_UNIT, TEMP_UNIT_KEY, formatTemperature, normaliseUnit } from 'src/lib/temperature.js';
@@ -236,6 +238,7 @@ const SENSOR_RESULT_TEXT = Object.freeze({
     [SENSOR_OUTCOME.INVALID]: 'Nothing was sent. The values changed. Check them again.',
 });
 
+const CHARGE_LIMIT = 'To set a charge limit, open the battery settings of the tablet.';
 const MACHINE_INFO_UNITS = Object.freeze({ voltage: 'V', tankTemp: '\u00B0C' });
 
 /** The internal capability bitmask. "Profile Mode Caps 15" answers no question a user has. */
@@ -1581,6 +1584,7 @@ export class SettingsBespokeLeaf extends UiElement {
             case 'maintenance-machine-descaling': return this.#descalePage();
             case 'maintenance-transport-mode': return this.#transportMode();
             case 'maintenance-piston-purge': return this.#pistonPurge();
+            case 'maintenance-group-cleaning': return this.#groupCleaning();
             case 'extensions-plugins': return this.#plugins();
             case 'extensions-visualizer': return this.#visualizer();
             case 'help-talk-to-decent': return this.#decentAccount();
@@ -3085,6 +3089,7 @@ export class SettingsBespokeLeaf extends UiElement {
         const state = this.deps?.firmware?.get?.() ?? null;
         const catalog = state?.catalog ?? null;
         const flash = state?.flash ?? null;
+        const cleans = this._machineState === MACHINE_STATE.CLEANING;
         const busy = flash && flash.state !== 'idle' && flash.state !== 'done'
             && flash.state !== 'error' && flash.state !== 'refused';
 
@@ -3163,7 +3168,7 @@ export class SettingsBespokeLeaf extends UiElement {
                     ? html`<ui-button
                         id="firmware-latest"
                         variant="primary"
-                        ?disabled=${busy}
+                        ?disabled=${busy || cleans}
                         @click=${() => { this._flashPending = { kind: 'latest' }; }}
                         >${targetName === null
                             ? t('Update to latest')
@@ -3174,7 +3179,7 @@ export class SettingsBespokeLeaf extends UiElement {
                 <ui-file-button
                     id="firmware-file"
                     accept=".bin,.dat,application/octet-stream"
-                    ?disabled=${busy}
+                    ?disabled=${busy || cleans}
                     label=${t('Update from a file')}
                     @file-pick=${this.#onFirmwareFile}
                     >${t('Update from a file')}</ui-file-button
@@ -3317,6 +3322,11 @@ export class SettingsBespokeLeaf extends UiElement {
                 return html`<p id="descale-unanswered" class="ui-body prose"
                     >${t('The machine has not answered yet.')}</p>`;
         }
+    }
+
+    #groupCleaning() {
+        return html`<settings-group-cleaning-page id="group-cleaning-page"
+            .store=${this.deps?.groupCleaning ?? null}></settings-group-cleaning-page>`;
     }
 
     #descaling() {
@@ -3484,7 +3494,8 @@ export class SettingsBespokeLeaf extends UiElement {
                 ${phase === PURGE_PHASE.REFUSED
                     ? html`<span id="piston-purge-refusal" class="ui-caption" role="alert"
                         data-reason=${purge.refusal ?? nothing}
-                        >${t(PURGE_REFUSAL_WORDS[purge.refusal] ?? PURGE_REFUSAL_WORDS.unknown)}</span
+                        >${t(Number.isInteger(purge.reason) ? refusalWords(purge.reason)
+                            : PURGE_REFUSAL_WORDS[purge.refusal] ?? PURGE_REFUSAL_WORDS.unknown)}</span
                     >`
                     : nothing}
                 ${phase === PURGE_PHASE.FAILED
@@ -3591,7 +3602,8 @@ export class SettingsBespokeLeaf extends UiElement {
                     : nothing}
                 ${refused
                     ? html`<span id=${`${id}-refusal`} class="ui-caption"
-                        >${t('The machine refused. It may be busy, or not connected.')}</span
+                        >${t(mine && Number.isInteger(request.reason) ? refusalWords(request.reason)
+                            : 'The machine refused. It may be busy, or not connected.')}</span
                     >`
                     : nothing}
             </section>
@@ -4664,7 +4676,9 @@ export class SettingsBespokeLeaf extends UiElement {
         const document_ = this.deps?.app?.document ?? null;
         const charging = document_?.chargingState ?? null;
 
-        const savingBattery = document_?.chargingMode !== 'disabled';
+        const setsCharge = rowsForLeaf(this.leafId)
+            .some((row) => row.id === 'accessories-usb-charger-power' && rowShownOn(row, this.deps?.machineClass?.() ?? null));
+        const savingBattery = setsCharge && document_?.chargingMode !== 'disabled';
         const nightOn = savingBattery && document_?.nightModeEnabled === true;
 
         return html`
@@ -4694,7 +4708,7 @@ export class SettingsBespokeLeaf extends UiElement {
                                 ? `${charging.batteryPercent}%`
                                 : MACHINE_INFO_DASH}${charging.isEmergency ? ` · ${t('emergency')}` : ''}</dd>
                         </div>
-                        <div class="fact" data-term="phase">
+                        ${!setsCharge ? nothing : html`<div class="fact" data-term="phase">
                             <dt class="ui-body">${t('Phase')}</dt>
                             <dd class="ui-body">${t(CHARGING_PHASES[charging.currentPhase]
                                 ?? charging.currentPhase ?? MACHINE_INFO_DASH)}</dd>
@@ -4702,9 +4716,13 @@ export class SettingsBespokeLeaf extends UiElement {
                         <div class="fact" data-term="output">
                             <dt class="ui-body">${t('Charger output')}</dt>
                             <dd class="ui-body">${t(charging.usbChargerOn ? 'On' : 'Off')}</dd>
-                        </div>
+                        </div>`}
                     </dl>
                 </section>`
+                : nothing}
+
+            ${!setsCharge
+                ? html`<p id="charge-limit" class="ui-caption prose">${t(CHARGE_LIMIT)}</p>`
                 : nothing}
 
             ${this._nightEdit ? this.#nightDialog() : nothing}

@@ -10,6 +10,9 @@ import { createReaSockets } from '../data/rea-sockets.js';
 import { createPistonPurgeStore } from '../stores/piston-purge-store.js';
 import { createDescaleStore } from '../stores/descale-store.js';
 import { createDescaleWatch } from '../stores/descale-watch.js';
+import { createGroupCleaningStore } from '../stores/group-cleaning-store.js';
+import { GROUP_CLEANING } from './group-cleaning.js';
+import { ghcStripGate } from '../screens/live-gates.js';
 import { createStepShaperDefaultsStore } from '../stores/step-shaper-defaults-store.js';
 import { MACHINE_STATE } from '../data/machine-state.js';
 import { createDevicesLink } from '../data/rea-devices.js';
@@ -21,8 +24,10 @@ import { SHOT_STATE, isShotRunning } from '../stores/feed-readers.js';
 import { createWeatherStore } from '../stores/weather-store.js';
 import { createCapabilitiesStore } from '../stores/capabilities-store.js';
 import { shownProfileName } from './profile-name.js';
-import { createMachineInfoStore } from '../stores/machine-info-store.js';
+import { MACHINE_INFO_STATUS, createMachineInfoStore } from '../stores/machine-info-store.js';
 import { createWorkflowStore } from '../stores/workflow-store.js';
+import { STEAM_TIME_KEY, steamTimeRepair } from './steam-time.js';
+import { createStartRefusalWatch } from '../stores/start-refusal-watch.js';
 import { createMachineStateStore, REQUEST_STATUS } from '../stores/machine-state-store.js';
 import { createProfileArmStore } from '../stores/profile-arm-store.js';
 import { createProfileEditorStore, SAVE_STATUS } from '../stores/profile-editor-store.js';
@@ -33,7 +38,7 @@ import { SHOTS_STATUS, SHOT_ORDER, createShotsStore } from '../stores/shots-stor
 import { storageChanges, visibilityResume } from './page-resume.js';
 import { MANAGE_TOKEN_KEY, PLUGINS_STATUS, createPluginsStore } from '../stores/plugins-store.js';
 import { createSettingsStore } from '../stores/settings-store.js';
-import { createCupWarmerStore } from '../stores/cup-warmer.js';
+import { CUP_WARMER_STATUS, createCupWarmerStore } from '../stores/cup-warmer.js';
 import { WAKE_PROFILE_KEY, createWakeProfileStore } from '../stores/wake-profile-store.js';
 import { createAppSettingsStore } from '../stores/app-settings-store.js';
 import { createStore } from '../stores/store.js';
@@ -153,7 +158,8 @@ export function createAppBoot({
     const appSettings = createAppSettingsStore({ transport, logger });
     const arm = createProfileArmStore({ transport, logger, now: clock });
     /* THE WAKE. `<ui-screensaver>` reports the intent and the shell asks; see the store. */
-    const machineState = createMachineStateStore({ transport, logger, now: clock });
+    const refusals = createStartRefusalWatch({ transport, machine: live.feed(FEED.MACHINE), later, logger });
+    const machineState = createMachineStateStore({ transport, logger, now: clock, refusals });
 
     const profileEditor = createProfileEditorStore({ transport, logger, now: clock });
 
@@ -340,10 +346,12 @@ export function createAppBoot({
         shotId: null,
         profileName: '',
         record: null,
+        held: false,
     }, { label: 'shotProfile', logger: log });
 
     let finishedShotId = null;
     let unwatchShotState = null;
+    let unwatchHeldProfile = null;
     let missedShotProbe = null;
     let missedShotProbedAt = null;
     let unwatchResume = null;
@@ -366,6 +374,7 @@ export function createAppBoot({
         transport,
         machine: live.feed(FEED.MACHINE),
         requestIdle: async () => (await machineState.request(MACHINE_STATE.IDLE)).status === REQUEST_STATUS.SENT,
+        refusals,
         later,
         logger,
     });
@@ -381,6 +390,16 @@ export function createAppBoot({
     const descaleWatch = createDescaleWatch({
         transport,
         machine: live.feed(FEED.MACHINE),
+        later,
+        logger,
+    });
+    const groupCleaning = createGroupCleaningStore({
+        transport,
+        machine: live.feed(FEED.MACHINE),
+        supported: () => capabilities.offers(GROUP_CLEANING),
+        canFlush: () => ghcStripGate(capabilities.groupHeadController()).render,
+        requestState: async (state) => (await machineState.request(state, { explain: false })).status === REQUEST_STATUS.SENT,
+        refusals,
         later,
         logger,
     });
@@ -437,7 +456,11 @@ export function createAppBoot({
         const round = capabilityRound;
         capabilitiesRead = capabilities.load()
             .then((state) => {
-                if (!destroyed) patch({ capabilities: state && state.status ? state.status : null });
+                if (!destroyed) {
+                    patch({ capabilities: state && state.status ? state.status : null });
+                    groupCleaning.check();
+                    if (machineId !== null && round === capabilityRound) void refusals.read();
+                }
                 return state;
             })
             .catch((error) => {
@@ -463,8 +486,14 @@ export function createAppBoot({
         cancelCapabilityRetry = later(() => {
             cancelCapabilityRetry = null;
             if (destroyed || round !== capabilityRound || machineId === null) return;
-            askCapabilities(retriesLeft - 1);
+            askCapabilities(retriesLeft - 1).then(() => rereadFailed(round));
         }, delay);
+    }
+
+    function rereadFailed(round) {
+        if (destroyed || round !== capabilityRound || capabilities.state.status !== 'ready') return;
+        if (machineInfo.get().status === MACHINE_INFO_STATUS.UNAVAILABLE) askMachineInfo();
+        if (cupWarmer.get().status === CUP_WARMER_STATUS.ERROR) askCupWarmer();
     }
 
     function newCapabilityRound() {
@@ -488,8 +517,21 @@ export function createAppBoot({
         return machineInfoRead;
     }
 
+    function repairSteamTime(state) {
+        const repair = destroyed ? null : steamTimeRepair(state?.targets);
+        if (repair) {
+            const kept = repair.remember === null
+                ? Promise.resolve()
+                : settings.set(STEAM_TIME_KEY, repair.remember);
+            kept.then(() => workflow.setTarget('steamDuration', repair.write))
+                .catch((error) => note('warn', `the steam time write threw: ${error && error.message}`));
+        }
+        return state;
+    }
+
     function askWorkflow() {
         workflowRead = workflow.load()
+            .then(repairSteamTime)
             .catch((error) => {
                 note('warn', `the workflow read threw: ${error && error.message}`);
                 return null;
@@ -499,6 +541,7 @@ export function createAppBoot({
 
     function refreshWorkflow() {
         workflowRead = workflow.refresh()
+            .then(repairSteamTime)
             .catch((error) => {
                 note('warn', `the workflow re-read threw: ${error && error.message}`);
                 return null;
@@ -590,6 +633,11 @@ export function createAppBoot({
      * behind it can be rearmed before the record for that shot ever arrives. */
     function watchShotState() {
         if (unwatchShotState) return;
+        unwatchHeldProfile = arm.subscribe((state) => {
+            const shot = shotProfile.get();
+            if (!state.held || shot.shotId === null || shot.shotId === finishedShotId) return;
+            shotProfile.set({ ...shot, held: true });
+        });
         const feed = live.feed(FEED.SHOT_STATE);
         unwatchShotState = feed.subscribe((state) => {
             const frame = state ? state.value : null;
@@ -605,9 +653,10 @@ export function createAppBoot({
                         name: typeof step?.name === 'string' ? step.name : '',
                     }))) : null,
                 }) }) });
-                shotProfile.set({ shotId: id, profileName: shownName, record });
+                shotProfile.set({ shotId: id, profileName: shownName, record, held: false });
             }
             if (frame.state !== SHOT_STATE.FINISHED) return;
+            if (shotProfile.get().held) shotProfile.set({ ...shotProfile.get(), held: false });
             if (id === null || id === finishedShotId) return;
             finishedShotId = id;
             collectSavedShot(id);
@@ -666,7 +715,7 @@ export function createAppBoot({
 
     /** Called when the machine is replaced, so a store holding per-machine state drops it. */
     const machineForgetters = new Set();
-    let descaledMachine = null;
+    let servicedMachine = null;
 
     function machineChanged(id) {
         newCapabilityRound();
@@ -675,10 +724,12 @@ export function createAppBoot({
         workflow.forget();
         cupWarmer.invalidate();
         pistonPurge.forget();
+        refusals.forget();
         descaleWatch.forget();
-        if (id !== null && id !== descaledMachine) {
-            descaledMachine = id;
+        if (id !== null && id !== servicedMachine) {
+            servicedMachine = id;
             descale.forget();
+            groupCleaning.forget();
         }
         stepShaperDefaults.forget();
         wakeProfile.forget();
@@ -706,6 +757,7 @@ export function createAppBoot({
         askMachineInfo();
         askPistonPurge();
         stepShaperDefaults.recover();
+        groupCleaning.check();
         if (capabilities.state.status !== 'ready') {
             newCapabilityRound();
             askCapabilities(CAPABILITY_RETRIES);
@@ -766,6 +818,7 @@ export function createAppBoot({
         pistonPurge,
         descale,
         descaleWatch,
+        groupCleaning,
         stepShaperDefaults,
         machineInfo,
         workflow,
@@ -811,6 +864,7 @@ export function createAppBoot({
             weather.attach();
             pistonPurge.attach();
             descale.attach();
+            groupCleaning.attach();
             watchConnection();
             watchShotState();
             wakeProfile.start();
@@ -918,6 +972,8 @@ export function createAppBoot({
             unwatchConnection = null;
             if (unwatchShotState) unwatchShotState();
             unwatchShotState = null;
+            if (unwatchHeldProfile) unwatchHeldProfile();
+            unwatchHeldProfile = null;
             if (unwatchResume) unwatchResume();
             unwatchResume = null;
             if (unwatchStorage) unwatchStorage();
@@ -926,6 +982,7 @@ export function createAppBoot({
             weather.detach();
             pistonPurge.detach();
             descale.detach();
+            groupCleaning.detach();
             descaleWatch.close();
             return boot;
         },

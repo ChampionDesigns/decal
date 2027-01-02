@@ -121,13 +121,6 @@ describe('the Steam switch stages only a temperature inside the machine range', 
         await warmer.model.set(rowOf(warmer, 'accessories-cup-warmer-enabled'), false);
         assert.equal(warmer.model.pendingPatch.cupWarmerTemperature, 0);
     });
-
-    test('the tank preheat switch skips a remembered value above its range', async () => {
-        const rig = await opened({ leaf: 'machine-water-tank', remembered: { tankTempWhenOn: 75 } });
-        assert.equal(limitsFor('de1').tankTemp.max, 60);
-        await rig.model.set(rowOf(rig, 'machine-water-tank-preheat'), true);
-        assert.equal(rig.model.pendingPatch.tankTemp, MACHINE_FALLBACKS.tankTemp);
-    });
 });
 
 describe('a value outside the row range is refused, not clamped', () => {
@@ -231,7 +224,7 @@ describe('with Fahrenheit shown, one press moves one whole degree Celsius', () =
         return rig.model.pendingPatch[field];
     };
     const FAN = { leaf: 'calibration-hardware', id: 'calibration-fan-threshold', field: 'fan' };
-    const TANK = { leaf: 'machine-water-tank', id: 'machine-water-tank-temp', field: 'tankTemp' };
+    const WATER = { leaf: 'machine-hot-water', id: 'machine-hot-water-temp', field: 'hotWaterTargetTemperature' };
 
     test('one + press on the fan threshold stages the next degree from every value', async () => {
         for (let from = 0; from <= 49; from += 1) {
@@ -245,9 +238,9 @@ describe('with Fahrenheit shown, one press moves one whole degree Celsius', () =
         }
     });
 
-    test('the tank temperature moves by one degree in the same way', async () => {
-        assert.equal(await pressed({ ...TANK, from: 21, direction: 1 }), 22);
-        assert.equal(await pressed({ ...TANK, from: 21, direction: -1 }), 20);
+    test('the hot water temperature moves by one degree in the same way', async () => {
+        assert.equal(await pressed({ ...WATER, from: 71, direction: 1 }), 72);
+        assert.equal(await pressed({ ...WATER, from: 71, direction: -1 }), 70);
     });
 
     test('a second press starts from the degree that the first press staged', async () => {

@@ -1247,8 +1247,6 @@ export class EditorScreen extends UiElement {
                 )}
                 ${stepper(
                     'tankTemperature', 'tank_temperature', 'Tank temperature',
-                    /* Every profile load writes this to the machine, so it overwrites
-                       whatever the settings page holds. */
                     'The machine takes this from the profile each time it loads.',
                     this.#onTankTemperature,
                 )}

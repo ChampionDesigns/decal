@@ -104,6 +104,32 @@ describe('a machine command that did not work @ bench', () => {
             assert.ok(shown.note, 'and the surface has to say which of the two it knows');
         }));
 
+    test('a page that opens after a confirmed Stop says nothing, and a new Stop is confirmed on it',
+        () => staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                const api = window.__command;
+                const stop = async () => {
+                    await api.pushMachine('espresso', { pressure: 6, flow: 2.1 });
+                    await api.pressStop();
+                    return (await api.pushMachine('idle')).notices;
+                };
+                return { first: await stop(), again: await api.openAgain(), next: await stop() };
+            });
+            assert.equal(seen.first.outcome, 'confirmed');
+            assert.deepEqual([seen.again.outcome, seen.again.note, seen.again.error], [null, null, null]);
+            assert.equal(seen.next.outcome, 'confirmed');
+            assert.equal(seen.next.note, seen.first.note);
+        }));
+
+    test('a page that opens while a command is on its way shows it', () => staged(async (page) => {
+        const seen = await page.evalFn(async () => {
+            window.__command.hangCommands();
+            await window.__command.pressKey('flush', { wait: 60 });
+            return window.__command.openAgain();
+        });
+        assert.equal(seen.outcome, 'sending');
+    }));
+
     test('the retry sends the same command again, through the same door',
         () => staged(async (page) => {
             const after_ = await page.evalFn(async () => {
@@ -303,5 +329,292 @@ describe('a dialog owns the keyboard @ bench', () => {
 
         assert.deepEqual(stopped.commands, ['idle'],
             'a shot is running behind that dialog and the abort must not need it dismissed first');
+    }));
+});
+
+describe('a key obeys the same gate as its button @ bench', () => {
+    test('E, W, S and F send nothing while a drink runs, and Stop and Sleep still go out',
+        () => staged(async (page) => {
+            const sent = await page.evalFn(async () => {
+                await window.__command.pushMachine('espresso', { pressure: 6 });
+                for (const key of ['e', 'w', 's', 'f']) await window.__command.typeKey(key);
+                const drinks = window.__command.commandsSeen();
+                await window.__command.typeKey('p');
+                await window.__command.typeKey(' ');
+                return { drinks, all: window.__command.commandsSeen() };
+            });
+            assert.deepEqual(sent, { drinks: [], all: ['sleeping', 'idle'] });
+        }));
+
+    test('Space stops a drink while the weight tile has the focus, and tares when no drink runs',
+        () => staged(async (page) => {
+            const seen = () => page.evalFn(() => ({
+                commands: window.__command.commandsSeen(), tares: window.__command.taresSeen(),
+            }));
+            await page.evalFn((tile) => window.__h.need(tile).focus(),
+                'live-screen >>> .gauges ui-stat-tile[data-press="tare"]');
+            await page.press('e');
+            await page.evalFn(() => window.__command.pushMachine('espresso', { pressure: 6 }));
+            await page.press(' ');
+            assert.deepEqual(await seen(), { commands: ['espresso', 'idle'], tares: 0 });
+            await page.evalFn(() => window.__command.pushMachine('idle'));
+            await page.press(' ');
+            assert.deepEqual(await seen(), { commands: ['espresso', 'idle'], tares: 1 });
+        }));
+});
+
+describe('Space on the live chart @ bench', () => {
+    test('Space stops a drink while the chart has the focus', () => staged(async (page) => {
+        await page.evalFn(() => window.__command.pushMachine('espresso', { pressure: 6 }));
+        await page.evalFn((well) => window.__h.need(well).focus(), 'live-screen >>> ui-chart-card >>> .well');
+        await page.press(' ');
+        assert.deepEqual(await page.evalFn(() => window.__command.commandsSeen()), ['idle']);
+    }));
+});
+
+describe('a start that the machine refuses @ bench', () => {
+    const pressed = (page, reason) => page.evalFn(async (given) => {
+        if (given !== null) await window.__command.refuseInMachine(given);
+        return window.__command.pressKey('espresso', { wait: 900 });
+    }, reason);
+
+    test('the page shows the reason of the machine', () => staged(async (page) => {
+        const shown = await pressed(page, 25);
+        assert.equal(shown.outcome, 'refused');
+        assert.match(shown.error, /Fill the water tank first\./);
+    }));
+
+    test('a reason that the page does not know still shows that the machine refused', () => staged(async (page) => {
+        const shown = await pressed(page, 777);
+        assert.equal(shown.outcome, 'refused');
+        assert.match(shown.error, /The machine cannot do this now\./);
+    }));
+
+    test('an app without the reason shows no refusal', () => staged(async (page) => {
+        const shown = await pressed(page, null);
+        assert.equal(shown.error, null);
+    }));
+});
+
+describe('a profile that did not reach the machine @ bench', () => {
+    const failed = (message) => ({
+        kind: 'profileUploadFailed', severity: 'warning', timestamp: '2026-08-17T09:14:20.000Z', message,
+    });
+    const lines = (page, errors) => page.evalFn(async (list) => {
+        const out = [];
+        for (const error of list) out.push((await window.__command.pushConnectionError(error)).line);
+        return out;
+    }, errors);
+
+    test('one line shows while the app reports it, and goes away with the report', () => staged(async (page) => {
+        assert.deepEqual(await lines(page, [failed('The profile upload failed.'), null]),
+            ['The profile did not reach the machine. The app sends it again.', null]);
+    }));
+
+    test('a profile that the machine cannot use has its own line', () => staged(async (page) => {
+        assert.deepEqual(await lines(page, [failed('Profile not sent to the machine: a step is not supported')]),
+            ['This machine cannot use this profile.']);
+    }));
+});
+
+describe('Sleep while a drink runs @ bench', () => {
+    const SENDING = 'Sending Sleep';
+    const STOPS = 'The drink stops.';
+
+    test('the message says that the drink stops only after the request is answered',
+        () => staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                window.__command.holdCommands();
+                await window.__command.pushMachine('espresso', { pressure: 6 });
+                const sending = (await window.__command.typeKey('p')).notices;
+                const answered = await window.__command.answerHeld();
+                return [sending.note, answered.note];
+            });
+            assert.deepEqual(seen, [SENDING, STOPS]);
+        }));
+
+    test('the message says that the drink stops, and nothing about Sleep until the machine sleeps',
+        () => staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                await window.__command.pushMachine('espresso', { pressure: 6 });
+                const pressed = (await window.__command.typeKey('p')).notices;
+                const stopped = (await window.__command.pushMachine('idle')).notices;
+                const asleep = (await window.__command.pushMachine('sleeping')).notices;
+                return [pressed.note, stopped.note, asleep.note];
+            });
+            assert.deepEqual(seen, [STOPS, null, null]);
+        }));
+
+    test('a drink that stops before the request is answered leaves no message behind',
+        () => staged(async (page) => {
+            const seen = await page.evalFn(async () => {
+                window.__command.holdCommands();
+                await window.__command.pushMachine('steam');
+                const sending = (await window.__command.typeKey('p')).notices;
+                const stopped = (await window.__command.pushMachine('idle')).notices;
+                const answered = await window.__command.answerHeld();
+                return [sending.note, stopped.note, answered.note];
+            });
+            assert.deepEqual(seen, [SENDING, SENDING, null]);
+        }));
+
+    test('Sleep with no drink keeps its message', () => staged(async (page) => {
+        const note = await page.evalFn(async () => (await window.__command.typeKey('p')).notices.note);
+        assert.equal(note, 'Sleep sent — waiting for the machine');
+    }));
+});
+
+describe('a scale that gives no weight @ bench', () => {
+    const LINE = 'The scale gives no correct weight. The drink will not stop at its weight.';
+    const SILENT = [{ at: 0, stale: true }, { at: 600, stale: true }, { at: 1200, stale: true }];
+
+    const shots = (page, steps) => page.evalFn(async (steps) => {
+        await window.__command.pushMachine('espresso', { pressure: 6 });
+        const out = [];
+        for (const [state, fields] of steps) out.push(await window.__command.pushShot(state, fields));
+        return out;
+    }, steps);
+
+    const before = (page, frames, state = 'idle') => page.evalFn(async (frames, state) => {
+        await window.__command.pushMachine(state);
+        return window.__command.pushScaleFrames(frames);
+    }, frames, state);
+
+    test('silent in a shot: the line shows until the shot ends', () => staged(async (page) => {
+        assert.deepEqual(await shots(page, [
+            ['preheating'], ['pouring', { scaleLost: true }], ['stopping', { scaleLost: true }],
+            ['finished', { scaleLost: true }],
+        ]), [null, LINE, LINE, null]);
+    }));
+
+    test('silent and then good again in the same shot: the line stays', () => staged(async (page) => {
+        assert.deepEqual(await shots(page, [['preheating'], ['preheating', { scaleLost: true }]]), [null, LINE]);
+        const after_ = await page.evalFn(() => window.__command.pushScaleFrames([{ at: 0, stale: true }, { at: 200, stale: false }]));
+        assert.equal(after_, LINE);
+    }));
+
+    const onBengle = (page) => page.evalFn(async () => {
+        window.__command.reset();
+        window.__command.setCapabilities(['integratedScale', 'stopAtWeight']);
+        await window.__command.mount();
+    });
+
+    test('a Bengle with good frames shows nothing when the app lost the scale', () => staged(async (page) => {
+        await onBengle(page);
+        assert.deepEqual(await shots(page, [['preheating'], ['pouring', { scaleLost: true }]]), [null, null]);
+        assert.equal(await page.evalFn(() => window.__command.pushScaleFrames([{ at: 0, stale: false }])), null);
+    }));
+
+    test('a Bengle with one silent frame in a shot shows the line until the shot ends', () => staged(async (page) => {
+        await onBengle(page);
+        assert.deepEqual(await shots(page, [['preheating'], ['pouring']]), [null, null]);
+        const seen = await page.evalFn(async () => [
+            await window.__command.pushScaleFrames([{ at: 0, stale: true }, { at: 100, stale: false }]),
+            await window.__command.pushShot('stopping', { scaleLost: true }),
+            await window.__command.pushShot('finished', { scaleLost: true }),
+        ]);
+        assert.deepEqual(seen, [LINE, LINE, null]);
+    }));
+
+    test('the weight tile shows no weight for a silent frame, and no other text about the scale', () => staged(async (page) => {
+        await onBengle(page);
+        const seen = await page.evalFn(async () => {
+            const weight = () => window.__command.readings().find((tile) => tile.label === 'Weight')?.value;
+            await window.__command.pushMachine('idle');
+            await window.__command.pushScaleFrames([{ at: 0, weight: 12.3, stale: false }], { wait: 400 });
+            const good = weight();
+            await window.__command.pushScaleFrames([{ at: 100, weight: 12.3, stale: true }], { wait: 400 });
+            return { good, silent: weight(), text: window.__command.shownText() };
+        });
+        assert.match(seen.good, /12\.3/);
+        assert.doesNotMatch(seen.silent ?? '', /\d/);
+        assert.doesNotMatch(seen.text, /no scale/i);
+    }));
+
+    test('a tare on a silent scale does not keep the line away, before the start and in the pour', () => staged(async (page) => {
+        await onBengle(page);
+        const seen = await page.evalFn(async () => {
+            const command = window.__command;
+            let at = 0;
+            const silent = async (ms, machine) => {
+                for (const end = at + ms; at < end;) {
+                    at += 200;
+                    await command.pushMachine(...machine);
+                    await command.pushScaleFrames([{ at, stale: true }], { wait: 80 });
+                }
+                return command.scaleLine();
+            };
+            const before = await silent(1600, ['idle']);
+            await command.pressTare();
+            const pressed = command.scaleLine();
+            for (let i = 0; i < 40 && command.tareRecord().status === 'working'; i += 1) await silent(200, ['idle']);
+            const { status } = command.tareRecord();
+            const ended = await silent(200, ['idle']);
+            await command.pushShot('preheating');
+            await silent(200, ['espresso', { pressure: 6 }]);
+            const pour = await command.pushShot('pouring', { scaleLost: true });
+            return { before, pressed, status, ended, pour };
+        });
+        assert.deepEqual(seen, { before: LINE, pressed: null, status: 'unconfirmed', ended: LINE, pour: LINE });
+    }));
+
+    test('the line leaves the time, the pressure and the flow in view', () => staged(async (page) => {
+        await shots(page, [['pouring', { scaleLost: true }]]);
+        const covers = await page.evalFn(() => {
+            const root = document.querySelector('live-screen').shadowRoot;
+            const line = root.querySelector('#scale-silent').getBoundingClientRect();
+            return [...root.querySelectorAll('.gauges ui-stat-tile')].some((tile) => {
+                const box = tile.getBoundingClientRect();
+                return line.bottom > box.top + 4 && line.top < box.bottom;
+            });
+        });
+        assert.equal(covers, false);
+    }));
+
+    test('silent before a start: the line shows after more than one second', () => staged(async (page) => {
+        assert.equal(await before(page, SILENT.slice(0, 2)), null);
+        assert.equal(await before(page, SILENT.slice(2)), LINE);
+        assert.equal(await before(page, [{ at: 1400, stale: false }]), null);
+    }));
+
+    test('silent for less than one second at a time shows nothing', () => staged(async (page) => {
+        assert.equal(await before(page, [
+            { at: 0, stale: true }, { at: 900, stale: true }, { at: 1000, stale: false },
+            { at: 1100, stale: true }, { at: 2000, stale: true },
+        ]), null);
+    }));
+
+    test('a machine that starts up shows nothing, and the time counts from the end of the start', () => staged(async (page) => {
+        assert.equal(await before(page, SILENT, 'booting'), null);
+        assert.equal(await before(page, [{ at: 1300, stale: true }]), null);
+        assert.equal(await before(page, [{ at: 2400, stale: true }]), LINE);
+    }));
+
+    test('a drink with no target weight shows nothing, before a start and in a shot', () => staged(async (page) => {
+        await page.evalFn(async () => {
+            window.__command.reset();
+            window.__command.setTargetYield(0);
+            await window.__command.mount();
+        });
+        assert.equal(await before(page, SILENT), null);
+        assert.deepEqual(await shots(page, [['pouring', { scaleLost: true }]]), [null]);
+    }));
+
+    test('an app that does not send the field shows nothing', () => staged(async (page) => {
+        assert.equal(await before(page, SILENT.map(({ at }) => ({ at }))), null);
+    }));
+
+    test('a shot that ends because the scale did not zero says why, until it is dismissed', () => staged(async (page) => {
+        const WHY = 'The drink stopped because the scale did not zero.';
+        await shots(page, [['preheating'], ['preheating', {
+            event: 'decision',
+            decision: { kind: 'abort', reason: 'tareUnconfirmed', details: '', data: {} },
+        }], ['idle', { shotId: null }]]);
+        const seen = await page.evalFn(async () => {
+            await window.__command.pushMachine('idle');
+            return [await window.__command.refusalLine(), await window.__command.dismissRefusal()];
+        });
+        assert.match(seen[0] ?? '', new RegExp(WHY));
+        assert.equal(seen[1], null);
     }));
 });
