@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/zh-hant.json"
   ],
-  "sourceSha256": "e924b77cf1ab182b653e359220eebc03707d0b3315448f40bd2610aaa77ef860",
+  "sourceSha256": "3afdfeefed74f9a9b269c8a1c91e080d36c1f8dca3a8cfd0a6aae1056b204012",
   "strings": {
     "Actions": "操作",
     "Active skin": "目前皮膚",
@@ -338,7 +338,7 @@
     "Chart": "圖表",
     "Default": "預設",
     "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "出水不足。請檢查水箱是否已加滿並完全推入。然後重試。如果再次發生，請聯絡支援。",
-    "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "某個步驟耗時過長。蒸汽管可能被堵塞。讓水壺留在蒸汽管下方。用布包住蒸汽噴頭，慢慢旋下：含酸的水可能會噴出。清潔噴頭，用水沖洗雙手，然後裝回噴頭。",
+    "A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.": "某個步驟耗時過長。蒸汽管是否只流出少量水？如果是，蒸汽管可能被堵塞。讓水壺留在蒸汽管下方。用布包住蒸汽噴頭，慢慢旋下：含酸的水可能會噴出。清潔噴頭，用水沖洗雙手，然後裝回噴頭。蒸汽管是否像平常一樣出水？如果是，請不要旋下蒸汽噴頭。",
     "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "有一條水路未沖洗，機器不會再向其中泵水。只有「Unlock without a rinse」能結束除垢。請先聯絡支援。",
     "The machine did not accept this.": "機器沒有接受此操作。",
     "Prepare the machine": "準備機器",

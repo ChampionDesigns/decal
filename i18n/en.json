@@ -4,7 +4,7 @@
   "generatedFrom": [
     "i18n/source/strings.json"
   ],
-  "sourceSha256": "ea942ad374f99500beb62362c2fff5bc68ed5067db233af706218e4d4a574126",
+  "sourceSha256": "db802e23dc7644273a88862915b61642dc463636d28ea08f32f0394cf77ba642",
   "strings": {
     "Help: {field}": "Help: {field}",
     "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.": "The highest pressure of the step. The machine reaches it only at the start, before water flows. Spring and Give then pull the pressure down from this value, so when water flows the pressure is always lower. A feel preset does not change this value.",
@@ -1323,7 +1323,7 @@
     "A valve does not work.": "A valve does not work.",
     "The pump does not work.": "The pump does not work.",
     "A heater did not switch off. Turn the machine off at the wall.": "A heater did not switch off. Turn the machine off at the wall.",
-    "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.",
+    "A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.": "A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.",
     "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.",
     "Water flows better now.": "Water flows better now.",
     "The machine did not accept this.": "The machine did not accept this.",

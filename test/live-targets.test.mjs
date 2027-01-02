@@ -122,6 +122,14 @@ describe('the mode', () => {
         assert.equal(machineStatus('espresso', 'preparingForShot'), 'Pulling a shot');
     });
 
+    test('steam that heats up first says so, and says Steaming when the steam comes', () => {
+        assert.equal(machineStatus('steam', 'preparingForShot'), 'Heating');
+        assert.equal(machineTone('steam', 'preparingForShot'), machineTone('idle', 'preparingForShot'));
+        assert.equal(machineStatus('steam', 'pouring'), 'Steaming');
+        assert.equal(machineTone('steam', 'pouring'), 'active');
+        assert.equal(machineTone('espresso', 'preparingForShot'), 'active');
+    });
+
     test('anything that is not a machine state has no tone at all', () => {
         for (const state of ['', null, undefined, 'ready', 'nonsense']) {
             assert.equal(machineTone(state), null,

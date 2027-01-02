@@ -847,6 +847,46 @@ describe('app-boot', () => {
         boot.destroy();
     });
 
+    test('a machine whose reads fail at the connect gets its cup warmer and its info from the capability retry', async () => {
+        const fetchImpl = machineDependentFetch();
+        const waits = [];
+        const later = (fn, ms) => {
+            const entry = { fn, ms };
+            waits.push(entry);
+            return () => waits.splice(waits.indexOf(entry), 1);
+        };
+        const { boot, createSocket } = bootWith({ fetchImpl, later });
+        try {
+            await boot.start();
+            const devices = devicesSocket(createSocket);
+            devices.emit('open', {});
+            devices.emit('message', { data: JSON.stringify(machineFrame('m-1')) });
+            await settle(boot);
+            assert.equal(boot.capabilities.state.status, 'error');
+            assert.equal(boot.cupWarmer.get().status, 'error');
+            assert.equal(boot.machineInfo.get().status, 'unavailable');
+
+            fetchImpl.state.connected = true;
+            fetchImpl.state.info = { ...fetchImpl.state.info, temperature: 60, enabled: true, currentTemperature: 41 };
+            const reads = fetchImpl.calls.length;
+            const retry = waits.find((entry) => entry.ms === 500);
+            assert.ok(retry, 'the failed capability read is asked again after 500 ms');
+            retry.fn();
+            for (let i = 0; i < 3; i += 1) await settle(boot);
+
+            assert.equal(boot.capabilities.state.status, 'ready');
+            assert.equal(boot.cupWarmer.get().status, 'ready');
+            assert.equal(boot.cupWarmer.get().warmer.enabled, true);
+            assert.equal(boot.machineInfo.get().status, 'ready');
+            const again = fetchImpl.calls.slice(reads).map((call) => new URL(call.url).pathname);
+            for (const path of ['/api/v1/machine/capabilities', '/api/v1/machine/cupWarmer', '/api/v1/machine/info']) {
+                assert.equal(again.filter((asked) => asked === path).length, 1, `${path} is read one time more`);
+            }
+        } finally {
+            boot.destroy();
+        }
+    });
+
     test('a machine that goes away is FORGOTTEN — the previous machine never describes the next', async () => {
         const fetchImpl = machineDependentFetch();
         fetchImpl.state.connected = true;

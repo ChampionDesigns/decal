@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/ar.json"
   ],
-  "sourceSha256": "87b24e6286b02e37e5be529f401b2f5aed50a5ea6906ddda704eb102c109a7ce",
+  "sourceSha256": "99c75e20f87d1c20b9b1ae6e78a9944c5a64bc336ff551021332b8f888655c2a",
   "strings": {
     "Actions": "الإجراءات",
     "Active skin": "الواجهة النشطة",
@@ -329,7 +329,7 @@
     "Chart": "رسم بياني",
     "Default": "ابتدائي",
     "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "لا يخرج ماء كافٍ. تأكد من أن خزان الماء ممتلئ ومدفوع إلى الداخل تماماً. ثم حاول مرة أخرى. إذا حدث ذلك مرة أخرى، فتواصل مع الدعم.",
-    "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "استغرقت إحدى الخطوات وقتاً طويلاً. قد يسد شيء ما أنبوب البخار. اترك الإبريق تحته. ضع قطعة قماش حول رأس البخار وفكّه ببطء: قد يتناثر ماء يحتوي على حمض. نظّف الرأس، واشطف يديك بالماء، وأعد الرأس إلى مكانه.",
+    "A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.": "استغرقت إحدى الخطوات وقتاً طويلاً. هل خرج القليل فقط من الماء من أنبوب البخار؟ إذن قد يسده شيء ما. اترك الإبريق تحته. ضع قطعة قماش حول رأس البخار وفكّه ببطء: قد يتناثر ماء يحتوي على حمض. نظّف الرأس، واشطف يديك بالماء، وأعد الرأس إلى مكانه. هل خرج الماء من الأنبوب كالمعتاد؟ إذن لا تفك رأس البخار.",
     "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "لم يُشطف أحد مسارات الماء، ولن تضخ الماكينة الماء فيه مرة أخرى. فقط \"Unlock without a rinse\" ينهي إزالة الترسبات. تواصل مع الدعم أولاً.",
     "The machine did not accept this.": "لم تقبل الماكينة ذلك.",
     "Prepare the machine": "جهّز الماكينة",

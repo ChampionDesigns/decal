@@ -138,6 +138,7 @@ export function emptyShotDerivation(reason = 'noSamples') {
             averagePressure: null,
             enjoyment: null,
         }),
+        settledScale: null,
         lastSample: null,
     });
 }
@@ -241,6 +242,7 @@ export function createShotDerivationVisitor({ record = null } = {}) {
     let sawScale = false;
     let sawSensors = false;
     let settledWeight = null;
+    let settledWeightFlow = null;
     let lastAddressed = null;
     let volumeAccum = 0;
     let volumeAtSeconds = null;
@@ -266,6 +268,7 @@ export function createShotDerivationVisitor({ record = null } = {}) {
             if (hasReading(addressed.scale.weight)) {
                 sawScale = true;
                 settledWeight = addressed.scale.weight;
+                settledWeightFlow = hasReading(addressed.scale.weightFlow) ? addressed.scale.weightFlow : null;
             } else if (addressed.scale.ok) {
                 sawScale = true;
             }
@@ -570,6 +573,9 @@ export function createShotDerivationVisitor({ record = null } = {}) {
                     /** ReaPrime's own rating, not a skin-local key-value orphan. */
                     enjoyment: hasReading(enjoyment) ? enjoyment : null,
                 }),
+                settledScale: finite(settledWeight)
+                    ? Object.freeze({ weight: settledWeight, weightFlow: settledWeightFlow })
+                    : null,
                 lastSample: lastAddressed,
             });
         },

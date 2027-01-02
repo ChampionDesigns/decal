@@ -24,7 +24,7 @@ import { SHOT_STATE, isShotRunning } from '../stores/feed-readers.js';
 import { createWeatherStore } from '../stores/weather-store.js';
 import { createCapabilitiesStore } from '../stores/capabilities-store.js';
 import { shownProfileName } from './profile-name.js';
-import { createMachineInfoStore } from '../stores/machine-info-store.js';
+import { MACHINE_INFO_STATUS, createMachineInfoStore } from '../stores/machine-info-store.js';
 import { createWorkflowStore } from '../stores/workflow-store.js';
 import { STEAM_TIME_KEY, steamTimeRepair } from './steam-time.js';
 import { createStartRefusalWatch } from '../stores/start-refusal-watch.js';
@@ -38,7 +38,7 @@ import { SHOTS_STATUS, SHOT_ORDER, createShotsStore } from '../stores/shots-stor
 import { storageChanges, visibilityResume } from './page-resume.js';
 import { MANAGE_TOKEN_KEY, PLUGINS_STATUS, createPluginsStore } from '../stores/plugins-store.js';
 import { createSettingsStore } from '../stores/settings-store.js';
-import { createCupWarmerStore } from '../stores/cup-warmer.js';
+import { CUP_WARMER_STATUS, createCupWarmerStore } from '../stores/cup-warmer.js';
 import { WAKE_PROFILE_KEY, createWakeProfileStore } from '../stores/wake-profile-store.js';
 import { createAppSettingsStore } from '../stores/app-settings-store.js';
 import { createStore } from '../stores/store.js';
@@ -486,8 +486,14 @@ export function createAppBoot({
         cancelCapabilityRetry = later(() => {
             cancelCapabilityRetry = null;
             if (destroyed || round !== capabilityRound || machineId === null) return;
-            askCapabilities(retriesLeft - 1);
+            askCapabilities(retriesLeft - 1).then(() => rereadFailed(round));
         }, delay);
+    }
+
+    function rereadFailed(round) {
+        if (destroyed || round !== capabilityRound || capabilities.state.status !== 'ready') return;
+        if (machineInfo.get().status === MACHINE_INFO_STATUS.UNAVAILABLE) askMachineInfo();
+        if (cupWarmer.get().status === CUP_WARMER_STATUS.ERROR) askCupWarmer();
     }
 
     function newCapabilityRound() {

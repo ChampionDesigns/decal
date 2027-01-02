@@ -466,10 +466,11 @@ for (const geometry of GATE_A_GEOMETRIES) {
             assert.equal(got.heading, 'The rinse did not finish');
             assert.deepEqual(got.lines, [
                 NO_MORE,
-                'A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.',
+                'A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.',
                 'Acid can still be in the machine.', 'Contact support.',
             ]);
             assert.deepEqual(got.buttons, ['Try again', 'Unlock without a rinse', 'Extra rinse from support']);
+            await inEachLanguage('rinse-failed-no-more-tries', (v) => v.lines.slice(0, 2));
         });
 
         test('an end that the machine refuses says why Try again is gone', async () => {

@@ -864,6 +864,8 @@ for (const geometry of GATE_A_GEOMETRIES) {
                     return [shot.chip, shot.chipTone];
                 };
                 assert.deepEqual(await chip('idle', 'preparingForShot'), ['Heating', 'busy']);
+                assert.deepEqual(await chip('steam', 'preparingForShot'), ['Heating', 'busy']);
+                assert.deepEqual(await chip('steam', 'pouring'), ['Steaming', 'active']);
                 assert.deepEqual(await chip('idle', 'idle'), ['Machine idle', 'ok']);
                 assert.deepEqual(await chip('hotWater', 'pouring'), ['Hot Water', 'active']);
                 assert.deepEqual(await chip('flush', 'pouring'), ['Flush', 'active']);

@@ -118,7 +118,9 @@ const MACHINE_STATUS = Object.freeze({
     [MACHINE_STATE.FW_UPGRADE]: 'Firmware Update',
 });
 
-const isHeatingUp = (machineState, substate) => machineState === MACHINE_STATE.IDLE
+const HEATS_FIRST = new Set([MACHINE_STATE.IDLE, MACHINE_STATE.STEAM]);
+
+const isHeatingUp = (machineState, substate) => HEATS_FIRST.has(machineState)
     && substate === MACHINE_SUBSTATE.PREPARING_FOR_SHOT;
 
 export function machineStatus(machineState, substate = null) {

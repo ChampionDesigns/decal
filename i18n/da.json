@@ -5,7 +5,7 @@
     "i18n/source/strings.json",
     "i18n/source/da.json"
   ],
-  "sourceSha256": "f83dda7e909cae2dee95221d683c93e12f3098f42aaec60667aeff98b5b375ef",
+  "sourceSha256": "2c18a3fc7dbc229c88e8ee4d7741dca69c913436b57f987b6fe13f1748b208b8",
   "strings": {
     "Actions": "Handlinger",
     "Active skin": "Aktivt tema",
@@ -338,7 +338,7 @@
     "Chart": "Diagram",
     "Default": "Standard",
     "Not enough water comes out. Check that the water tank is full and pushed in all the way. Then try again. If it happens again, contact support.": "Der kommer ikke nok vand ud. Kontrollér, at vandtanken er fuld og skubbet helt ind. Prøv derefter igen. Hvis det sker igen, så kontakt support.",
-    "A step took too long. Something can block the steam wand. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on.": "Et trin tog for lang tid. Noget kan blokere damprøret. Lad kanden stå under det. Læg en klud om dampspidsen, og skru den langsomt af: Vand med syre kan sprøjte. Rengør spidsen, skyl dine hænder med vand, og sæt spidsen på igen.",
+    "A step took too long. Did only a little water come out of the steam wand? Then something can block it. Keep the jug under it. Put a cloth around the steam tip and unscrew it slowly: water with acid can spray. Clean the tip, rinse your hands with water, and put the tip back on. Did the wand give water as usual? Then do not open the steam tip.": "Et trin tog for lang tid. Kom der kun lidt vand ud af damprøret? Så kan noget blokere det. Lad kanden stå under det. Læg en klud om dampspidsen, og skru den langsomt af: Vand med syre kan sprøjte. Rengør spidsen, skyl dine hænder med vand, og sæt spidsen på igen. Kom der vand ud af damprøret som normalt? Så skru ikke dampspidsen af.",
     "One water path is not rinsed, and the machine does not pump through it again. Only \"Unlock without a rinse\" ends the descale. Contact support first.": "En vandvej er ikke skyllet, og maskinen pumper ikke gennem den igen. Kun \"Unlock without a rinse\" afslutter afkalkningen. Kontakt support først.",
     "The machine did not accept this.": "Maskinen accepterede ikke dette.",
     "Prepare the machine": "Gør maskinen klar",
